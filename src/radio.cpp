@@ -7405,9 +7405,12 @@ enum
 			}
 		}
 
-	#if WITHPOWERTRIM
 		#if WITHPACLASSA
+		#if defined WITHPACLASSA_DEFAULT
+			static uint8_t gclassamode = WITHPACLASSA_DEFAULT;	/* использование режима клвсс А при передаче */
+		#else /* WITHPACLASSA_DEFAULT */
 			static uint8_t gclassamode;	/* использование режима клвсс А при передаче */
+		#endif /* WITHPACLASSA_DEFAULT */
 			/* усилитель мощности поддерживает переключение в класс А */
 			static const struct paramdefdef xgclassamode =
 			{
@@ -7421,8 +7424,9 @@ enum
 				getzerobase,
 				NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
 			};
-		#else /* WITHPACLASSA */
 		#endif /* WITHPACLASSA */
+
+	#if WITHPOWERTRIM
 			static dualctl8_t gnormalpower = { WITHPOWERTRIMMAX, WITHPOWERTRIMMAX };
 		#if WITHLOWPOWEREXTTUNE
 			static uint8_t gtunepower = WITHPOWERTRIMATU; /* мощность при работе автоматического согласующего устройства */
