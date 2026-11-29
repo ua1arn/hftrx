@@ -4299,15 +4299,7 @@ static FLOAT32P_t baseband_modulator(
 			* deltanfm = 0;
 		    /* Check if modulator has active frames in queue (use this to trigger PTT / ramp-up) */
 			FLOAT32P_t vfb;
-		    if (jtty_tx_is_busy(&jtty_tx) != 0)
-		    {
-		        jtty_tx_process_sample(&jtty_tx, & vfb.IV, & vfb.QV);
-		    }
-		    else
-		    {
-		    	vfb.IV = 0, vfb.QV = 0;
-
-		    }
+	        jtty_tx_process_sample(&jtty_tx, & vfb.IV, & vfb.QV);
 			return vfb;
 		}
 	case DSPCTL_MODE_TX_AM:
