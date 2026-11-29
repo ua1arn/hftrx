@@ -4296,15 +4296,17 @@ static FLOAT32P_t baseband_modulator(
 			dsp_rtty_tx_process_sample(& txpath->rtty_tx, & vfb.IV, & vfb.QV);
 			return vfb;
 		}
+
 	case DSPCTL_MODE_TX_JTTY:
 		{
 			* deltanfm = 0;
-		    /* Check if modulator has active frames in queue (use this to trigger PTT / ramp-up) */
-			FLOAT32P_t vfb0;
-	        jtty_tx_process_sample(&jtty_tx, & vfb0.IV, & vfb0.QV);
-			const FLOAT32P_t vfb = scalepair(vfb0, shape);
+			const FLOAT_t freq_hz = - jtty_tx_process_sample(& jtty_tx);
+			const ftw_t deltaftw = FTWAF001((int_fast32_t) ROUNDF(freq_hz * 100.0));
+			FLOAT32P_t vfb = scalepair(get_float_aflotx_delta(txpath, deltaftw), txlevelfenceDIGI * shape * 0.7);
+			//jtty_rx_process_sample(& jtty_rx, vfb.IV, vfb.QV);
 			return vfb;
 		}
+
 	case DSPCTL_MODE_TX_AM:
 		{
 			* deltanfm = 0;
@@ -6368,7 +6370,7 @@ static void modems_spool(void * ctx)
 	(void) ctx;
 	int cjtty = jtty_rx_get_char(& jtty_rx);
 	uint8_t c;
-	const int flag =
+	int flag =
 			dsp_rtty_rx_pop_char(& rx_paths [0].rtty_rx, & c) ||
 			dsp_rtty_rx_pop_char(& rx_paths [1].rtty_rx, & c) ||
 			dsp_ofdm_rx_pop_char(& rx_paths [0].ofdm_rx, & c) ||
@@ -6377,9 +6379,8 @@ static void modems_spool(void * ctx)
 
 	if (cjtty != -1)
 	{
-		dbg_putchar(cjtty);
-		//PRINTF("0x%02X ", (uint8_t) cjtty);
-		display_vtty_putchar(cjtty);
+		c = cjtty;
+		flag = 1;
 	}
 	if (flag)
 	{
@@ -6401,7 +6402,7 @@ void modemsendchar(char c)
 {
 	hftxpath_t * const txpath = & tx_path;
 	const int uc = (unsigned char) toupper((unsigned char) c);
-	display_vtty_putchar(c);
+	//display_vtty_putchar(c);
 	switch (glob_dspmodes [0])
 	{
 	case DSPCTL_MODE_TX_RTTY:
@@ -6694,6 +6695,7 @@ static void app_jtty_send_cq(void)
 
 uint_fast8_t modems_get_ptt(void)
 {
+	return 0;
 #if WITHMODEM
 	if (modem_get_ptt())
 	{

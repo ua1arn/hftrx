@@ -12937,7 +12937,7 @@ getif6bw(
 		}
 	case MODE_JTTY:
 		{
-			return 300;//param_val(& xgrttyshift) + 4 * param_val(& xgrttybaudrate10) / 10;
+			return 5300;//param_val(& xgrttyshift) + 4 * param_val(& xgrttybaudrate10) / 10;
 		}
 #endif /* WITHRTTY */
 
@@ -13045,7 +13045,7 @@ getlo6(
 	case MODE_RTTY:
 		return DEFAULT_RTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
 	case MODE_JTTY:
-		return DEFAULT_JTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
+		return 0;//DEFAULT_JTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
 
 #if WITHMODEM
 	case MODE_MODEM:
@@ -13091,7 +13091,7 @@ getif6(
 		return DEFAULT_RTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
 
 	case MODE_JTTY:
-		return DEFAULT_JTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
+		return 0;//DEFAULT_JTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
 
 	default:
 		return 0;
@@ -22733,6 +22733,18 @@ static void keyspoolprocess(void * ctx)
 	    	PRINTF("TV_DEBUG_REG=%08X ", (unsigned) TCONTV_PTR->TV_DEBUG_REG);
 #endif /* TCONTV_PTR */
 	    	PRINTF("\n");
+			break;
+		case 'x':
+			//modemsendchar('#');
+			modemsendchar('1');
+			modemsendchar(' ');
+			modemsendchar('U');
+			modemsendchar('A');
+			modemsendchar('1');
+			modemsendchar('A');
+			modemsendchar('R');
+			modemsendchar('N');
+			modemsendchar(' ');
 			break;
 #if defined DE_TOP && 0
 		case '+':
