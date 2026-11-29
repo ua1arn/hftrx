@@ -2332,6 +2332,7 @@ const struct paramdefdef * const * getbwmenu_wfm(unsigned * size);
 #define	DEFAULT_DRM_PITCH	12000	/* тон DRM - 12 кГц*/
 // The standard mark and space tones are 2125 hz and 2295 hz respectively
 #define	DEFAULT_RTTY_PITCH	1275	/* mark тон DIGI modes - 2.125 кГц (1275 2125) */
+#define	DEFAULT_JTTY_PITCH	0		/* IQ */
 
 #if WITHIF4DSP
 	#if (LO4_SIDE == LOCODE_LOWER) || (LO4_SIDE == LOCODE_UPPER) || (LO4_SIDE == LOCODE_INVALID)
@@ -2853,6 +2854,46 @@ static const struct modetempl mdt [MODE_COUNT] =
 		MICLASS_count,
 		"TTY",
 	},
+	/* MODE_JTTY */
+	{
+		{ STEP_SSB_HIGH / 10, STEP_SSB_LOW / 10, },	// step for MODE_CW
+		5,			/*  смещение в килогерцах для включения режима autosplit */
+		1,		/* nar: разрешение включения НЧ фильтра в этом режиме */
+		0,		/* Включение передачи в обход балансного модулятора */
+		1,		/* в этом режиме возможно использование VOX */
+		0,		/* в этом режиме возможно использование BREAK-IN */
+		0, 		/* в этом режиме возможно использование BREAK-IN если включён режим SSB TXCW */
+		1,		/* в этом режиме запрещён микрофонный усилитель */
+		0,		/* в этом режиме разрешено использовать параметры IF SHIFT */
+		1,		/* в этом режиме разрешено использовать параметры PBT */
+		0,		/* в этом режиме разрешено использовать subtones */
+#if ! defined (LO5_SIDE)
+		{ DIGI_LO5_SIDE_RX, DIGI_LO5_SIDE_TX, },
+#endif /* ! defined (LO5_SIDE) */
+		AGCMODE_SLOW,	/* начальный режим АРУ для MODE_SSB */
+#if WITHTX
+		{ TXGFV_RX, TXGFV_TRANS, TXGFV_TX_SSB, TXGFV_TX_SSB, }, // txgfva для DIGI
+		{ 0, 0, 0, 0 },	// признаки включения самоконтроля для DIGI
+#endif /* WITHTX */
+#if WITHIF4DSP
+		{ DSPCTL_MODE_RX_JTTY, DSPCTL_MODE_TX_JTTY, },	// Управление для DSP в режиме приёма и передачи - режим широкого фильтра
+		{ BWSETI_DIGI, BWSETI_DIGI, },				// индекс банка полос пропускания для данного режима
+		{ 0, INT16_MAX, },	// фиксированная полоса пропускания в DSP (if6) для данного режима (если не ноль).
+	#if WITHUSBHW && WITHUSBUACOUT
+		BOARD_TXAUDIO_USB,		// источник звукового сигнала для данного режима
+	#else /* WITHUSBHW && WITHUSBUACOUT */
+		BOARD_TXAUDIO_MIKE,		// источник звукового сигнала для данного режима
+	#endif /* WITHUSBHW && WITHUSBUACOUT */
+		TXAPROFIG_DIGI,				// группа профилей обработки звука
+		AGCSETI_DIGI,
+#else /* WITHIF4DSP */
+		{ BOARD_DETECTOR_SSB, BOARD_DETECTOR_SSB, }, 		/* ssb detector used */
+#endif /* WITHIF4DSP */
+		getmiddlemenu_digi,
+		getbwmenu_digi,
+		MICLASS_count,
+		"JTY",
+	},
 #if WITHMODEM
 	/* MODE_MODEM */
 	{
@@ -3181,6 +3222,15 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 		UINT8_MAX,	/* Yaesu cat mode code */
 		0,			/* полоса фильтра режима, возвращаемая через CAT */
 		"TTY",
+	},
+	/* SUBMODE_JTTY */
+	{
+		0,
+		MODE_JTTY,/* индекс семейства режимов */
+		UINT8_MAX,	/* Kenwood cat mode code */
+		UINT8_MAX,	/* Yaesu cat mode code */
+		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		"JTY",
 	},
 #endif /* WITHRTTY */
 #endif /* WITHMODESETSMART */
@@ -3709,7 +3759,7 @@ static int_fast32_t getzerobase(void)
 			{ 2, SUBMODE_CWR, SUBMODE_CW, },
 			{ 5, SUBMODE_AM, SUBMODE_SAM, SUBMODE_CWZ, SUBMODE_DRM, SUBMODE_ISB, },
 		#if WITHRTTY
-			{ 4, SUBMODE_NFM, SUBMODE_DGU, SUBMODE_DGL, SUBMODE_RTTY, },
+			{ 5, SUBMODE_NFM, SUBMODE_DGU, SUBMODE_DGL, SUBMODE_RTTY, SUBMODE_JTTY, },
 		#else /* WITHRTTY */
 			{ 3, SUBMODE_NFM, SUBMODE_DGU, SUBMODE_DGL, },
 		#endif /* WITHRTTY */
@@ -12885,6 +12935,10 @@ getif6bw(
 		{
 			return param_val(& xgrttyshift) + 4 * param_val(& xgrttybaudrate10) / 10;
 		}
+	case MODE_JTTY:
+		{
+			return 300;//param_val(& xgrttyshift) + 4 * param_val(& xgrttybaudrate10) / 10;
+		}
 #endif /* WITHRTTY */
 
 	// большинство режимов по констатне из тассива mdt [mode].
@@ -12990,6 +13044,8 @@ getlo6(
 
 	case MODE_RTTY:
 		return DEFAULT_RTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
+	case MODE_JTTY:
+		return DEFAULT_JTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
 
 #if WITHMODEM
 	case MODE_MODEM:
