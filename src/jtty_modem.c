@@ -4,7 +4,7 @@
  */
 #include "hardware.h"
 #include "audio.h"
-
+#if WITHIF4DSP
 #include "jtty_modem.h"
 
 /* Convolutional code parameters (K=7, rate 1/2, G1=0171, G2=0133) */
@@ -830,3 +830,4 @@ void jtty_rx_process_sample(jtty_rx_ctx_t * const ctx, const COMPLEX_t iq_in)
         }
     }
 }
+#endif

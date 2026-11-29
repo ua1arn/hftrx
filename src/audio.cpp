@@ -16,7 +16,6 @@
 
 #include "codecs.h"
 #include "keyboard.h"	// dtmf
-#include "jtty_modem.h"
 
 #include <limits.h>
 #include <string.h>
@@ -199,6 +198,8 @@ static volatile uint_fast8_t btaudioplayer;	/* режим прослушиван
 static volatile uint_fast8_t datavox;	/* автоматическое изменение источника при появлении звука со стороны компьютера */
 
 #if WITHINTEGRATEDDSP
+
+#include "jtty_modem.h"
 
 /* Static allocation for dual-receive independent tracks */
 static hfrxpath_t rx_paths [2];
