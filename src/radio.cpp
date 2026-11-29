@@ -1040,7 +1040,7 @@ static void inputevent_fill(inputevent_t * e, uint_fast8_t locked)
 	wakeup_on_keyevent(& e->frontkeyevent);
 
 	e->dtmfkeyevent.kbready = dtmf_scan(& e->dtmfkeyevent.kbch);
-	wakeup_on_keyevent(& e->frontkeyevent);
+	wakeup_on_keyevent(& e->dtmfkeyevent);
 
 	if (e->dtmfkeyevent.kbready)
 	{
@@ -3990,7 +3990,7 @@ static unsigned getbits(const uint8_t * b, unsigned offset, unsigned width, unsi
 	{
 		v = v * 2 + getbit(b, offset ++);
 	}
-	if (v > maxv || v > maxv)
+	if (v < minv || v > maxv)
 		v = defv;
 	return v;
 }
@@ -4034,7 +4034,7 @@ static void loadmodeinfo0(nvramaddress_t place, uint_fast8_t bi, uint_fast8_t de
 			offset += width;
 		}
 	}
-	ASSERT(ARRAY_SIZE(b) <= (offset + 7) / 8);
+	ASSERT(ARRAY_SIZE(b) >= ((offset + 7) / 8));
 }
 
 // загрузить остальные строки
@@ -4074,7 +4074,7 @@ static void loadmodeinfo2(nvramaddress_t place, uint_fast8_t bi)
 			offset += width;
 		}
 	}
-	ASSERT(ARRAY_SIZE(b) <= (offset + 7) / 8);
+	ASSERT(ARRAY_SIZE(b) >= ((offset + 7) / 8));
 }
 
 static void savemodeinfo(nvramaddress_t place, uint_fast8_t bi)
@@ -4107,7 +4107,7 @@ static void savemodeinfo(nvramaddress_t place, uint_fast8_t bi)
 			offset += width;
 		}
 	}
-	ASSERT(ARRAY_SIZE(b) <= (offset + 7) / 8);
+	ASSERT(ARRAY_SIZE(b) >= ((offset + 7) / 8));
 	nvram_write(place + OFFSETOF(modeinfo_t, bundle), b, ARRAY_SIZE(b));
 }
 
@@ -5715,7 +5715,7 @@ static const struct paramdefdef xgethmacaddr =
 	static uint8_t gspecpeakhold01tx = 20;
 	static const struct paramdefdef xgspecpeakhold01tx =
 	{
-		QLABEL("PHOLD RX"),  1, RJ_UNSIGNED,	ISTEP1,
+		QLABEL("PHOLD TX"),  1, RJ_UNSIGNED,	ISTEP1,
 		ITEM_VALUE,
 		5, 100,							/* beta - парамеры видеофильтра водопада */
 		OFFSETOF(struct nvmap, gspecpeakhold01tx),
@@ -15005,7 +15005,7 @@ updateboard_noui(
 		// Источник для передачи в цифровом режиме.
 		// Если обычный источник BT или USB - не меняем.
 		const uint_fast8_t txaudiocodedigi =
-				(txaudiocodenormal == BOARD_TXAUDIO_USB || txaudiocodenormal == BOARD_TXAUDIO_USB) ?
+				(txaudiocodenormal == BOARD_TXAUDIO_USB || txaudiocodenormal == BOARD_TXAUDIO_BT) ?
 						txaudiocodenormal : BOARD_TXAUDIO_USB;
 		const uint_fast8_t txaudiocode = (param_val(& xgdatamode) || txreq_gettxdata(& txreqst0)) ? txaudiocodedigi : txaudiocodenormal;
 
@@ -22960,7 +22960,7 @@ static uint_fast8_t performtune(
 		}
 		param_rotate(& xgritxitoffset, nrotate_sub * step_sub * jumpsize_sub);
 		//gritoffset = modifyfreq(gritoffset, nrotate_sub, step_sub, jumpsize_sub, - RITXITDELTA, + RITXITDELTA + step_sub);
-		freqchanged = freqchanged || (nrotate_sub |= 0);
+		freqchanged = freqchanged || (nrotate_sub != 0);
 		break;
 	}
 	if (freqchanged)
@@ -25386,7 +25386,7 @@ int infocb_lock(char * b, size_t len, int * pstate)
 	static const char text0 [] = "";
 	static const char text1 [] = "LOCK";
 	static const char text2 [] = "FAST";
-	const char * const labels [4] = { text1, text2, text1, text1, };
+	const char * const labels [4] = { text0, text2, text1, text1, };
 	return local_snprintf_P(b, len, "%s", labels [lockv * 2 + fastv]);
 }
 
