@@ -17,7 +17,7 @@
  */
 
 #include "dspdefines.h"
-#include "jtty_modem-v3.h"
+#include "jtty_modem.h"
 
 /* Convolutional code parameters (K=7, rate 1/2, G1=0171, G2=0133) */
 #define JTTY_VITERBI_STATES     64U
