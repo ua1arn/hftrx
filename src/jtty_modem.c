@@ -259,6 +259,21 @@ void jtty_tx_init(jtty_tx_ctx_t * const ctx, const FLOAT_t sample_rate, const FL
     jtty_tx_init_gaussian_fir(ctx);
 }
 
+/* Preload FIR delay line with the first symbol's frequency offset */
+static void jtty_tx_preload_fir(jtty_tx_ctx_t * const ctx)
+{
+    const uint8_t first_sym = ctx->frame_syms [0U] & 0x03U;
+    const FLOAT_t init_offset = ((FLOAT_t) first_sym - 1.5) * ctx->tone_spacing_hz;
+    uint32_t i;
+
+    for (i = 0U; i < (ctx->fir_num_taps + 1U); ++i)
+    {
+        ctx->fir_state [i] = init_offset;
+    }
+    //ctx->shaped_freq = init_offset;
+    ctx->fir_decim_cnt = 0U;
+}
+
 /* Push an ASCII character into the TX queue */
 int jtty_tx_put_char(jtty_tx_ctx_t * const ctx, const char ch)
 {
@@ -274,9 +289,8 @@ int jtty_tx_put_char(jtty_tx_ctx_t * const ctx, const char ch)
     {
         if (jtty_tx_build_next_frame(ctx) != 0)
         {
+            jtty_tx_preload_fir(ctx);
             ctx->sample_counter = 0.0;
-            ctx->fir_decim_cnt = 0U;
-            ctx->flush_samples = 0U;
             ctx->is_active = 1;
         }
     }
