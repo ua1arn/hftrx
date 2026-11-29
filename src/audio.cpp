@@ -4795,8 +4795,13 @@ static FLOAT_t baseband_demodulator(
 		break;
 
 	case DSPCTL_MODE_RX_RTTY:
+		if (pathi == 0)
+		{
 		dsp_rtty_rx_process_sample(& path->rtty_rx, vp0f.IV, vp0f.QV, dsp_rttyrxcharacter);
 		goto audiocheck;
+		}
+		r = 0;
+		break;
 
 		/* audio output */
 	case DSPCTL_MODE_RX_DSB:
