@@ -2908,6 +2908,7 @@ static unsigned getcbf_dmabufferbtin8k(int16_t * b, int16_t * dest)
 uint_fast8_t elfetch_dmabufferbtin8k(int16_t * dest)
 {
 	return btout8k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtin8k, fetchdata_downRS_btin8k2ch, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch);
+	//return btin8k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtin8k, fetchdata_downRS_btin8k, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch);
 }
 
 ///////////////////////////////
