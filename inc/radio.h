@@ -197,7 +197,7 @@ uint_fast8_t board_getavox(void);	/* получить значение от де
 #define	DEFAULT_DRM_PITCH	12000	/* тон DRM - 12 кГц*/
 // The standard mark and space tones are 2125 hz and 2295 hz respectively
 #define	DEFAULT_RTTY_PITCH	1275	/* mark тон DIGI modes - 2.125 кГц (1275 2125) */
-#define	DEFAULT_JTTY_PITCH	0//1800		/* IQ */
+#define	DEFAULT_JTTY_PITCH	1800		/* IQ */
 
 // filters.c interface
 

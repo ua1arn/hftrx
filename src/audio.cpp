@@ -4300,9 +4300,9 @@ static FLOAT32P_t baseband_modulator(
 	case DSPCTL_MODE_TX_JTTY:
 		{
 			* deltanfm = 0;
-			const FLOAT_t freq_hz = - jtty_tx_process_sample(& jtty_tx);
+			const FLOAT_t freq_hz = - jtty_tx_process_sample(& jtty_tx) - DEFAULT_JTTY_PITCH;
 			const ftw_t deltaftw = FTWAF001((int_fast32_t) ROUNDF(freq_hz * 100.0));
-			FLOAT32P_t vfb = scalepair(get_float_aflotx_delta(txpath, deltaftw), txlevelfenceSSB * shape / 1.5);
+			FLOAT32P_t vfb = scalepair(get_float_aflotx_delta(txpath, deltaftw), txlevelfenceSSB * shape);
 			jtty_rx_process_sample(& jtty_rx, vfb.IV, vfb.QV);
 			return vfb;
 		}
