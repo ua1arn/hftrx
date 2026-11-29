@@ -4302,8 +4302,8 @@ static FLOAT32P_t baseband_modulator(
 			* deltanfm = 0;
 			const FLOAT_t freq_hz = - jtty_tx_process_sample(& jtty_tx);
 			const ftw_t deltaftw = FTWAF001((int_fast32_t) ROUNDF(freq_hz * 100.0));
-			FLOAT32P_t vfb = scalepair(get_float_aflotx_delta(txpath, deltaftw), txlevelfenceDIGI * shape * 0.7);
-			//jtty_rx_process_sample(& jtty_rx, vfb.IV, vfb.QV);
+			FLOAT32P_t vfb = scalepair(get_float_aflotx_delta(txpath, deltaftw), txlevelfenceSSB * shape / 1.5);
+			jtty_rx_process_sample(& jtty_rx, vfb.IV, vfb.QV);
 			return vfb;
 		}
 
@@ -4785,7 +4785,7 @@ static FLOAT_t baseband_demodulator(
 		break;
 
 	case DSPCTL_MODE_RX_JTTY:
-		jtty_rx_process_sample(& jtty_rx, vp0f.IV, vp0f.QV);
+		//jtty_rx_process_sample(& jtty_rx, vp0f.IV, vp0f.QV);
 		goto audiocheck;
 
 	case DSPCTL_MODE_RX_RTTY:
