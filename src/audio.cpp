@@ -4297,9 +4297,17 @@ static FLOAT32P_t baseband_modulator(
 	case DSPCTL_MODE_TX_JTTY:
 		{
 			* deltanfm = 0;
-			COMPLEX_t t0 = jtty_tx_process_sample(& jtty_tx);
-			FLOAT32P_t vfb = { t0.i, t0.q };
-			//dsp_jtty_tx_process_sample(& txpath->rtty_tx, & vfb.IV, & vfb.QV);
+		    /* Check if modulator has active frames in queue (use this to trigger PTT / ramp-up) */
+			FLOAT32P_t vfb;
+		    if (jtty_tx_is_busy(&jtty_tx) != 0)
+		    {
+		        jtty_tx_process_sample(&jtty_tx, & vfb.IV, & vfb.QV);
+		    }
+		    else
+		    {
+		    	vfb.IV = 0, vfb.QV = 0;
+
+		    }
 			return vfb;
 		}
 	case DSPCTL_MODE_TX_AM:
@@ -4754,7 +4762,6 @@ static FLOAT_t baseband_demodulator(
 	const uint_fast8_t dspmode
 	)
 {
-	const COMPLEX_t iq0 = { vp0f.IV, vp0f.QV };
 	if (glob_wnb)
 	{
 		// TODO: complete implementation
@@ -4781,7 +4788,7 @@ static FLOAT_t baseband_demodulator(
 		break;
 
 	case DSPCTL_MODE_RX_JTTY:
-		jtty_rx_process_sample(& jtty_rx, iq0);
+		jtty_rx_process_sample(& jtty_rx, vp0f.IV, vp0f.QV);
 		goto audiocheck;
 
 	case DSPCTL_MODE_RX_RTTY:
@@ -6688,39 +6695,6 @@ static void app_jtty_send_cq(void)
 {
     /* Automatically padded to 6-char frame boundary */
     (void) jtty_tx_put_string(&jtty_tx, "CQ CQ DE UA1ARN K");
-}
-
-/* Call from your main RX sample-by-sample DSP interrupt/callback */
-static void app_jtty_rx_sample_handler(const COMPLEX_t rx_iq_in)
-{
-    jtty_rx_process_sample(&jtty_rx, rx_iq_in);
-
-    /* Drain any newly decoded ASCII characters */
-    int ch = jtty_rx_get_char(&jtty_rx);
-    while (ch >= 0)
-    {
-        /* Forward decoded ASCII character (char)ch to GUI / UART / CAT terminal */
-        /* terminal_putchar((char) ch); */
-        ch = jtty_rx_get_char(&jtty_rx);
-    }
-}
-
-/* Call from your main TX sample-by-sample DSP interrupt/callback */
-static COMPLEX_t app_jtty_tx_sample_handler(const FLOAT_t external_envelope_gain)
-{
-    COMPLEX_t iq_out = { 0.0, 0.0 };
-
-    /* Check if modulator has active frames in queue (use this to trigger PTT / ramp-up) */
-    if (jtty_tx_is_busy(&jtty_tx) != 0)
-    {
-        const COMPLEX_t raw_iq = jtty_tx_process_sample(&jtty_tx);
-
-        /* Apply your project's existing envelope/ramp shaping */
-        iq_out.i = raw_iq.i * external_envelope_gain;
-        iq_out.q = raw_iq.q * external_envelope_gain;
-    }
-
-    return iq_out;
 }
 
 uint_fast8_t modems_get_ptt(void)
