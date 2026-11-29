@@ -4294,7 +4294,6 @@ static FLOAT32P_t baseband_modulator(
 			* deltanfm = 0;
 			FLOAT32P_t vfb;
 			dsp_rtty_tx_process_sample(& txpath->rtty_tx, & vfb.IV, & vfb.QV);
-			dsp_rtty_rx_process_sample(& hftrx_rxgetpathA()->rtty_rx, vfb.IV, vfb.QV, dsp_rttyrxcharacter);
 			return scalepair(vfb, txlevelfenceSSB * shape);
 		}
 
@@ -4307,7 +4306,7 @@ static FLOAT32P_t baseband_modulator(
 			FLOAT32P_t vfb;
 			jtty_tx_process_sample(& jtty_tx, & vfb.IV, & vfb.QV);
 			vfb = scalepair(vfb, txlevelfenceSSB * shape);
-			jtty_rx_process_sample(& jtty_rx, vfb.IV, vfb.QV);
+			//jtty_rx_process_sample(& jtty_rx, vfb.IV, vfb.QV);
 			return vfb;
 		}
 
@@ -4790,6 +4789,7 @@ static FLOAT_t baseband_demodulator(
 		break;
 
 	case DSPCTL_MODE_RX_JTTY:
+	case DSPCTL_MODE_TX_JTTY:	// test
 		if (pathi == 0)
 		{
 			jtty_rx_process_sample(& jtty_rx, vp0f.IV, vp0f.QV);
@@ -4799,6 +4799,7 @@ static FLOAT_t baseband_demodulator(
 		break;
 
 	case DSPCTL_MODE_RX_RTTY:
+	case DSPCTL_MODE_TX_RTTY:	// test
 		if (pathi == 0)
 		{
 			dsp_rtty_rx_process_sample(& path->rtty_rx, vp0f.IV, vp0f.QV, dsp_rttyrxcharacter);
@@ -4949,7 +4950,7 @@ static FLOAT_t processifadcsampleIQ(
 		vp0 = filter_firp_rx_SSB_IQ(& path->rx_iq_fir, vp0);
 
 		//END_STAMP();
-		return baseband_demodulator(path, vp0, dspmode);
+		return baseband_demodulator(path, vp0, dspmode, pathi);
 	}
 	else
 	{
@@ -4982,7 +4983,7 @@ static FLOAT_t processifadcsamplei(
 		BEGIN_STAMP();
 		const FLOAT32P_t vp0 = filter_fir4_rx_SSB_IQ(scalepair(if_lo, adpt_input(& ifcodecrx, v1)), if_lo.IV != 0); // частота 12 кГц - 1/4 частоты выборок АЦП - можно воспользоваться целыми значениями.
 		END_STAMP();
-		return baseband_demodulator(path, vp0, dspmode, rxFade);
+		return baseband_demodulator(path, vp0, dspmode, pathi);
 	}
 	else
 	{
