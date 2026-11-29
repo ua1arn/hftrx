@@ -563,17 +563,16 @@ public:
 	// получить из списка готовых
 	bool get_readybuffer_raw(element_t * * dest, uint_fast32_t timeMS = 0)
 	{
-		IRQL_t oldIrql;
-		//IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);
 		if (timeMS != 0)
 		{
-			// Запрос с ненулевым аргументром timeMS может возникнуть только из выделенных потоков
-			if (local_waitlist(& readylist, & irqllock, irqllockarg, timeMS) != 0) {	// timeot
-				//IRQLSPIN_UNLOCK(& irqllock, oldIrql);
-				return false;
+			// Запрос с ненулевым аргументом timeMS может возникнуть только из выделенных потоков
+			if (local_waitlist(& readylist, & irqllock, irqllockarg, timeMS) != 0)
+			{
+				return false; // timeout
 			}
 		}
-		//IRQLSPIN_UNLOCK(& irqllock, oldIrql);
+
+		IRQL_t oldIrql;
 		IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);
 		if (! IsListEmpty(& readylist))
 		{
@@ -581,10 +580,11 @@ public:
 			ASSERT(readycount != 0);
 			-- readycount;
 			fiforeadyupdate();
-	#if WITHBUFFERSDEBUG
+#if WITHBUFFERSDEBUG
 			fqout.pass(get_datasize() / (element_t::ss * element_t::nch));
-	#endif /* WITHBUFFERSDEBUG */
+#endif /* WITHBUFFERSDEBUG */
 			IRQLSPIN_UNLOCK(& irqllock, oldIrql);
+
 			buffitem_t * const p = CONTAINING_RECORD(t, buffitem_t, item);
 			ASSERT3(p->tag0 == this, __FILE__, __LINE__, name);
 			ASSERT3(p->tag2 == p, __FILE__, __LINE__, name);
@@ -595,6 +595,7 @@ public:
 		IRQLSPIN_UNLOCK(& irqllock, oldIrql);
 		return false;
 	}
+
 	// получить из списка свободных
 	bool get_freebuffer_raw(element_t * * dest)
 	{
@@ -661,34 +662,35 @@ public:
 
 	bool get_readybuffer(element_t * * dest, uint_fast32_t timeMS = 0)
 	{
-		IRQL_t oldIrql;
-		IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);
-		const bool stoutready = outready;
-		const int streadycount = readycount;
-		IRQLSPIN_UNLOCK(& irqllock, oldIrql);
-
 		if (needsampleslipping)
 		{
-			const unsigned wbgss = element_t::ss * element_t::nch;	// кодчиество байтов одного сэмпла на вссе каналы
-			const unsigned total = get_datasize();	// полный размер буфера
+			const unsigned wbgss = element_t::ss * element_t::nch; // количество байтов одного сэмпла на все каналы
+			const unsigned total = get_datasize();                 // полный размер буфера
 			const unsigned SKIPBUFFS = SKIPSAMPLES / (total / wbgss);
 
+			IRQL_t oldIrql;
+			IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);
+			const bool stoutready = outready;
+			const int streadycount = readycount;
+			IRQLSPIN_UNLOCK(& irqllock, oldIrql);
+
 			if (! stoutready)
-				return false;	// входной буфер ещё не включился
+				return false; // входной буфер ещё не накопил начальный уровень
+
 			if (wbskip != 0)
 			{
-				-- wbskip;	// statistics
+				-- wbskip;
 				return get_readybufferarj(dest, false, false);
 			}
 			else if (streadycount <= MINMLEVEL)
 			{
-				++ wbadded;	// statistics
+				++ wbadded;
 				wbskip = SKIPBUFFS;
 				return get_readybufferarj(dest, true, false);
 			}
 			else if (streadycount >= MAXLEVEL)
 			{
-				++ wbdeleted;	// statistics - входных буферов больше чем надо - медленно читают..
+				++ wbdeleted;
 				wbskip = SKIPBUFFS;
 				return get_readybufferarj(dest, false, true);
 			}
@@ -697,16 +699,14 @@ public:
 				return get_readybufferarj(dest, false, false);
 			}
 		}
-		else
+
+		if (timeMS == 0 && HASCHECKREADY)
 		{
-			if (timeMS)
-			{
-				return get_readybuffer_raw(dest, timeMS);
-			}
-			if (HASCHECKREADY && ! stoutready)
+			if (! outready)
 				return false;
-			return get_readybuffer_raw(dest, timeMS);
 		}
+
+		return get_readybuffer_raw(dest, timeMS);
 	}
 
 	// получить из списка свободных, если нет - ошибка

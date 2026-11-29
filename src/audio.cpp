@@ -4143,9 +4143,11 @@ static FLOAT_t mikeinmux(
 	switch (dspmode)
 	{
 	case DSPCTL_MODE_TX_BPSK:
-		return txlevelfenceBPSK;	// постоянная составляющая с максимальным уровнем
+		return 0;				// постоянная составляющая с максимальным уровнем
 	case DSPCTL_MODE_TX_RTTY:
 		return txlevelfenceBPSK;
+	case DSPCTL_MODE_TX_JTTY:
+		return txlevelfenceSSB;
 
 	case DSPCTL_MODE_TX_CW:
 		return txlevelfenceCW;	// постоянная составляющая с максимальным уровнем
