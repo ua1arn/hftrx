@@ -12937,7 +12937,7 @@ getif6bw(
 		}
 	case MODE_JTTY:
 		{
-			return 5300;//param_val(& xgrttyshift) + 4 * param_val(& xgrttybaudrate10) / 10;
+			return 600;
 		}
 #endif /* WITHRTTY */
 
