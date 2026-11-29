@@ -4756,7 +4756,8 @@ static void setNBfence(int dB)
 static FLOAT_t baseband_demodulator(
 	hfrxpath_t * const path,
 	FLOAT32P_t vp0f,					// Квадратурные значения выборки
-	const uint_fast8_t dspmode
+	const uint_fast8_t dspmode,
+	uint_fast8_t pathi
 	)
 {
 	if (glob_wnb)
@@ -4785,8 +4786,13 @@ static FLOAT_t baseband_demodulator(
 		break;
 
 	case DSPCTL_MODE_RX_JTTY:
-		//jtty_rx_process_sample(& jtty_rx, vp0f.IV, vp0f.QV);
-		goto audiocheck;
+		if (pathi == 0)
+		{
+			jtty_rx_process_sample(& jtty_rx, vp0f.IV, vp0f.QV);
+			goto audiocheck;
+		}
+		r = 0;
+		break;
 
 	case DSPCTL_MODE_RX_RTTY:
 		dsp_rtty_rx_process_sample(& path->rtty_rx, vp0f.IV, vp0f.QV, dsp_rttyrxcharacter);
@@ -4921,7 +4927,9 @@ static FLOAT_t processifadcsampleIQ(
 	hfrxpath_t * const path,
 	IFADCvalue_t iv0,	// Квадратурные значения выборки
 	IFADCvalue_t qv0,	// Квадратурные значения выборки
-	uint_fast8_t dspmode	)
+	uint_fast8_t dspmode,
+	uint_fast8_t pathi
+	)
 {
 #if WITHDSPLOCALRXFIR
 	if (isdspmoderx(dspmode))
@@ -4940,7 +4948,7 @@ static FLOAT_t processifadcsampleIQ(
 	}
 #else /* WITHDSPLOCALRXFIR */
 	FLOAT32P_t vp0 = { { adpt_input(& ifcodecrx, iv0), adpt_input(& ifcodecrx, qv0) } };
-	return baseband_demodulator(path, vp0, dspmode);
+	return baseband_demodulator(path, vp0, dspmode, pathi);
 #endif /* WITHDSPLOCALRXFIR */
 }
 
@@ -5741,7 +5749,7 @@ FLOAT_t rxdmaproc(uint_fast8_t pathi, IFADCvalue_t iv, IFADCvalue_t qv)
 
 #if WITHDSPEXTDDC
 
-	return rxFade * processifadcsampleIQ(path, iv, qv, dspmode);
+	return rxFade * processifadcsampleIQ(path, iv, qv, dspmode, pathi);
 
 #else /* WITHDSPEXTDDC */
 
