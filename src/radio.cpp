@@ -5814,7 +5814,7 @@ static const struct paramdefdef xgviewstyle =
 static uint8_t gspectrumpart = 75;	/* Часть отведенной под спектр высоты экрана 0..100 */
 static const struct paramdefdef xgspectrumpart =
 {
-	QLABEL3("SPEC PRT", "Spectrum part", "SPEC PRT"),  0, RJ_UNSIGNED, ISTEP1,
+	QLABEL3("SPEC PRT", "Spectrum part", "SPEC PRT"),  0, RJ_PERCENTS, ISTEP1,
 	ITEM_VALUE,
 	WITHSPPARTMIN, WITHSPPARTMAX,			/* Часть отведенной под спектр высоты экрана 0..100 */
 	OFFSETOF(struct nvmap, gspectrumpart),
@@ -5990,13 +5990,15 @@ void hamradio_set_topdb(int_fast16_t v)
 /* значения со знаком */
 int_fast16_t hamradio_get_bottomdb(void)
 {
-	return param_val(& xgbottomdb);
+	const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+	return param_val(& xgbottomdb) + adjdbs;
 }
 
 /* значения со знаком */
 int_fast16_t hamradio_get_topdb(void)
 {
-	return param_val(& xgtopdb);
+	const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+	return param_val(& xgtopdb) + adjdbs;
 }
 
 uint8_t hamradio_get_spectrumpart(void)
@@ -14998,14 +15000,16 @@ updateboard_noui(
 			const uint8_t bi_main = getbankindex_ab_fordisplay(0);	/* Большие цифры */
 			if (param_val(& xgtxloopback) && gtx)
 			{
-				board_set_topdb(param_val(& xgtopdbtx));		/* верхний предел FFT */
-				board_set_bottomdb(param_val(& xgbottomdbtx) + (1 << param_val(& xgzoomxpow2)) * - 3);		/* нижний предел FFT */
+				const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+				board_set_topdb(param_val(& xgtopdbtx) + adjdbs);		/* верхний предел FFT */
+				board_set_bottomdb(param_val(& xgbottomdbtx) + adjdbs);		/* нижний предел FFT */
 				board_set_tx_loopback(1);	/* включение спектроанализатора сигнала передачи */
 			}
 			else
 			{
-				board_set_topdb(param_val(& xgtopdb));		/* верхний предел FFT */
-				board_set_bottomdb(param_val(& xgbottomdb) + (1 << param_val(& xgzoomxpow2)) * - 3);		/* нижний предел FFT */
+				const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+				board_set_topdb(param_val(& xgtopdb) + adjdbs);		/* верхний предел FFT */
+				board_set_bottomdb(param_val(& xgbottomdb) + adjdbs);		/* нижний предел FFT */
 				board_set_tx_loopback(0);	/* включение спектроанализатора сигнала передачи */
 			}
 			board_set_zoomxpow2(param_val(& xgzoomxpow2));	/* уменьшение отображаемого участка спектра */
