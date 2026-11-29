@@ -7436,6 +7436,64 @@ hftxpath_update(hftxpath_t * const txpath)
 	txpath->enveloplen0 = NSAITICKS(glob_cwedgetime) + 1;		/* количество сэмплов, за которое меняется огибающая */
 }
 
+#include "dspdefines.h"
+#include "jtty_modem.h"
+
+/* Separate static contexts for RX and TX channels */
+static jtty_rx_ctx_t jtty_rx;
+static jtty_tx_ctx_t jtty_tx;
+
+/* External TX envelope state (managed by your transceiver hardware/DSP) */
+static FLOAT_t tx_ramp_gain = 0.0;
+
+/* Call once during DSP / transceiver initialization */
+static void app_jtty_init(const FLOAT_t sample_rate, const FLOAT_t audio_tone_hz)
+{
+    /* Initialize RX and TX independently (e.g. Fs = 48000 Hz, center = 1500 Hz) */
+    jtty_rx_init(&jtty_rx, sample_rate, audio_tone_hz);
+    jtty_tx_init(&jtty_tx, sample_rate, audio_tone_hz);
+}
+
+/* Example: enqueue a CQ message for transmission */
+static void app_jtty_send_cq(void)
+{
+    /* Automatically padded to 6-char frame boundary */
+    (void) jtty_tx_put_string(&jtty_tx, "CQ CQ DE UA1ARN K");
+}
+
+/* Call from your main RX sample-by-sample DSP interrupt/callback */
+static void app_jtty_rx_sample_handler(const COMPLEX_t rx_iq_in)
+{
+    jtty_rx_process_sample(&jtty_rx, rx_iq_in);
+
+    /* Drain any newly decoded ASCII characters */
+    int ch = jtty_rx_get_char(&jtty_rx);
+    while (ch >= 0)
+    {
+        /* Forward decoded ASCII character (char)ch to GUI / UART / CAT terminal */
+        /* terminal_putchar((char) ch); */
+        ch = jtty_rx_get_char(&jtty_rx);
+    }
+}
+
+/* Call from your main TX sample-by-sample DSP interrupt/callback */
+static COMPLEX_t app_jtty_tx_sample_handler(const FLOAT_t external_envelope_gain)
+{
+    COMPLEX_t iq_out = { 0.0, 0.0 };
+
+    /* Check if modulator has active frames in queue (use this to trigger PTT / ramp-up) */
+    if (jtty_tx_is_busy(&jtty_tx) != 0)
+    {
+        const COMPLEX_t raw_iq = jtty_tx_process_sample(&jtty_tx);
+
+        /* Apply your project's existing envelope/ramp shaping */
+        iq_out.i = raw_iq.i * external_envelope_gain;
+        iq_out.q = raw_iq.q * external_envelope_gain;
+    }
+
+    return iq_out;
+}
+
 /* вызывается при разрешённых прерываниях. */
 void hftrx_init(void)
 {
