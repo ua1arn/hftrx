@@ -6,41 +6,47 @@
 #include "audio.h"
 #if WITHIF4DSP
 /* JTTY (4-GFSK) Modem Implementation for hftrx / CMSIS-DSP
+ *
  * Features:
- * - Separate FLOAT_t I/Q parameters (no COMPLEX_t)
- * - Polyphase FIR decimation (arm_fir_decimate)
- * - Dual half-bin interleaved 64-point CFFT (arm_cfft) with 15.625 Hz AFC resolution
+ * - Separate FLOAT_t I/Q parameters and pointers (no COMPLEX_t)
+ * - Uses standard GCC <math.h> constants (M_PI, M_LN2, etc.) without raw literals
+ * - Polyphase FIR decimation (ARM_MORPH(arm_fir_decimate))
+ * - Dual half-bin interleaved 64-point CFFT (ARM_MORPH(arm_cfft)) with 15.625 Hz AFC resolution
  * - 64-state Soft-Decision Viterbi Decoder (K=7, rate 1/2) & CRC-12 validation
+ * - Rich English comments preserved throughout all modules
  */
 
 #include "dspdefines.h"
-#include "jtty_modem.h"
+#include "jtty_modem-v3.h"
 
+/* Convolutional code parameters (K=7, rate 1/2, G1=0171, G2=0133) */
 #define JTTY_VITERBI_STATES     64U
 #define JTTY_VITERBI_POLY1      0x79U
 #define JTTY_VITERBI_POLY2      0x5BU
 
-/* 4-FSK Sync vector (values 0..3) */
+/* 4-FSK Sync vector (9 symbols, values 0..3) */
 static const uint8_t jtty_sync_vec [JTTY_SYNC_SYMBOLS] = { 0U, 2U, 3U, 1U, 2U, 0U, 3U, 1U, 0U };
 
+/* Clamp FLOAT_t value strictly within [min_val, max_val] using FMAXF and FMINF from dspdefines.h */
 static FLOAT_t jtty_clamp(const FLOAT_t val, const FLOAT_t min_val, const FLOAT_t max_val)
 {
     return FMINF(FMAXF(val, min_val), max_val);
 }
 
+/* Map ASCII character to 6-bit JTTY free-text alphabet (0..63) */
 static uint8_t jtty_ascii_to_6bit(const char ch)
 {
     if ((ch >= '0') && (ch <= '9'))
     {
-        return (uint8_t) (ch - '0');
+        return (uint8_t) (ch - '0');          /* 0..9 */
     }
     if ((ch >= 'A') && (ch <= 'Z'))
     {
-        return (uint8_t) (ch - 'A' + 10);
+        return (uint8_t) (ch - 'A' + 10);     /* 10..35 */
     }
     if ((ch >= 'a') && (ch <= 'z'))
     {
-        return (uint8_t) (ch - 'a' + 10);
+        return (uint8_t) (ch - 'a' + 10);     /* Fold lower-case to upper-case */
     }
     switch (ch)
     {
@@ -54,11 +60,11 @@ static uint8_t jtty_ascii_to_6bit(const char ch)
         case '!': return 43U;
         case '=': return 44U;
         case ':': return 45U;
-        default:  return 36U;
+        default:  return 36U; /* Space fallback for unsupported characters */
     }
 }
 
-/* Map 6-bit JTTY code back to ASCII character */
+/* Map 6-bit JTTY alphabet code back to ASCII character */
 static char jtty_6bit_to_ascii(const uint8_t code)
 {
     const uint8_t c = code & 0x3FU;
@@ -86,6 +92,7 @@ static char jtty_6bit_to_ascii(const uint8_t code)
     }
 }
 
+/* Compute CRC-12 checksum over 38 payload bits */
 static uint16_t jtty_crc12(const uint64_t data38)
 {
     uint16_t crc = 0U;
@@ -97,12 +104,13 @@ static uint16_t jtty_crc12(const uint64_t data38)
         crc = (uint16_t) ((crc << 1U) & 0x0FFFU);
         if ((msb ^ bit) != 0U)
         {
-            crc ^= 0x080FU;
+            crc ^= 0x080FU; /* Standard CRC-12 generator polynomial */
         }
     }
     return crc;
 }
 
+/* Compute modulo-2 parity of a 7-bit shift register masked by generator polynomial */
 static uint8_t jtty_parity7(const uint8_t val)
 {
     uint8_t v = val;
@@ -116,11 +124,13 @@ static uint8_t jtty_parity7(const uint8_t val)
  * TX MODULATOR IMPLEMENTATION
  * ========================================================================= */
 
+/* Generate normalized Gaussian FIR impulse response coefficients */
 static void jtty_tx_init_gaussian_fir(jtty_tx_ctx_t * const ctx)
 {
     const uint32_t sps = (uint32_t) ROUNDF(ctx->sample_rate / JTTY_SYMBOL_RATE);
     uint32_t taps = sps * JTTY_GAUSS_SPAN_SYMS;
 
+    /* Force odd tap count for linear-phase symmetry */
     if ((taps % 2U) == 0U)
     {
         taps += 1U;
@@ -131,21 +141,22 @@ static void jtty_tx_init_gaussian_fir(jtty_tx_ctx_t * const ctx)
     }
     ctx->fir_num_taps = taps;
 
-    const FLOAT_t alpha = 0.5887050112577373 / JTTY_GAUSS_BT;
+    /* Alpha parameter for Gaussian filter: alpha = sqrt(ln(2) / 2) / BT */
+    const FLOAT_t alpha = SQRTF(0.5 * M_LN2) / JTTY_GAUSS_BT;
     const FLOAT_t half_span = (FLOAT_t) (taps - 1U) * 0.5;
-    const FLOAT_t pi = 3.14159265358979323846;
     FLOAT_t sum = 0.0;
     uint32_t i;
 
     for (i = 0U; i < taps; ++i)
     {
         const FLOAT_t t_norm = ((FLOAT_t) i - half_span) / (FLOAT_t) sps;
-        const FLOAT_t x = (pi * t_norm) / alpha;
+        const FLOAT_t x = (M_PI * t_norm) / alpha;
         const FLOAT_t coeff = EXPF(-2.0 * x * x);
         ctx->fir_coeffs [i] = coeff;
         sum += coeff;
     }
 
+    /* Normalize tap weights so DC gain equals 1.0 (preserves exact frequency deviation) */
     if (sum > 0.0)
     {
         const FLOAT_t inv_sum = 1.0 / sum;
@@ -160,23 +171,26 @@ static void jtty_tx_init_gaussian_fir(jtty_tx_ctx_t * const ctx)
         ctx->fir_state [i] = 0.0;
     }
 
+    /* Initialize CMSIS-DSP FIR instance (blockSize = 1 for sample-by-sample processing) */
     ARM_MORPH(arm_fir_init)(&ctx->gauss_fir, (uint16_t) taps, ctx->fir_coeffs, ctx->fir_state, 1U);
 }
 
+/* Pack up to 6 ASCII characters from TX FIFO into a 59-symbol JTTY 4-FSK frame */
 static int jtty_tx_build_next_frame(jtty_tx_ctx_t * const ctx)
 {
     if (ctx->fifo_head == ctx->fifo_tail)
     {
-        return 0;
+        return 0; /* TX ASCII FIFO is empty */
     }
 
+    /* Pack 6 characters (6 * 6 = 36 bits) + 2 control bits = 38 bits */
     uint64_t payload38 = 0ULL;
     uint32_t chars_packed = 0U;
     uint32_t i;
 
     for (i = 0U; i < 6U; ++i)
     {
-        uint8_t code6 = 36U;
+        uint8_t code6 = 36U; /* Default space padding */
         if (ctx->fifo_head != ctx->fifo_tail)
         {
             const char ch = ctx->ascii_fifo [ctx->fifo_tail];
@@ -187,12 +201,15 @@ static int jtty_tx_build_next_frame(jtty_tx_ctx_t * const ctx)
         payload38 = (payload38 << 6U) | (uint64_t) code6;
     }
 
+    /* Bit 1: Free-text frame type (1), Bit 0: End-of-Message flag (1 if FIFO is now empty) */
     const uint64_t is_eom = (ctx->fifo_head == ctx->fifo_tail) ? 1ULL : 0ULL;
     payload38 = (payload38 << 2U) | 0x02ULL | is_eom;
 
+    /* Append 12-bit CRC checksum -> 50 bits total */
     const uint16_t crc = jtty_crc12(payload38);
     const uint64_t frame50 = (payload38 << 12U) | (uint64_t) crc;
 
+    /* Rate 1/2 Convolutional Encoder (K=7) -> 100 coded bits -> 50 Gray-mapped dibits */
     uint8_t conv_reg = 0U;
     uint8_t data_dibits [JTTY_DATA_SYMBOLS];
 
@@ -204,10 +221,12 @@ static int jtty_tx_build_next_frame(jtty_tx_ctx_t * const ctx)
         const uint8_t p1 = jtty_parity7(conv_reg & JTTY_VITERBI_POLY1);
         const uint8_t p2 = jtty_parity7(conv_reg & JTTY_VITERBI_POLY2);
 
+        /* Binary-to-Gray dibit mapping (00->0, 01->1, 11->2, 10->3) */
         const uint8_t dibit = (uint8_t) ((p1 << 1U) | p2);
         data_dibits [i] = dibit ^ (dibit >> 1U);
     }
 
+    /* Assemble 59-symbol frame: [9 sync symbols] + [50 data symbols] */
     for (i = 0U; i < JTTY_SYNC_SYMBOLS; ++i)
     {
         ctx->frame_syms [i] = jtty_sync_vec [i];
@@ -221,6 +240,7 @@ static int jtty_tx_build_next_frame(jtty_tx_ctx_t * const ctx)
     return (chars_packed > 0U) ? 1 : 0;
 }
 
+/* Initialize JTTY TX modulator context */
 void jtty_tx_init(jtty_tx_ctx_t * const ctx, const FLOAT_t sample_rate, const FLOAT_t center_freq_hz)
 {
     ctx->sample_rate = sample_rate;
@@ -237,16 +257,18 @@ void jtty_tx_init(jtty_tx_ctx_t * const ctx, const FLOAT_t sample_rate, const FL
     jtty_tx_init_gaussian_fir(ctx);
 }
 
+/* Push a single ASCII character into the TX ring buffer */
 int jtty_tx_put_char(jtty_tx_ctx_t * const ctx, const char ch)
 {
     const uint32_t next_head = (ctx->fifo_head + 1U) % JTTY_TX_ASCII_FIFO_SIZE;
     if (next_head == ctx->fifo_tail)
     {
-        return 0;
+        return 0; /* Ring buffer full */
     }
     ctx->ascii_fifo [ctx->fifo_head] = ch;
     ctx->fifo_head = next_head;
 
+    /* Automatically start transmission if modulator was idle */
     if (ctx->is_active == 0)
     {
         if (jtty_tx_build_next_frame(ctx) != 0)
@@ -258,6 +280,7 @@ int jtty_tx_put_char(jtty_tx_ctx_t * const ctx, const char ch)
     return 1;
 }
 
+/* Enqueue a null-terminated ASCII string and pad with spaces to a 6-char frame boundary */
 uint32_t jtty_tx_put_string(jtty_tx_ctx_t * const ctx, const char * const str)
 {
     if (str == (const char *) 0)
@@ -275,7 +298,7 @@ uint32_t jtty_tx_put_string(jtty_tx_ctx_t * const ctx, const char * const str)
         count += 1U;
     }
 
-    /* Pad with spaces to align cleanly to a 6-character frame boundary */
+    /* Pad trailing characters with spaces so the next message starts on a fresh frame */
     const uint32_t rem = count % 6U;
     if (rem != 0U)
     {
@@ -293,11 +316,13 @@ uint32_t jtty_tx_put_string(jtty_tx_ctx_t * const ctx, const char * const str)
     return count;
 }
 
+/* Query whether TX modulator is actively generating symbols (for external envelope/PTT control) */
 int jtty_tx_is_busy(const jtty_tx_ctx_t * const ctx)
 {
     return ctx->is_active;
 }
 
+/* Generate one quadrature sample pair at sample_rate (constant envelope, no ramp shaping) */
 void jtty_tx_process_sample(jtty_tx_ctx_t * const ctx, FLOAT_t * const i_out, FLOAT_t * const q_out)
 {
     if ((i_out == (FLOAT_t *) 0) || (q_out == (FLOAT_t *) 0))
@@ -314,6 +339,7 @@ void jtty_tx_process_sample(jtty_tx_ctx_t * const ctx, FLOAT_t * const i_out, FL
 
     const uint8_t sym = ctx->frame_syms [ctx->sym_idx] & 0x03U;
 
+    /* Advance fractional symbol timing accumulator */
     ctx->sample_counter += 1.0;
     if (ctx->sample_counter >= ctx->samples_per_symbol)
     {
@@ -332,24 +358,28 @@ void jtty_tx_process_sample(jtty_tx_ctx_t * const ctx, FLOAT_t * const i_out, FL
         }
     }
 
+    /* Map symbol {0, 1, 2, 3} to symmetric tone offsets {-1.5, -0.5, +0.5, +1.5} * 31.25 Hz */
     const FLOAT_t sym_offset = ((FLOAT_t) sym - 1.5) * ctx->tone_spacing_hz;
     FLOAT_t shaped_freq = 0.0;
+
+    /* Apply Gaussian pulse-shaping FIR filter via CMSIS-DSP */
     ARM_MORPH(arm_fir)(&ctx->gauss_fir, &sym_offset, &shaped_freq, 1U);
 
+    /* Integrate instantaneous frequency into continuous phase */
     const FLOAT_t inst_freq = ctx->center_freq_hz + shaped_freq;
-    const FLOAT_t two_pi = 6.28318530717958647692;
-    const FLOAT_t pi = 3.14159265358979323846;
+    const FLOAT_t two_pi = 2.0 * M_PI;
 
     ctx->phase_acc += (two_pi * inst_freq) / ctx->sample_rate;
-    if (ctx->phase_acc > pi)
+    if (ctx->phase_acc > M_PI)
     {
         ctx->phase_acc -= two_pi;
     }
-    else if (ctx->phase_acc < -pi)
+    else if (ctx->phase_acc < -M_PI)
     {
         ctx->phase_acc += two_pi;
     }
 
+    /* Output unit-amplitude quadrature components clamped to [-1.0, 1.0] */
     *i_out = jtty_clamp(COSF(ctx->phase_acc), -1.0, 1.0);
     *q_out = jtty_clamp(SINF(ctx->phase_acc), -1.0, 1.0);
 }
@@ -358,6 +388,7 @@ void jtty_tx_process_sample(jtty_tx_ctx_t * const ctx, FLOAT_t * const i_out, FL
  * RX DEMODULATOR IMPLEMENTATION (POLYPHASE DECIMATOR + HALF-BIN FFT + VITERBI)
  * ========================================================================= */
 
+/* Initialize polyphase anti-aliasing FIR decimator from ext_sample_rate down to 2000 Hz */
 static void jtty_rx_init_decimator(jtty_rx_ctx_t * const ctx)
 {
     uint32_t m = (uint32_t) ROUNDF(ctx->ext_sample_rate / JTTY_RX_INT_FS);
@@ -373,9 +404,8 @@ static void jtty_rx_init_decimator(jtty_rx_ctx_t * const ctx)
     ctx->decim_idx = 0U;
 
     const uint32_t num_taps = m * JTTY_DECIM_TAPS_PER_PHASE;
-    const FLOAT_t pi = 3.14159265358979323846;
-    const FLOAT_t two_pi = 6.28318530717958647692;
-    /* Cutoff at 800 Hz (< 1000 Hz Nyquist of 2000 Hz output rate) */
+    const FLOAT_t two_pi = 2.0 * M_PI;
+    /* Low-pass cutoff at 800 Hz (< 1000 Hz Nyquist frequency of 2000 Hz decimated rate) */
     const FLOAT_t fc = 800.0 / ctx->ext_sample_rate;
     const FLOAT_t half_len = (FLOAT_t) (num_taps - 1U) * 0.5;
     FLOAT_t sum = 0.0;
@@ -391,10 +421,10 @@ static void jtty_rx_init_decimator(jtty_rx_ctx_t * const ctx)
         }
         else
         {
-            sinc_val = SINF(two_pi * fc * n) / (pi * n);
+            sinc_val = SINF(two_pi * fc * n) / (M_PI * n);
         }
 
-        /* Blackman window for >70 dB stopband attenuation */
+        /* Blackman window provides >70 dB stopband attenuation against aliasing */
         const FLOAT_t w_arg = (two_pi * (FLOAT_t) i) / (FLOAT_t) (num_taps - 1U);
         const FLOAT_t win = 0.42 - (0.5 * COSF(w_arg)) + (0.08 * COSF(2.0 * w_arg));
         const FLOAT_t coeff = sinc_val * win;
@@ -418,12 +448,14 @@ static void jtty_rx_init_decimator(jtty_rx_ctx_t * const ctx)
         ctx->decim_state_q [i] = 0.0;
     }
 
+    /* Initialize CMSIS-DSP FIR decimators for I and Q channels (blockSize = M samples) */
     ARM_MORPH(arm_fir_decimate_init)(&ctx->decim_fir_i, (uint16_t) num_taps, (uint16_t) m,
                                      ctx->decim_coeffs, ctx->decim_state_i, m);
     ARM_MORPH(arm_fir_decimate_init)(&ctx->decim_fir_q, (uint16_t) num_taps, (uint16_t) m,
                                      ctx->decim_coeffs, ctx->decim_state_q, m);
 }
 
+/* Push a decoded ASCII character into the RX output ring buffer */
 static void jtty_rx_push_char(jtty_rx_ctx_t * const ctx, const char ch)
 {
     const uint32_t next_head = (ctx->fifo_head + 1U) % JTTY_RX_ASCII_FIFO_SIZE;
@@ -434,6 +466,7 @@ static void jtty_rx_push_char(jtty_rx_ctx_t * const ctx, const char ch)
     }
 }
 
+/* Read next decoded ASCII character from RX ring buffer (-1 if empty) */
 int jtty_rx_get_char(jtty_rx_ctx_t * const ctx)
 {
     if (ctx->fifo_head == ctx->fifo_tail)
@@ -445,22 +478,23 @@ int jtty_rx_get_char(jtty_rx_ctx_t * const ctx)
     return (int) (uint8_t) ch;
 }
 
+/* Query last locked AFC frequency offset in Hz */
 FLOAT_t jtty_rx_get_afc_hz(const jtty_rx_ctx_t * const ctx)
 {
     return ctx->afc_offset_hz;
 }
 
+/* Initialize JTTY RX demodulator context */
 void jtty_rx_init(jtty_rx_ctx_t * const ctx, const FLOAT_t ext_sample_rate, const FLOAT_t center_freq_hz)
 {
-    const FLOAT_t two_pi = 6.28318530717958647692;
-    const FLOAT_t pi = 3.14159265358979323846;
+    const FLOAT_t two_pi = 2.0 * M_PI;
     uint32_t i;
     uint32_t b;
 
     ctx->ext_sample_rate = ext_sample_rate;
     ctx->center_freq_hz = center_freq_hz;
 
-    /* Place lowest tone (center - 1.5 * 31.25 Hz) onto FFT bin 0 */
+    /* Shift center_freq_hz - 1.5 * 31.25 Hz to 0 Hz so tones {0,1,2,3} align with FFT bins {0,1,2,3} */
     const FLOAT_t base_shift_hz = center_freq_hz - (1.5 * JTTY_TONE_SPACING_HZ);
     ctx->nco_phase = 0.0;
     ctx->nco_step = (two_pi * base_shift_hz) / ext_sample_rate;
@@ -478,11 +512,12 @@ void jtty_rx_init(jtty_rx_ctx_t * const ctx, const FLOAT_t ext_sample_rate, cons
 
     for (i = 0U; i < JTTY_RX_FFT_SIZE; ++i)
     {
+        /* Hamming window reduces spectral leakage while preserving main-lobe SNR */
         const FLOAT_t w_arg = (two_pi * (FLOAT_t) i) / (FLOAT_t) (JTTY_RX_FFT_SIZE - 1U);
         ctx->win_table [i] = 0.54 - (0.46 * COSF(w_arg));
 
-        /* -0.5 bin frequency shift phasor: exp(-j * pi * i / N) */
-        const FLOAT_t hb_arg = (pi * (FLOAT_t) i) / (FLOAT_t) JTTY_RX_FFT_SIZE;
+        /* -0.5 bin complex frequency shift phasor: exp(-j * pi * i / N) for interleaved FFT bank */
+        const FLOAT_t hb_arg = (M_PI * (FLOAT_t) i) / (FLOAT_t) JTTY_RX_FFT_SIZE;
         ctx->half_bin_cos [i] = COSF(hb_arg);
         ctx->half_bin_sin [i] = -SINF(hb_arg);
 
@@ -500,6 +535,9 @@ void jtty_rx_init(jtty_rx_ctx_t * const ctx, const FLOAT_t ext_sample_rate, cons
     }
 }
 
+/* 64-state Soft-Decision Viterbi Decoder (K=7, rate 1/2)
+ * llr_msb and llr_lsb: positive values favor bit '1', negative values favor bit '0'
+ */
 static uint64_t jtty_viterbi_decode(const FLOAT_t * const llr_msb, const FLOAT_t * const llr_lsb)
 {
     FLOAT_t path_metric [JTTY_VITERBI_STATES];
@@ -509,6 +547,7 @@ static uint64_t jtty_viterbi_decode(const FLOAT_t * const llr_msb, const FLOAT_t
     uint32_t s;
     uint32_t step;
 
+    /* Initialize state 0 with metric 0 and all other states with large negative penalty */
     path_metric [0U] = 0.0;
     survivor_path [0U] = 0ULL;
     for (s = 1U; s < JTTY_VITERBI_STATES; ++s)
@@ -544,6 +583,7 @@ static uint64_t jtty_viterbi_decode(const FLOAT_t * const llr_msb, const FLOAT_t
                 const uint8_t c1 = jtty_parity7(reg7 & JTTY_VITERBI_POLY1);
                 const uint8_t c2 = jtty_parity7(reg7 & JTTY_VITERBI_POLY2);
 
+                /* Branch correlation metric */
                 const FLOAT_t bm1 = (c1 != 0U) ? m_msb : -m_msb;
                 const FLOAT_t bm2 = (c2 != 0U) ? m_lsb : -m_lsb;
                 const FLOAT_t cand_metric = path_metric [s] + bm1 + bm2;
@@ -563,6 +603,7 @@ static uint64_t jtty_viterbi_decode(const FLOAT_t * const llr_msb, const FLOAT_t
         }
     }
 
+    /* Select survivor path with maximum accumulated metric */
     uint32_t best_state = 0U;
     FLOAT_t best_metric = path_metric [0U];
     for (s = 1U; s < JTTY_VITERBI_STATES; ++s)
@@ -577,6 +618,7 @@ static uint64_t jtty_viterbi_decode(const FLOAT_t * const llr_msb, const FLOAT_t
     return survivor_path [best_state];
 }
 
+/* Search AFC frequency offset across both FFT banks, compute LLR metrics, decode Viterbi & check CRC-12 */
 static void jtty_rx_search_and_decode(jtty_rx_ctx_t * const ctx)
 {
     int best_bin_offset = 0;
@@ -633,6 +675,7 @@ static void jtty_rx_search_and_decode(jtty_rx_ctx_t * const ctx)
         }
     }
 
+    /* Require sufficient sync correlation SNR before running Viterbi decoder */
     if (best_snr < 2.8)
     {
         return;
@@ -658,10 +701,11 @@ static void jtty_rx_search_and_decode(jtty_rx_ctx_t * const ctx)
                 const uint32_t h_idx = (ctx->hist_idx + (sym_pos * JTTY_RX_OVERSAMPLE) + q) % JTTY_RX_HIST_LEN;
                 e_tone [t] += ctx->spec_hist [h_idx][best_bank][fft_bin];
             }
+            /* Convert integrated power to amplitude-like metric using SQRTF from dspdefines.h */
             e_tone [t] = SQRTF(FMAXF(0.0, e_tone [t]));
         }
 
-        /* Gray mapping: 0->00, 1->01, 2->11, 3->10 */
+        /* Gray mapping: tone 0->00, tone 1->01, tone 2->11, tone 3->10 */
         const FLOAT_t p_msb1 = FMAXF(e_tone [2U], e_tone [3U]);
         const FLOAT_t p_msb0 = FMAXF(e_tone [0U], e_tone [1U]);
         const FLOAT_t p_lsb1 = FMAXF(e_tone [1U], e_tone [2U]);
@@ -678,10 +722,10 @@ static void jtty_rx_search_and_decode(jtty_rx_ctx_t * const ctx)
 
     if (jtty_crc12(payload38) != rx_crc12)
     {
-        return;
+        return; /* CRC mismatch: discard candidate */
     }
 
-    /* Update AFC readout (15.625 Hz resolution) and output 6 decoded ASCII chars */
+    /* Valid frame decoded: update AFC readout (15.625 Hz resolution) and emit 6 ASCII chars */
     ctx->afc_offset_hz = ((FLOAT_t) best_bin_offset + (0.5 * (FLOAT_t) best_bank)) * JTTY_TONE_SPACING_HZ;
 
     const uint64_t chars36 = (payload38 >> 2U);
@@ -692,14 +736,16 @@ static void jtty_rx_search_and_decode(jtty_rx_ctx_t * const ctx)
         jtty_rx_push_char(ctx, jtty_6bit_to_ascii(code6));
     }
 
+    /* Suppress duplicate frame detections on adjacent quarter-symbol steps */
     ctx->cooldown_steps = (JTTY_FRAME_SYMBOLS - 2U) * JTTY_RX_OVERSAMPLE;
 }
 
+/* Compute dual half-bin interleaved 64-point complex FFTs and push power spectra into history */
 static void jtty_rx_process_fft_step(jtty_rx_ctx_t * const ctx)
 {
     uint32_t i;
 
-    /* Bank 0: Standard 64-point FFT */
+    /* Bank 0: Standard 64-point CFFT */
     for (i = 0U; i < JTTY_RX_FFT_SIZE; ++i)
     {
         const uint32_t r_idx = (ctx->ring_idx + i) % JTTY_RX_FFT_SIZE;
@@ -716,7 +762,7 @@ static void jtty_rx_process_fft_step(jtty_rx_ctx_t * const ctx)
         ctx->spec_hist [ctx->hist_idx][0U][i] = (re * re) + (im * im);
     }
 
-    /* Bank 1: Half-bin (+15.625 Hz) shifted 64-point FFT */
+    /* Bank 1: Half-bin (+15.625 Hz) shifted 64-point CFFT */
     for (i = 0U; i < JTTY_RX_FFT_SIZE; ++i)
     {
         const uint32_t r_idx = (ctx->ring_idx + i) % JTTY_RX_FFT_SIZE;
@@ -750,21 +796,21 @@ static void jtty_rx_process_fft_step(jtty_rx_ctx_t * const ctx)
     }
 }
 
+/* Process one incoming RX quadrature sample pair at external sample_rate */
 void jtty_rx_process_sample(jtty_rx_ctx_t * const ctx, const FLOAT_t i_in, const FLOAT_t q_in)
 {
-    const FLOAT_t two_pi = 6.28318530717958647692;
-    const FLOAT_t pi = 3.14159265358979323846;
+    const FLOAT_t two_pi = 2.0 * M_PI;
 
-    /* 1. Frequency shift to place lowest JTTY tone onto bin 0 */
+    /* 1. Frequency shift to place lowest JTTY tone onto FFT bin 0 */
     const FLOAT_t lo_i = COSF(ctx->nco_phase);
     const FLOAT_t lo_q = -SINF(ctx->nco_phase);
 
     ctx->nco_phase += ctx->nco_step;
-    if (ctx->nco_phase > pi)
+    if (ctx->nco_phase > M_PI)
     {
         ctx->nco_phase -= two_pi;
     }
-    else if (ctx->nco_phase < -pi)
+    else if (ctx->nco_phase < -M_PI)
     {
         ctx->nco_phase += two_pi;
     }
