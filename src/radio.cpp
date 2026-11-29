@@ -2874,7 +2874,7 @@ static const struct modetempl mdt [MODE_COUNT] =
 #if WITHIF4DSP
 		{ DSPCTL_MODE_RX_JTTY, DSPCTL_MODE_TX_JTTY, },	// Управление для DSP в режиме приёма и передачи - режим широкого фильтра
 		{ BWSETI_DIGI, BWSETI_DIGI, },				// индекс банка полос пропускания для данного режима
-		{ 0, INT16_MAX, },	// фиксированная полоса пропускания в DSP (if6) для данного режима (если не ноль).
+		{ 0, 0*INT16_MAX, },	// фиксированная полоса пропускания в DSP (if6) для данного режима (если не ноль).
 	#if WITHUSBHW && WITHUSBUACOUT
 		BOARD_TXAUDIO_USB,		// источник звукового сигнала для данного режима
 	#else /* WITHUSBHW && WITHUSBUACOUT */
@@ -12937,7 +12937,7 @@ getif6bw(
 		}
 	case MODE_JTTY:
 		{
-			return 5300;//param_val(& xgrttyshift) + 4 * param_val(& xgrttybaudrate10) / 10;
+			return 400;
 		}
 #endif /* WITHRTTY */
 
@@ -13045,7 +13045,7 @@ getlo6(
 	case MODE_RTTY:
 		return DEFAULT_RTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
 	case MODE_JTTY:
-		return 0;//DEFAULT_JTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
+		return DEFAULT_JTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
 
 #if WITHMODEM
 	case MODE_MODEM:
@@ -13091,7 +13091,7 @@ getif6(
 		return DEFAULT_RTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
 
 	case MODE_JTTY:
-		return 0;//DEFAULT_JTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
+		return DEFAULT_JTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
 
 	default:
 		return 0;
