@@ -4298,8 +4298,9 @@ static FLOAT32P_t baseband_modulator(
 		{
 			* deltanfm = 0;
 		    /* Check if modulator has active frames in queue (use this to trigger PTT / ramp-up) */
-			FLOAT32P_t vfb;
-	        jtty_tx_process_sample(&jtty_tx, & vfb.IV, & vfb.QV);
+			FLOAT32P_t vfb0;
+	        jtty_tx_process_sample(&jtty_tx, & vfb0.IV, & vfb0.QV);
+			const FLOAT32P_t vfb = scalepair(vfb0, shape);
 			return vfb;
 		}
 	case DSPCTL_MODE_TX_AM:
@@ -6374,9 +6375,9 @@ static void modems_spool(void * ctx)
 
 	if (cjtty != -1)
 	{
-		dbg_putchar(c);
-		//PRINTF("0x%02X ", (uint8_t) c);
-		display_vtty_putchar(c);
+		dbg_putchar(cjtty);
+		//PRINTF("0x%02X ", (uint8_t) cjtty);
+		display_vtty_putchar(cjtty);
 	}
 	if (flag)
 	{
@@ -7311,7 +7312,7 @@ board_set_mik1level(uint_fast16_t n)	/* усиление микрофонног�
 void
 board_set_afgain(uint_fast16_t gainL, uint_fast16_t gainR)
 {
-	if (glob_afgainL != gainL || glob_afgainL != gainR)
+	if (glob_afgainL != gainL || glob_afgainR != gainR)
 	{
 		glob_afgainL = gainL;
 		glob_afgainR = gainR;
