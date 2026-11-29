@@ -16,6 +16,7 @@
 
 #include "codecs.h"
 #include "keyboard.h"	// dtmf
+#include "jtty_modem.h"
 
 #include <limits.h>
 #include <string.h>
@@ -473,7 +474,7 @@ static FLOAT32P_t getsampmlebt2(void);
 static int getRxGate(void);	/* разрешение работы тракта в режиме приёма */
 
 
-#if 1
+#if 0
 /* $Id$ */
 /*
  * JTTY (4-GFSK) TX Modulator and RX Demodulator
