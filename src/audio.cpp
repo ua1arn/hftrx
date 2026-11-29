@@ -4294,15 +4294,19 @@ static FLOAT32P_t baseband_modulator(
 			* deltanfm = 0;
 			FLOAT32P_t vfb;
 			dsp_rtty_tx_process_sample(& txpath->rtty_tx, & vfb.IV, & vfb.QV);
-			return vfb;
+			dsp_rtty_rx_process_sample(& hftrx_rxgetpathA()->rtty_rx, vfb.IV, vfb.QV, dsp_rttyrxcharacter);
+			return scalepair(vfb, txlevelfenceSSB * shape);
 		}
 
 	case DSPCTL_MODE_TX_JTTY:
 		{
 			* deltanfm = 0;
-			const FLOAT_t freq_hz = - jtty_tx_process_sample(& jtty_tx) - DEFAULT_JTTY_PITCH;
-			const ftw_t deltaftw = FTWAF001((int_fast32_t) ROUNDF(freq_hz * 100.0));
-			FLOAT32P_t vfb = scalepair(get_float_aflotx_delta(txpath, deltaftw), txlevelfenceSSB * shape);
+//			const FLOAT_t freq_hz = - jtty_tx_process_sample(& jtty_tx);
+//			const ftw_t deltaftw = FTWAF001((int_fast32_t) ROUNDF(freq_hz * 100.0));
+			//FLOAT32P_t vfb = scalepair(get_float_aflotx_delta(txpath, deltaftw), txlevelfenceSSB * shape);
+			FLOAT32P_t vfb;
+			jtty_tx_process_sample(& jtty_tx, & vfb.IV, & vfb.QV);
+			vfb = scalepair(vfb, txlevelfenceSSB * shape);
 			jtty_rx_process_sample(& jtty_rx, vfb.IV, vfb.QV);
 			return vfb;
 		}
@@ -4797,8 +4801,8 @@ static FLOAT_t baseband_demodulator(
 	case DSPCTL_MODE_RX_RTTY:
 		if (pathi == 0)
 		{
-		dsp_rtty_rx_process_sample(& path->rtty_rx, vp0f.IV, vp0f.QV, dsp_rttyrxcharacter);
-		goto audiocheck;
+			dsp_rtty_rx_process_sample(& path->rtty_rx, vp0f.IV, vp0f.QV, dsp_rttyrxcharacter);
+			goto audiocheck;
 		}
 		r = 0;
 		break;
