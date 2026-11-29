@@ -296,7 +296,7 @@ public:
 			{
 			case 4:
 				// 32 bit values - mono
-				USBD_poke_IEEE_FLOAT(buff + 0 * ss, (int32_t) transform_do32(tfm, ch0) / INT32_MAX);
+				USBD_poke_IEEE_FLOAT(buff + 0 * ss, (float) transform_do32(tfm, ch0) / INT32_MAX);
 				break;
 			}
 			break;
@@ -306,8 +306,8 @@ public:
 			{
 			case 4:
 				// 32 bit values - stereo
-				USBD_poke_IEEE_FLOAT(buff + 0 * ss, (int32_t) transform_do32(tfm, ch0) / INT32_MAX);
-				USBD_poke_IEEE_FLOAT(buff + 1 * ss, (int32_t) transform_do32(tfm, ch1) / INT32_MAX);
+				USBD_poke_IEEE_FLOAT(buff + 0 * ss, (float) transform_do32(tfm, ch0) / INT32_MAX);
+				USBD_poke_IEEE_FLOAT(buff + 1 * ss, (float) transform_do32(tfm, ch1) / INT32_MAX);
 				break;
 			}
 			break;
@@ -582,7 +582,7 @@ public:
 			-- readycount;
 			fiforeadyupdate();
 	#if WITHBUFFERSDEBUG
-			fqout.pass(get_datasize() / ((* dest)->ss * (* dest)->nch));
+			fqout.pass(get_datasize() / (element_t::ss * element_t::nch));
 	#endif /* WITHBUFFERSDEBUG */
 			IRQLSPIN_UNLOCK(& irqllock, oldIrql);
 			buffitem_t * const p = CONTAINING_RECORD(t, buffitem_t, item);
