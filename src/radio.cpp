@@ -2329,10 +2329,6 @@ const struct paramdefdef * const * getbwmenu_nfm(unsigned * size);
 const struct paramdefdef * const * getbwmenu_digi(unsigned * size);
 const struct paramdefdef * const * getbwmenu_wfm(unsigned * size);
 
-#define	DEFAULT_DRM_PITCH	12000	/* тон DRM - 12 кГц*/
-// The standard mark and space tones are 2125 hz and 2295 hz respectively
-#define	DEFAULT_RTTY_PITCH	1275	/* mark тон DIGI modes - 2.125 кГц (1275 2125) */
-#define	DEFAULT_JTTY_PITCH	0		/* IQ */
 
 #if WITHIF4DSP
 	#if (LO4_SIDE == LOCODE_LOWER) || (LO4_SIDE == LOCODE_UPPER) || (LO4_SIDE == LOCODE_INVALID)
@@ -7405,26 +7401,26 @@ enum
 			}
 		}
 
-		#if WITHPACLASSA
+	#if WITHPACLASSA
 		#if defined WITHPACLASSA_DEFAULT
 			static uint8_t gclassamode = WITHPACLASSA_DEFAULT;	/* использование режима клвсс А при передаче */
 		#else /* WITHPACLASSA_DEFAULT */
 			static uint8_t gclassamode;	/* использование режима клвсс А при передаче */
 		#endif /* WITHPACLASSA_DEFAULT */
-			/* усилитель мощности поддерживает переключение в класс А */
-			static const struct paramdefdef xgclassamode =
-			{
-				QLABEL3("CLASSA", "Class A", "CLASSA"), 0, RJ_ON,	ISTEP1,		/* использование режима клвсс А при передаче */
-				ITEM_VALUE,
-				0, 1,
-				OFFSETOF(struct nvmap, gclassamode),
-				getselector0, nvramoffs0, valueoffs0,
-				NULL,
-				& gclassamode,
-				getzerobase,
-				NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
-			};
-		#endif /* WITHPACLASSA */
+		/* усилитель мощности поддерживает переключение в класс А */
+		static const struct paramdefdef xgclassamode =
+		{
+			QLABEL3("CLASSA", "Class A", "CLASSA"), 0, RJ_ON,	ISTEP1,		/* использование режима клвсс А при передаче */
+			ITEM_VALUE,
+			0, 1,
+			OFFSETOF(struct nvmap, gclassamode),
+			getselector0, nvramoffs0, valueoffs0,
+			NULL,
+			& gclassamode,
+			getzerobase,
+			NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+		};
+	#endif /* WITHPACLASSA */
 
 	#if WITHPOWERTRIM
 			static dualctl8_t gnormalpower = { WITHPOWERTRIMMAX, WITHPOWERTRIMMAX };
@@ -13093,6 +13089,9 @@ getif6(
 
 	case MODE_RTTY:
 		return DEFAULT_RTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
+
+	case MODE_JTTY:
+		return DEFAULT_JTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
 
 	default:
 		return 0;
@@ -21871,6 +21870,28 @@ static uint_fast8_t modetxrequest(void)
 		return 1;
 #endif /* WITHVOX */
 #endif /* WITHTX */
+
+#if WITHSENDWAV
+	if (isplayfile())
+	{
+		return 1;
+	}
+#endif /* WITHSENDWAV */
+#if WITHBEACON
+	if (beacon_get_ptt())
+	{
+		return 1;
+	}
+#endif	/* WITHCAT */
+//	if (getactualtune())
+//	{
+//		return 1;
+//	}
+	if (modems_get_ptt())
+	{
+		return 1;
+	}
+
 	return 0;
 }
 
@@ -21989,28 +22010,7 @@ txreq_process0(txreq_t * txreqp)
 		txreqp->state = TXREQST_TX;
 	}
 
-#if WITHSENDWAV
-	if (isplayfile())
-	{
-		txreq_mox0(txreqp);
-	}
-#endif /* WITHSENDWAV */
-#if WITHBEACON
-	if (beacon_get_ptt())
-	{
-		txreq_mox0(txreqp);
-	}
-#endif	/* WITHCAT */
-#if WITHMODEM
-	if (modem_get_ptt())
-	{
-		txreq = 1;
-	}
-#endif	/* WITHMODEM */
-//	if (getactualtune())
-//	{
-//		tunreq = 1;
-//	}
+
 	const uint_fast8_t txreqa = txreq_get_tx(txreqp);
 	const uint_fast16_t txtot = param_val(& xgtxtot);	// ограгичение времени передачи
 	if (0)

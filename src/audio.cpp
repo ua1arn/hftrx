@@ -6722,6 +6722,17 @@ static COMPLEX_t app_jtty_tx_sample_handler(const FLOAT_t external_envelope_gain
     return iq_out;
 }
 
+uint_fast8_t modems_get_ptt(void)
+{
+#if WITHMODEM
+	if (modem_get_ptt())
+	{
+		return 1;
+	}
+#endif	/* WITHMODEM */
+	return jtty_tx_is_busy(& jtty_tx);
+}
+
 /* вызывается при разрешённых прерываниях. */
 void hftrx_init(void)
 {

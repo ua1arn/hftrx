@@ -194,6 +194,11 @@ enum
 uint_fast8_t board_getvox(void);	/* получить значение от детектора VOX 0..UINT8_MAX */
 uint_fast8_t board_getavox(void);	/* получить значение от детектора Anti-VOX 0..UINT8_MAX */
 
+#define	DEFAULT_DRM_PITCH	12000	/* тон DRM - 12 кГц*/
+// The standard mark and space tones are 2125 hz and 2295 hz respectively
+#define	DEFAULT_RTTY_PITCH	1275	/* mark тон DIGI modes - 2.125 кГц (1275 2125) */
+#define	DEFAULT_JTTY_PITCH	1800		/* IQ */
+
 // filters.c interface
 
 /* перечисление всех возможных режимов принимаемых приемником.

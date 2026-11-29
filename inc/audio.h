@@ -531,6 +531,7 @@ void board_set_usb_hs(uint_fast8_t v);	/* Использование USB HS dvtc
 
 void hftrx_init(void);
 int ctcss_squelch(void);
+uint_fast8_t modems_get_ptt(void);
 
 #if WITHINTEGRATEDDSP
 
