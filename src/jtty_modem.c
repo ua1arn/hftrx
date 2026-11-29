@@ -433,7 +433,12 @@ void jtty_tx_process_sample(jtty_tx_ctx_t * const ctx, FLOAT_t * const i_out, FL
     {
         ctx->phase_acc += two_pi;
     }
-
+    float32_t sinv, cosv;
+    arm_sin_cos_f32(ctx->phase_acc * 180 / M_PI, & sinv, & cosv);
+    /* Exact quadrature generation using dspdefines.h COSF / SINF */
+    *i_out = jtty_clamp(cosv, -1.0, 1.0);
+    *q_out = jtty_clamp(sinv, -1.0, 1.0);
+    return;
     /* Exact quadrature generation using dspdefines.h COSF / SINF */
     *i_out = jtty_clamp(COSF(ctx->phase_acc), -1.0, 1.0);
     *q_out = jtty_clamp(SINF(ctx->phase_acc), -1.0, 1.0);
