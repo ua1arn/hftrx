@@ -411,6 +411,7 @@
 	#define FULLSET_7L8C	1	/* 7 indictors, 8 capacitors */
 
 	#define WITHPACLASSA	1	/* усилитель мощности поддерживает переключение в класс А */
+	#define WITHPACLASSA_DEFAULT	1	/* включено по умолчанию */
 	#define WITHANTSELECTRX	1	/* Управление переключением антенн и приемной антенны */
 	//#define WITHANTSELECT	1	/* Управление переключением антенн */
 

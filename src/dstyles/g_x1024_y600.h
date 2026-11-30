@@ -129,7 +129,7 @@
 		{	45,	25,	5, 4, display2_wpm5, 		& dzi_default, PGALL, },	// 22WPM
 
 		//{	24, 30,	10, 0, display2_freqmeter10, & dzi_default, PGALL, },	// измеренная частота опоры
-		{	37, 30,	8, 0, display2_freqdelta8, 	& dzi_default, PGALL, },	// выход ЧМ демодулятора
+		//{	37, 30,	8, 0, display2_freqdelta8, 	& dzi_default, PGALL, },	// выход ЧМ демодулятора
 
 	#if WITHSPECTRUMWF
 		{	0,	DLES,	(BDTH_ALLRX),	BDCV_ALLRX, display2_wfl_init,	& dzi_default,	PGINI, },	// формирование палитры водопада

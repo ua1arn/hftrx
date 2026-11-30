@@ -1040,7 +1040,7 @@ static void inputevent_fill(inputevent_t * e, uint_fast8_t locked)
 	wakeup_on_keyevent(& e->frontkeyevent);
 
 	e->dtmfkeyevent.kbready = dtmf_scan(& e->dtmfkeyevent.kbch);
-	wakeup_on_keyevent(& e->frontkeyevent);
+	wakeup_on_keyevent(& e->dtmfkeyevent);
 
 	if (e->dtmfkeyevent.kbready)
 	{
@@ -2329,9 +2329,6 @@ const struct paramdefdef * const * getbwmenu_nfm(unsigned * size);
 const struct paramdefdef * const * getbwmenu_digi(unsigned * size);
 const struct paramdefdef * const * getbwmenu_wfm(unsigned * size);
 
-#define	DEFAULT_DRM_PITCH	12000	/* тон DRM - 12 кГц*/
-// The standard mark and space tones are 2125 hz and 2295 hz respectively
-#define	DEFAULT_RTTY_PITCH	1275	/* mark тон DIGI modes - 2.125 кГц (1275 2125) */
 
 #if WITHIF4DSP
 	#if (LO4_SIDE == LOCODE_LOWER) || (LO4_SIDE == LOCODE_UPPER) || (LO4_SIDE == LOCODE_INVALID)
@@ -2853,6 +2850,46 @@ static const struct modetempl mdt [MODE_COUNT] =
 		MICLASS_count,
 		"TTY",
 	},
+	/* MODE_JTTY */
+	{
+		{ STEP_SSB_HIGH / 10, STEP_SSB_LOW / 10, },	// step for MODE_CW
+		5,			/*  смещение в килогерцах для включения режима autosplit */
+		1,		/* nar: разрешение включения НЧ фильтра в этом режиме */
+		0,		/* Включение передачи в обход балансного модулятора */
+		1,		/* в этом режиме возможно использование VOX */
+		0,		/* в этом режиме возможно использование BREAK-IN */
+		0, 		/* в этом режиме возможно использование BREAK-IN если включён режим SSB TXCW */
+		1,		/* в этом режиме запрещён микрофонный усилитель */
+		0,		/* в этом режиме разрешено использовать параметры IF SHIFT */
+		1,		/* в этом режиме разрешено использовать параметры PBT */
+		0,		/* в этом режиме разрешено использовать subtones */
+#if ! defined (LO5_SIDE)
+		{ DIGI_LO5_SIDE_RX, DIGI_LO5_SIDE_TX, },
+#endif /* ! defined (LO5_SIDE) */
+		AGCMODE_SLOW,	/* начальный режим АРУ для MODE_SSB */
+#if WITHTX
+		{ TXGFV_RX, TXGFV_TRANS, TXGFV_TX_SSB, TXGFV_TX_SSB, }, // txgfva для DIGI
+		{ 0, 0, 0, 0 },	// признаки включения самоконтроля для DIGI
+#endif /* WITHTX */
+#if WITHIF4DSP
+		{ DSPCTL_MODE_RX_JTTY, DSPCTL_MODE_TX_JTTY, },	// Управление для DSP в режиме приёма и передачи - режим широкого фильтра
+		{ BWSETI_DIGI, BWSETI_DIGI, },				// индекс банка полос пропускания для данного режима
+		{ 0, 0*INT16_MAX, },	// фиксированная полоса пропускания в DSP (if6) для данного режима (если не ноль).
+	#if WITHUSBHW && WITHUSBUACOUT
+		BOARD_TXAUDIO_USB,		// источник звукового сигнала для данного режима
+	#else /* WITHUSBHW && WITHUSBUACOUT */
+		BOARD_TXAUDIO_MIKE,		// источник звукового сигнала для данного режима
+	#endif /* WITHUSBHW && WITHUSBUACOUT */
+		TXAPROFIG_DIGI,				// группа профилей обработки звука
+		AGCSETI_DIGI,
+#else /* WITHIF4DSP */
+		{ BOARD_DETECTOR_SSB, BOARD_DETECTOR_SSB, }, 		/* ssb detector used */
+#endif /* WITHIF4DSP */
+		getmiddlemenu_digi,
+		getbwmenu_digi,
+		MICLASS_count,
+		"JTY",
+	},
 #if WITHMODEM
 	/* MODE_MODEM */
 	{
@@ -3181,6 +3218,15 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 		UINT8_MAX,	/* Yaesu cat mode code */
 		0,			/* полоса фильтра режима, возвращаемая через CAT */
 		"TTY",
+	},
+	/* SUBMODE_JTTY */
+	{
+		0,
+		MODE_JTTY,/* индекс семейства режимов */
+		UINT8_MAX,	/* Kenwood cat mode code */
+		UINT8_MAX,	/* Yaesu cat mode code */
+		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		"JTY",
 	},
 #endif /* WITHRTTY */
 #endif /* WITHMODESETSMART */
@@ -3709,7 +3755,7 @@ static int_fast32_t getzerobase(void)
 			{ 2, SUBMODE_CWR, SUBMODE_CW, },
 			{ 5, SUBMODE_AM, SUBMODE_SAM, SUBMODE_CWZ, SUBMODE_DRM, SUBMODE_ISB, },
 		#if WITHRTTY
-			{ 4, SUBMODE_NFM, SUBMODE_DGU, SUBMODE_DGL, SUBMODE_RTTY, },
+			{ 5, SUBMODE_NFM, SUBMODE_DGU, SUBMODE_DGL, SUBMODE_RTTY, SUBMODE_JTTY, },
 		#else /* WITHRTTY */
 			{ 3, SUBMODE_NFM, SUBMODE_DGU, SUBMODE_DGL, },
 		#endif /* WITHRTTY */
@@ -3944,7 +3990,7 @@ static unsigned getbits(const uint8_t * b, unsigned offset, unsigned width, unsi
 	{
 		v = v * 2 + getbit(b, offset ++);
 	}
-	if (v > maxv || v > maxv)
+	if (v < minv || v > maxv)
 		v = defv;
 	return v;
 }
@@ -3988,7 +4034,7 @@ static void loadmodeinfo0(nvramaddress_t place, uint_fast8_t bi, uint_fast8_t de
 			offset += width;
 		}
 	}
-	ASSERT(ARRAY_SIZE(b) <= (offset + 7) / 8);
+	ASSERT(ARRAY_SIZE(b) >= ((offset + 7) / 8));
 }
 
 // загрузить остальные строки
@@ -4028,7 +4074,7 @@ static void loadmodeinfo2(nvramaddress_t place, uint_fast8_t bi)
 			offset += width;
 		}
 	}
-	ASSERT(ARRAY_SIZE(b) <= (offset + 7) / 8);
+	ASSERT(ARRAY_SIZE(b) >= ((offset + 7) / 8));
 }
 
 static void savemodeinfo(nvramaddress_t place, uint_fast8_t bi)
@@ -4061,7 +4107,7 @@ static void savemodeinfo(nvramaddress_t place, uint_fast8_t bi)
 			offset += width;
 		}
 	}
-	ASSERT(ARRAY_SIZE(b) <= (offset + 7) / 8);
+	ASSERT(ARRAY_SIZE(b) >= ((offset + 7) / 8));
 	nvram_write(place + OFFSETOF(modeinfo_t, bundle), b, ARRAY_SIZE(b));
 }
 
@@ -5669,7 +5715,7 @@ static const struct paramdefdef xgethmacaddr =
 	static uint8_t gspecpeakhold01tx = 20;
 	static const struct paramdefdef xgspecpeakhold01tx =
 	{
-		QLABEL("PHOLD RX"),  1, RJ_UNSIGNED,	ISTEP1,
+		QLABEL("PHOLD TX"),  1, RJ_UNSIGNED,	ISTEP1,
 		ITEM_VALUE,
 		5, 100,							/* beta - парамеры видеофильтра водопада */
 		OFFSETOF(struct nvmap, gspecpeakhold01tx),
@@ -5814,7 +5860,7 @@ static const struct paramdefdef xgviewstyle =
 static uint8_t gspectrumpart = 75;	/* Часть отведенной под спектр высоты экрана 0..100 */
 static const struct paramdefdef xgspectrumpart =
 {
-	QLABEL3("SPEC PRT", "Spectrum part", "SPEC PRT"),  0, RJ_UNSIGNED, ISTEP1,
+	QLABEL3("SPEC PRT", "Spectrum part", "SPEC PRT"),  0, RJ_PERCENTS, ISTEP1,
 	ITEM_VALUE,
 	WITHSPPARTMIN, WITHSPPARTMAX,			/* Часть отведенной под спектр высоты экрана 0..100 */
 	OFFSETOF(struct nvmap, gspectrumpart),
@@ -5990,13 +6036,15 @@ void hamradio_set_topdb(int_fast16_t v)
 /* значения со знаком */
 int_fast16_t hamradio_get_bottomdb(void)
 {
-	return param_val(& xgbottomdb);
+	const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+	return param_val(& xgbottomdb) + adjdbs;
 }
 
 /* значения со знаком */
 int_fast16_t hamradio_get_topdb(void)
 {
-	return param_val(& xgtopdb);
+	const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+	return param_val(& xgtopdb) + adjdbs;
 }
 
 uint8_t hamradio_get_spectrumpart(void)
@@ -7353,24 +7401,28 @@ enum
 			}
 		}
 
-	#if WITHPOWERTRIM
-		#if WITHPACLASSA
+	#if WITHPACLASSA
+		#if defined WITHPACLASSA_DEFAULT
+			static uint8_t gclassamode = WITHPACLASSA_DEFAULT;	/* использование режима клвсс А при передаче */
+		#else /* WITHPACLASSA_DEFAULT */
 			static uint8_t gclassamode;	/* использование режима клвсс А при передаче */
-			/* усилитель мощности поддерживает переключение в класс А */
-			static const struct paramdefdef xgclassamode =
-			{
-				QLABEL3("CLASSA", "Class A", "CLASSA"), 0, RJ_ON,	ISTEP1,		/* использование режима клвсс А при передаче */
-				ITEM_VALUE,
-				0, 1,
-				OFFSETOF(struct nvmap, gclassamode),
-				getselector0, nvramoffs0, valueoffs0,
-				NULL,
-				& gclassamode,
-				getzerobase,
-				NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
-			};
-		#else /* WITHPACLASSA */
-		#endif /* WITHPACLASSA */
+		#endif /* WITHPACLASSA_DEFAULT */
+		/* усилитель мощности поддерживает переключение в класс А */
+		static const struct paramdefdef xgclassamode =
+		{
+			QLABEL3("CLASSA", "Class A", "CLASSA"), 0, RJ_ON,	ISTEP1,		/* использование режима клвсс А при передаче */
+			ITEM_VALUE,
+			0, 1,
+			OFFSETOF(struct nvmap, gclassamode),
+			getselector0, nvramoffs0, valueoffs0,
+			NULL,
+			& gclassamode,
+			getzerobase,
+			NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+		};
+	#endif /* WITHPACLASSA */
+
+	#if WITHPOWERTRIM
 			static dualctl8_t gnormalpower = { WITHPOWERTRIMMAX, WITHPOWERTRIMMAX };
 		#if WITHLOWPOWEREXTTUNE
 			static uint8_t gtunepower = WITHPOWERTRIMATU; /* мощность при работе автоматического согласующего устройства */
@@ -12883,6 +12935,10 @@ getif6bw(
 		{
 			return param_val(& xgrttyshift) + 4 * param_val(& xgrttybaudrate10) / 10;
 		}
+	case MODE_JTTY:
+		{
+			return 600;
+		}
 #endif /* WITHRTTY */
 
 	// большинство режимов по констатне из тассива mdt [mode].
@@ -12988,6 +13044,8 @@ getlo6(
 
 	case MODE_RTTY:
 		return DEFAULT_RTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
+	case MODE_JTTY:
+		return DEFAULT_JTTY_PITCH;	/* тон DIGI modes - 2.125 кГц */
 
 #if WITHMODEM
 	case MODE_MODEM:
@@ -13031,6 +13089,9 @@ getif6(
 
 	case MODE_RTTY:
 		return DEFAULT_RTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
+
+	case MODE_JTTY:
+		return DEFAULT_JTTY_PITCH;	/* тон RTTY modes - 2.125 кГц */
 
 	default:
 		return 0;
@@ -14944,7 +15005,7 @@ updateboard_noui(
 		// Источник для передачи в цифровом режиме.
 		// Если обычный источник BT или USB - не меняем.
 		const uint_fast8_t txaudiocodedigi =
-				(txaudiocodenormal == BOARD_TXAUDIO_USB || txaudiocodenormal == BOARD_TXAUDIO_USB) ?
+				(txaudiocodenormal == BOARD_TXAUDIO_USB || txaudiocodenormal == BOARD_TXAUDIO_BT) ?
 						txaudiocodenormal : BOARD_TXAUDIO_USB;
 		const uint_fast8_t txaudiocode = (param_val(& xgdatamode) || txreq_gettxdata(& txreqst0)) ? txaudiocodedigi : txaudiocodenormal;
 
@@ -14998,14 +15059,16 @@ updateboard_noui(
 			const uint8_t bi_main = getbankindex_ab_fordisplay(0);	/* Большие цифры */
 			if (param_val(& xgtxloopback) && gtx)
 			{
-				board_set_topdb(param_val(& xgtopdbtx));		/* верхний предел FFT */
-				board_set_bottomdb(param_val(& xgbottomdbtx) + (1 << param_val(& xgzoomxpow2)) * - 3);		/* нижний предел FFT */
+				const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+				board_set_topdb(param_val(& xgtopdbtx) + adjdbs);		/* верхний предел FFT */
+				board_set_bottomdb(param_val(& xgbottomdbtx) + adjdbs);		/* нижний предел FFT */
 				board_set_tx_loopback(1);	/* включение спектроанализатора сигнала передачи */
 			}
 			else
 			{
-				board_set_topdb(param_val(& xgtopdb));		/* верхний предел FFT */
-				board_set_bottomdb(param_val(& xgbottomdb) + (1 << param_val(& xgzoomxpow2)) * - 3);		/* нижний предел FFT */
+				const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+				board_set_topdb(param_val(& xgtopdb) + adjdbs);		/* верхний предел FFT */
+				board_set_bottomdb(param_val(& xgbottomdb) + adjdbs);		/* нижний предел FFT */
 				board_set_tx_loopback(0);	/* включение спектроанализатора сигнала передачи */
 			}
 			board_set_zoomxpow2(param_val(& xgzoomxpow2));	/* уменьшение отображаемого участка спектра */
@@ -21807,6 +21870,28 @@ static uint_fast8_t modetxrequest(void)
 		return 1;
 #endif /* WITHVOX */
 #endif /* WITHTX */
+
+#if WITHSENDWAV
+	if (isplayfile())
+	{
+		return 1;
+	}
+#endif /* WITHSENDWAV */
+#if WITHBEACON
+	if (beacon_get_ptt())
+	{
+		return 1;
+	}
+#endif	/* WITHCAT */
+//	if (getactualtune())
+//	{
+//		return 1;
+//	}
+	if (modems_get_ptt())
+	{
+		return 1;
+	}
+
 	return 0;
 }
 
@@ -21925,28 +22010,7 @@ txreq_process0(txreq_t * txreqp)
 		txreqp->state = TXREQST_TX;
 	}
 
-#if WITHSENDWAV
-	if (isplayfile())
-	{
-		txreq_mox0(txreqp);
-	}
-#endif /* WITHSENDWAV */
-#if WITHBEACON
-	if (beacon_get_ptt())
-	{
-		txreq_mox0(txreqp);
-	}
-#endif	/* WITHCAT */
-#if WITHMODEM
-	if (modem_get_ptt())
-	{
-		txreq = 1;
-	}
-#endif	/* WITHMODEM */
-//	if (getactualtune())
-//	{
-//		tunreq = 1;
-//	}
+
 	const uint_fast8_t txreqa = txreq_get_tx(txreqp);
 	const uint_fast16_t txtot = param_val(& xgtxtot);	// ограгичение времени передачи
 	if (0)
@@ -22670,6 +22734,18 @@ static void keyspoolprocess(void * ctx)
 #endif /* TCONTV_PTR */
 	    	PRINTF("\n");
 			break;
+		case 'x':
+			//modemsendchar('#');
+			modemsendchar('1');
+			modemsendchar(' ');
+			modemsendchar('U');
+			modemsendchar('A');
+			modemsendchar('1');
+			modemsendchar('A');
+			modemsendchar('R');
+			modemsendchar('N');
+			modemsendchar(' ');
+			break;
 #if defined DE_TOP && 0
 		case '+':
 			testadd(+ 1);
@@ -22896,7 +22972,7 @@ static uint_fast8_t performtune(
 		}
 		param_rotate(& xgritxitoffset, nrotate_sub * step_sub * jumpsize_sub);
 		//gritoffset = modifyfreq(gritoffset, nrotate_sub, step_sub, jumpsize_sub, - RITXITDELTA, + RITXITDELTA + step_sub);
-		freqchanged = freqchanged || (nrotate_sub |= 0);
+		freqchanged = freqchanged || (nrotate_sub != 0);
 		break;
 	}
 	if (freqchanged)
@@ -25322,7 +25398,7 @@ int infocb_lock(char * b, size_t len, int * pstate)
 	static const char text0 [] = "";
 	static const char text1 [] = "LOCK";
 	static const char text2 [] = "FAST";
-	const char * const labels [4] = { text1, text2, text1, text1, };
+	const char * const labels [4] = { text0, text2, text1, text1, };
 	return local_snprintf_P(b, len, "%s", labels [lockv * 2 + fastv]);
 }
 

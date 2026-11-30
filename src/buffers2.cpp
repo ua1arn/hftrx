@@ -40,14 +40,26 @@ static const unsigned SKIPSAMPLES_USB = 5000;	// раз в 5000 сэмплов �
 static const unsigned SKIPSAMPLES_ETH = 5000;	// раз в 5000 сэмплов добавление/удаление одного сэмпла
 
 static const unsigned SKIPSAMPLES_NOSLIPPING = 5;	//
-#define VOICE16RX_CAPACITY 		(16 * BUFOVERSIZE)	// прием от кодекв
-#define VOICE16TX_CAPACITY 		(32 * BUFOVERSIZE)	// должно быть достаточное количество буферов чтобы запомнить буфер с выхода speex
-#define VOICE16TXMONI_CAPACITY 	(64 * BUFOVERSIZE)	// во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
-#define VOICE16REC_CAPACITY 	(64 * BUFOVERSIZE)	// во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
+
+#if HARDWARE_NCORES > 2
+
+#define VOICE16RX_CAPACITY 		(8 * BUFOVERSIZE)	// прием от кодекв
+#define VOICE16TX_CAPACITY 		(16 * BUFOVERSIZE)	// должно быть достаточное количество буферов чтобы запомнить буфер с выхода speex
+#define VOICE16TXMONI_CAPACITY 	(32 * BUFOVERSIZE)	// во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
+#define VOICE16REC_CAPACITY 	(32 * BUFOVERSIZE)	// во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
+
+#else
+
+#define VOICE16RX_CAPACITY         (16 * BUFOVERSIZE)    // прием от кодекв
+#define VOICE16TX_CAPACITY         (32 * BUFOVERSIZE)    // должно быть достаточное количество буферов чтобы запомнить буфер с выхода speex
+#define VOICE16TXMONI_CAPACITY     (64 * BUFOVERSIZE)    // во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
+#define VOICE16REC_CAPACITY     (64 * BUFOVERSIZE)    // во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
+#endif
+
 #define HDMI48TX_CAPACITY 		(32 * BUFOVERSIZE)
 
-#define VOICE16RX_SLIPPING 1	// прием от кодека - требуется ли sample slipping
-#define VOICE16TX_SLIPPING 1	// передача в кодек - требуется ли sample slipping
+#define VOICE16RX_SLIPPING 0	// прием от кодека - требуется ли sample slipping
+#define VOICE16TX_SLIPPING 0	// передача в кодек - требуется ли sample slipping
 #define HDMI48TX_SLIPPING 1
 
 #define UACINRTS192_CAPACITY ((48 / OUTSAMPLES_AUDIO48) * 32 * BUFOVERSIZE)
@@ -296,7 +308,7 @@ public:
 			{
 			case 4:
 				// 32 bit values - mono
-				USBD_poke_IEEE_FLOAT(buff + 0 * ss, (int32_t) transform_do32(tfm, ch0) / INT32_MAX);
+				USBD_poke_IEEE_FLOAT(buff + 0 * ss, (float) transform_do32(tfm, ch0) / INT32_MAX);
 				break;
 			}
 			break;
@@ -306,8 +318,8 @@ public:
 			{
 			case 4:
 				// 32 bit values - stereo
-				USBD_poke_IEEE_FLOAT(buff + 0 * ss, (int32_t) transform_do32(tfm, ch0) / INT32_MAX);
-				USBD_poke_IEEE_FLOAT(buff + 1 * ss, (int32_t) transform_do32(tfm, ch1) / INT32_MAX);
+				USBD_poke_IEEE_FLOAT(buff + 0 * ss, (float) transform_do32(tfm, ch0) / INT32_MAX);
+				USBD_poke_IEEE_FLOAT(buff + 1 * ss, (float) transform_do32(tfm, ch1) / INT32_MAX);
 				break;
 			}
 			break;
@@ -563,17 +575,16 @@ public:
 	// получить из списка готовых
 	bool get_readybuffer_raw(element_t * * dest, uint_fast32_t timeMS = 0)
 	{
-		IRQL_t oldIrql;
-		//IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);
 		if (timeMS != 0)
 		{
-			// Запрос с ненулевым аргументром timeMS может возникнуть только из выделенных потоков
-			if (local_waitlist(& readylist, & irqllock, irqllockarg, timeMS) != 0) {	// timeot
-				//IRQLSPIN_UNLOCK(& irqllock, oldIrql);
-				return false;
+			// Запрос с ненулевым аргументом timeMS может возникнуть только из выделенных потоков
+			if (local_waitlist(& readylist, & irqllock, irqllockarg, timeMS) != 0)
+			{
+				return false; // timeout
 			}
 		}
-		//IRQLSPIN_UNLOCK(& irqllock, oldIrql);
+
+		IRQL_t oldIrql;
 		IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);
 		if (! IsListEmpty(& readylist))
 		{
@@ -581,10 +592,11 @@ public:
 			ASSERT(readycount != 0);
 			-- readycount;
 			fiforeadyupdate();
-	#if WITHBUFFERSDEBUG
-			fqout.pass(get_datasize() / ((* dest)->ss * (* dest)->nch));
-	#endif /* WITHBUFFERSDEBUG */
+#if WITHBUFFERSDEBUG
+			fqout.pass(get_datasize() / (element_t::ss * element_t::nch));
+#endif /* WITHBUFFERSDEBUG */
 			IRQLSPIN_UNLOCK(& irqllock, oldIrql);
+
 			buffitem_t * const p = CONTAINING_RECORD(t, buffitem_t, item);
 			ASSERT3(p->tag0 == this, __FILE__, __LINE__, name);
 			ASSERT3(p->tag2 == p, __FILE__, __LINE__, name);
@@ -595,6 +607,7 @@ public:
 		IRQLSPIN_UNLOCK(& irqllock, oldIrql);
 		return false;
 	}
+
 	// получить из списка свободных
 	bool get_freebuffer_raw(element_t * * dest)
 	{
@@ -661,34 +674,35 @@ public:
 
 	bool get_readybuffer(element_t * * dest, uint_fast32_t timeMS = 0)
 	{
-		IRQL_t oldIrql;
-		IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);
-		const bool stoutready = outready;
-		const int streadycount = readycount;
-		IRQLSPIN_UNLOCK(& irqllock, oldIrql);
-
 		if (needsampleslipping)
 		{
-			const unsigned wbgss = element_t::ss * element_t::nch;	// кодчиество байтов одного сэмпла на вссе каналы
-			const unsigned total = get_datasize();	// полный размер буфера
+			const unsigned wbgss = element_t::ss * element_t::nch; // количество байтов одного сэмпла на все каналы
+			const unsigned total = get_datasize();                 // полный размер буфера
 			const unsigned SKIPBUFFS = SKIPSAMPLES / (total / wbgss);
 
+			IRQL_t oldIrql;
+			IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);
+			const bool stoutready = outready;
+			const int streadycount = readycount;
+			IRQLSPIN_UNLOCK(& irqllock, oldIrql);
+
 			if (! stoutready)
-				return false;	// входной буфер ещё не включился
+				return false; // входной буфер ещё не накопил начальный уровень
+
 			if (wbskip != 0)
 			{
-				-- wbskip;	// statistics
+				-- wbskip;
 				return get_readybufferarj(dest, false, false);
 			}
 			else if (streadycount <= MINMLEVEL)
 			{
-				++ wbadded;	// statistics
+				++ wbadded;
 				wbskip = SKIPBUFFS;
 				return get_readybufferarj(dest, true, false);
 			}
 			else if (streadycount >= MAXLEVEL)
 			{
-				++ wbdeleted;	// statistics - входных буферов больше чем надо - медленно читают..
+				++ wbdeleted;
 				wbskip = SKIPBUFFS;
 				return get_readybufferarj(dest, false, true);
 			}
@@ -697,16 +711,14 @@ public:
 				return get_readybufferarj(dest, false, false);
 			}
 		}
-		else
+
+		if (timeMS == 0 && HASCHECKREADY)
 		{
-			if (timeMS)
-			{
-				return get_readybuffer_raw(dest, timeMS);
-			}
-			if (HASCHECKREADY && ! stoutready)
+			if (! outready)
 				return false;
-			return get_readybuffer_raw(dest, timeMS);
 		}
+
+		return get_readybuffer_raw(dest, timeMS);
 	}
 
 	// получить из списка свободных, если нет - ошибка
@@ -1087,8 +1099,8 @@ typedef buffitem<voice16tx_t> voice16txbuf_t;
 
 //typedef adapters<FLOAT_t, (int) UACOUT_AUDIO48_SAMPLEBYTES, (int) UACOUT_FMT_CHANNELS_AUDIO48> voice16txadpt_t;
 
-typedef dmahandle<FLOAT_t, voice16rxbuf_t, VOICE16RX_SLIPPING, 1, SKIPSAMPLES_HDMI> voice16rxdma_t;
-typedef dmahandle<FLOAT_t, voice16txbuf_t, VOICE16TX_SLIPPING, 1, SKIPSAMPLES_HDMI> voice16txdma_t;
+typedef dmahandle<FLOAT_t, voice16rxbuf_t, 1, 1, SKIPSAMPLES_HDMI> voice16rxdma_t;
+typedef dmahandle<FLOAT_t, voice16txbuf_t, 1, 1, SKIPSAMPLES_HDMI> voice16txdma_t;
 
 #if WITHFPGAPIPE_CODEC1
 static voice16rxbuf_t voice16rxbuf [VOICE16RX_CAPACITY];
@@ -1476,7 +1488,7 @@ typedef buffitem<voice32tx_t> voice32txbuf_t;
 
 static RAMNCTX voice32txbuf_t voice32txbuf [VOICE32TX_CAPACITY];
 
-typedef dmahandle<FLOAT_t, voice32txbuf_t, 0, 1, SKIPSAMPLES_NOSLIPPING> voice32txdma_t;
+typedef dmahandle<FLOAT_t, voice32txbuf_t, 0, 0, SKIPSAMPLES_NOSLIPPING> voice32txdma_t;
 
 //static voice32txlist_t voice32tx(IRQL_REALTIME, "32tx");
 static voice32txdma_t voice32tx(IRQL_REALTIME, "32tx", voice32txbuf, ARRAY_SIZE(voice32txbuf));
@@ -1624,7 +1636,7 @@ typedef buffitem<voice32rx_t> voice32rxbuf_t;
 
 static RAMNCRX voice32rxbuf_t voice32rxbuf [VOICE32RX_CAPACITY];
 
-typedef dmahandle<int_fast32_t, voice32rxbuf_t, 0, 1, SKIPSAMPLES_NOSLIPPING> voice32rxdma_t;
+typedef dmahandle<int_fast32_t, voice32rxbuf_t, 0, 0, SKIPSAMPLES_NOSLIPPING> voice32rxdma_t;
 
 static voice32rxdma_t voice32rx(IRQL_REALTIME, "32rx", voice32rxbuf, ARRAY_SIZE(voice32rxbuf));
 
@@ -2908,6 +2920,7 @@ static unsigned getcbf_dmabufferbtin8k(int16_t * b, int16_t * dest)
 uint_fast8_t elfetch_dmabufferbtin8k(int16_t * dest)
 {
 	return btout8k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtin8k, fetchdata_downRS_btin8k2ch, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch);
+	//return btin8k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtin8k, fetchdata_downRS_btin8k, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch);
 }
 
 ///////////////////////////////

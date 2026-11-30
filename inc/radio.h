@@ -169,20 +169,22 @@ enum
 	DSPCTL_MODE_RX_ISB,		/* 10 прием двух независимых боковых полос */
 	DSPCTL_MODE_RX_WFM,		/* 11 прием WFM (демодуляция в FPGA, только без WITHUSEDUALWATCH)	*/
 	DSPCTL_MODE_RX_RTTY,	// 12
+	DSPCTL_MODE_RX_JTTY,	// 13
 
-	DSPCTL_MODE_RX_TOP,		// 13
+	DSPCTL_MODE_RX_TOP,		// 14
 
-	DSPCTL_MODE_TX_BASE,	// 14
+	DSPCTL_MODE_TX_BASE = 20,	// 20
 
-	DSPCTL_MODE_TX_SSB,		// 15
-	DSPCTL_MODE_TX_DIGI,	// 16
-	DSPCTL_MODE_TX_CW,		// 17
-	DSPCTL_MODE_TX_AM,		// 18
-	DSPCTL_MODE_TX_NFM,		// 19
-	DSPCTL_MODE_TX_ISB,		/* 20 передача двух независимых боковых полос */
-	DSPCTL_MODE_TX_BPSK,	// 21
-	DSPCTL_MODE_TX_FREEDV,	// 22
-	DSPCTL_MODE_TX_RTTY,	// 23
+	DSPCTL_MODE_TX_SSB,		// 21
+	DSPCTL_MODE_TX_DIGI,	// 22
+	DSPCTL_MODE_TX_CW,		// 23
+	DSPCTL_MODE_TX_AM,		// 24
+	DSPCTL_MODE_TX_NFM,		// 25
+	DSPCTL_MODE_TX_ISB,		/* 26 передача двух независимых боковых полос */
+	DSPCTL_MODE_TX_BPSK,	// 27
+	DSPCTL_MODE_TX_FREEDV,	// 28
+	DSPCTL_MODE_TX_RTTY,	// 29
+	DSPCTL_MODE_TX_JTTY,	// 30
 
 	DSPCTL_MODE_TX_TOP,
 	//
@@ -191,6 +193,11 @@ enum
 
 uint_fast8_t board_getvox(void);	/* получить значение от детектора VOX 0..UINT8_MAX */
 uint_fast8_t board_getavox(void);	/* получить значение от детектора Anti-VOX 0..UINT8_MAX */
+
+#define	DEFAULT_DRM_PITCH	12000	/* тон DRM - 12 кГц*/
+// The standard mark and space tones are 2125 hz and 2295 hz respectively
+#define	DEFAULT_RTTY_PITCH	1275	/* mark тон DIGI modes - 2.125 кГц (1275 2125) */
+#define	DEFAULT_JTTY_PITCH	1800		/* IQ */
 
 // filters.c interface
 
@@ -227,6 +234,7 @@ enum {
 	#endif /* WITHFREEDV */
 	#if WITHRTTY
 		SUBMODE_RTTY,
+		SUBMODE_JTTY,
 	#endif /* WITHRTTY */
 #endif
 	//
@@ -249,7 +257,8 @@ enum {
 	MODE_WFM,	/* WFM mode */
 #endif /* WITHWFM || WITHMODESETFULLNFMWFM */
 	MODE_DIGI,	/* dgu & dgl */
-	MODE_RTTY,	/* rtty */
+	MODE_RTTY,	/* RTTY */
+	MODE_JTTY,	/* JTTY */
 #if WITHMODEM
 	MODE_MODEM,
 #endif /* WITHMODEM */

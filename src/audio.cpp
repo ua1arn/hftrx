@@ -199,6 +199,8 @@ static volatile uint_fast8_t datavox;	/* автоматическое измен
 
 #if WITHINTEGRATEDDSP
 
+#include "jtty_modem.h"
+
 /* Static allocation for dual-receive independent tracks */
 static hfrxpath_t rx_paths [2];
 static hftxpath_t tx_path;
@@ -471,6 +473,17 @@ static FLOAT32P_t getsampmleusb2(void);
 static FLOAT32P_t getsampmlebt2(void);
 
 static int getRxGate(void);	/* разрешение работы тракта в режиме приёма */
+
+#if 1
+
+#include "dspdefines.h"
+#include "jtty_modem.h"
+
+/* Separate static contexts for RX and TX channels */
+static jtty_rx_ctx_t jtty_rx;
+static jtty_tx_ctx_t jtty_tx;
+#endif
+
 
 #if 0
 static FLOAT_t peekvalf(uint32_t a)
@@ -2930,6 +2943,7 @@ static void audio_setup_txfir(uint_fast8_t dspmode)
 
 	case DSPCTL_MODE_TX_DIGI:
 	case DSPCTL_MODE_TX_RTTY:
+	case DSPCTL_MODE_TX_JTTY:
 		//PRINTF(PSTR("2 audio_setup_txfir: construct bandpass %u..%u (slope=%d)\n"), (unsigned) glob_aflowcuttx, (unsigned) glob_afhighcuttx, (int) glob_afresponcetx);
 		calculate_sloped_bpf(tx_firEQcoeff, tx_mike_window_buf, Ntap_tx_MIKE, fs, glob_aflowcuttx, glob_afhighcuttx, 1, db2ratio(glob_afresponcetx));
 	break;
@@ -3018,6 +3032,8 @@ void dsp_recalceq_coeffs_rx_AUDIO(uint_fast8_t pathi, FLOAT_t * dCoeff, int iCoe
 	case DSPCTL_MODE_RX_NFM:
 	case DSPCTL_MODE_RX_RTTY:
 	case DSPCTL_MODE_TX_RTTY:
+	case DSPCTL_MODE_RX_JTTY:
+	case DSPCTL_MODE_TX_JTTY:
 #if 0
 		fir_design_bandpass(dCoeff, iCoefNum, fir_design_normfreq(cutfreqlow), fir_design_normfreq(cutfreqhigh));
 		ARM_MORPH(arm_mult)(dCoeff, rx_audio_window_buf, dCoeff, iCoefNum);
@@ -4070,7 +4086,9 @@ static void monimux(
 		moni->QV = * ssbtx;
 		break;
 
+	case DSPCTL_MODE_TX_BPSK:
 	case DSPCTL_MODE_TX_RTTY:
+	case DSPCTL_MODE_TX_JTTY:
 	default:
 		break;
 	}
@@ -4125,9 +4143,11 @@ static FLOAT_t mikeinmux(
 	switch (dspmode)
 	{
 	case DSPCTL_MODE_TX_BPSK:
-		return txlevelfenceBPSK;	// постоянная составляющая с максимальным уровнем
+		return 0;				// постоянная составляющая с максимальным уровнем
 	case DSPCTL_MODE_TX_RTTY:
 		return txlevelfenceBPSK;
+	case DSPCTL_MODE_TX_JTTY:
+		return txlevelfenceSSB;
 
 	case DSPCTL_MODE_TX_CW:
 		return txlevelfenceCW;	// постоянная составляющая с максимальным уровнем
@@ -4273,9 +4293,23 @@ static FLOAT32P_t baseband_modulator(
 		{
 			* deltanfm = 0;
 			FLOAT32P_t vfb;
-			dsp_rtty_tx_process_sample(& txpath->rtty_tx, & vfb.IV, & vfb.QV);
+			dsp_rtty_tx_process_sample(& txpath->rtty_tx, & vfb.QV, & vfb.IV);
+			return scalepair(vfb, txlevelfenceSSB * shape);
+		}
+
+	case DSPCTL_MODE_TX_JTTY:
+		{
+			* deltanfm = 0;
+//			const FLOAT_t freq_hz = - jtty_tx_process_sample(& jtty_tx);
+//			const ftw_t deltaftw = FTWAF001((int_fast32_t) ROUNDF(freq_hz * 100.0));
+			//FLOAT32P_t vfb = scalepair(get_float_aflotx_delta(txpath, deltaftw), txlevelfenceSSB * shape);
+			FLOAT32P_t vfb;
+			jtty_tx_process_sample(& jtty_tx, & vfb.IV, & vfb.QV);
+			vfb = scalepair(vfb, txlevelfenceSSB * shape);
+			//jtty_rx_process_sample(& jtty_rx, vfb.IV, vfb.QV);
 			return vfb;
 		}
+
 	case DSPCTL_MODE_TX_AM:
 		{
 			* deltanfm = 0;
@@ -4725,7 +4759,8 @@ static void setNBfence(int dB)
 static FLOAT_t baseband_demodulator(
 	hfrxpath_t * const path,
 	FLOAT32P_t vp0f,					// Квадратурные значения выборки
-	const uint_fast8_t dspmode
+	const uint_fast8_t dspmode,
+	uint_fast8_t pathi
 	)
 {
 	if (glob_wnb)
@@ -4753,13 +4788,32 @@ static FLOAT_t baseband_demodulator(
 		}
 		break;
 
+	case DSPCTL_MODE_RX_JTTY:
+	case DSPCTL_MODE_TX_JTTY:	// test
+		if (pathi == 0)
+		{
+			jtty_rx_process_sample(& jtty_rx, vp0f.IV, vp0f.QV);
+			goto audiocheck;
+		}
+		r = 0;
+		break;
+
 	case DSPCTL_MODE_RX_RTTY:
-		dsp_rtty_rx_process_sample(& path->rtty_rx, vp0f.IV, vp0f.QV, dsp_rttyrxcharacter);
+	case DSPCTL_MODE_TX_RTTY:	// test
+		if (pathi == 0)
+		{
+			dsp_rtty_rx_process_sample(& path->rtty_rx, vp0f.IV, vp0f.QV, dsp_rttyrxcharacter);
+			goto audiocheck;
+		}
+		r = 0;
+		break;
+
 		/* audio output */
 	case DSPCTL_MODE_RX_DSB:
 	case DSPCTL_MODE_RX_SSB:
 	case DSPCTL_MODE_RX_DRM:
 	case DSPCTL_MODE_RX_FREEDV:
+		audiocheck:
 		{
 			// use floating point
 			const FLOAT_t sigpower = agc_getsigpower(vp0f);
@@ -4883,7 +4937,9 @@ static FLOAT_t processifadcsampleIQ(
 	hfrxpath_t * const path,
 	IFADCvalue_t iv0,	// Квадратурные значения выборки
 	IFADCvalue_t qv0,	// Квадратурные значения выборки
-	uint_fast8_t dspmode	)
+	uint_fast8_t dspmode,
+	uint_fast8_t pathi
+	)
 {
 #if WITHDSPLOCALRXFIR
 	if (isdspmoderx(dspmode))
@@ -4894,7 +4950,7 @@ static FLOAT_t processifadcsampleIQ(
 		vp0 = filter_firp_rx_SSB_IQ(& path->rx_iq_fir, vp0);
 
 		//END_STAMP();
-		return baseband_demodulator(path, vp0, dspmode);
+		return baseband_demodulator(path, vp0, dspmode, pathi);
 	}
 	else
 	{
@@ -4902,7 +4958,7 @@ static FLOAT_t processifadcsampleIQ(
 	}
 #else /* WITHDSPLOCALRXFIR */
 	FLOAT32P_t vp0 = { { adpt_input(& ifcodecrx, iv0), adpt_input(& ifcodecrx, qv0) } };
-	return baseband_demodulator(path, vp0, dspmode);
+	return baseband_demodulator(path, vp0, dspmode, pathi);
 #endif /* WITHDSPLOCALRXFIR */
 }
 
@@ -4927,7 +4983,7 @@ static FLOAT_t processifadcsamplei(
 		BEGIN_STAMP();
 		const FLOAT32P_t vp0 = filter_fir4_rx_SSB_IQ(scalepair(if_lo, adpt_input(& ifcodecrx, v1)), if_lo.IV != 0); // частота 12 кГц - 1/4 частоты выборок АЦП - можно воспользоваться целыми значениями.
 		END_STAMP();
-		return baseband_demodulator(path, vp0, dspmode, rxFade);
+		return baseband_demodulator(path, vp0, dspmode, pathi);
 	}
 	else
 	{
@@ -5703,7 +5759,7 @@ FLOAT_t rxdmaproc(uint_fast8_t pathi, IFADCvalue_t iv, IFADCvalue_t qv)
 
 #if WITHDSPEXTDDC
 
-	return rxFade * processifadcsampleIQ(path, iv, qv, dspmode);
+	return rxFade * processifadcsampleIQ(path, iv, qv, dspmode, pathi);
 
 #else /* WITHDSPEXTDDC */
 
@@ -6330,15 +6386,20 @@ dsp_get_samplerate100(void)
 static void modems_spool(void * ctx)
 {
 	(void) ctx;
-
+	int cjtty = jtty_rx_get_char(& jtty_rx);
 	uint8_t c;
-	const int flag =
+	int flag =
 			dsp_rtty_rx_pop_char(& rx_paths [0].rtty_rx, & c) ||
 			dsp_rtty_rx_pop_char(& rx_paths [1].rtty_rx, & c) ||
 			dsp_ofdm_rx_pop_char(& rx_paths [0].ofdm_rx, & c) ||
 			dsp_ofdm_rx_pop_char(& rx_paths [1].ofdm_rx, & c) ||
 			0;
 
+	if (cjtty != -1)
+	{
+		c = cjtty;
+		flag = 1;
+	}
 	if (flag)
 	{
 		dbg_putchar(c);
@@ -6359,7 +6420,7 @@ void modemsendchar(char c)
 {
 	hftxpath_t * const txpath = & tx_path;
 	const int uc = (unsigned char) toupper((unsigned char) c);
-	display_vtty_putchar(c);
+	//display_vtty_putchar(c);
 	switch (glob_dspmodes [0])
 	{
 	case DSPCTL_MODE_TX_RTTY:
@@ -6367,6 +6428,9 @@ void modemsendchar(char c)
 		break;
 	case DSPCTL_MODE_TX_BPSK:
 		dsp_ofdm_tx_push_char(& txpath->ofdm_tx, uc);
+		break;
+	case DSPCTL_MODE_TX_JTTY:
+		jtty_tx_put_char(& jtty_tx, uc);
 		break;
 	}
 }
@@ -6629,6 +6693,36 @@ hftxpath_update(hftxpath_t * const txpath)
 	txpath->enveloplen0 = NSAITICKS(glob_cwedgetime) + 1;		/* количество сэмплов, за которое меняется огибающая */
 }
 
+/* External TX envelope state (managed by your transceiver hardware/DSP) */
+static FLOAT_t tx_ramp_gain = 0.0;
+
+/* Call once during DSP / transceiver initialization */
+static void app_jtty_init(const FLOAT_t sample_rate, const FLOAT_t audio_tone_hz)
+{
+    /* Initialize RX and TX independently (e.g. Fs = 48000 Hz, center = 1500 Hz) */
+    jtty_rx_init(&jtty_rx, sample_rate, audio_tone_hz);
+    jtty_tx_init(&jtty_tx, sample_rate, audio_tone_hz);
+}
+
+/* Example: enqueue a CQ message for transmission */
+static void app_jtty_send_cq(void)
+{
+    /* Automatically padded to 6-char frame boundary */
+    (void) jtty_tx_put_string(&jtty_tx, "CQ CQ DE UA1ARN K");
+}
+
+uint_fast8_t modems_get_ptt(void)
+{
+	return 0;
+#if WITHMODEM
+	if (modem_get_ptt())
+	{
+		return 1;
+	}
+#endif	/* WITHMODEM */
+	return jtty_tx_is_busy(& jtty_tx);
+}
+
 /* вызывается при разрешённых прерываниях. */
 void hftrx_init(void)
 {
@@ -6667,6 +6761,7 @@ void hftrx_init(void)
 
 	ARM_MORPH(arm_fir_init)(& tx_fir_instance, Ntap_tx_MIKE, tx_firEQcoeff, tx_fir_state, tx_MIKE_blockSize);
 
+ 	app_jtty_init(ARMI2SRATE, 0);
 	hftxpath_update(& tx_path);
 	fpgawivers_init();
 
@@ -7239,7 +7334,7 @@ board_set_mik1level(uint_fast16_t n)	/* усиление микрофонног�
 void
 board_set_afgain(uint_fast16_t gainL, uint_fast16_t gainR)
 {
-	if (glob_afgainL != gainL || glob_afgainL != gainR)
+	if (glob_afgainL != gainL || glob_afgainR != gainR)
 	{
 		glob_afgainL = gainL;
 		glob_afgainR = gainR;
