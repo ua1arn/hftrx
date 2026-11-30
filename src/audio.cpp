@@ -4293,7 +4293,7 @@ static FLOAT32P_t baseband_modulator(
 		{
 			* deltanfm = 0;
 			FLOAT32P_t vfb;
-			dsp_rtty_tx_process_sample(& txpath->rtty_tx, & vfb.IV, & vfb.QV);
+			dsp_rtty_tx_process_sample(& txpath->rtty_tx, & vfb.QV, & vfb.IV);
 			return scalepair(vfb, txlevelfenceSSB * shape);
 		}
 
