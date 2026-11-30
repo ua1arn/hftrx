@@ -395,7 +395,7 @@
 		#define WITHAUTOTUNER	1			/* Есть функция автотюнера */
 		#define WITHAUTOTUNER_N7DDCALGO	1	/* Есть функция автотюнера по алгоритму N7DDC */
 		#define FULLSET7		1			/* 7 indictors, 7 capacitors */
-	#elif 1
+	#elif 0
 		#define WITHAUTOTUNER	1			/* Есть функция автотюнера */
 		#define WITHAUTOTUNER_N7DDCALGO	1	/* Есть функция автотюнера по алгоритму N7DDC */
 		#define FULLSET_7L8C	1			/* 7 indictors, 8 capacitors */

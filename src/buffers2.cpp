@@ -40,10 +40,22 @@ static const unsigned SKIPSAMPLES_USB = 5000;	// раз в 5000 сэмплов �
 static const unsigned SKIPSAMPLES_ETH = 5000;	// раз в 5000 сэмплов добавление/удаление одного сэмпла
 
 static const unsigned SKIPSAMPLES_NOSLIPPING = 5;	//
+
+#if HARDWARE_NCORES > 2
+
 #define VOICE16RX_CAPACITY 		(8 * BUFOVERSIZE)	// прием от кодекв
 #define VOICE16TX_CAPACITY 		(16 * BUFOVERSIZE)	// должно быть достаточное количество буферов чтобы запомнить буфер с выхода speex
 #define VOICE16TXMONI_CAPACITY 	(32 * BUFOVERSIZE)	// во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
 #define VOICE16REC_CAPACITY 	(32 * BUFOVERSIZE)	// во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
+
+#else
+
+#define VOICE16RX_CAPACITY         (16 * BUFOVERSIZE)    // прием от кодекв
+#define VOICE16TX_CAPACITY         (32 * BUFOVERSIZE)    // должно быть достаточное количество буферов чтобы запомнить буфер с выхода speex
+#define VOICE16TXMONI_CAPACITY     (64 * BUFOVERSIZE)    // во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
+#define VOICE16REC_CAPACITY     (64 * BUFOVERSIZE)    // во столько же на сколько буфр от кодека больше чем буфер к кодеку (если наоборот - минимум)
+#endif
+
 #define HDMI48TX_CAPACITY 		(32 * BUFOVERSIZE)
 
 #define VOICE16RX_SLIPPING 0	// прием от кодека - требуется ли sample slipping
