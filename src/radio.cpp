@@ -3014,8 +3014,8 @@ typedef struct submodeprops_tag
 {
 	uint_least8_t qflags;		/* флаги подрежима */
 	uint_least8_t mode;			/* код семейства режимов */
-	uint_least8_t qcatmodecode;		/* Kenwood cat mode code */
-	uint_least8_t ycatmodecode;		/* Yaesu cat mode code */
+	uint_least8_t qcatmodecode;		/* Kenwood CAT mode code */
+	uint_least8_t ycatmodecode;		/* Yaesu CAT mode code */
 	uint_fast16_t qcatwidth;		/* полоса режима, рапортуемая через CAT */
 									// The FW command cannot be used in SSB or AM mode (an error tone will sound).
 
@@ -3035,32 +3035,36 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		QMODEF_SMARTLSB,
 		MODE_SSB, 	/* индекс семейства режимов */
-		2,			/* Kenwood cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x02,			/* Kenwood CAT mode code */
+		0x01,		/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"SSB",
 	},
 	/* SUBMODE_CWSMART */
 	{
 		QMODEF_SMARTLSB,
 		MODE_CW, 	/* индекс семейства режимов */
-		3,			/* Kenwood cat mode code */
-		500,		/* полоса фильтра режима, возвращаемая через CAT */
+		0x03,			/* Kenwood CAT mode code */
+		0x02,		/* Yaesu CAT mode code */
+		500,		/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"CW",
 	},
 	/* SUBMODE_CWZSMART */
 	{
 		QMODEF_SMARTLSB,
 		MODE_CWZ, 	/* индекс семейства режимов */
-		3,			/* Kenwood cat mode code */
-		500,		/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,			/* Kenwood CAT mode code */
+		UINT8_MAX,			/* Yaesu CAT mode code */
+		500,		/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"CWZ",
 	},
 	/* SUBMODE_DIGISMART */
 	{
 		QMODEF_SMARTLSB,
 		MODE_DIGI, 	/* индекс семейства режимов */
-		9,			/* Kenwood cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x06,		/* Kenwood CAT mode code */
+		0x0A,		/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"DIG",
 	},
 #else /* WITHMODESETSMART */
@@ -3068,54 +3072,54 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		0,
 		MODE_SSB, 	/* индекс семейства режимов */
-		2,			/* Kenwood cat mode code */
-		0x01,		/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x02,		/* Kenwood CAT mode code */
+		0x01,		/* Yaesu CAT mode code */
+		3100,			/* полоса фильтра режима, возвращаемая через CAT */
 		"USB",
 	},
 	/* SUBMODE_LSB */
 	{
 		QMODEF_HARDLSB,
 		MODE_SSB, 	/* индекс семейства режимов */
-		1,			/* Kenwood cat mode code */
-		0x00,		/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x01,		/* Kenwood CAT mode code */
+		0x00,		/* Yaesu CAT mode code */
+		3100,			/* полоса фильтра режима, возвращаемая через CAT */
 		"LSB",
 	},
 	/* SUBMODE_CW */
 	{
 		0,
 		MODE_CW, 	/* индекс семейства режимов */
-		3,			/* Kenwood cat mode code */
-		0x02,		/* Yaesu cat mode code */
-		500,		/* полоса фильтра режима, возвращаемая через CAT */
+		0x03,			/* Kenwood CAT mode code */
+		0x02,		/* Yaesu CAT mode code */
+		500,		/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"CW",
 	},
 	/* SUBMODE_CWR */
 	{
 		QMODEF_HARDLSB,
 		MODE_CW, 	/* индекс семейства режимов */
-		7,			/* Kenwood cat mode code */
-		0x03,		/* Yaesu cat mode code */
-		500,		/* полоса фильтра режима, возвращаемая через CAT */
+		0x07,		/* Kenwood CAT mode code */
+		0x03,		/* Yaesu CAT mode code */
+		500,		/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"CWR",
 	},
 	/* SUBMODE_CWZ */
 	{
 		QMODEF_SMARTLSB,
 		MODE_CWZ, 	/* индекс семейства режимов */
-		UINT8_MAX,	/* Kenwood cat mode code - на этот режим через CAT не переключиться */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,	/* Kenwood CAT mode code - на этот режим через CAT не переключиться */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 	  	"CWZ",
 	},
 	/* SUBMODE_AM */
 	{
 		QMODEF_SMARTLSB,
 		MODE_AM, 	/* индекс семейства режимов */
-		5,			/* Kenwood cat mode code */
-		0x04,		/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x05,		/* Kenwood CAT mode code */
+		0x04,		/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"AM",
 	},
 	#if WITHSAM
@@ -3123,9 +3127,9 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		QMODEF_SMARTLSB,
 		MODE_SAM, 	/* индекс семейства режимов */
-		UINT8_MAX,	/* Kenwood cat mode code */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,	/* Kenwood CAT mode code */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"SAM",
 	},
 	#endif /* WITHSAM */
@@ -3133,27 +3137,27 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		QMODEF_SMARTLSB,
 		MODE_DRM, 	/* индекс семейства режимов */
-		UINT8_MAX,	/* Kenwood cat mode code - на этот режим через CAT не переключиться */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,	/* Kenwood CAT mode code - на этот режим через CAT не переключиться */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"DRM",
 	},
 	/* SUBMODE_DGL */
 	{
 		QMODEF_HARDLSB,
 		MODE_DIGI, 	/* индекс семейства режимов */
-		9,			/* Kenwood cat mode code */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x09,		/* Kenwood CAT mode code */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"DGL",
 	},
 	/* SUBMODE_DGU */
 	{
 		QMODEF_SMARTLSB,
 		MODE_DIGI, 	/* индекс семейства режимов */
-		6,			/* Kenwood cat mode code */
-		0x0A,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x06,		/* Kenwood CAT mode code */
+		0x0A,		/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"DGU",
 	},
 #if WITHMODESETFULLNFM || WITHMODESETMIXONLY3NFM || WITHMODESETFULLNFMWFM	// чтобы через CAT не включился этот режтим - если нет - в комментарии.
@@ -3161,9 +3165,9 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		QMODEF_SMARTLSB,
 		MODE_NFM, 	/* индекс семейства режимов */
-		4,			/* Kenwood cat mode code */
-		0x08,		/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x04,		/* Kenwood CAT mode code */
+		0x08,		/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"NFM",
 	},
 #endif /* WITHMODESETFULLNFM || WITHMODESETMIXONLY3NFM || WITHMODESETFULLNFMWFM  */
@@ -3172,9 +3176,9 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		QMODEF_SMARTLSB,
 		MODE_WFM, 	/* индекс семейства режимов */
-		8,			/* Kenwood cat mode code - придуман мною. В описаниях такого нет. */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		0x08,		/* Kenwood CAT mode code - придуман мною. В описаниях такого нет. */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"WFM",
 	},
 #endif /* WITHWFM || WITHMODESETFULLNFMWFM */
@@ -3183,9 +3187,9 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		0,
 		MODE_MODEM, /* индекс семейства режимов */
-		UINT8_MAX,	/* Kenwood cat mode code */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		500,		/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,	/* Kenwood CAT mode code */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		500,		/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"PSK",
 	},
 #endif /* WITHMODEM */
@@ -3193,9 +3197,9 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		0,
 		MODE_ISB, 	/* индекс семейства режимов */
-		UINT8_MAX,	/* Kenwood cat mode code - на этот режим через CAT не переключиться */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,	/* Kenwood CAT mode code - на этот режим через CAT не переключиться */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 	  	"ISB",
 	},
 #if WITHFREEDV
@@ -3203,9 +3207,9 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		0,
 		MODE_FREEDV,/* индекс семейства режимов */
-		UINT8_MAX,	/* Kenwood cat mode code */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,	/* Kenwood CAT mode code */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"FDV",
 	},
 #endif /* WITHFREEDV */
@@ -3214,18 +3218,18 @@ static const submodeprops_t submodes [SUBMODE_COUNT] =
 	{
 		0,
 		MODE_RTTY,/* индекс семейства режимов */
-		UINT8_MAX,	/* Kenwood cat mode code */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,	/* Kenwood CAT mode code */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"TTY",
 	},
 	/* SUBMODE_JTTY */
 	{
 		0,
 		MODE_JTTY,/* индекс семейства режимов */
-		UINT8_MAX,	/* Kenwood cat mode code */
-		UINT8_MAX,	/* Yaesu cat mode code */
-		0,			/* полоса фильтра режима, возвращаемая через CAT */
+		UINT8_MAX,	/* Kenwood CAT mode code */
+		UINT8_MAX,	/* Yaesu CAT mode code */
+		0,			/* полоса фильтра режима, возвращаемая через Kenwood CAT */
 		"JTY",
 	},
 #endif /* WITHRTTY */
@@ -16932,7 +16936,7 @@ static void
 cat_answervariable(const char * p, uint_fast8_t len)
 {
 	//PRINTF(PSTR("cat_answervariable: '%*.*s'\n"), len, len, p);
-	//printhex_titled(0, p, len, "cat_answervariable");
+	printhex_titled(0, p, len, "cat_answervariable");
 
 #if WITHUSBHW && WITHUSBCDCACM && WITHCAT_MUX
 	switch (board_get_catmux())
@@ -17019,6 +17023,14 @@ uint_fast8_t cat_get_keydown(void)
 }
 
 #if WITHCAT && WITHCAT_YAESU
+#include <stdarg.h>
+static void	cat_printf(const char *__restrict format, ...)
+{
+	va_list va;
+	va_start(va, format);
+	vprintf(format, va);
+	va_end(va);
+}
 
 /* возврат ненуля - была какая-либо команда
 	требуется обновление дисплея */
@@ -17031,12 +17043,9 @@ catyaesu_processcatmsg(
 	const uint8_t * catp	// массив символов
 	)
 {
-
-	#define YCAT_ASKBUFF_SIZE (5)
-
-	static char cat_ask_buffer [YCAT_ASKBUFF_SIZE];
+	static char cat_ask_buffer [5];
 	const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
-	const unsigned powerv = 0;//2;	// не-нул
+	const unsigned powerv = 0;//2;	// мощность в ответе
 	//printhex_titled(0, catp, 5, "catmux_processcatmsg");
 	switch (catp [4])
 	{
@@ -17044,7 +17053,7 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 			// repeater offset
-			//PRINTF("CAT Repeater Offset VFO A/B\n");
+			cat_printf("CAT Repeater Offset VFO A/B\n");
 		}
 		else
 		{
@@ -17055,7 +17064,7 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 		// lock off
-			//PRINTF("CAT LOCK Off\n");
+			cat_printf("CAT LOCK Off\n");
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
 		}
@@ -17068,7 +17077,7 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 			// lock ON
-			//PRINTF("CAT LOCK ON\n");
+			cat_printf("CAT LOCK ON\n");
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
 		}
@@ -17082,7 +17091,7 @@ catyaesu_processcatmsg(
 		// PTT On
 		if (cat_answer_ready())
 		{
-			//PRINTF("CAT PTT ON\n");
+			cat_printf("CAT PTT ON\n");
 			txreq_mox(& txreqst0);
 			cat_ask_buffer [0] = 0x00;
 			//cat_ask_buffer [0] = ! gtx * 0x80 | 0x20| powerv;
@@ -17097,7 +17106,7 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 			// PTT OFF
-			//PRINTF("CAT PTT OFF\n");
+			cat_printf("CAT PTT OFF\n");
 			txreq_rx(& txreqst0, NULL);
 			cat_ask_buffer [0] = 0x00;
 			//cat_ask_buffer [0] = ! gtx * 0x80 | 0x20 | powerv;
@@ -17113,7 +17122,7 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 			// RIT OFF
-			//PRINTF("CAT RIT OFF\n");
+			cat_printf("CAT RIT OFF\n");
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
 		}
@@ -17126,9 +17135,11 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 			// SPLIT On
-			//PRINTF("CAT SPLIT ON\n");
+			cat_printf("CAT SPLIT ON\n");
+#ifndef KEYB_VELOCI24_V0_UA1ATD
 			if (cat_param_setvalue(& xgsplitmode, VFOMODES_SPLIT))
 				updateboard();
+#endif
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
 		}
@@ -17141,7 +17152,7 @@ catyaesu_processcatmsg(
 		// SPLIT OFF
 		if (cat_answer_ready())
 		{
-			//PRINTF("CAT SPLIT OFF\n");
+			cat_printf("CAT SPLIT OFF\n");
 			if (cat_param_setvalue(& xgsplitmode, VFOMODES_OFF))
 				updateboard();
 			cat_ask_buffer [0] = 0x00;
@@ -17156,7 +17167,7 @@ catyaesu_processcatmsg(
 		// Toggle VFO A/B
 		if (cat_answer_ready())
 		{
-			//PRINTF("CAT Toggle VFO A/B\n");
+			cat_printf("CAT Toggle VFO A/B\n");
 			if (cat_param_keyclick(& xgvfoab, bi))
 				updateboard();
 			cat_ask_buffer [0] = 0x00;
@@ -17172,11 +17183,35 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 			// [Адрес MSB] [Адрес LSB] [0x00] [0x00] [0x00] [0xBB]
+			//	0x0055	Выбор VFO (FT-817)	Бит 0 (0x01): 0 = VFO A, 1 = VFO B
+			//		Ответ по умолчанию: 00 00	Используется в старых профилях или при автоопределении
+			//	0x0064	Системные флаги и шаг	Служебные настройки диапазонов, шага и памяти
+			//		Ответ по умолчанию: 00 00	Стандартные настройки без сдвигов
+			//	0x0068	Выбор антенны (ANT A/B)	Младшие биты задают активный антенный порт
+			//		Ответ по умолчанию: 00 00	Выбран основной антенный разъём
+			//	0x0078	Активный VFO (FT-857/897)	Бит 0 (0x01): 0 = VFO A, 1 = VFO B
+			//		Ответ по умолчанию: 00 00	Меняется при команде Toggle VFO A/B (0x81)
+			//	0x008C	Статус Split (FT-857/897)	Бит 7 (0x80): 0 = Split OFF, 1 = Split ON
+			//		Ответ по умолчанию: 00 00	Меняется при командах Split ON/OFF (0x02 / 0x82)
 			const unsigned addr = catp [0] * 256 + catp [1];
-			cat_ask_buffer [0] = addr >> 8;
-			cat_ask_buffer [1] = addr >> 0;
+			cat_printf("CAT READ EEPROM, addr=0x%04X\n", addr);
+			switch (addr)
+			{
+			case 0x0055:	// ft-817: bit 0=Active VFO B
+			case 0x0078:	// bit 0=Active VFO B
+				cat_ask_buffer [0] = 0x00;//0x01 * (param_val(& xgsplitmode) == VFOMODES_SPLIT);
+				cat_ask_buffer [1] = 0x00;
+				break;
+			case 0x008C:	// bit 7=split on
+				cat_ask_buffer [0] = 0x80 * (param_val(& xgsplitmode) == VFOMODES_SPLIT);
+				cat_ask_buffer [1] = 0x00;
+				break;
+			default:
+				cat_ask_buffer [0] = 0x00;
+				cat_ask_buffer [1] = 0x00;
+				break;
+			}
 			cat_answervariable(cat_ask_buffer, 2);
-			//PRINTF("CAT READ EEPROM, addr=0x%04X\n", addr);
 		}
 		else
 		{
@@ -17190,9 +17225,9 @@ catyaesu_processcatmsg(
 		{
 			const unsigned addr = catp [0] * 256 + catp [1];
 			const unsigned data = catp [2] * 256 + catp [3];
+			cat_printf("CAT WRITE EEPROM, addr=0x%04X, data=0x%04X\n", addr, data);
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
-			//PRINTF("CAT WRITE EEPROM, addr=0x%04X, data=0x%04X\n", addr, data);
 		}
 		else
 		{
@@ -17215,7 +17250,7 @@ catyaesu_processcatmsg(
 					(catp [3] % 16) * 10 +
 					0;
 
-			//PRINTF("CAT Set freq=%u\n", (unsigned) f);
+			cat_printf("CAT Set freq=%u, bi=%u\n", (unsigned) f, bi);
 			catchangefreq(vfy32up(f, TUNE_BOTTOM, TUNE_TOP - 1, gdialfreqs [bi]), bi);
 			updateboard();	/* полная перенастройка (как после смены режима) */
 			cat_ask_buffer [0] = 0x00;
@@ -17236,14 +17271,14 @@ catyaesu_processcatmsg(
 			const uint_fast8_t bi = getbankindex_ab(0);	/* vfo A bank index */
 			const uint_fast8_t ymode = submodes [getsubmode(bi)].ycatmodecode;
 			const uint_fast32_t f = gdialfreqs [bi];
+			cat_printf("CAT GetState freq=%u, mode=%s (0x%02X)\n", (unsigned) f, submodes [getsubmode(bi)].qlabel, ymode);
 
 			cat_ask_buffer [0] = ((f % 1000000000) / 100000000) * 16 + (f % 100000000) / 10000000;
 			cat_ask_buffer [1] = ((f % 10000000) / 1000000) * 16 + (f % 1000000) / 100000;
 			cat_ask_buffer [2] = ((f % 100000) / 10000) * 16 + (f % 10000) / 1000;
 			cat_ask_buffer [3] = ((f % 1000) / 100) * 16 + (f % 100) / 10;
-			cat_ask_buffer [4] = ymode;
+			cat_ask_buffer [4] = ymode == UINT8_MAX ? 0x00 : ymode;
 			cat_answervariable(cat_ask_buffer, 5);
-			//PRINTF("CAT GetState freq=%u, mode=%s\n", (unsigned) f, submodes [getsubmode(bi)].qlabel);
 		}
 		else
 		{
@@ -17255,9 +17290,9 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 			// Read RX status
+			cat_printf("CAT ReadRxStatus\n");
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
-			//PRINTF("CAT ReadRxStatus\n");
 		}
 		else
 		{
@@ -17269,10 +17304,9 @@ catyaesu_processcatmsg(
 		if (cat_answer_ready())
 		{
 			// Read TX status
+			cat_printf("CAT ReadTxStatus\n");
 			cat_ask_buffer [0] = ! gtx * 0x80 | 0x20| powerv;
-
 			cat_answervariable(cat_ask_buffer, 1);
-			//PRINTF("CAT ReadTxStatus\n");
 		}
 		else
 		{
@@ -17289,6 +17323,7 @@ catyaesu_processcatmsg(
 			// 0x04 - AM
 			// 0x08 - FM, 0x88 - FM-N
 			// 0x0A - DIG, 0x0C - PKT
+			cat_printf("CAT Set (yaesu=0x%02X)\n", catp [0]);
 			const uint_fast8_t defsubmode = findyesusubmode(catp [0], gsubmode);	/* поиск по кенвудовскому номеру */
 			const vindex_t vi = getvfoindex(bi);
 			//defsubmode = getdefaultbandsubmode(gdialfreqs [bi]);		/* режим по-умолчанию для частоты - USB или LSB */
