@@ -159,8 +159,6 @@ extern "C" {
 	#define TICKS_FREQUENCY 200	// Hz
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	// ADC clock frequency: 1..20 MHz
 	#define SCL_CLOCK	400000uL	/* 400 kHz I2C/TWI speed */
@@ -211,8 +209,6 @@ extern "C" {
 	#define TICKS_FREQUENCY		200	// Hz
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	// ADC clock frequency: 1..20 MHz
 	#define ADC_FREQ	2000000u	/* тактовая частота SAR преобразователя АЦП. */
@@ -339,8 +335,6 @@ extern "C" {
 	#define TICKS_FREQUENCY	 200	// Hz
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	// ADC clock frequency: 1..20 MHz
 	#define SCL_CLOCK	400000u	/* 400 kHz I2C/TWI speed */
@@ -384,8 +378,6 @@ extern "C" {
 	#define TICKS_FREQUENCY 1000	// Hz
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -410,8 +402,6 @@ extern "C" {
 	#define TICKS_FREQUENCY 1000	// Hz
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -443,9 +433,7 @@ extern "C" {
 
 	#define TICKS_FREQUENCY 1000	// Hz
 
-	#define SEQ_TICKS_PERIOD	1	// 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD	5	// 5 ms
+	#define SEQ_TICKS_PERIOD	1	// 1 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -476,9 +464,7 @@ extern "C" {
 
 	#define TICKS_FREQUENCY 1000	// Hz
 
-	#define SEQ_TICKS_PERIOD	1	// 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD	5	// 5 ms
+	#define SEQ_TICKS_PERIOD	1	// 1 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -509,9 +495,7 @@ extern "C" {
 
 	#define TICKS_FREQUENCY 1000	// Hz
 
-	#define SEQ_TICKS_PERIOD	1	// 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD	5	// 5 ms
+	#define SEQ_TICKS_PERIOD	1	// 1 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -544,9 +528,7 @@ extern "C" {
 
 	#define TICKS_FREQUENCY 1000	// Hz
 
-	#define SEQ_TICKS_PERIOD	1	// 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD	5	// 5 ms
+	#define SEQ_TICKS_PERIOD	1	// 1 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -572,9 +554,7 @@ extern "C" {
 
 	#define TICKS_FREQUENCY 1000	// Hz
 
-	#define SEQ_TICKS_PERIOD	1	// 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD	5	// 5 ms
+	#define SEQ_TICKS_PERIOD	1	// 1 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -600,8 +580,6 @@ extern "C" {
 	#define TICKS_FREQUENCY 1000	// Hz
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -632,8 +610,6 @@ extern "C" {
 	#define TICKS_FREQUENCY 200
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -658,8 +634,6 @@ extern "C" {
 	#define TICKS_FREQUENCY 200
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -684,8 +658,6 @@ extern "C" {
 	#define TICKS_FREQUENCY 1000	// Hz
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -714,8 +686,6 @@ extern "C" {
 	#define TICKS_FREQUENCY 1000	// Hz
 
 	#define SEQ_TICKS_PERIOD    5    // 5 ms
-	#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
-	#define ENC_TICKS_PERIOD    5    // 5 ms
 
 	#define ADCVREF_CPU	33		// 3.3 volt
 	#define HARDWARE_ADCBITS 12
@@ -1467,6 +1437,9 @@ extern "C" {
 #else /* WITHCAT_YAESU */
 	#define CATSTOPEXT 0
 #endif /* WITHCAT_YAESU */
+
+#define KBD_TICKS_PERIOD    5    // 5 ms - keyboard and HW ADC restart period
+#define ENC_TICKS_PERIOD    10   // 10 ms
 
 #ifdef __cplusplus
 }

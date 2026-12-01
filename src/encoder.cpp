@@ -42,6 +42,7 @@ struct encoder_tag
 	uint8_t old_val;
 	uint_fast8_t (* getpins)(void);
 	uint8_t active4;	// механический валкодер прошёл мёртвую зону (нестабильное положение)
+	atomicpos_t outcount;	// обновляется по считыванию суммарного перемещения
 
 	/* перенесено из глобальной области видимости */
 	LCLSPINLOCK_t encspeedlock;
@@ -59,6 +60,7 @@ void encoder_initialize(encoder_t * e, uint_fast8_t (* agetpins)(void))
 	e->getpins = agetpins;
 	e->position = 0;
 	e->account = 0;
+	e->outcount = 0;
 	e->active4 = 0;
 
 	e->tichist = 0;
@@ -75,6 +77,7 @@ void encoder_clear(encoder_t * e)
 
 	e->position = 0;
 	e->account = 0;
+	e->outcount = 0;
 	IRQLSPIN_LOCK_YIELD(& e->encspeedlock, & oldIrql, TICKER_IRQL);
 	arm_fill_q31(0, e->enchist, HISTLEN);
 	e->tichist = 0;
@@ -234,27 +237,30 @@ unsigned encoder_get_actualresolution(const encoder_t * e)
 }
 
 /* получение количества шагов, накопленного с момента предыдущего опроса */
-int
+int_fast32_t
 encoder_get_delta(
 	encoder_t * const e
 	)
 {
-	return
+	const int_fast32_t delta =
 		std::atomic_exchange(& e->position, 0) +
 		std::atomic_exchange(& e->account, 0) +
 		0;
+
+	e->outcount += slabs32(delta);
+	return delta;
 }
 
-/* получение количества шагов, накопленного с момента предыдущего опроса */
-static int
-encoder_get_deltaspeed(
+// получить накопленные шаги и сбросить их
+static int_fast32_t
+encoder_get_outcount(
 	encoder_t * const e
 	)
 {
-	return std::atomic_exchange(& e->position, 0);
+	return std::atomic_exchange(& e->outcount, 0);
 }
 
-void encoder_pushback(encoder_t * const e, int outsteps)
+void encoder_pushback(encoder_t * const e, int_fast32_t outsteps)
 {
 	e->account += outsteps;
 }
@@ -263,16 +269,18 @@ static int local_iabs(int v)
 {
 	return v < 0 ? - v : v;
 }
+
+#define ENCNTICKS(v) ((v + (ENC_TICKS_PERIOD - 1)) / ENC_TICKS_PERIOD)
+#define ENCTICKSMAX ENCNTICKS(150)
+#define ENCTICKS_FREQUENCY (1000 / ENC_TICKS_PERIOD)
+
 // вызывается с ENC_TICKS_PERIOD с запрещенными прерываниями.
 // Расчёт средней скорости вращения валкодера (подготовка данных для расчёта вне прерываний).
 static void
 encspeed_spool(void * ctx)
 {
 	encoder_t * const e = (encoder_t *) ctx;
-	const int p1 = encoder_get_deltaspeed(e);	// получить накопленные шаги и сбросить их
-	const int p1kbd = safegetposition_kbd();
-	const int p1sum = p1 + p1kbd;
-	encoder_pushback(e, p1sum);	// обратно внести накопленные шаги
+	const int_fast32_t absdelta = encoder_get_outcount(e);	// получить накопленные шаги и сбросить их
 
 	IRQL_t oldIrql;
 	IRQLSPIN_LOCK_YIELD(& e->encspeedlock, & oldIrql, TICKER_IRQL);
@@ -282,7 +290,7 @@ encspeed_spool(void * ctx)
 	   включившемся ускорении пользователь меняет направление - движется назад к пропущенной частоте. при этом для
 	   предсказуемости перестройки ускорение не должно изменяться.
 	*/
-	e->enchist [e->enchistindex] += local_iabs(p1sum);
+	e->enchist [e->enchistindex] += absdelta;
 	if (++ e->tichist >= ENCTICKSMAX)	// уменьшение предела - уменьшает "постояную времени" измерителя скорости валкодера
 	{	
 		e->tichist = 0;
@@ -320,13 +328,13 @@ static void accumulate_q31(const q31_t * pSrc, uint32_t blockSize, q31_t * pResu
 }
 
 /* получение количества шагов и скорости вращения. */
-static int_least16_t
+static int32_t
 encoder_get_snapshotproportional(
 	encoder_t * e,
 	unsigned * speed
 	)
 {
-	const int hrotate = encoder_get_delta(e);
+	const int32_t hrotate = encoder_get_delta(e);
 	
 	q31_t s;				// количество шагов за время измерения
 	unsigned tdelta;	// Время измерения
@@ -494,13 +502,13 @@ void indev_enc2_spool(void)
 
 
 /* получение количества шагов и скорости вращения. */
-static int_least16_t
+static int_fast32_t
 encoder_get_snapshot(
 	encoder_t * const e,
 	unsigned derate
 	)
 {
-	int_least16_t delta = encoder_get_delta(e);
+	int_fast32_t delta = encoder_get_delta(e);
 	div_t d = div(delta, derate);
 	encoder_pushback(e, d.rem);
 	return d.quot;

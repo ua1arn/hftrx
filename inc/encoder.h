@@ -20,16 +20,13 @@ extern "C" {
 #define ENCODER_SLOW_STEPS 48	/* шагов на один оборот валкодера на минимальной скорости вращения  */
 #define ENCODER_MENU_STEPS 24	/* количество изменений настраиваемого параметра на один оборот валкодера */
 
-#define ENCTICKSMAX ENCNTICKS(125)
-#define ENCNTICKS(v) ((v + (ENC_TICKS_PERIOD - 1)) / ENC_TICKS_PERIOD)
-#define ENCTICKS_FREQUENCY (1000 / ENC_TICKS_PERIOD)
 
 typedef struct encoder_tag encoder_t;
 
 void encoder_initialize(encoder_t * e, uint_fast8_t (* agetpins)(void));
 
-int encoder_get_delta(encoder_t * e);
-void encoder_pushback(encoder_t * const e, int outsteps);
+int_fast32_t encoder_get_delta(encoder_t * e);
+void encoder_pushback(encoder_t * const e, int_fast32_t outsteps);
 void encoder_clear(encoder_t * e);	// удалить накопленнные шаги (при смене шага)
 
 int
