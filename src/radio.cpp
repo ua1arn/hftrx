@@ -16802,7 +16802,7 @@ static volatile const char * catsendptr;
 static volatile uint_fast8_t catsendcount;
 
 static ticker_t cat_ticker;
-#define CAT_TIMEOUT 200 // 200 mS
+#define CATYAESU_TIMEOUT 200 // 200 mS
 
 //A communication error occurred, such as an overrun or framing error during a serial data transmission.
 //static const char processingcmd [2] = "E;";	// ответ на команду которая ещё выполняется
@@ -16932,6 +16932,7 @@ static void
 cat_answervariable(const char * p, uint_fast8_t len)
 {
 	//PRINTF(PSTR("cat_answervariable: '%*.*s'\n"), len, len, p);
+	//printhex_titled(0, p, len, "cat_answervariable");
 
 #if WITHUSBHW && WITHUSBCDCACM && WITHCAT_MUX
 	switch (board_get_catmux())
@@ -17035,7 +17036,7 @@ catyaesu_processcatmsg(
 
 	static char cat_ask_buffer [YCAT_ASKBUFF_SIZE];
 	const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
-	const unsigned powerv = 2;
+	const unsigned powerv = 0;//2;	// не-нул
 	//printhex_titled(0, catp, 5, "catmux_processcatmsg");
 	switch (catp [4])
 	{
@@ -17167,13 +17168,7 @@ catyaesu_processcatmsg(
 		}
 		break;
 	case 0xBB:
-		// 0x00 0x54 0x00 0x00 0xBB
-		// ft-857d
-		//	0x00 0x78 0x00 0x00 0xBB CAT READ EEPROM, addr=0x0078
-		//	0x00 0x00 0x00 0x00 0xF7 CAT ReadTxStatus
-		//	0x00 0x68 0x00 0x00 0xBB CAT READ EEPROM, addr=0x0068
-		//	0x00 0x00 0x00 0x00 0xF7 CAT ReadTxStatus
-		//	0x00 0x8C 0x00 0x00 0xBB CAT READ EEPROM, addr=0x008C		if (cat_answer_ready())
+		// READ EEPROM
 		if (cat_answer_ready())
 		{
 			// [Адрес MSB] [Адрес LSB] [0x00] [0x00] [0x00] [0xBB]
@@ -17182,6 +17177,22 @@ catyaesu_processcatmsg(
 			cat_ask_buffer [1] = addr >> 0;
 			cat_answervariable(cat_ask_buffer, 2);
 			//PRINTF("CAT READ EEPROM, addr=0x%04X\n", addr);
+		}
+		else
+		{
+			TP();
+		}
+		break;
+	case 0xBC:
+		// Write EEPROM
+		// [Addr_Hi, Addr_Lo, Data1, Data2, 0xBC]
+		if (cat_answer_ready())
+		{
+			const unsigned addr = catp [0] * 256 + catp [1];
+			const unsigned data = catp [2] * 256 + catp [3];
+			cat_ask_buffer [0] = 0x00;
+			cat_answervariable(cat_ask_buffer, 1);
+			//PRINTF("CAT WRITE EEPROM, addr=0x%04X, data=0x%04X\n", addr, data);
 		}
 		else
 		{
@@ -17354,7 +17365,7 @@ void catyaesu_parsechar(uint_fast8_t c)
 {
 	static uint8_t yaesubuf [5];
 	//PRINTF("Y0x%02X ", c);
-	ticker_timeout_restart(& cat_ticker, CAT_TIMEOUT);	// Перезапуск тайм-аута
+	ticker_timeout_restart(& cat_ticker, CATYAESU_TIMEOUT);	// Перезапуск тайм-аута
 
 	switch (catstatein)
 	{
@@ -17530,7 +17541,7 @@ void catkenwood_parsechar(uint_fast8_t c)
 	static uint_fast8_t catpcount;
 	//PRINTF("K0x%02X ", c);
 	//PRINTF(PSTR("c=%02x, catstatein=%d, c1=%02X, c2=%02X\n"), c, catstatein, catcommand1, catcommand2);
-	ticker_timeout_restart(& cat_ticker, CAT_TIMEOUT);	// Перезапуск тайм-аута
+	ticker_timeout_restart(& cat_ticker, CATYAESU_TIMEOUT);	// Перезапуск тайм-аута
 	switch (catstatein)
 	{
 	case CATSTATE_HALTED:
@@ -19406,7 +19417,7 @@ static void cat_initialize(void)
 	dpcobj_initialize(& cat_dpc, cat_dpc_func, NULL, "cat_dpc");
 	board_dpc_addentry(& cat_dpc, board_dpc_coreid());
 
-	ticker_timeout_init(& cat_ticker, CAT_TIMEOUT, catmux_cattimeout_cb, NULL, "cat_timeout");	// Конец тайм-аута
+	ticker_timeout_init(& cat_ticker, CATYAESU_TIMEOUT, catmux_cattimeout_cb, NULL, "cat_timeout");	// Конец тайм-аута
 	ticker_add(& cat_ticker);
 }
 #endif /* WITHCAT */
