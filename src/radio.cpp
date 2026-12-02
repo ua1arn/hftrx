@@ -13323,9 +13323,9 @@ static void
 updateboard2(void)
 {
 #if WITHENCODER
-	encoder_set_resolution4(& encoder1, encresols [param_val(& xgenc1pulses)], param_val(& xgenc1dynamic));
+	encoder_set_resolution4(& encoder1, encresols [param_val(& xgenc1pulses)] * ENCRESSCALE, param_val(& xgenc1dynamic));
 #if WITHENCODER_SUB
-	encoder_set_resolution4(& encoder_sub, encresols [param_val(& xgencsubpulses)], param_val(& xgencsubdynamic));
+	encoder_set_resolution4(& encoder_sub, encresols [param_val(& xgencsubpulses)] * ENCRESSCALE, param_val(& xgencsubdynamic));
 #endif /* WITHENCODER_SUB */
 #if WITHENCODER_1F
 	encoder_set_resolution1(& encoder_ENC1F, 24);

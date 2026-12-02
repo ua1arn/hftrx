@@ -44,16 +44,11 @@ void encoder_kbdctl(
 	uint_fast8_t accel		// 0 - одиночное нажатие на клавишу, иначе автоповтор
 	);
 
-void encoder_set_resolution4(encoder_t * e, unsigned resolution, uint_fast8_t dynamic);	// параметр - делённое на ENCRESSCALE значение.
+void encoder_set_resolution4(encoder_t * e, unsigned resolution, uint_fast8_t dynamic);
 void encoder_set_resolution1(encoder_t * e, unsigned resolution);
 unsigned encoder_get_actualresolution(const encoder_t * e);	// возвращает количество инкрементов на оборот
 
-#define ENCODER_NORMALIZED_RESOLUTION (1440)	// виртуальных импульсов за оборот в секунду - нормализованная скорость
-//#define ENCODER_NORMALIZED_RESOLUTION (144)	// виртуальных импульсов за оборот в секунду - нормализованная скорость
 
-#define ENCRESSCALE 4U
-
-#define ENC_DYNA_MAX 4
 #if WITHENCODER
 extern encoder_t encoder1;	// Main RX tuning knob
 #if WITHENCODER_SUB
