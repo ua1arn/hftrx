@@ -15809,7 +15809,7 @@ static uint_fast8_t geteffrxantenna(uint_fast32_t f)
 static void
 uif_key_next_antenna(void)
 {
-	param_keyclick(& xgantenna));
+	param_keyclick(& xgantenna);
 	loadbandprops(b, param_val(& xgantenna), param_val(& xgrxantenna));
 	const uint_fast8_t bandset_no_check = 0;
 	const uint_fast8_t bi = getbankindex_tx(gtx);	/* vfo bank index */
@@ -17333,7 +17333,7 @@ catyaesu_processcatmsg(
 			const uint_fast8_t defcol = locatesubmode(defsubmode, & gmoderows [bi]);	/* строка/колонка для SSB. Что делать, если не нашли? */
 			putmodecol(gmoderows [bi], defcol, bi);	/* внести новое значение в битовую маску */
 			updateboard();	/* полная перенастройка (как после смены режима) */
-			//PRINTF("CAT Set mode=%s (yaesu=0x%02X)\n", submodes [defsubmode].qlabel, catp [0]);
+			cat_printf("CAT Set result: mode=%s (yaesu=0x%02X)\n", submodes [defsubmode].qlabel, catp [0]);
 			//printhex_titled(0, catp, 5, "CAT Set mode");
 			cat_ask_buffer [0] = 0x00;		// hamlib + jtdx - ожидают этот байт. При 0x00 qso-log после смены диапазона ошибочно считывает частоту
 			cat_answervariable(cat_ask_buffer, 1);
@@ -17346,7 +17346,7 @@ catyaesu_processcatmsg(
 	case 0xF5:
 		if (cat_answer_ready())
 		{
-			//PRINTF("CAT code = 0xF5\n");
+			cat_printf("CAT code = 0xF5\n");
 			// [pmRit0]
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
