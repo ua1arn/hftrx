@@ -3262,6 +3262,8 @@ enum
 	ENCRES_count
 };
 
+#define ENCRESSCALE 4
+
 static const uint_fast8_t encresols [ENCRES_count] =
 {
 	24 / ENCRESSCALE,	// 0
@@ -20717,6 +20719,7 @@ processmenukeyandencoder(inputevent_t * ev)
 		{
 			/* выход из меню */
 			setinmenu(0, NULL);
+			updateboard2();			/* настройки валкодера и цветовой схемы дисплея. */
 			encoders_clear();		// предотвратить переход по частоте после изменения паарметров (накопленные delta)
 		}
 		else if (gmenulevel != 0)
