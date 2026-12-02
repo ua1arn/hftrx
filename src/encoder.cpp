@@ -34,7 +34,7 @@ static atomicpos_t position_kbd;	/* накопитель от клавиатур
 
 #include "arm_math.h"
 
-#define HISTLEN 10	// размер окна фильтра скорости
+enum { HISTLEN = 5 };	// размер окна фильтра скорости
 enum { ENCTICKSMAX = 100, FREQ = 1000 };
 enum { NORMALIZED_RESOLUTION = 120 };
 
@@ -389,9 +389,9 @@ encoder_getrotatehires(
 
 		static const accel_t velotable [] =
 		{
-			{	NORMALIZED_RESOLUTION * 40U,	100U },	// 3 оборота в секунду
-			{	NORMALIZED_RESOLUTION * 30U, 	10U },	// 1.5 оборота в секунду
-			{	NORMALIZED_RESOLUTION * 20U, 	2U },	// 1 оборота в секунду - x10 шага
+			{	NORMALIZED_RESOLUTION * 50U,	100U },	// 5 оборотов в секунду - x100
+			{	NORMALIZED_RESOLUTION * 30U, 	10U },	// 3 оборота в секунду- x10
+			{	NORMALIZED_RESOLUTION * 20U, 	2U },	// 2 оборота в секунду - удвоение шага
 			//{	NORMALIZED_RESOLUTION * 5U, 	2U },	// 0.5 оборота в секунду - удвоение шага
 		};
 		uint_fast8_t i;
@@ -399,7 +399,7 @@ encoder_getrotatehires(
 		const hwtimcount_t t0 = e->tslast;
 		e->tslast = tnow;
 		const unsigned tstep = (tnow - t0) / (timestamp_getfreq() / FREQ);	// миллисекунды с предидущего шага
-		const uint_fast32_t speed = encoder_measure_speed(e, passed, tstep);
+		const uint_fast32_t speed = encoder_measure_speed(e, passed, tstep);	// усредненная скорость
 		if (nrotate)
 		{
 			//PRINTF("speed=%d.%01d\n", (int) speed / NORMALIZED_RESOLUTION / 10, (int) speed / NORMALIZED_RESOLUTION % 10);
