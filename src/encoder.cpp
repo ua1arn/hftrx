@@ -44,16 +44,15 @@ struct encoder_tag
 	atomicpos_t account;	// обновляется по прерыванию
 	uint8_t old_val;
 	uint_fast8_t (* getpins)(void);
-	uint8_t active4;	// механический валкодер прошёл мёртвую зону (нестабильное положение)
+	uint8_t active4;
 
-	/* перенесено из глобальной области видимости */
-	//LCLSPINLOCK_t encspeedlock;
-	q31_t enchist [HISTLEN];
-	uint32_t tichist;	// Должно поместиться число от 0 до TICKSMAX включительно
-	uint8_t enchistindex;
 	hwtimcount_t tslast;
 	unsigned actualresulution;
 	int dynamic;
+
+	/* Параметры физической модели маховика */
+	int32_t flywheel_vel;	// текущая угловая скорость маховика (со знаком, в усл. ед. * 256)
+	int32_t coast_accum;	// дробный накопитель выбега маховика (в ед. * 256)
 };
 
 void encoder_initialize(encoder_t * e, uint_fast8_t (* agetpins)(void))
@@ -65,26 +64,21 @@ void encoder_initialize(encoder_t * e, uint_fast8_t (* agetpins)(void))
 	e->active4 = 0;
 
 	e->tslast = timestamp_getticks();
-	e->tichist = 0;
-	e->enchistindex = 0;
-	arm_fill_q31(0, e->enchist, HISTLEN);
-	//IRQLSPINLOCK_INITIALIZE(& e->encspeedlock);
 	e->actualresulution = 24;
 	e->dynamic = 0;
+	e->flywheel_vel = 0;
+	e->coast_accum = 0;
 }
 
 void encoder_clear(encoder_t * e)
 {
-	//IRQL_t oldIrql;
-
 	e->position = 0;
 	e->account = 0;
-	//IRQLSPIN_LOCK_YIELD(& e->encspeedlock, & oldIrql, TICKER_IRQL);
-	arm_fill_q31(0, e->enchist, HISTLEN);
 	e->tslast = timestamp_getticks();
-	e->tichist = 0;
-	//IRQLSPIN_UNLOCK(& e->encspeedlock, oldIrql);
+	e->flywheel_vel = 0;
+	e->coast_accum = 0;
 }
+
 
 // оптика
 // dimensions are:
@@ -307,39 +301,6 @@ static void accumulate_q31(const q31_t * pSrc, uint32_t blockSize, q31_t * pResu
 }
 
 /* получение скорости вращения в оборотах * NORMALIZED_RESOLUTION в секунду */
-static uint_fast32_t
-encoder_measure_speed(
-	encoder_t * e,
-	uint_fast32_t absdelta,
-	unsigned tstep
-	)
-{
-	q31_t s;				// количество шагов за время измерения
-	unsigned tdelta;	// Время измерения
-
-	/* запоминание данных для расчёта скорости вращения валкодера */
-	/* при расчёте скорости игнорируется направление вращения - улучшается обработка синтуйии, когда при уже
-	   включившемся ускорении пользователь меняет направление - движется назад к пропущенной частоте. при этом для
-	   предсказуемости перестройки ускорение не должно изменяться.
-	*/
-	e->enchist [e->enchistindex] += absdelta;
-	if ((e->tichist += tstep) >= ENCTICKSMAX)	// уменьшение предела - уменьшает "постояную времени" измерителя скорости валкодера
-	{
-		e->tichist = e->tichist % ENCTICKSMAX;
-		e->enchistindex = (e->enchistindex + 1) % HISTLEN;
-		e->enchist [e->enchistindex] = 0;		// Очередная ячейка накопления шагов очищается перед использованием.
-	}
-
-	// параметры изменерения скорости не модифицируем
-	// 1. количество шагов за время измерения
-	accumulate_q31(e->enchist, HISTLEN, & s);	// количество шагов валкодера за время наблюдений
-	// 2. Время измерения за весь период накопления
-	tdelta = e->tichist + ENCTICKSMAX * HISTLEN; // во всех остальных слотах, кроме текущего, количество тиков максимальное.
-
-	// Расчёт скорости.
-	return ((uint_fast64_t) s * FREQ * 10 * NORMALIZED_RESOLUTION) /
-			(tdelta * (uint_fast64_t) encoder_get_actualresolution(e));
-}
 
 
 encoder_t encoder1;	// Main RX tuning knob
@@ -377,51 +338,101 @@ encoder_getrotatehires(
 	)
 {
 	uint_fast32_t passed;
-	const int32_t nrotate = encoder_get_delta2(e, & passed);
+	int32_t nrotate = encoder_get_delta2(e, & passed);
 
 	if (e->dynamic != 0)
 	{
-		typedef struct accel_tag
-		{
-			uint32_t speed;
-			uint32_t muliplier;
-		} accel_t;
-
-		static const accel_t velotable [] =
-		{
-			{	NORMALIZED_RESOLUTION * 50U,	100U },	// 5 оборотов в секунду - x100
-			{	NORMALIZED_RESOLUTION * 30U, 	10U },	// 3 оборота в секунду- x10
-			{	NORMALIZED_RESOLUTION * 20U, 	2U },	// 2 оборота в секунду - удвоение шага
-			//{	NORMALIZED_RESOLUTION * 5U, 	2U },	// 0.5 оборота в секунду - удвоение шага
-		};
-		uint_fast8_t i;
 		const hwtimcount_t tnow = timestamp_getticks();
 		const hwtimcount_t t0 = e->tslast;
 		e->tslast = tnow;
-		const unsigned tstep = (tnow - t0) / (timestamp_getfreq() / FREQ);	// миллисекунды с предидущего шага
-		const uint_fast32_t speed = encoder_measure_speed(e, passed, tstep);	// усредненная скорость
-		if (nrotate)
-		{
-			//PRINTF("speed=%d.%01d\n", (int) speed / NORMALIZED_RESOLUTION / 10, (int) speed / NORMALIZED_RESOLUTION % 10);
-		}
 
+		uint32_t tstep = (uint32_t)((tnow - t0) / (timestamp_getfreq() / FREQ)); // мс с прошлого опроса
+		if (tstep == 0)
+			tstep = 1;		// защита при очень частом вызове (> 1 кГц)
+		else if (tstep > 250)
+			tstep = 250;	// защита после паузы
 
-		for (i = 0; nrotate && i < (sizeof velotable / sizeof velotable [0]); ++ i)
+		const int32_t res = (int32_t) encoder_get_actualresolution(e); // 2400
+		const int32_t safe_res = (res > 0) ? res : 1;
+
+		// 1. Увеличенная постоянная времени инерции (TAU = 320 мс вместо 150 мс)
+		// Сглаживает провалы скорости при перехвате ручки пальцами в пределах оборота
+		enum { FLYWHEEL_TAU_MS = 320 };
+
+		if (e->flywheel_vel != 0)
 		{
-			const unsigned vtspeed = velotable [i].speed;
-			//if (vtspeed == 0)
-			//	break;			/* случай не до конца заполненной таблицы */
-			if (speed >= vtspeed)
+			e->flywheel_vel = (int32_t)(((int64_t) e->flywheel_vel * FLYWHEEL_TAU_MS) / (FLYWHEEL_TAU_MS + tstep));
+			// Порог полной остановки: менее 0.05 об/сек
+			if (local_iabs(e->flywheel_vel) < (safe_res * 256) / 20)
 			{
-				* jumpsize = velotable [i].muliplier;
-				if (nrotate)
-				{
-					//PRINTF("[%d]  n=%d speed=%d.%01d (%u)\n", i, (int) nrotate,  (int) (speed / NORMALIZED_RESOLUTION) / 10, (int) (speed / NORMALIZED_RESOLUTION) % 10, speed);
-				}
-				return nrotate;
+				e->flywheel_vel = 0;
+				e->coast_accum = 0;
 			}
 		}
-		//PRINTF("[%d]@ n=%d s=%d\n", i, (int) nrotate, (int) speed);
+
+		// 2. Передача импульса от руки к маховику
+		// Коэффициент (1000 / FLYWHEEL_TAU_MS) сохраняет точную калибровку установившейся скорости
+		if (nrotate != 0)
+		{
+			const int32_t impulse = (nrotate * 256 * 1000) / FLYWHEEL_TAU_MS;
+
+			// При смене направления вращения — мгновенное торможение маховика рукой
+			if ((e->flywheel_vel > 0 && impulse < 0) || (e->flywheel_vel < 0 && impulse > 0))
+			{
+				e->flywheel_vel /= 4;
+				e->coast_accum = 0;
+			}
+
+			e->flywheel_vel += impulse;
+
+			const int32_t max_vel = safe_res * 8 * 256;
+			if (e->flywheel_vel > max_vel) e->flywheel_vel = max_vel;
+			if (e->flywheel_vel < -max_vel) e->flywheel_vel = -max_vel;
+		}
+		else if (e->flywheel_vel != 0)
+		{
+			// 3. Выбег (coasting) при высоком TAU делаем слабее (15% вместо 25%) и с более высоким порогом (2.2 об/с),
+			// чтобы при паузе на перехват пальцев частота не "убегала" слишком далеко сама
+			const int32_t coast_threshold = (safe_res * 22 / 10) * 256;
+			if (local_iabs(e->flywheel_vel) > coast_threshold)
+			{
+				e->coast_accum += (int32_t)(((int64_t) e->flywheel_vel * tstep * 150) / 1000);
+				const int32_t coast_steps = e->coast_accum / 256;
+				if (coast_steps != 0)
+				{
+					e->coast_accum -= coast_steps * 256;
+					nrotate += coast_steps;
+				}
+			}
+		}
+
+		// 4. Расчёт множителя jumpsize (нормируем скорость к оборотам в секунду * 100)
+		if (nrotate != 0)
+		{
+			// rps_x100 = (|flywheel_vel| / 256) * 100 / res
+			const uint32_t abs_vel = (uint32_t) local_iabs(e->flywheel_vel);
+			const uint32_t rps_x100 = (uint32_t)(((uint64_t) abs_vel * 100U) / ((uint64_t) safe_res * 256U));
+
+			// До 1.0 об/сек (100) — точная настройка 1:1 (при 400 имп/об это 1600 шагов на оборот)
+			if (rps_x100 <= 100U)
+			{
+				* jumpsize = 1;
+			}
+			else
+			{
+				// Плавная квадратичная кривая разгона:
+				// 1.5 об/с -> x2
+				// 2.5 об/с -> x6
+				// 4.0 об/с -> x20
+				// 6.0 об/с -> x51
+				const uint32_t excess = rps_x100 - 100U;
+				uint32_t mult = 1U + (excess * excess) / 500U;
+				if (mult > 15U)
+					mult = 15U;
+				* jumpsize = mult;
+			}
+			return nrotate;
+		}
 	}
 
 	* jumpsize = 1;
