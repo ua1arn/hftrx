@@ -389,10 +389,10 @@ encoder_getrotatehires(
 
 		static const accel_t velotable [] =
 		{
-			{	NORMALIZED_RESOLUTION * 20U,	100U },	// 3 оборота в секунду
-			{	NORMALIZED_RESOLUTION * 15U, 	20U },	// 1.5 оборота в секунду
-			{	NORMALIZED_RESOLUTION * 10U, 	5U },	// 1 оборота в секунду - x10 шага
-			{	NORMALIZED_RESOLUTION * 5U, 	2U },	// 0.5 оборота в секунду - удвоение шага
+			{	NORMALIZED_RESOLUTION * 40U,	100U },	// 3 оборота в секунду
+			{	NORMALIZED_RESOLUTION * 30U, 	10U },	// 1.5 оборота в секунду
+			{	NORMALIZED_RESOLUTION * 20U, 	2U },	// 1 оборота в секунду - x10 шага
+			//{	NORMALIZED_RESOLUTION * 5U, 	2U },	// 0.5 оборота в секунду - удвоение шага
 		};
 		uint_fast8_t i;
 		const hwtimcount_t tnow = timestamp_getticks();
