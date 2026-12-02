@@ -50,9 +50,9 @@ struct encoder_tag
 	unsigned actualresulution;
 	int dynamic;
 
-	/* Параметры физической модели маховика */
-	int32_t flywheel_vel;	// текущая угловая скорость маховика (со знаком, в усл. ед. * 256)
-	int32_t coast_accum;	// дробный накопитель выбега маховика (в ед. * 256)
+	/* Параметры инерционного фильтра скорости */
+	uint32_t flywheel_vel;	// сглаженная угловая скорость (тиков/сек * 256, формат Q8)
+	int8_t last_dir;		// направление предыдущего движения (-1, 0, +1)
 };
 
 void encoder_initialize(encoder_t * e, uint_fast8_t (* agetpins)(void))
@@ -67,7 +67,7 @@ void encoder_initialize(encoder_t * e, uint_fast8_t (* agetpins)(void))
 	e->actualresulution = 24;
 	e->dynamic = 0;
 	e->flywheel_vel = 0;
-	e->coast_accum = 0;
+	e->last_dir = 0;
 }
 
 void encoder_clear(encoder_t * e)
@@ -76,7 +76,7 @@ void encoder_clear(encoder_t * e)
 	e->account = 0;
 	e->tslast = timestamp_getticks();
 	e->flywheel_vel = 0;
-	e->coast_accum = 0;
+	e->last_dir = 0;
 }
 
 
@@ -338,7 +338,7 @@ encoder_getrotatehires(
 	)
 {
 	uint_fast32_t passed;
-	int32_t nrotate = encoder_get_delta2(e, & passed);
+	const int32_t nrotate = encoder_get_delta2(e, & passed);
 
 	if (e->dynamic != 0)
 	{
@@ -350,92 +350,76 @@ encoder_getrotatehires(
 		if (tstep == 0)
 			tstep = 1;		// защита при очень частом вызове (> 1 кГц)
 		else if (tstep > 250)
-			tstep = 250;	// защита после паузы
+			tstep = 250;	// защита после долгой паузы
 
-		const int32_t res = (int32_t) encoder_get_actualresolution(e); // 2400
-		const int32_t safe_res = (res > 0) ? res : 1;
+		const uint32_t res = encoder_get_actualresolution(e); // 2400 для 600*4
+		const uint32_t safe_res = (res > 0) ? res : 1U;
 
-		// 1. Увеличенная постоянная времени инерции (TAU = 320 мс вместо 150 мс)
-		// Сглаживает провалы скорости при перехвате ручки пальцами в пределах оборота
-		enum { FLYWHEEL_TAU_MS = 320 };
+		// Постоянная времени инерции (350 мс сглаживает неравномерность вращения в пределах одного оборота)
+		enum { FLYWHEEL_TAU_MS = 350U };
 
+		// 1. Вязкое затухание скорости маховика за время tstep
 		if (e->flywheel_vel != 0)
 		{
-			e->flywheel_vel = (int32_t)(((int64_t) e->flywheel_vel * FLYWHEEL_TAU_MS) / (FLYWHEEL_TAU_MS + tstep));
-			// Порог полной остановки: менее 0.05 об/сек
-			if (local_iabs(e->flywheel_vel) < (safe_res * 256) / 20)
+			e->flywheel_vel = (uint32_t)(((uint64_t) e->flywheel_vel * FLYWHEEL_TAU_MS) / (FLYWHEEL_TAU_MS + tstep));
+			// Порог полной остановки (< 0.05 об/сек)
+			if (e->flywheel_vel < (safe_res * 256U) / 20U)
 			{
 				e->flywheel_vel = 0;
-				e->coast_accum = 0;
+				e->last_dir = 0;
 			}
 		}
 
-		// 2. Передача импульса от руки к маховику
-		// Коэффициент (1000 / FLYWHEEL_TAU_MS) сохраняет точную калибровку установившейся скорости
-		if (nrotate != 0)
+		// 2. Если за интервал были реальные шаги (passed > 0) — подкручиваем маховик
+		if (passed != 0)
 		{
-			const int32_t impulse = (nrotate * 256 * 1000) / FLYWHEEL_TAU_MS;
+			const int8_t cur_dir = (nrotate > 0) ? 1 : ((nrotate < 0) ? -1 : e->last_dir);
 
-			// При смене направления вращения — мгновенное торможение маховика рукой
-			if ((e->flywheel_vel > 0 && impulse < 0) || (e->flywheel_vel < 0 && impulse > 0))
+			// При смене направления вращения сбрасываем инерцию для точной подстройки назад
+			if (e->last_dir != 0 && cur_dir != 0 && cur_dir != e->last_dir)
 			{
-				e->flywheel_vel /= 4;
-				e->coast_accum = 0;
+				e->flywheel_vel /= 4U;
 			}
+			e->last_dir = cur_dir;
 
+			// Вклад от passed шагов в угловую скорость (калибровано под FLYWHEEL_TAU_MS)
+			const uint32_t impulse = (uint32_t)(((uint64_t) passed * 256U * 1000U) / FLYWHEEL_TAU_MS);
 			e->flywheel_vel += impulse;
 
-			const int32_t max_vel = safe_res * 8 * 256;
-			if (e->flywheel_vel > max_vel) e->flywheel_vel = max_vel;
-			if (e->flywheel_vel < -max_vel) e->flywheel_vel = -max_vel;
-		}
-		else if (e->flywheel_vel != 0)
-		{
-			// 3. Выбег (coasting) при высоком TAU делаем слабее (15% вместо 25%) и с более высоким порогом (2.2 об/с),
-			// чтобы при паузе на перехват пальцев частота не "убегала" слишком далеко сама
-			const int32_t coast_threshold = (safe_res * 22 / 10) * 256;
-			if (local_iabs(e->flywheel_vel) > coast_threshold)
-			{
-				e->coast_accum += (int32_t)(((int64_t) e->flywheel_vel * tstep * 150) / 1000);
-				const int32_t coast_steps = e->coast_accum / 256;
-				if (coast_steps != 0)
-				{
-					e->coast_accum -= coast_steps * 256;
-					nrotate += coast_steps;
-				}
-			}
+			// Ограничение максимальной скорости маховика (8 об/сек)
+			const uint32_t max_vel = safe_res * 8U * 256U;
+			if (e->flywheel_vel > max_vel)
+				e->flywheel_vel = max_vel;
 		}
 
-		// 4. Расчёт множителя jumpsize (нормируем скорость к оборотам в секунду * 100)
+		// 3. Вычисление плавного множителя jumpsize только при наличии реального поворота
 		if (nrotate != 0)
 		{
-			// rps_x100 = (|flywheel_vel| / 256) * 100 / res
-			const uint32_t abs_vel = (uint32_t) local_iabs(e->flywheel_vel);
-			const uint32_t rps_x100 = (uint32_t)(((uint64_t) abs_vel * 100U) / ((uint64_t) safe_res * 256U));
+			// Переводим скорость в обороты/сек * 100
+			const uint32_t rps_x100 = (uint32_t)(((uint64_t) e->flywheel_vel * 100U) / ((uint64_t) safe_res * 256U));
 
-			// До 1.0 об/сек (100) — точная настройка 1:1 (при 400 имп/об это 1600 шагов на оборот)
-			if (rps_x100 <= 100U)
+			if (rps_x100 <= 120U) // до 1.2 об/сек — точная настройка без ускорения
 			{
-				* jumpsize = 1;
+				* jumpsize = 1U;
 			}
 			else
 			{
-				// Плавная квадратичная кривая разгона:
-				// 1.5 об/с -> x2
-				// 2.5 об/с -> x6
-				// 4.0 об/с -> x20
-				// 6.0 об/с -> x51
-				const uint32_t excess = rps_x100 - 100U;
-				uint32_t mult = 1U + (excess * excess) / 500U;
-				if (mult > 15U)
-					mult = 15U;
+				// Плавная квадратичная кривая без ступенек:
+				// 1.5 об/с -> x1..2
+				// 2.5 об/с -> x2..3
+				// 3.5 об/с -> x5
+				// 5.0 об/с -> x13
+				const uint32_t excess = rps_x100 - 120U;
+				uint32_t mult = 1U + (excess * excess) / 1200U;
+				if (mult > 25U)
+					mult = 25U;
 				* jumpsize = mult;
 			}
 			return nrotate;
 		}
 	}
 
-	* jumpsize = 1;
+	* jumpsize = 1U;
 	return nrotate;
 }
 
