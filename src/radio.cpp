@@ -1642,6 +1642,13 @@ static const struct {
 	{	{ 1, 1, },	"ANT2" },
 #endif /* WITHTX */
 };
+static const struct {
+	uint8_t code;
+	const char * label;
+}  rxantmodes [] =
+{
+	{	0,	"" },
+};
 
 #elif WITHANTSELECT2
 
@@ -4312,14 +4319,10 @@ struct onetxant_tag {
 
 struct bandprops_tag {
 	modeinfo_t mibands [MICLASS_count];	// частота, lock, mode
-#if WITHANTSELECTRX || WITHANTSELECT1RX
+#if WITHANTSELECTRX || WITHANTSELECT1RX || WITHANTSELECT2 || WITHANTSELECT
 	uint8_t rxant;		/* признак включения приемной антенны */
 	uint8_t ant;		/* код выбора антенны (0/1) */
-#elif WITHANTSELECT2
-	uint8_t ant;		/* антенна при ручном выборе */
-#elif WITHANTSELECT
-	uint8_t ant;		/* код выбора антенны (1T+1R, 2T+1R и так далее, не код антенны (0/1) */
-#endif /* WITHANTSELECT || WITHANTSELECTRX */
+#endif /* WITHANTSELECTRX || WITHANTSELECT1RX || WITHANTSELECT2 || WITHANTSELECT */
 #if WITHSPECTRUMWF
 	uint8_t gzoomxpow2;	/* уменьшение отображаемого участка спектра */
 	uint8_t gtopdb;		/* нижний предел FFT */
@@ -4996,10 +4999,11 @@ static uint8_t gantenna;
 static uint8_t gantennabym;	/* manualy selected antenna */
 static uint_fast8_t hffreqswitch = 14; /* выше этой частоты (МГц) выбирается вторая (ВЧ) антенна */
 static uint8_t gantmanual;		/* 0 - выбор антенны автоматический */
-enum { grxantenna = 0 };
+static uint8_t grxantenna;
 #elif WITHANTSELECT
-static uint_fast8_t gantenna;
-enum { grxantenna = 0 };
+static uint8_t gantenna;
+static uint8_t grxantenna;
+
 #else
 enum { gantenna = 0 };
 enum { grxantenna = 0 };
@@ -5787,9 +5791,7 @@ static const struct paramdefdef xgantenna =
 	getzerobase, /* складывается со смещением и отображается */
 	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
 };
-#endif /*  WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX */
 
-#if WITHANTSELECTRX || WITHANTSELECT1RX
 /* управление приёмной антенной (зависит от диапазона) */
 static const struct paramdefdef xgrxantenna =
 {
@@ -5803,7 +5805,7 @@ static const struct paramdefdef xgrxantenna =
 	getzerobase, /* складывается со смещением и отображается */
 	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
 };
-#endif /* WITHANTSELECTRX || WITHANTSELECT1RX */
+#endif /*  WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX */
 
 /* управление аттенюатором (зависит от номера антенны) */
 static const struct paramdefdef xgatt =
@@ -12043,9 +12045,8 @@ uint_fast8_t hamradio_get_shofvfobmarker(void)
 
 /* по диапазону вытащить все параметры (и частоту) нового диапазона */
 static void
-
 loadnewband(
-	vindex_t b,
+	vindex_t bn,
 	uint_fast8_t bi
 	)
 {
@@ -12053,21 +12054,21 @@ loadnewband(
 	ASSERT(bi < 2);
 	//PRINTF(PSTR("loadnewband: b=%d, bi=%d, freq=%ld\n"), b, bi, (unsigned long) gdialfreqs [bi]);
 
-	gdialfreqs [bi] = loadvfy32freq(b);		/* восстанавливаем частоту */
+	gdialfreqs [bi] = loadvfy32freq(bn);		/* восстанавливаем частоту */
 	const uint_fast32_t freq = gdialfreqs [bi];
-	const uint_fast8_t bp = getfreqband(freq, bandset_no_check);
+	const uint_fast8_t b = getfreqband(freq, bandset_no_check);
 	const uint_fast8_t ant = geteffantenna(freq);
 	const uint_fast8_t rxant = geteffrxantenna(freq);
 
 #if WITHONLYBANDS
-	const vindex_t hb = getfreqband(gdialfreqs [bi], bandset_no_check);
-	tune_bottom_active [bi] = get_band_bottom(hb);
-	tune_top_active [bi] = get_band_top(hb);
+	const vindex_t b = getfreqband(gdialfreqs [bi], bandset_no_check);
+	tune_bottom_active [bi] = get_band_bottom(b);
+	tune_top_active [bi] = get_band_top(b);
 #endif
 
 	loadmodeinfo(RMT_BAND(b), bi, gdialfreqs [bi]);
-	loadantenna(bp);
-	loadbandprops(bp, ant, rxant);
+	loadantenna(b);
+	loadbandprops(b, ant, rxant);
 }
 
 /* Получить текущий submode для указанного банка
@@ -12116,9 +12117,9 @@ modemchangefreq(
 	gdialfreqs [bi] = vfy32up(f, TUNE_BOTTOM, TUNE_TOP - 1, gdialfreqs [bi]);
 
 #if WITHONLYBANDS
-	const vindex_t hb = getfreqband(gdialfreqs [bi], bandset_no_check);
-	tune_bottom_active [bi] = get_band_bottom(hb);
-	tune_top_active [bi] = get_band_top(hb);
+	const vindex_t b = getfreqband(gdialfreqs [bi], bandset_no_check);
+	tune_bottom_active [bi] = get_band_bottom(b);
+	tune_top_active [bi] = get_band_top(b);
 #endif
 	//gpamps [bi] = loadvfy8up(RMT_PAMP_BASE(b), 0, PREAMPMODE_COUNT - 1, DEFPREAMPSTATE);	/* вытаскиваем признак включения предусилителя */
 	//gatts [bi] = loadvfy8up(RMT_ATT_BASE(b), 0, ATTMODE_COUNT - 1, 0);	/* вытаскиваем признак включения аттенюатора */
@@ -15710,6 +15711,7 @@ uif_key_next_antenna(void)
 {
 
 	param_keyclick(& xgantenna);
+
 	const uint_fast8_t bandset_no_check = 0;
 	const uint_fast8_t bi = getbankindex_tx(gtx);	/* vfo bank index */
 	const vindex_t vi = getvfoindex(bi);
@@ -15784,10 +15786,10 @@ uif_key_next_autoantmode(void)
 
 	const uint_fast8_t bandset_no_check = 0;
 	const uint_fast8_t bi = getbankindex_tx(gtx);	/* vfo bank index */
-	const uint_fast8_t bg = getfreqband(gdialfreqs [bi], bandset_no_check);
+	const uint_fast8_t b = getfreqband(gdialfreqs [bi], bandset_no_check);
 	const uint_fast8_t effantenna = geteffantenna(gdialfreqs [bi]);
 	const uint_fast8_t effrxantenna = geteffrxantenna(gdialfreqs [bi]);
-	loadbandprops(bg, effantenna, effrxantenna);
+	loadbandprops(b, effantenna, effrxantenna);
 	updateboard();
 }
 
@@ -15810,11 +15812,12 @@ static void
 uif_key_next_antenna(void)
 {
 	param_keyclick(& xgantenna);
-	loadbandprops(b, param_val(& xgantenna), param_val(& xgrxantenna));
 	const uint_fast8_t bandset_no_check = 0;
 	const uint_fast8_t bi = getbankindex_tx(gtx);	/* vfo bank index */
 	const vindex_t vi = getvfoindex(bi);
-	const uint_fast8_t bg = getfreqband(gdialfreqs [bi], bandset_no_check);
+	const uint_fast8_t b = getfreqband(gdialfreqs [bi], bandset_no_check);
+
+	loadbandprops(b, param_val(& xgantenna), param_val(& xgrxantenna));
 
 	storebandstate(vi, bi);	// запись всех режимов в область памяти диапазона
 	updateboard();
@@ -16038,9 +16041,9 @@ uif_key_atunerstart(void)
 	const uint_fast8_t bandset_no_check = 0;
 	const uint_fast8_t tx = 1;
 	const uint_fast8_t bi = getbankindex_tx(tx);
-	const vindex_t b = getvfoindex(bi);
+	//const vindex_t vi = getvfoindex(bi);
 	const uint_fast32_t freq = gdialfreqs [bi];
-	const uint_fast8_t bp = getfreqband(freq, bandset_no_check);
+	const uint_fast8_t b = getfreqband(freq, bandset_no_check);
 	const uint_fast8_t ant = geteffantenna(freq);
 
 	const uint_fast8_t oldtunerwork = tunerwork;
@@ -16049,7 +16052,7 @@ uif_key_atunerstart(void)
 	if (txreq_getreqautotune(& txreqst0))
 	{
 		tunerwork = 1;
-		save_i8(OFFSETOF(struct nvmap, bandprops [bp].otxants [ant].tunerwork), tunerwork);
+		save_i8(OFFSETOF(struct nvmap, bandprops [b].otxants [ant].tunerwork), tunerwork);
 	}
 	else
 	{
@@ -19275,14 +19278,14 @@ catkenwood_processcatmsg(
 
 				const uint_fast8_t bandset_no_check = 0;
 				const uint_fast8_t bi = getbankindex_tx(1);
-				const uint_fast8_t bp = getfreqband(gdialfreqs [bi], bandset_no_check);
+				const uint_fast8_t b = getfreqband(gdialfreqs [bi], bandset_no_check);
 			    const uint_fast8_t ant = geteffantenna(gdialfreqs [bi]);
 
 				tunerwork = p1 || p2;
 
 				txreq_reqautotune(& txreqst0, !! p3);
 
-				storetuner(bp, ant);	// умышленно оставлено тут - остальные CAT-команды не модифицируют запомненную конфигурацию
+				storetuner(b, ant);	// умышленно оставлено тут - остальные CAT-команды не модифицируют запомненную конфигурацию
 				updateboard();	/* полная перенастройка (как после смены режима) */
 				rc = 1;
 				catmux_answer_request(CAT_AC_INDEX);
