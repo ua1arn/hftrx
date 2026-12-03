@@ -4276,7 +4276,7 @@ static const char nvrampattern [sizeof nvramsign / sizeof nvramsign [0]] =
 	 переменных в конфигурационной памяти.
  	параметры "семейства" режимов - CW&CWR, LSB&USB.
 	*/
-struct modeprops_tag
+typedef struct modeprops_tag
 {
 #if ! WITHAGCMODENONE
 	uint8_t agc;	/* режим АРУ для данного семейства режимов */
@@ -4287,7 +4287,7 @@ struct modeprops_tag
 	uint8_t	midmenupos;	/* активный пункт в middlemenu */
 	uint8_t	bwadjpos;	/* активный пункт в middlemenu */
 
-} __PACKED;// аттрибут GCC, исключает "дыры" в структуре. Так как в ОЗУ нет копии этой структуры, see also NVRAM_TYPE_BKPSRAM
+} __PACKED modeprops_t;// аттрибут GCC, исключает "дыры" в структуре. Так как в ОЗУ нет копии этой структуры, see also NVRAM_TYPE_BKPSRAM
 
 /* структура - расположение байтов в конфигурационном ОЗУ.
    bitfields нельзя использовать, так как всё это - только обозначения смещений
@@ -4317,7 +4317,7 @@ struct onetxant_tag {
 	 переменных в конфигурационном ОЗУ.
  	 Информация, сохраняемая для группы диапазонов */
 
-struct bandprops_tag {
+typedef struct bandprops_tag {
 	modeinfo_t mibands [MICLASS_count];	// частота, lock, mode
 #if WITHANTSELECTRX || WITHANTSELECT1RX || WITHANTSELECT2 || WITHANTSELECT
 	uint8_t rxant;		/* признак включения приемной антенны */
@@ -4334,7 +4334,7 @@ struct bandprops_tag {
 	struct onerxant_tag orxants [ANTMODE_COUNT];	// Параметры, связанные с антенами, которые могут использоваться на приём (TODO: добавить для приёмной антенны)
 #endif
 	struct onetxant_tag otxants [ANTMODE_COUNT];	// Параметры, связанные с антенами, которые могут использоваться на передачу (параметры тюнера)
-} __PACKED;	// аттрибут GCC, исключает "дыры" в структуре. Так как в ОЗУ нет копии этой структуры, see also NVRAM_TYPE_BKPSRAM
+} __PACKED bandprops_t;	// аттрибут GCC, исключает "дыры" в структуре. Так как в ОЗУ нет копии этой структуры, see also NVRAM_TYPE_BKPSRAM
 
 #if WITHIF4DSP
 typedef struct bwsetprop_tag
@@ -4791,9 +4791,9 @@ struct nvmap {
 	uint16_t lo3offset;
 #endif	/* (LO3_SIDE != LOCODE_INVALID) && LO3_FREQADJ */
 
-	struct modeprops_tag modes [MODE_COUNT];
+	modeprops_t modes [MODE_COUNT];
 	modeinfo_t bands [BANDS_COUNT];		// частота, lock, mode
-	struct bandprops_tag bandprops [BANDPROPS_COUNT];	/* доп параметры по диапазонам */
+	bandprops_t bandprops [BANDPROPS_COUNT];	/* доп параметры по диапазонам */
 
 #if WITHANTSELECT2
 	uint8_t hffreqswitch; /* выше этой частоты (МГц) выбирается вторая (ВЧ) антенна */
