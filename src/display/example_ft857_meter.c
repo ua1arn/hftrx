@@ -1,4 +1,5 @@
 #include "hardware.h"
+#include "display2.h"
 #include "analog_meter.h"
 #include "gx_gradient.h"
 #include "fontsys.h"
@@ -143,7 +144,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(35, 25, 15),
 		TFTRGB(35, 25, 15),
 		TFTRGB(25, 20, 12),
-		&unifont_msgothic_10x13_prop,
+		&unifont_gothic_12x16p,//unifont_msgothic_10x13_prop,
 		smeter_marks, (uint_fast16_t)(sizeof(smeter_marks) / sizeof(smeter_marks[0])),
 		smeter_sectors, 2u
 	};
@@ -173,7 +174,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(35, 25, 15),
 		TFTRGB(35, 25, 15),
 		TFTRGB(25, 20, 12),
-		&unifont_gothic_11x13,
+		&unifont_gothic_12x16p,//unifont_gothic_11x13,
 		po_marks, (uint_fast16_t)(sizeof(po_marks) / sizeof(po_marks[0])),
 		po_track_bg, 1u
 	};
@@ -201,7 +202,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(35, 25, 15),
 		TFTRGB(35, 25, 15),
 		TFTRGB(25, 20, 12),
-		&unifont_small,
+		&unifont_gothic_12x16p,//unifont_small,
 		swr_marks, (uint_fast16_t)(sizeof(swr_marks) / sizeof(swr_marks[0])),
 		swr_track_bg, 1u
 	};
@@ -304,3 +305,44 @@ void ft857_meter_update_frame(
 	};
 	analog_needle_draw_line(screen_db, &main_needle, main_angle_deg, prev_needle_dirty);
 }
+
+
+static PACKEDCOLORPIP_T smbg_fb [GXSIZE(240, 100)];
+static gxdrawb_t smbg_dx;
+
+// ширина занимаемого места - 15 ячеек (240/16 = 15)
+void
+display2_sm_ft857_init(const gxdrawb_t * db,
+		uint_fast8_t xgrid,
+		uint_fast8_t ygrid,
+		uint_fast8_t xspan,
+		uint_fast8_t yspan,
+		dctx_t * pctx
+		)
+{
+	gxdrawb_initialize(& smbg_dx, smbg_fb, 240, 100);
+	ft857_meter_init_background(& smbg_dx);
+	dcache_clean(smbg_dx.cachebase, smbg_dx.cachesize);
+}
+void
+display2_sm_ft857_draw(const gxdrawb_t * db,
+		uint_fast8_t xgrid,
+		uint_fast8_t ygrid,
+		uint_fast8_t xspan,
+		uint_fast8_t yspan,
+		dctx_t * pctx
+		)
+{
+	uint_fast16_t x0pix = GRID2X(xgrid);
+	uint_fast16_t y0pix = GRID2Y(ygrid);
+	uint_fast16_t xspanpix = GRID2X(xgrid);
+	uint_fast16_t yspanpix = GRID2Y(ygrid);
+	colpip_bitblt(
+			db->cachebase, db->cachesize,  db,	// cachebase, cachesize, db
+			x0pix, y0pix,	// получаткль - позиция
+			0, 0, & smbg_dx,	// cachebase, cachesize, db
+			0, 0,	// координаты окна источника
+			smbg_dx.dx, smbg_dx.dy, //размер окна источника
+			BITBLT_FLAG_NONE, 0);
+}
+

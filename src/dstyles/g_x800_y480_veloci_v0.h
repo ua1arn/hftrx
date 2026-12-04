@@ -98,9 +98,12 @@ static const dzone_t dzones [] =
 
 
 #if WITHBARS
+//	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS,	display2_sm_ft857_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
+//	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS, 	display2_sm_ft857_draw,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
 	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS,	display2_smeter15_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
 	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS, 	display2_smeter15,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
-//	{   0, 	5,	15,	19,	display2_dummy, 		& dzi_smtr2, PGALL, },	// Placeholder
+
+	//	{   0, 	5,	15,	19,	display2_dummy, 		& dzi_smtr2, PGALL, },	// Placeholder
 #endif /* WITHBARS */
 #if WITHAFSPECTRE
 	{	0,	5,	0,	0,	display2_af_spectre15_init,		NULL, PGINI, },
