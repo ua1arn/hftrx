@@ -2,6 +2,8 @@
 #include "gx_gradient.h"
 #include <math.h>
 
+#ifdef WITHLTDCHW
+
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
@@ -438,3 +440,5 @@ void colpip_fill_box_gradient(
 		}
 	}
 }
+
+#endif
