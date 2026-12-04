@@ -130,10 +130,10 @@ COLOR24_T colorgradient(unsigned pos, unsigned maxpos);
 			(0xFF & (blue)) * (UINT32_C(1) << 0) \
 		)
 		// AAAAAAAA.RRRRRRR.GGGGGGGG.BBBBBBBB
-		#define TFTALPHA(alpha, color24) \
+		#define TFTALPHA(alpha, color) \
 			(  (uint_fast32_t) ( \
 					((uint_fast32_t) (alpha) << 24)  | /* Alpha value, 0: transparent, 255: opaque */ \
-					(((uint_fast32_t) (color24)) & 0x00FFFFFF) \
+					(((uint_fast32_t) (color)) & 0x00FFFFFF) \
 				) \
 			)
 
@@ -158,10 +158,10 @@ COLOR24_T colorgradient(unsigned pos, unsigned maxpos);
 			(0xFF & (blue)) * (UINT32_C(1) << 24) \
 		)
 		// BBBBBBBB.GGGGGGGG.RRRRRRR.AAAAAAAA
-		#define TFTALPHA(alpha, color24) \
+		#define TFTALPHA(alpha, color) \
 			(  (uint_fast32_t) ( \
 					((uint_fast32_t) (alpha) << 0)  | /* Alpha value, 0: transparent, 255: opaque */ \
-					(((uint_fast32_t) (color24) << 8) & 0xFFFFFF00) \
+					(((uint_fast32_t) (color) << 8) & 0xFFFFFF00) \
 				) \
 			)
 
@@ -339,6 +339,36 @@ void (colpip_point_debug)(
 	);
 // Поставить цветную точку.
 #define colpip_point(db, col, row, color) do { colpip_point_debug((db), (col), (row), (color), __FILE__, __LINE__); } while (0)
+/**
+ * Blend a foreground color onto an existing pixel pointer with given alpha (0..255).
+ * No bounds checking is performed; caller must ensure dst points inside valid buffer memory.
+ *
+ * @param dst       Pointer to the destination packed pixel in framebuffer
+ * @param fg_color  Foreground color in native display format (COLORPIP_T)
+ * @param alpha     Opacity of foreground color (0 = fully transparent, 255 = fully opaque)
+ */
+void colpip_blend_pixel_unchecked(
+	PACKEDCOLORPIP_T * dst,
+	COLORPIP_T fg_color,
+	uint_fast8_t alpha
+	);
+
+/**
+ * Blend a foreground color onto a framebuffer pixel at (x, y) with bounds checking.
+ *
+ * @param db        Target draw buffer descriptor
+ * @param x         Horizontal pixel coordinate (0 .. db->dx - 1)
+ * @param y         Vertical pixel coordinate (0 .. db->dy - 1)
+ * @param fg_color  Foreground color in native display format (COLORPIP_T)
+ * @param alpha     Opacity of foreground color (0 = fully transparent, 255 = fully opaque)
+ */
+void colpip_blend_pixel(
+	const gxdrawb_t * db,
+	int_fast16_t x,
+	int_fast16_t y,
+	COLORPIP_T fg_color,
+	uint_fast8_t alpha
+	);
 
 void display_bar(
 	const gxdrawb_t * db,

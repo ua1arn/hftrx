@@ -1,5 +1,5 @@
+#include "hardware.h"
 #include "gx_gradient.h"
-#include "display_blend.h"
 #include <math.h>
 
 #ifndef M_PI
@@ -141,7 +141,7 @@ static COLORPIP_T gradient_sample_color(
 	int a = (int)((float)a0 + (float)(a1 - a0) * k + 0.5f);
 	if (a < 0) a = 0; else if (a > 255) a = 255;
 	*out_stop_alpha = (uint_fast8_t)a;
-	return TFTALPHA(255u, COLOR24((uint8_t)r, (uint8_t)g, (uint8_t)b));
+	return TFTALPHA(255u, TFTRGB((uint8_t)r, (uint8_t)g, (uint8_t)b));
 #else
 	*out_stop_alpha = 255u;
 	return TFTRGB((uint8_t)r, (uint8_t)g, (uint8_t)b);

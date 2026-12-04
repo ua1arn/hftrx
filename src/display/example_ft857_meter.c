@@ -1,6 +1,6 @@
+#include "hardware.h"
 #include "analog_meter.h"
 #include "gx_gradient.h"
-#include "display_blend.h"
 #include "fontsys.h"
 
 /* Dial geometry for 240 x 100 px window */

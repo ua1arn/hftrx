@@ -1,5 +1,6 @@
+#include "hardware.h"
+
 #include "analog_meter.h"
-#include "display_blend.h"
 #include <math.h>
 #include <stdio.h>
 
