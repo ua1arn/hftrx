@@ -1,0 +1,306 @@
+#include "analog_meter.h"
+#include "gx_gradient.h"
+#include "display_blend.h"
+#include "fontsys.h"
+
+/* Dial geometry for 240 x 100 px window */
+#define METER_W             240u
+#define METER_H             100u
+#define METER_PIVOT_CX      120.0f
+#define METER_PIVOT_CY      236.0f
+
+/* S-meter & PO angular sweep (-26.5 .. +26.5 deg) */
+#define MAIN_ANGLE_START    (-26.50f)
+#define MAIN_ANGLE_S9       (  3.50f)
+#define MAIN_ANGLE_END      ( 26.50f)
+
+/* SWR angular sweep (1.5x narrower than main scales: -17.67 .. +17.67 deg) */
+#define SWR_ANGLE_START     (-17.67f)
+#define SWR_ANGLE_END       ( 17.67f)
+#define SWR_ANGLE_SPAN      (SWR_ANGLE_END - SWR_ANGLE_START)
+
+/* Convert input signal in dBm (-121 .. -13 dBm) to needle angle in degrees */
+float smeter_dbm_to_angle(float dbm)
+{
+	if (dbm <= -121.0f)
+		return MAIN_ANGLE_START;
+	if (dbm >= -13.0f)
+		return MAIN_ANGLE_END;
+
+	if (dbm <= -73.0f)
+	{
+		/* Linear S1 (-121 dBm) to S9 (-73 dBm): 30.0 deg over 48 dB */
+		return MAIN_ANGLE_START + (dbm - (-121.0f)) * ((MAIN_ANGLE_S9 - MAIN_ANGLE_START) / 48.0f);
+	}
+	else
+	{
+		/* Linear S9 (-73 dBm) to S9+60dB (-13 dBm): 23.0 deg over 60 dB */
+		return MAIN_ANGLE_S9 + (dbm - (-73.0f)) * ((MAIN_ANGLE_END - MAIN_ANGLE_S9) / 60.0f);
+	}
+}
+
+/* Convert RF output power in Watts (0 .. 100 W) to needle/sector angle in degrees */
+float po_watts_to_angle(float watts)
+{
+	float t;
+
+	if (watts <= 0.0f)
+		return MAIN_ANGLE_START;
+	if (watts >= 100.0f)
+		return MAIN_ANGLE_END;
+
+	/* Compressed power detector curve matching FT-857D scale */
+	if (watts <= 10.0f)
+		t = (watts / 10.0f) * 0.22f;
+	else if (watts <= 33.0f)
+		t = 0.22f + ((watts - 10.0f) / 23.0f) * 0.26f;
+	else if (watts <= 50.0f)
+		t = 0.48f + ((watts - 33.0f) / 17.0f) * 0.18f;
+	else
+		t = 0.66f + ((watts - 50.0f) / 50.0f) * 0.34f;
+
+	return MAIN_ANGLE_START + t * (MAIN_ANGLE_END - MAIN_ANGLE_START);
+}
+
+/* Convert VSWR (1.0 .. 4.0) to sector angle in degrees */
+float swr_to_angle(float swr)
+{
+	float t;
+
+	if (swr <= 1.0f)
+		return SWR_ANGLE_START;
+	if (swr >= 4.0f)
+		return SWR_ANGLE_END;
+
+	if (swr <= 1.5f)
+		t = (swr - 1.0f) * (0.28f / 0.5f);
+	else if (swr <= 2.0f)
+		t = 0.28f + (swr - 1.5f) * (0.22f / 0.5f);
+	else if (swr <= 3.0f)
+		t = 0.50f + (swr - 2.0f) * (0.30f / 1.0f);
+	else
+		t = 0.80f + (swr - 3.0f) * (0.20f / 1.0f);
+
+	return SWR_ANGLE_START + t * SWR_ANGLE_SPAN;
+}
+
+/* Render static dial background (backlight gradient + 3 scales + empty sector tracks) */
+void ft857_meter_init_background(const gxdrawb_t * bg_db)
+{
+	if (bg_db == NULL || bg_db->buffer == NULL)
+		return;
+
+	static const gx_gradient_stop_t bg_stops[3] = {
+		{ 0.00f, TFTRGB(255, 224, 150) },
+		{ 0.65f, TFTRGB(235, 182,  92) },
+		{ 1.00f, TFTRGB(165, 112,  42) }
+	};
+
+	static const analog_dial_t dial = {
+		METER_PIVOT_CX,
+		METER_PIVOT_CY
+	};
+
+	/* 1. Warm amber radial backlight with 8 px rounded corners */
+	colpip_fill_radial_gradient(
+		bg_db,
+		0, 0, METER_W, METER_H,
+		8.0f, 255u,
+		120.0f, 78.0f,
+		145.0f, 85.0f,
+		bg_stops, 3u,
+		GX_GRADIENT_PAD
+	);
+
+	/* 2. Top scale: Linear S-meter (S1..S9 +20..+60 dB) */
+	static const scale_sector_t smeter_sectors[2] = {
+		{ 212.0f, 215.0f, MAIN_ANGLE_START, MAIN_ANGLE_S9,  0.5f, TFTRGB( 40, 165,  60), TFTRGB( 20,  90,  30) },
+		{ 212.0f, 215.0f, MAIN_ANGLE_S9,    MAIN_ANGLE_END, 0.5f, TFTRGB(215,  45,  35), TFTRGB(120,  20,  15) }
+	};
+
+	static const scale_mark_t smeter_marks[] = {
+		{ -26.50f, 4.5f, 1.3f,  9.5f, "S1"  },
+		{ -22.75f, 2.8f, 0.9f,  0.0f, NULL  },
+		{ -19.00f, 4.5f, 1.3f,  9.5f, "3"   },
+		{ -15.25f, 2.8f, 0.9f,  0.0f, NULL  },
+		{ -11.50f, 4.5f, 1.3f,  9.5f, "5"   },
+		{  -7.75f, 2.8f, 0.9f,  0.0f, NULL  },
+		{  -4.00f, 4.5f, 1.3f,  9.5f, "7"   },
+		{  -0.25f, 2.8f, 0.9f,  0.0f, NULL  },
+		{   3.50f, 4.5f, 1.3f,  9.5f, "9"   },
+		{   7.33f, 2.8f, 0.9f,  0.0f, NULL  },
+		{  11.17f, 4.5f, 1.3f,  9.5f, "+20" },
+		{  15.00f, 2.8f, 0.9f,  0.0f, NULL  },
+		{  18.83f, 4.5f, 1.3f,  9.5f, "+40" },
+		{  22.67f, 2.8f, 0.9f,  0.0f, NULL  },
+		{  26.50f, 4.5f, 1.3f,  9.5f, "+60" }
+	};
+
+	static const scale_custom_t smeter_scale = {
+		215.0f, 1.2f,
+		MAIN_ANGLE_START, MAIN_ANGLE_END,
+		SCALE_TICK_OUTWARD,
+		TFTRGB(35, 25, 15),
+		TFTRGB(35, 25, 15),
+		TFTRGB(25, 20, 12),
+		&unifont_msgothic_10x13_prop,
+		smeter_marks, (uint_fast16_t)(sizeof(smeter_marks) / sizeof(smeter_marks[0])),
+		smeter_sectors, 2u
+	};
+
+	analog_scale_draw_custom(bg_db, &dial, &smeter_scale);
+
+	/* 3. Middle scale: PO (5..100 W) + empty 4 px Peak Hold track */
+	static const scale_sector_t po_track_bg[1] = {
+		{ 183.5f, 187.5f, MAIN_ANGLE_START, MAIN_ANGLE_END, 0.7f, TFTRGB(210, 165, 85), TFTRGB(95, 70, 35) }
+	};
+
+	static const scale_mark_t po_marks[] = {
+		{ -26.50f, 4.0f, 1.2f,  8.5f, "PO"  },
+		{ -20.67f, 3.8f, 1.1f,  8.5f, "5"   },
+		{ -14.84f, 4.0f, 1.2f,  8.5f, "10"  },
+		{  -7.95f, 3.8f, 1.1f,  8.5f, "20"  },
+		{  -1.06f, 4.0f, 1.2f,  8.5f, "33"  },
+		{   8.48f, 4.0f, 1.2f,  8.5f, "50"  },
+		{  17.49f, 3.8f, 1.1f,  8.5f, "75"  },
+		{  26.50f, 4.0f, 1.2f,  8.5f, "100" }
+	};
+
+	static const scale_custom_t po_scale = {
+		192.0f, 1.1f,
+		MAIN_ANGLE_START, MAIN_ANGLE_END,
+		SCALE_TICK_INWARD,
+		TFTRGB(35, 25, 15),
+		TFTRGB(35, 25, 15),
+		TFTRGB(25, 20, 12),
+		&unifont_gothic_11x13,
+		po_marks, (uint_fast16_t)(sizeof(po_marks) / sizeof(po_marks[0])),
+		po_track_bg, 1u
+	};
+
+	analog_scale_draw_custom(bg_db, &dial, &po_scale);
+
+	/* 4. Bottom scale: Narrow SWR (1..4) with 4 px sector track */
+	static const scale_sector_t swr_track_bg[1] = {
+		{ 169.5f, 173.5f, SWR_ANGLE_START, SWR_ANGLE_END, 0.7f, TFTRGB(210, 165, 85), TFTRGB(95, 70, 35) }
+	};
+
+	static const scale_mark_t swr_marks[] = {
+		{ -22.50f, 0.0f, 0.0f, -6.5f, "SWR" },
+		{ -17.67f, 3.5f, 1.1f, -6.5f, "1"   },
+		{  -7.78f, 3.5f, 1.0f, -6.5f, "1.5" },
+		{   0.00f, 3.5f, 1.1f, -6.5f, "2"   },
+		{  10.60f, 3.5f, 1.0f, -6.5f, "3"   },
+		{  17.67f, 3.5f, 1.1f, -6.5f, "4"   }
+	};
+
+	static const scale_custom_t swr_scale = {
+		169.5f, 0.0f,
+		SWR_ANGLE_START, SWR_ANGLE_END,
+		SCALE_TICK_INWARD,
+		TFTRGB(35, 25, 15),
+		TFTRGB(35, 25, 15),
+		TFTRGB(25, 20, 12),
+		&unifont_small,
+		swr_marks, (uint_fast16_t)(sizeof(swr_marks) / sizeof(swr_marks[0])),
+		swr_track_bg, 1u
+	};
+
+	analog_scale_draw_custom(bg_db, &dial, &swr_scale);
+}
+
+/* Update dynamic elements: PO Peak Hold sector, SWR sector, S-meter diamond, and main needle */
+void ft857_meter_update_frame(
+	const gxdrawb_t * screen_db,
+	const gxdrawb_t * bg_db,
+	float main_angle_deg,
+	float smeter_peak_dbm,
+	float po_peak_watts,
+	float swr_val,
+	needle_dirty_rect_t * prev_needle_dirty,
+	needle_dirty_rect_t * prev_diamond_dirty
+	)
+{
+	if (screen_db == NULL || bg_db == NULL)
+		return;
+
+	static const analog_dial_t dial = {
+		METER_PIVOT_CX,
+		METER_PIVOT_CY
+	};
+
+	/* Restore previous needle & diamond regions */
+	analog_needle_restore_bg(screen_db, bg_db, prev_needle_dirty);
+	analog_needle_restore_bg(screen_db, bg_db, prev_diamond_dirty);
+
+	/* Restore dynamic PO & SWR sector bands before redrawing */
+	static const needle_dirty_rect_t sectors_rect = { 12, 42, 216, 36, 1u };
+	analog_needle_restore_bg(screen_db, bg_db, &sectors_rect);
+
+	/* 1. Draw PO Peak Hold sector (4 px wide: R = 183.5 .. 187.5) */
+	const float po_peak_deg = po_watts_to_angle(po_peak_watts);
+	if (po_peak_deg > MAIN_ANGLE_START + 0.3f)
+	{
+		const scale_sector_t po_fill = {
+			183.5f, 187.5f,
+			MAIN_ANGLE_START, po_peak_deg,
+			0.0f,
+			TFTRGB(235, 105, 20),
+			0
+		};
+		analog_scale_draw_sector(screen_db, &dial, &po_fill);
+	}
+
+	/* 2. Draw SWR sector (4 px wide: R = 169.5 .. 173.5, green <= 2.0, red > 2.0) */
+	const float swr_deg = swr_to_angle(swr_val);
+	if (swr_deg > SWR_ANGLE_START + 0.3f)
+	{
+		const float green_end = (swr_deg < 0.0f) ? swr_deg : 0.0f;
+		if (green_end > SWR_ANGLE_START + 0.2f)
+		{
+			const scale_sector_t swr_green = {
+				169.5f, 173.5f,
+				SWR_ANGLE_START, green_end,
+				0.0f,
+				TFTRGB(35, 175, 65),
+				0
+			};
+			analog_scale_draw_sector(screen_db, &dial, &swr_green);
+		}
+		if (swr_deg > 0.0f)
+		{
+			const scale_sector_t swr_red = {
+				169.5f, 173.5f,
+				0.0f, swr_deg,
+				0.0f,
+				TFTRGB(220, 40, 35),
+				0
+			};
+			analog_scale_draw_sector(screen_db, &dial, &swr_red);
+		}
+	}
+
+	/* 3. Draw S-meter Peak Hold diamond marker (height = 4.5 + 2*3.0 = 10.5 px) */
+	static const analog_diamond_cfg_t smeter_diamond = {
+		METER_PIVOT_CX,
+		METER_PIVOT_CY,
+		210.5f,
+		221.0f,
+		3.2f,
+		0.8f,
+		TFTRGB(230, 50, 30),
+		TFTRGB(30, 15, 10)
+	};
+	analog_needle_draw_diamond(screen_db, &smeter_diamond, smeter_dbm_to_angle(smeter_peak_dbm), prev_diamond_dirty);
+
+	/* 4. Draw primary linear needle across S-meter and PO scales */
+	static const analog_needle_cfg_t main_needle = {
+		METER_PIVOT_CX,
+		METER_PIVOT_CY,
+		180.0f,
+		220.5f,
+		1.5f,
+		TFTRGB(25, 20, 15)
+	};
+	analog_needle_draw_line(screen_db, &main_needle, main_angle_deg, prev_needle_dirty);
+}
