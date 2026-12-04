@@ -309,34 +309,42 @@ void ft857_meter_update_frame(
 
 static PACKEDCOLORPIP_T smbg_fb [GXSIZE(240, 100)];
 static gxdrawb_t smbg_dx;
+static needle_dirty_rect_t d1, d2;
 
 // ширина занимаемого места - 15 ячеек (240/16 = 15)
 void
-display2_sm_ft857_init(const gxdrawb_t * db,
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+display2_sm_ft857_init(
+	const gxdrawb_t * db,
+	uint_fast8_t xgrid,
+	uint_fast8_t ygrid,
+	uint_fast8_t xspan,
+	uint_fast8_t yspan,
+	dctx_t * pctx
+	)
 {
 	gxdrawb_initialize(& smbg_dx, smbg_fb, 240, 100);
 	ft857_meter_init_background(& smbg_dx);
 	dcache_clean(smbg_dx.cachebase, smbg_dx.cachesize);
 }
+
 void
-display2_sm_ft857_draw(const gxdrawb_t * db,
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+display2_sm_ft857_draw(
+	const gxdrawb_t * db,
+	uint_fast8_t xgrid,
+	uint_fast8_t ygrid,
+	uint_fast8_t xspan,
+	uint_fast8_t yspan,
+	dctx_t * pctx
+	)
 {
-	uint_fast16_t x0pix = GRID2X(xgrid);
-	uint_fast16_t y0pix = GRID2Y(ygrid);
-	uint_fast16_t xspanpix = GRID2X(xgrid);
-	uint_fast16_t yspanpix = GRID2Y(ygrid);
+	const uint_fast16_t x0pix = GRID2X(xgrid);
+	const uint_fast16_t y0pix = GRID2Y(ygrid);
+	const uint_fast16_t xspanpix = GRID2X(xgrid);
+	const uint_fast16_t yspanpix = GRID2Y(ygrid);
+	gxdrawb_t scr;
+
+	gxdrawb_initialize(& scr, colpip_mem_at(db, x0pix, y0pix), xspanpix, yspanpix);
+
 	colpip_bitblt(
 			db->cachebase, db->cachesize,  db,	// cachebase, cachesize, db
 			x0pix, y0pix,	// получаткль - позиция
@@ -344,5 +352,10 @@ display2_sm_ft857_draw(const gxdrawb_t * db,
 			0, 0,	// координаты окна источника
 			smbg_dx.dx, smbg_dx.dy, //размер окна источника
 			BITBLT_FLAG_NONE, 0);
+
+	ft857_meter_update_frame(& scr, & smbg_dx,
+			smeter_dbm_to_angle(- 73), smeter_dbm_to_angle(-55),
+			25, 1.5,
+			& d1, & d2);
 }
 
