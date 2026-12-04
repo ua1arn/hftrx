@@ -2,6 +2,7 @@
 #include "formats.h"
 #include "display2.h"
 #include "audio.h"
+#include "radio.h"
 #include "analog_meter.h"
 #include "gx_gradient.h"
 #include "fontsys.h"
@@ -355,7 +356,12 @@ display2_sm_ft857_draw(
 	int_fast16_t tracemaxi10;
 	const int_fast16_t rssi10 = dsp_rssi10(& tracemaxi10, pathi);	/* получить значение уровня сигнала для s-метра в 0.1 дБмВт */
 	const int_fast16_t agcfence10 = dsp_agcfence10();	// may be INT16_MAX
-	PRINTF("agcfence10=%d\n", agcfence10);
+	adcvalholder_t powerTraceV;
+	const adcvalholder_t powerV = board_getadc_filtered_truevalue2(PWRMRRIX, & powerTraceV);	// без возможных тормозов на SPI при чтении
+	int_fast32_t gp = normalize(powerV, 0, maxpwrcali * 16, 100);
+	int_fast32_t gptrace = normalize(powerTraceV, 0, maxpwrcali * 16, 100);
+	//const int_fast32_t swrV = get_swr(swr_fullscale);
+	const int_fast32_t swrV = 15;	// 1.5
 
 	ASSERT(xspanpix == smbg.dx);
 	ASSERT(yspanpix == smbg.dy);
@@ -364,6 +370,6 @@ display2_sm_ft857_draw(
 			x0pix, y0pix,	// получатель - позиция
 			& smbg,
 			rssi10 / 10.0f, agcfence10 / 10.0f,
-			25, 1.5);
+			gptrace, swrV / 10.f);
 }
 
