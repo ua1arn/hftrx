@@ -144,7 +144,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(35, 25, 15),
 		TFTRGB(35, 25, 15),
 		TFTRGB(25, 20, 12),
-		&unifont_gothic_12x16p,//unifont_msgothic_10x13_prop,
+		&unifont_gothic_12x16p,//&unifont_msgothic_10x13_prop,
 		smeter_marks, (uint_fast16_t)(sizeof(smeter_marks) / sizeof(smeter_marks[0])),
 		smeter_sectors, 2u
 	};
@@ -174,7 +174,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(35, 25, 15),
 		TFTRGB(35, 25, 15),
 		TFTRGB(25, 20, 12),
-		&unifont_gothic_12x16p,//unifont_gothic_11x13,
+		&unifont_gothic_12x16p,//&unifont_gothic_11x13,
 		po_marks, (uint_fast16_t)(sizeof(po_marks) / sizeof(po_marks[0])),
 		po_track_bg, 1u
 	};
@@ -202,7 +202,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(35, 25, 15),
 		TFTRGB(35, 25, 15),
 		TFTRGB(25, 20, 12),
-		&unifont_gothic_12x16p,//unifont_small,
+		&unifont_gothic_12x16p,//&unifont_small,
 		swr_marks, (uint_fast16_t)(sizeof(swr_marks) / sizeof(swr_marks[0])),
 		swr_track_bg, 1u
 	};
@@ -210,35 +210,38 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 	analog_scale_draw_custom(bg_db, &dial, &swr_scale);
 }
 
-/* Update dynamic elements: PO Peak Hold sector, SWR sector, S-meter diamond, and main needle */
-void ft857_meter_update_frame(
+/* Render frame: copy entire background to target buffer at (dst_x, dst_y) and draw needles/sectors on top */
+void ft857_meter_render_frame(
 	const gxdrawb_t * screen_db,
+	uint_fast16_t dst_x,
+	uint_fast16_t dst_y,
 	const gxdrawb_t * bg_db,
 	float main_angle_deg,
-	float smeter_peak_dbm,
+	float smeter_peak_angle_deg,
 	float po_peak_watts,
-	float swr_val,
-	needle_dirty_rect_t * prev_needle_dirty,
-	needle_dirty_rect_t * prev_diamond_dirty
+	float swr_val
 	)
 {
 	if (screen_db == NULL || bg_db == NULL)
 		return;
 
-	static const analog_dial_t dial = {
-		METER_PIVOT_CX,
-		METER_PIVOT_CY
+	/* 1. Copy pre-rendered background into target buffer */
+	colpip_bitblt(
+		screen_db->cachebase, screen_db->cachesize,
+		screen_db, dst_x, dst_y,
+		bg_db->cachebase, bg_db->cachesize,
+		bg_db, 0, 0,
+		bg_db->dx, bg_db->dy,
+		BITBLT_FLAG_NONE, 0
+	);
+
+	/* Pivot shifted to widget position on target screen */
+	const analog_dial_t dial = {
+		(float)dst_x + METER_PIVOT_CX,
+		(float)dst_y + METER_PIVOT_CY
 	};
 
-	/* Restore previous needle & diamond regions */
-	analog_needle_restore_bg(screen_db, bg_db, prev_needle_dirty);
-	analog_needle_restore_bg(screen_db, bg_db, prev_diamond_dirty);
-
-	/* Restore dynamic PO & SWR sector bands before redrawing */
-	static const needle_dirty_rect_t sectors_rect = { 12, 42, 216, 36, 1u };
-	analog_needle_restore_bg(screen_db, bg_db, &sectors_rect);
-
-	/* 1. Draw PO Peak Hold sector (4 px wide: R = 183.5 .. 187.5) */
+	/* 2. Draw PO Peak Hold sector (4 px wide: R = 183.5 .. 187.5) */
 	const float po_peak_deg = po_watts_to_angle(po_peak_watts);
 	if (po_peak_deg > MAIN_ANGLE_START + 0.3f)
 	{
@@ -252,7 +255,7 @@ void ft857_meter_update_frame(
 		analog_scale_draw_sector(screen_db, &dial, &po_fill);
 	}
 
-	/* 2. Draw SWR sector (4 px wide: R = 169.5 .. 173.5, green <= 2.0, red > 2.0) */
+	/* 3. Draw SWR sector (4 px wide: R = 169.5 .. 173.5, green <= 2.0, red > 2.0) */
 	const float swr_deg = swr_to_angle(swr_val);
 	if (swr_deg > SWR_ANGLE_START + 0.3f)
 	{
@@ -281,10 +284,10 @@ void ft857_meter_update_frame(
 		}
 	}
 
-	/* 3. Draw S-meter Peak Hold diamond marker (height = 4.5 + 2*3.0 = 10.5 px) */
-	static const analog_diamond_cfg_t smeter_diamond = {
-		METER_PIVOT_CX,
-		METER_PIVOT_CY,
+	/* 4. Draw S-meter Peak Hold diamond marker (pass NULL for dirty rect) */
+	const analog_diamond_cfg_t smeter_diamond = {
+		dial.cx,
+		dial.cy,
 		210.5f,
 		221.0f,
 		3.2f,
@@ -292,18 +295,18 @@ void ft857_meter_update_frame(
 		TFTRGB(230, 50, 30),
 		TFTRGB(30, 15, 10)
 	};
-	analog_needle_draw_diamond(screen_db, &smeter_diamond, smeter_dbm_to_angle(smeter_peak_dbm), prev_diamond_dirty);
+	analog_needle_draw_diamond(screen_db, &smeter_diamond, smeter_peak_angle_deg, NULL);
 
-	/* 4. Draw primary linear needle across S-meter and PO scales */
-	static const analog_needle_cfg_t main_needle = {
-		METER_PIVOT_CX,
-		METER_PIVOT_CY,
+	/* 5. Draw primary linear needle (pass NULL for dirty rect) */
+	const analog_needle_cfg_t main_needle = {
+		dial.cx,
+		dial.cy,
 		180.0f,
 		220.5f,
 		1.5f,
 		TFTRGB(25, 20, 15)
 	};
-	analog_needle_draw_line(screen_db, &main_needle, main_angle_deg, prev_needle_dirty);
+	analog_needle_draw_line(screen_db, &main_needle, main_angle_deg, NULL);
 }
 
 
@@ -341,21 +344,19 @@ display2_sm_ft857_draw(
 	const uint_fast16_t y0pix = GRID2Y(ygrid);
 	const uint_fast16_t xspanpix = GRID2X(xgrid);
 	const uint_fast16_t yspanpix = GRID2Y(ygrid);
-	gxdrawb_t scr;
 
-	gxdrawb_initialize(& scr, colpip_mem_at(db, x0pix, y0pix), xspanpix, yspanpix);
-
-	colpip_bitblt(
-			db->cachebase, db->cachesize,  db,	// cachebase, cachesize, db
-			x0pix, y0pix,	// получаткль - позиция
-			0, 0, & smbg_dx,	// cachebase, cachesize, db
-			0, 0,	// координаты окна источника
-			smbg_dx.dx, smbg_dx.dy, //размер окна источника
-			BITBLT_FLAG_NONE, 0);
-
-	ft857_meter_update_frame(& scr, & smbg_dx,
-			smeter_dbm_to_angle(- 73), smeter_dbm_to_angle(-55),
-			25, 1.5,
-			& d1, & d2);
+	ft857_meter_render_frame(
+			db,
+			x0pix, y0pix,	// получатель - позиция
+			& smbg_dx,
+			smeter_dbm_to_angle(- 73), - smeter_dbm_to_angle(- 63),
+			25, 1.5);
+//	colpip_bitblt(
+//			db->cachebase, db->cachesize,  db,	// cachebase, cachesize, db
+//			x0pix, y0pix,	// получаткль - позиция
+//			0, 0, & smbg_dx,	// cachebase, cachesize, db
+//			0, 0,	// координаты окна источника
+//			smbg_dx.dx, smbg_dx.dy, //размер окна источника
+//			BITBLT_FLAG_NONE, 0);
 }
 
