@@ -1807,9 +1807,6 @@ enum {
 	SM_STATE_COUNT
 };
 
-// Размеры S-метра
-#define SM_BG_W_CELLS 15
-#define SM_BG_H_CELLS 20
 
 #define SM_YCENTEROFFS 120	// Расстояние от верха поля до оси стрелки S-метра
 enum { SM_BG_W = GRID2X(SM_BG_W_CELLS), SM_BG_H = GRID2Y(SM_BG_H_CELLS) };

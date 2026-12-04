@@ -1,5 +1,7 @@
 #include "hardware.h"
+#include "formats.h"
 #include "display2.h"
+#include "audio.h"
 #include "analog_meter.h"
 #include "gx_gradient.h"
 #include "fontsys.h"
@@ -216,8 +218,8 @@ void ft857_meter_render_frame(
 	uint_fast16_t dst_x,
 	uint_fast16_t dst_y,
 	const gxdrawb_t * bg_db,
-	float main_angle_deg,
-	float smeter_peak_angle_deg,
+	float main_signal_lelel,
+	float main_signal_peak,
 	float po_peak_watts,
 	float swr_val
 	)
@@ -295,7 +297,7 @@ void ft857_meter_render_frame(
 		TFTRGB(230, 50, 30),
 		TFTRGB(30, 15, 10)
 	};
-	analog_needle_draw_diamond(screen_db, &smeter_diamond, smeter_peak_angle_deg, NULL);
+	analog_needle_draw_diamond(screen_db, &smeter_diamond, smeter_dbm_to_angle(main_signal_peak), NULL);
 
 	/* 5. Draw primary linear needle (pass NULL for dirty rect) */
 	const analog_needle_cfg_t main_needle = {
@@ -306,12 +308,12 @@ void ft857_meter_render_frame(
 		1.5f,
 		TFTRGB(25, 20, 15)
 	};
-	analog_needle_draw_line(screen_db, &main_needle, main_angle_deg, NULL);
+	analog_needle_draw_line(screen_db, &main_needle, smeter_dbm_to_angle(main_signal_lelel), NULL);
 }
 
 
-static PACKEDCOLORPIP_T smbg_fb [GXSIZE(240, 100)];
-static gxdrawb_t smbg_dx;
+static PACKEDCOLORPIP_T smbg_fb [GXSIZE(GRID2X(SM_BG_W_CELLS), GRID2Y(SM_BG_H_CELLS))];
+static gxdrawb_t smbg;
 static needle_dirty_rect_t d1, d2;
 
 // ширина занимаемого места - 15 ячеек (240/16 = 15)
@@ -325,9 +327,14 @@ display2_sm_ft857_init(
 	dctx_t * pctx
 	)
 {
-	gxdrawb_initialize(& smbg_dx, smbg_fb, 240, 100);
-	ft857_meter_init_background(& smbg_dx);
-	dcache_clean(smbg_dx.cachebase, smbg_dx.cachesize);
+	const uint_fast16_t x0pix = GRID2X(xgrid);
+	const uint_fast16_t y0pix = GRID2Y(ygrid);
+	const uint_fast16_t xspanpix = GRID2X(xspan);
+	const uint_fast16_t yspanpix = GRID2Y(yspan);
+
+	gxdrawb_initialize(& smbg, smbg_fb, xspanpix, yspanpix);
+	ft857_meter_init_background(& smbg);
+	dcache_clean(smbg.cachebase, smbg.cachesize);
 }
 
 void
@@ -340,23 +347,23 @@ display2_sm_ft857_draw(
 	dctx_t * pctx
 	)
 {
+	const uint_fast8_t pathi = 0;
 	const uint_fast16_t x0pix = GRID2X(xgrid);
 	const uint_fast16_t y0pix = GRID2Y(ygrid);
-	const uint_fast16_t xspanpix = GRID2X(xgrid);
-	const uint_fast16_t yspanpix = GRID2Y(ygrid);
+	const uint_fast16_t xspanpix = GRID2X(xspan);
+	const uint_fast16_t yspanpix = GRID2Y(yspan);
+	int_fast16_t tracemaxi10;
+	const int_fast16_t rssi10 = dsp_rssi10(& tracemaxi10, pathi);	/* получить значение уровня сигнала для s-метра в 0.1 дБмВт */
+	const int_fast16_t agcfence10 = dsp_agcfence10();	// may be INT16_MAX
+	PRINTF("agcfence10=%d\n", agcfence10);
 
+	ASSERT(xspanpix == smbg.dx);
+	ASSERT(yspanpix == smbg.dy);
 	ft857_meter_render_frame(
 			db,
 			x0pix, y0pix,	// получатель - позиция
-			& smbg_dx,
-			smeter_dbm_to_angle(- 73), - smeter_dbm_to_angle(- 63),
+			& smbg,
+			rssi10 / 10.0f, agcfence10 / 10.0f,
 			25, 1.5);
-//	colpip_bitblt(
-//			db->cachebase, db->cachesize,  db,	// cachebase, cachesize, db
-//			x0pix, y0pix,	// получаткль - позиция
-//			0, 0, & smbg_dx,	// cachebase, cachesize, db
-//			0, 0,	// координаты окна источника
-//			smbg_dx.dx, smbg_dx.dy, //размер окна источника
-//			BITBLT_FLAG_NONE, 0);
 }
 

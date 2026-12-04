@@ -910,5 +910,8 @@ typedef struct
 #endif /* COLORSTYLE_RED */
 
 #define MIDCELLS 8
+// Размеры S-метра
+#define SM_BG_W_CELLS 15
+#define SM_BG_H_CELLS 20
 
 #endif /* BOARD_H_INCLUDED */
