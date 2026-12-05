@@ -576,6 +576,37 @@ void draw_mechanical_clock(
 		2.2f,                       /* делаем часовые маркеры шире */
 		TFTRGB(245, 248, 255)       /* ярко-белый цвет часовых меток */
 		);
+	/* 5.1. Арабские цифры 1..12 шрифтом unifont_gothic_12x16p */
+	{
+		static const char * const hour_labels[12] = {
+			"12", "1", "2", "3", "4", "5",
+			"6",  "7", "8", "9", "10", "11"
+		};
+
+		/* Радиус окружности, по которой располагаются центры цифр */
+		const float r_nums = r_dial * 0.66f;
+		const float deg2rad = (float)(M_PI / 180.0);
+		const COLORPIP_T num_color = TFTRGB(235, 240, 248);
+
+		for (uint_fast8_t h = 0; h < 12; ++h)
+		{
+			const float ang_rad = (h * 30.0f) * deg2rad;
+			const float nx = cx + sinf(ang_rad) * r_nums;
+			const float ny = cy - cosf(ang_rad) * r_nums;
+
+			/* Получаем точные ширину и высоту строки в пикселях */
+			uint_fast16_t str_h = 0;
+			const uint_fast16_t str_w = unifont_textsize(&unifont_gothic_12x16p, hour_labels[h], TEXTSIZE_AUTO, &str_h);
+
+			/* Центрируем прямоугольник текста относительно точки (nx, ny) */
+			int_fast16_t tx = (int_fast16_t)(nx - str_w * 0.5f + 0.5f);
+			int_fast16_t ty = (int_fast16_t)(ny - str_h * 0.5f + 0.5f);
+			if (tx < 0) tx = 0;
+			if (ty < 0) ty = 0;
+
+			unifont_text(db, tx, ty, &unifont_gothic_12x16p, hour_labels[h], TEXTSIZE_AUTO, num_color);
+		}
+	}
 
 	/* 6. Вычисление точных углов стрелок (0° = 12 часов) */
 	const float sec_exact = seconds + millis * 0.001f;
