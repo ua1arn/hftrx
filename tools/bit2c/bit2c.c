@@ -20,6 +20,8 @@
 
 #include <stdio.h>
 #include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 
 static const unsigned char pattern [] =
 {
