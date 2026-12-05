@@ -16471,7 +16471,7 @@ const char * hamradio_get_mainsubrxmode3_value_P(void)
 }
 
 // текущее состояние DUAL WATCH
-uint_fatt8_t hamradio_get_dwatchenenable(void)
+uint_fast8_t hamradio_get_dwatchenenable(void)
 {
 	return param_val(& xdwatchenable);
 }

@@ -98,10 +98,10 @@ static const dzone_t dzones [] =
 
 
 #if WITHBARS
-//	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS,	display2_sm_ft857_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
-//	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS, 	display2_sm_ft857_draw,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
-	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS,	display2_smeter15_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
-	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS, 	display2_smeter15,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
+	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS,	display2_sm_ft857_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
+	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS, 	display2_sm_ft857_draw,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
+//	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS,	display2_smeter15_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
+//	{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS, 	display2_smeter15,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
 
 	//	{   0, 	5,	15,	19,	display2_dummy, 		& dzi_smtr2, PGALL, },	// Placeholder
 #endif /* WITHBARS */
@@ -136,7 +136,7 @@ static const dzone_t dzones [] =
 	{	32, 20,	4,	5,	display2_mode3_b,	& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
 	{	36, 20, 4,	5,	display2_bkin3,	& dzi_bkin, PGALL, },	// BREAK-IN
 	{	40, 20,	4,	5,	display2_voxtune3,	& dzi_voxtune, PGALL, },	// VOX
-	//{	44,	20,	6,	5,	display2_vfomode5,	& dzi_vfomode, PGALL, },	// SPL
+	{	44,	20,	6,	5,	display2_dwatch4,	& dzi_compat, PGALL, },	// DUAL
 
 	// размещены под S-метром (15 ячеек)
 	//{	0, 	25,	6,	5,	display2_voltlevelV, & dzi_voltlevel, PGALL, },	// voltmeter with "V"
