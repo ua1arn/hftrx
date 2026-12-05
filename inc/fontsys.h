@@ -225,6 +225,8 @@ extern const unifont_t unifont_msgothic_15x17_mono;
 
 extern const unifont_t unifont_myfont_24_raw;
 extern const unifont_t unifont_myfont_24;
+extern const unifont_t unifont_myfont_14_raw;
+extern const unifont_t unifont_myfont_14;
 
 // todo: заменить на функции получения размера от шрифта
 #define SMALLCHARH 15 /* Font height */
