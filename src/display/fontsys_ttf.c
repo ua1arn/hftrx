@@ -90,7 +90,7 @@ static uint32_t ttffont_char_to_unicode(char cc)
 }
 
 /* Decode character into TrueType glyph index (returns UINT16_MAX if missing) */
-uint_fast16_t
+static uint_fast16_t
 ttffont_decode(const unifont_t * font, char cc)
 {
 	const ttffont_data_t * const data = ttffont_preparedata(font);
@@ -106,7 +106,7 @@ ttffont_decode(const unifont_t * font, char cc)
 }
 
 /* Total number of glyphs in the TrueType font */
-uint_fast16_t
+static uint_fast16_t
 ttffont_totalci(const unifont_t * font)
 {
 	const ttffont_data_t * const data = ttffont_preparedata(font);
@@ -117,7 +117,7 @@ ttffont_totalci(const unifont_t * font)
 }
 
 /* Horizontal advance width of glyph ci in pixels */
-uint_fast8_t
+static uint_fast8_t
 ttffont_width(const unifont_t * font, uint_fast16_t ci)
 {
 	if (ci == UINT16_MAX)
@@ -134,7 +134,7 @@ ttffont_width(const unifont_t * font, uint_fast16_t ci)
 }
 
 /* Vertical line height in pixels */
-uint_fast8_t
+static uint_fast8_t
 ttffont_height(const unifont_t * font)
 {
 	const ttffont_data_t * const data = ttffont_preparedata(font);
@@ -142,7 +142,7 @@ ttffont_height(const unifont_t * font)
 }
 
 /* Render anti-aliased glyph ci into target gxdrawb_t buffer */
-uint_fast16_t
+static uint_fast16_t
 ttffont_render_char(
 	const gxdrawb_t * db,
 	uint_fast16_t xpix, uint_fast16_t ypix,
@@ -215,25 +215,25 @@ ttffont_render_char(
 /* Include compiled binary array:
  * static const uint8_t my_font_ttf[] = { 0x00, 0x01, ... };
  */
-#include "fonts/Eurostile_ttf.h"
+#include "fonts_ttf/Eurostile_ttf.h"
 
-static const hftrx_TTFfont_t ttfdesc_myfont_24 =
+static const hftrx_TTFfont_t ttfdesc_Eurostile_ttf_24 =
 {
 	.data = Eurostile_ttf,
 	.size = sizeof Eurostile_ttf,
 	.pixel_height = 24.0f
 };
 
-static const hftrx_TTFfont_t ttfdesc_myfont_14 =
+static const hftrx_TTFfont_t ttfdesc_Eurostile_ttf_14 =
 {
 	.data = Eurostile_ttf,
 	.size = sizeof Eurostile_ttf,
 	.pixel_height = 14.0f
 };
 
-static ttffont_data_t unifontdata_myfont_24;
+static ttffont_data_t unifontdata_Eurostile_ttf_24;
 
-const unifont_t unifont_myfont_24_raw =
+const unifont_t unifont_Eurostile_ttf_24_raw =
 {
 	.decode = ttffont_decode,
 	.totalci = ttffont_totalci,
@@ -241,14 +241,14 @@ const unifont_t unifont_myfont_24_raw =
 	.font_drawheight = ttffont_height,
 	.font_drawci = ttffont_render_char,
 	//
-	.fontraster = & ttfdesc_myfont_24,
-	.fontdata = & unifontdata_myfont_24,
-	.label = "myfont_24_raw"
+	.fontraster = & ttfdesc_Eurostile_ttf_24,
+	.fontdata = & unifontdata_Eurostile_ttf_24,
+	.label = "Eurostile_ttf_24_raw"
 };
 
-static ttffont_data_t unifontdata_myfont_14;
+static ttffont_data_t unifontdata_Eurostile_ttf_14;
 
-const unifont_t unifont_myfont_14_raw =
+const unifont_t unifont_Eurostile_ttf_14_raw =
 {
 	.decode = ttffont_decode,
 	.totalci = ttffont_totalci,
@@ -256,9 +256,58 @@ const unifont_t unifont_myfont_14_raw =
 	.font_drawheight = ttffont_height,
 	.font_drawci = ttffont_render_char,
 	//
-	.fontraster = & ttfdesc_myfont_14,
-	.fontdata = & unifontdata_myfont_14,
-	.label = "myfont_24_raw"
+	.fontraster = & ttfdesc_Eurostile_ttf_14,
+	.fontdata = & unifontdata_Eurostile_ttf_14,
+	.label = "Eurostile_ttf_14_raw"
+};
+
+/* Include compiled binary array:
+ * static const uint8_t my_font_ttf[] = { 0x00, 0x01, ... };
+ */
+#include "fonts_ttf/DejaVuSansMono-Bold_ttf.h"
+
+static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_24 =
+{
+	.data = DejaVuSansMono_Bold_ttf,
+	.size = sizeof DejaVuSansMono_Bold_ttf,
+	.pixel_height = 24.0f
+};
+
+static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_14 =
+{
+	.data = DejaVuSansMono_Bold_ttf,
+	.size = sizeof DejaVuSansMono_Bold_ttf,
+	.pixel_height = 14.0f
+};
+
+static ttffont_data_t unifontdata_DejaVuSansMono_Bold_ttf_24;
+
+const unifont_t unifont_DejaVuSansMono_Bold_ttf_24_raw =
+{
+	.decode = ttffont_decode,
+	.totalci = ttffont_totalci,
+	.font_drawwidthci = ttffont_width,
+	.font_drawheight = ttffont_height,
+	.font_drawci = ttffont_render_char,
+	//
+	.fontraster = & ttfdesc_DejaVuSansMono_Bold_ttf_24,
+	.fontdata = & unifontdata_DejaVuSansMono_Bold_ttf_24,
+	.label = "Eurostile_ttf_24_raw"
+};
+
+static ttffont_data_t unifontdata_DejaVuSansMono_Bold_ttf_14;
+
+const unifont_t unifont_DejaVuSansMono_Bold_ttf_14_raw =
+{
+	.decode = ttffont_decode,
+	.totalci = ttffont_totalci,
+	.font_drawwidthci = ttffont_width,
+	.font_drawheight = ttffont_height,
+	.font_drawci = ttffont_render_char,
+	//
+	.fontraster = & ttfdesc_DejaVuSansMono_Bold_ttf_14,
+	.fontdata = & unifontdata_DejaVuSansMono_Bold_ttf_14,
+	.label = "Eurostile_ttf_14_raw"
 };
 
 #endif

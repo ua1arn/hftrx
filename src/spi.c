@@ -5956,15 +5956,12 @@ restart:
 
 #if LCDMODE_DUMMY || ! CPUSTYLE_R7S721
 
-static ALIGNX_BEGIN const uint8_t rbfimage0 [] ALIGNX_END =
-{
-#include BOARD_BITIMAGE_NAME
-};
-
 /* получить расположение в памяти и количество элементов в массиве для загрузки FPGA */
 const uint8_t * getrbfimage(size_t * count)
 {
-	* count = sizeof rbfimage0 / sizeof rbfimage0 [0];
+#include BOARD_BITIMAGE_NAME
+
+	* count = rbfimage0_size;//sizeof rbfimage0 / sizeof rbfimage0 [0];
 	return & rbfimage0 [0];
 }
 

@@ -8306,10 +8306,14 @@ void hightests(void)
 //			& unifont_msgothic_13x16_prop,
 //			& unifont_msgothic_15x17_prop,
 //			& unifont_msgothic_15x17_mono,
-			& unifont_big_raw,
-			& unifont_big2_raw,
-			& unifont_half_raw,
-			& unifont_half2_raw,
+//			& unifont_big_raw,
+//			& unifont_big2_raw,
+//			& unifont_half_raw,
+//			& unifont_half2_raw,
+			& unifont_Eurostile_ttf_24_raw,
+			& unifont_Eurostile_ttf_14_raw,
+			& unifont_DejaVuSansMono_Bold_ttf_24_raw,
+			& unifont_DejaVuSansMono_Bold_ttf_14_raw,
 		};
 		unsigned row;
 		uint_fast16_t xpix = 0;
@@ -8324,6 +8328,7 @@ void hightests(void)
 			unifont_text(& dbv, xpix, ypix, font, msg, TEXTSIZE_AUTO, COLOR_BLACK);
 			ypix += h;
 		}
+		TP();
 		colmain_nextfb();
 		for (;;)
 	    	testsloopprocessing();

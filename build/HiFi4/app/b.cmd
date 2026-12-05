@@ -20,6 +20,6 @@ xtensa-hifi4-elf-objcopy -O binary main.elf main.bin
 
 xtensa-hifi4-elf-objdump -D main.elf > main.asm
 
-bin2c.exe main.bin main.txt
+bin2c.exe main.bin -o main.txt
 
 pause

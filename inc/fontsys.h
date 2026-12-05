@@ -108,19 +108,6 @@ typedef struct hftrx_TTFfont_tag
 /* Непрозрачная структура состояния шрифта (определена в fontsys_ttf.c) */
 typedef struct ttffont_data_tag ttffont_data_t;
 
-/* Функции (поля unifont_t) для работы с TrueType (.ttf) */
-uint_fast8_t ttffont_width(const struct unifont_tag * font, uint_fast16_t ci);
-uint_fast8_t ttffont_height(const struct unifont_tag * font);
-uint_fast16_t ttffont_decode(const struct unifont_tag * font, char cc);
-uint_fast16_t ttffont_totalci(const struct unifont_tag * font);
-uint_fast16_t ttffont_render_char(
-	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,
-	const struct unifont_tag * font,
-	uint_fast16_t ci,
-	COLORPIP_T fg
-	);
-
 #define TEXTSIZE_AUTO UINT16_MAX
 
 // печать строки
@@ -223,10 +210,14 @@ extern const unifont_t unifont_msgothic_13x16_prop;
 extern const unifont_t unifont_msgothic_15x17_prop;
 extern const unifont_t unifont_msgothic_15x17_mono;
 
-extern const unifont_t unifont_myfont_24_raw;
-extern const unifont_t unifont_myfont_24;
-extern const unifont_t unifont_myfont_14_raw;
-extern const unifont_t unifont_myfont_14;
+extern const unifont_t unifont_Eurostile_ttf_14_raw;
+extern const unifont_t unifont_Eurostile_ttf_14;
+extern const unifont_t unifont_Eurostile_ttf_24_raw;
+extern const unifont_t unifont_Eurostile_ttf_24;
+extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_14_raw;
+extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_14;
+extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_24_raw;
+extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_24;
 
 // todo: заменить на функции получения размера от шрифта
 #define SMALLCHARH 15 /* Font height */
