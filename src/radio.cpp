@@ -12020,8 +12020,8 @@ static uint8_t dwatchenable;
 static const struct paramdefdef xdwatchenable =
 {
 	QLABEL3("DUALEN", "Dual RX", "DUALEN"), 0, RJ_ON,	ISTEP1,
-	ITEM_VALUE | ITEM_LISTSELECT,
-	0, MAINSUBRXMODE_COUNT - 1,
+	ITEM_VALUE,
+	0, 1,
 	OFFSETOF(struct nvmap, dwatchenable),
 	getselector0, nvramoffs0, valueoffs0,
 	NULL,	// uint_fast16_t value pointer
@@ -12041,13 +12041,10 @@ uint_fast8_t hamradio_get_shofvfobmarker(void)
 	default:
 		break;
 	}
-	switch (mainsubrxmodes [param_val(& xdwatchmode)].code)
-	{
-	case BOARD_RXMAINSUB_A_A:
-		return 0;//param_val(& xgsplitmode) == VFOMODES_SPLIT;
-	default:
+	if (param_val(& xdwatchenable))
 		return gsubmode != SUBMODE_ISB;
-	}
+
+	return 0;
 }
 
 #else /* WITHUSEDUALWATCH */
@@ -15043,7 +15040,7 @@ updateboard_noui(
 		board_set_specpeakhold01rx(param_val(& xgspecpeakhold01rx));
 		board_set_specpeakhold01tx(param_val(& xgspecpeakhold01tx));
 		#if WITHUSEDUALWATCH
-			board_set_mainsubrxmode(mainsubrxmodes [param_val(& xdwatchmode)].code);		// Левый/правый, A - main RX, B - sub RX
+			board_set_mainsubrxmode(param_val(& xdwatchenable) ? mainsubrxmodes [param_val(& xdwatchmode)].code : BOARD_RXMAINSUB_A_A);		// Левый/правый, A - main RX, B - sub RX
 		#endif /* WITHUSEDUALWATCH */
 		#if WITHUSBHW && WITHUSBUAC
 			board_set_btaudioplayer(param_val(& xgbtaudioplayer));
@@ -16461,22 +16458,28 @@ const char * hamradio_get_hplp_value_P(void)
 
 /* переключение основного/дополнительного приёмника */
 static void
-uif_key_mainsubrx(void)
+uif_key_dwatchtoggle(void)
 {
-	if (param_keyclick(& xdwatchmode))	// Левый/правый, A - main RX, B - sub RX
+	if (param_keyclick(& xdwatchenable))
 		updateboard();
 }
 
-// текущее состояние DUAL WATCH
+// текущее состояние каналов DUAL WATCH
 const char * hamradio_get_mainsubrxmode3_value_P(void)
 {
 	return mainsubrxmodes [param_val(& xdwatchmode)].label;
 }
 
+// текущее состояние DUAL WATCH
+uint_fatt8_t hamradio_get_dwatchenenable(void)
+{
+	return param_val(& xdwatchenable);
+}
+
 
 void hamradio_dwatch_toggle(void)
 {
-	uif_key_mainsubrx();
+	uif_key_dwatchtoggle();
 }
 
 #endif /* WITHUSEDUALWATCH */
@@ -19862,9 +19865,6 @@ const struct paramdefdef * const * getmiddlemenu_cw(unsigned * size)
 	#if WITHTX && WITHELKEY
 		& xgbkinenable,
 	#endif /* WITHTX && WITHELKEY */
-	#if WITHUSEDUALWATCH
-		& xdwatchmode,
-	#endif /* WITHUSEDUALWATCH */
 	#if WITHSPECTRUMWF
 		& xgbottomdb,
 		#if BOARD_FFTZOOM_POW2MAX > 0
@@ -19894,9 +19894,6 @@ const struct paramdefdef * const * getmiddlemenu_ssb(unsigned * size)
 	#if WITHNOTCHONOFF || WITHNOTCHFREQ
 		& xgnotch,
 	#endif /* WITHNOTCHONOFF || WITHNOTCHFREQ */
-	#if WITHUSEDUALWATCH
-		& xdwatchmode,
-	#endif /* WITHUSEDUALWATCH */
 	#if WITHSPECTRUMWF
 		& xgbottomdb,
 		#if BOARD_FFTZOOM_POW2MAX > 0
@@ -21542,7 +21539,7 @@ process_key_menuset_common(uint_fast8_t kbch, inputevent_t * ev)
 		return 1;	/* клавиша уже обработана */
 
 	case KBD_CODE_DWATCHTOGGLE:
-		uif_key_mainsubrx();
+		uif_key_dwatchtoggle();
 		return 1;	/* клавиша уже обработана */
 
 #endif /* WITHUSEDUALWATCH */
@@ -24998,6 +24995,7 @@ static const struct paramdefdef * nomenulist [] =
 	& xenc4f_sel,
 #endif /* WITHIF4DSP */
 #if WITHUSEDUALWATCH
+	& xdwatchenable,
 	& xdwatchmode,
 #endif /* WITHUSEDUALWATCH */
 #if WITHPOWERLPHP

@@ -379,6 +379,10 @@
 	& xrfgain1,	// Усиление ПЧ/ВЧ в процентах
 	#endif /* ! WITHPOTIFGAIN */
 #endif /* WITHIF4DSP */
+#if WITHUSEDUALWATCH
+	& xdwatchenable,
+	& xdwatchmode,
+#endif /* WITHUSEDUALWATCH */
 #if WITHINTEGRATEDDSP
 	& xgkeybeep10,
 #endif /* WITHINTEGRATEDDSP */

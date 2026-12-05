@@ -766,7 +766,8 @@ const char * hamradio_get_agc4_value(void);	// RX agc time - 4-х буквенн
 const char * hamradio_get_ant5_value(void);	// antenna
 const char * hamradio_get_att_value_P(void);	// RX attenuator
 const char * hamradio_get_hplp_value_P(void);	// HP/LP
-const char * hamradio_get_mainsubrxmode3_value_P(void);	// текущее состояние DUAL WATCH
+const char * hamradio_get_mainsubrxmode3_value_P(void);	// текущее состояние каналов DUAL WATCH
+uint_fatt8_t hamradio_get_dwatchenenable(void);	// текущее состояние DUAL WATCH
 uint_fast8_t hamradio_get_shofvfobmarker(void);	// Показ маркера полосы пропускания второго VFO
 const char * hamradio_get_mode_a_value_P(void);	// SSB/CW/AM/FM/..
 const char * hamradio_get_mode_b_value_P(void);	// SSB/CW/AM/FM/..
