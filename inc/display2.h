@@ -81,19 +81,28 @@ void layout_init(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast
 void gui_WM_walkthrough(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
 
 void display2_sm_ft857_init(const gxdrawb_t * db,
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		);
+	uint_fast8_t xgrid,
+	uint_fast8_t ygrid,
+	uint_fast8_t xspan,
+	uint_fast8_t yspan,
+	dctx_t * pctx
+	);
 void display2_sm_ft857_draw(const gxdrawb_t * db,
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		);
+	uint_fast8_t xgrid,
+	uint_fast8_t ygrid,
+	uint_fast8_t xspan,
+	uint_fast8_t yspan,
+	dctx_t * pctx
+	);
+void
+display2_clock_draw(
+	const gxdrawb_t * db,
+	uint_fast8_t xgrid,
+	uint_fast8_t ygrid,
+	uint_fast8_t xspan,
+	uint_fast8_t yspan,
+	dctx_t * pctx
+	);
 
 // Параметры отображения многострочного меню для больших экранов
 typedef struct multimenuwnd_tag

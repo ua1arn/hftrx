@@ -187,8 +187,9 @@ static const dzone_t dzones [] =
 #endif /* WITHRTTY */
 
 	// sleep mode display
-	{	5,	25,	13,	4,	display2_datetime12,		& dzi_datetime12, PGSLP, },	// DATE & TIME // DATE&TIME Jan-01 13:40
-	{	20, 25,	6,	4,	display2_voltlevelV, 	& dzi_voltlevel, PGSLP, },	// voltmeter with "V"
+	{	15, 20, 20, 20, display2_clock_draw, & dzi_compat, PGSLP, },
+	{	5,	DLEB,	13,	4,	display2_datetime12,		& dzi_datetime12, PGSLP, },	// DATE & TIME // DATE&TIME Jan-01 13:40
+	{	20, DLEB,	6,	4,	display2_voltlevelV, 	& dzi_voltlevel, PGSLP, },	// voltmeter with "V"
 
 	{	0,	0,	0, 0, display2_showmain,	& dzi_default, REDRSUBSET_SHOW, }, // запись подготовленного изображения на главный дисплей
 };

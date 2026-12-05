@@ -485,3 +485,181 @@ void draw_analog_meter(
 		TFTRGB(35, 40, 45)
 		);
 }
+
+#include "gx_gradient.h"
+
+void draw_mechanical_clock(
+	const gxdrawb_t * db,
+	int_fast16_t x, int_fast16_t y,
+	uint_fast16_t size,
+	uint8_t hours,      /* 0..23 */
+	uint8_t minutes,    /* 0..59 */
+	uint8_t seconds,    /* 0..59 */
+	uint16_t millis     /* 0..999 (для плавного хода секундной стрелки) */
+	)
+{
+	const float cx = x + size * 0.5f;
+	const float cy = y + size * 0.5f;
+	const float r_outer = size * 0.5f;
+
+	/* 1. Внешний стальной корпус (безель) с коническим металлическим бликом */
+	static const gx_gradient_stop_t bezel_stops[] = {
+		{ 0.00f, TFTRGB(190, 198, 208) },
+		{ 0.25f, TFTRGB(95,  105, 118) },
+		{ 0.50f, TFTRGB(210, 218, 228) },
+		{ 0.75f, TFTRGB(85,  95,  108) },
+		{ 1.00f, TFTRGB(190, 198, 208) }
+	};
+	colpip_fill_conic_gradient(
+		db, x, y, size, size,
+		r_outer,
+		255,
+		2.0f, TFTRGB(50, 56, 64), GX_BORDER_ALL,
+		cx, cy, 35.0f,
+		bezel_stops, 5, GX_GRADIENT_PAD
+		);
+
+	/* 2. Внутренний рант (ступенька между безелем и стеклом) */
+	const float r_inner_bezel = r_outer * 0.91f;
+	colpip_fill_solid_roundrect(
+		db,
+		cx - r_inner_bezel, cy - r_inner_bezel,
+		r_inner_bezel * 2, r_inner_bezel * 2,
+		r_inner_bezel,
+		255,
+		2.5f, TFTRGB(30, 34, 40), GX_BORDER_ALL,
+		TFTRGB(18, 22, 28)
+		);
+
+	/* 3. Циферблат с радиальным градиентом (эффект глубокого эмалевого покрытия) */
+	static const gx_gradient_stop_t dial_stops[] = {
+		{ 0.00f, TFTRGB(36, 44, 58) },
+		{ 0.75f, TFTRGB(20, 25, 34) },
+		{ 1.00f, TFTRGB(10, 13, 18) }
+	};
+	const float r_dial = r_outer * 0.87f;
+	colpip_fill_radial_gradient(
+		db,
+		cx - r_dial, cy - r_dial,
+		r_dial * 2, r_dial * 2,
+		r_dial,
+		255,
+		1.0f, TFTRGB(70, 80, 95), GX_BORDER_ALL,
+		cx, cy - r_dial * 0.15f,
+		r_dial, r_dial,
+		dial_stops, 3, GX_GRADIENT_PAD
+		);
+
+	/* 4. Декоративное гильоше-кольцо внутри шкалы */
+	colpip_fill_arc_gradient(
+		db, cx, cy,
+		r_dial * 0.72f, r_dial * 0.71f,
+		0.0f, 360.0f,
+		0, 90,
+		0, 0,
+		bezel_stops, 5, GX_GRADIENT_PAD
+		);
+
+	/* 5. Минутные и часовые деления (60 штрихов, каждый 5-й — крупный часовой маркер) */
+	colpip_draw_radial_ticks(
+		db, cx, cy,
+		r_dial * 0.94f,             /* внешний край рисок */
+		r_dial * 0.86f,             /* внутренний край минутных рисок */
+		0.0f, 354.0f,               /* 60 делений с шагом 6° (0° .. 354°) */
+		60,
+		1.2f,                       /* толщина минутных рисок */
+		TFTRGB(160, 170, 185),
+		0,                          /* прямые концы */
+		255,
+		5,                          /* каждый 5-й штрих — часовой */
+		r_dial * 0.09f,             /* удлиняем часовые маркеры к центру */
+		2.2f,                       /* делаем часовые маркеры шире */
+		TFTRGB(245, 248, 255)       /* ярко-белый цвет часовых меток */
+		);
+
+	/* 6. Вычисление точных углов стрелок (0° = 12 часов) */
+	const float sec_exact = seconds + millis * 0.001f;
+	const float min_exact = minutes + sec_exact * (1.0f / 60.0f);
+	const float hour_exact = (hours % 12) + min_exact * (1.0f / 60.0f);
+
+	const float angle_sec  = sec_exact * 6.0f;    /* 360 / 60 */
+	const float angle_min  = min_exact * 6.0f;    /* 360 / 60 */
+	const float angle_hour = hour_exact * 30.0f;  /* 360 / 12 */
+
+	/* 7. Часовая стрелка (широкая, с темной окантовкой) */
+	colpip_draw_gauge_needle(
+		db, cx, cy,
+		angle_hour,
+		r_dial * 0.54f,             /* длина до кончика */
+		r_dial * 0.12f,             /* противовес */
+		r_dial * 0.065f,            /* ширина у оси */
+		r_dial * 0.025f,            /* ширина на кончике */
+		r_dial * 0.075f,            /* радиус ступицы */
+		255,
+		1.2f, TFTRGB(12, 15, 20),
+		TFTRGB(230, 235, 245)
+		);
+
+	/* 8. Минутная стрелка (длинная и более узкая) */
+	colpip_draw_gauge_needle(
+		db, cx, cy,
+		angle_min,
+		r_dial * 0.80f,             /* длина до кончика */
+		r_dial * 0.16f,             /* противовес */
+		r_dial * 0.050f,            /* ширина у оси */
+		r_dial * 0.016f,            /* ширина на кончике */
+		r_dial * 0.060f,            /* радиус ступицы */
+		255,
+		1.2f, TFTRGB(12, 15, 20),
+		TFTRGB(245, 248, 255)
+		);
+
+	/* 9. Секундная стрелка (тонкая, контрастная, с длинным противовесом) */
+	colpip_draw_gauge_needle(
+		db, cx, cy,
+		angle_sec,
+		r_dial * 0.88f,             /* длина до кончика */
+		r_dial * 0.24f,             /* длинный противовес */
+		r_dial * 0.022f,            /* ширина у оси */
+		0.8f,                       /* острое острие */
+		r_dial * 0.042f,            /* радиус центральной шайбы */
+		255,
+		0.8f, TFTRGB(40, 10, 10),
+		TFTRGB(235, 60, 45)
+		);
+
+	/* 10. Центральный металлический пин (ось крепления стрелок) */
+	const float pin_r = r_dial * 0.022f;
+	colpip_fill_solid_roundrect(
+		db,
+		cx - pin_r, cy - pin_r,
+		pin_r * 2, pin_r * 2,
+		pin_r,
+		255,
+		0.8f, TFTRGB(60, 65, 75), GX_BORDER_ALL,
+		TFTRGB(210, 215, 225)
+		);
+}
+
+void
+display2_clock_draw(
+	const gxdrawb_t * db,
+	uint_fast8_t xgrid,
+	uint_fast8_t ygrid,
+	uint_fast8_t xspan,
+	uint_fast8_t yspan,
+	dctx_t * pctx
+	)
+{
+	const uint_fast8_t pathi = 0;
+	const uint_fast16_t x0pix = GRID2X(xgrid);
+	const uint_fast16_t y0pix = GRID2Y(ygrid);
+	const uint_fast16_t xspanpix = GRID2X(xspan);
+	const uint_fast16_t yspanpix = GRID2Y(yspan);
+	uint_fast8_t hour, minute, seconds;
+
+	board_rtc_cached_gettime(& hour, & minute, & seconds);
+
+	draw_mechanical_clock(db, x0pix, y0pix, ulmax(xspanpix, yspanpix), hour, minute, seconds, 0);
+}
+
