@@ -45,6 +45,12 @@ static inline float gradient_rounded_box_sdf(
 	return hypotf(ox, oy) + ((inside < 0.0f) ? inside : 0.0f) - r;
 }
 
+/* Extract alpha channel from COLORPIP_T */
+static inline uint_fast8_t gradient_extract_color_alpha(COLORPIP_T c)
+{
+	return COLORPIP_A(c);
+}
+
 /* Sample interpolated color and combined alpha from gradient stops */
 static COLORPIP_T gradient_sample_color(
 	float t,
@@ -64,11 +70,7 @@ static COLORPIP_T gradient_sample_color(
 
 	if (stop_count == 1)
 	{
-#if LCDMODE_ARGB8888 || LCDMODE_BGRA8888
-		*out_stop_alpha = COLORPIP_A(stops[0].color);
-#else
-		*out_stop_alpha = 255u;
-#endif
+		*out_stop_alpha = gradient_extract_color_alpha(stops[0].color);
 		return stops[0].color;
 	}
 
@@ -76,21 +78,13 @@ static COLORPIP_T gradient_sample_color(
 
 	if (t <= stops[0].pos)
 	{
-#if LCDMODE_ARGB8888 || LCDMODE_BGRA8888
-		*out_stop_alpha = COLORPIP_A(stops[0].color);
-#else
-		*out_stop_alpha = 255u;
-#endif
+		*out_stop_alpha = gradient_extract_color_alpha(stops[0].color);
 		return stops[0].color;
 	}
 
 	if (t >= stops[stop_count - 1].pos)
 	{
-#if LCDMODE_ARGB8888 || LCDMODE_BGRA8888
-		*out_stop_alpha = COLORPIP_A(stops[stop_count - 1].color);
-#else
-		*out_stop_alpha = 255u;
-#endif
+		*out_stop_alpha = gradient_extract_color_alpha(stops[stop_count - 1].color);
 		return stops[stop_count - 1].color;
 	}
 
@@ -182,33 +176,178 @@ static inline float gradient_clamp_radius(float radius, uint_fast16_t w, uint_fa
 	return (radius > max_r) ? max_r : radius;
 }
 
-/* Compute final pixel alpha combining global alpha, stop alpha, and rounded-corner AA */
-static inline uint_fast8_t gradient_compute_pixel_alpha(
+/* Clamp border width so it does not exceed half of minimum box dimension */
+static inline float gradient_clamp_border(float border_width, uint_fast16_t w, uint_fast16_t h)
+{
+	if (border_width <= 0.0f)
+		return 0.0f;
+	const float max_b = 0.5f * (float)((w < h) ? w : h);
+	return (border_width > max_b) ? max_b : border_width;
+}
+
+/* Blend fill color and border color with subpixel AA using SDF */
+static inline void gradient_draw_pixel_with_border(
+	PACKEDCOLORPIP_T * dst,
 	float fpx, float fpy,
 	float box_cx, float box_cy,
 	float half_w, float half_h,
 	float r,
 	uint_fast8_t global_alpha,
-	uint_fast8_t stop_alpha
+	COLORPIP_T fill_col,
+	uint_fast8_t fill_alpha,
+	float border_w,
+	COLORPIP_T border_col,
+	uint_fast8_t border_alpha
 	)
 {
-	uint_fast16_t combined = ((uint_fast16_t)global_alpha * (uint_fast16_t)stop_alpha + 127u) / 255u;
-	if (combined == 0)
-		return 0;
-
-	if (r > 0.0f)
+	/* Fast path: sharp rectangle with no border */
+	if (r <= 0.0f && border_w <= 0.0f)
 	{
-		const float sdf = gradient_rounded_box_sdf(fpx, fpy, box_cx, box_cy, half_w, half_h, r);
-		if (sdf >= 0.5f)
-			return 0;
-		if (sdf > -0.5f)
+		const uint_fast16_t a = ((uint_fast16_t)global_alpha * (uint_fast16_t)fill_alpha + 127u) / 255u;
+		if (a > 0)
 		{
-			const float cov = 0.5f - sdf;
-			combined = (uint_fast16_t)((float)combined * cov + 0.5f);
+			colpip_blend_pixel_unchecked(dst, fill_col, (uint_fast8_t)a);
 		}
+		return;
 	}
 
-	return (uint_fast8_t)((combined > 255u) ? 255u : combined);
+	const float sdf = gradient_rounded_box_sdf(fpx, fpy, box_cx, box_cy, half_w, half_h, r);
+
+	/* Outside outer boundary */
+	if (sdf >= 0.5f)
+		return;
+
+	/* Outer edge subpixel coverage [0.0 .. 1.0] */
+	const float outer_cov = (sdf > -0.5f) ? (0.5f - sdf) : 1.0f;
+
+	/* Case 1: No border */
+	if (border_w <= 0.0f)
+	{
+		uint_fast16_t combined = ((uint_fast16_t)global_alpha * (uint_fast16_t)fill_alpha + 127u) / 255u;
+		if (outer_cov < 1.0f)
+		{
+			combined = (uint_fast16_t)((float)combined * outer_cov + 0.5f);
+		}
+		if (combined > 0)
+		{
+			colpip_blend_pixel_unchecked(dst, fill_col, (uint_fast8_t)((combined > 255u) ? 255u : combined));
+		}
+		return;
+	}
+
+	/* Case 2: Deep inside fill area (before inner border edge AA zone) */
+	const float inner_sdf = sdf + border_w;
+	if (inner_sdf <= -0.5f)
+	{
+		uint_fast16_t combined = ((uint_fast16_t)global_alpha * (uint_fast16_t)fill_alpha + 127u) / 255u;
+		if (outer_cov < 1.0f)
+		{
+			combined = (uint_fast16_t)((float)combined * outer_cov + 0.5f);
+		}
+		if (combined > 0)
+		{
+			colpip_blend_pixel_unchecked(dst, fill_col, (uint_fast8_t)((combined > 255u) ? 255u : combined));
+		}
+		return;
+	}
+
+	/* Case 3: Pure border area (after inner border edge AA zone) */
+	if (inner_sdf >= 0.5f)
+	{
+		uint_fast16_t combined = ((uint_fast16_t)global_alpha * (uint_fast16_t)border_alpha + 127u) / 255u;
+		if (outer_cov < 1.0f)
+		{
+			combined = (uint_fast16_t)((float)combined * outer_cov + 0.5f);
+		}
+		if (combined > 0)
+		{
+			colpip_blend_pixel_unchecked(dst, border_col, (uint_fast8_t)((combined > 255u) ? 255u : combined));
+		}
+		return;
+	}
+
+	/* Case 4: Anti-aliased transition zone between fill and border (-0.5 < inner_sdf < 0.5) */
+	const float border_mix = inner_sdf + 0.5f; /* 0.0 = pure fill, 1.0 = pure border */
+	const float fill_mix = 1.0f - border_mix;
+
+	const float a_fill = (float)fill_alpha * fill_mix;
+	const float a_bord = (float)border_alpha * border_mix;
+	const float a_sum = a_fill + a_bord;
+
+	if (a_sum <= 1e-4f)
+		return;
+
+	const float inv_a = 1.0f / a_sum;
+	const float rf = ((float)COLORPIP_R(fill_col) * a_fill + (float)COLORPIP_R(border_col) * a_bord) * inv_a;
+	const float gf = ((float)COLORPIP_G(fill_col) * a_fill + (float)COLORPIP_G(border_col) * a_bord) * inv_a;
+	const float bf = ((float)COLORPIP_B(fill_col) * a_fill + (float)COLORPIP_B(border_col) * a_bord) * inv_a;
+
+	int ri = (int)(rf + 0.5f);
+	int gi = (int)(gf + 0.5f);
+	int bi = (int)(bf + 0.5f);
+	if (ri > 255) ri = 255;
+	if (gi > 255) gi = 255;
+	if (bi > 255) bi = 255;
+
+#if LCDMODE_ARGB8888 || LCDMODE_BGRA8888
+	const COLORPIP_T mixed_col = TFTALPHA(255u, TFTRGB((uint8_t)ri, (uint8_t)gi, (uint8_t)bi));
+#else
+	const COLORPIP_T mixed_col = TFTRGB((uint8_t)ri, (uint8_t)gi, (uint8_t)bi);
+#endif
+
+	uint_fast16_t combined = (uint_fast16_t)(((float)global_alpha * a_sum * outer_cov) / 255.0f + 0.5f);
+	if (combined > 0)
+	{
+		colpip_blend_pixel_unchecked(dst, mixed_col, (uint_fast8_t)((combined > 255u) ? 255u : combined));
+	}
+}
+
+/* =========================================================================
+ * 0. SOLID COLOR ROUNDED RECTANGLE WITH OPTIONAL BORDER
+ * ========================================================================= */
+void colpip_fill_solid_roundrect(
+	const gxdrawb_t * db,
+	int_fast16_t x, int_fast16_t y,
+	uint_fast16_t w, uint_fast16_t h,
+	float radius,
+	uint_fast8_t alpha,
+	COLORPIP_T fill_color,
+	float border_width,
+	COLORPIP_T border_color
+	)
+{
+	int_fast16_t x0, y0, x1, y1;
+	if (alpha == 0 || !gradient_clip_rect(db, x, y, w, h, &x0, &y0, &x1, &y1))
+		return;
+
+	const float half_w = (float)w * 0.5f;
+	const float half_h = (float)h * 0.5f;
+	const float box_cx = (float)x + half_w;
+	const float box_cy = (float)y + half_h;
+	const float r = gradient_clamp_radius(radius, w, h);
+	const float bw = gradient_clamp_border(border_width, w, h);
+
+	const uint_fast8_t fill_alpha = gradient_extract_color_alpha(fill_color);
+	const uint_fast8_t border_alpha = gradient_extract_color_alpha(border_color);
+
+	if (fill_alpha == 0 && (bw <= 0.0f || border_alpha == 0))
+		return;
+
+	for (int_fast16_t py = y0; py < y1; ++py)
+	{
+		PACKEDCOLORPIP_T * row = colpip_mem_at(db, (uint_fast16_t)x0, (uint_fast16_t)py);
+		const float fpy = (float)py + 0.5f;
+
+		for (int_fast16_t px = x0; px < x1; ++px)
+		{
+			const float fpx = (float)px + 0.5f;
+			gradient_draw_pixel_with_border(
+				row, fpx, fpy, box_cx, box_cy, half_w, half_h, r,
+				alpha, fill_color, fill_alpha, bw, border_color, border_alpha
+				);
+			++row;
+		}
+	}
 }
 
 /* =========================================================================
@@ -220,6 +359,8 @@ void colpip_fill_linear_gradient(
 	uint_fast16_t w, uint_fast16_t h,
 	float radius,
 	uint_fast8_t alpha,
+	float border_width,
+	COLORPIP_T border_color,
 	float angle_deg,
 	const gx_gradient_stop_t * stops,
 	uint_fast8_t stop_count,
@@ -244,6 +385,8 @@ void colpip_fill_linear_gradient(
 	const float box_cx = (float)x + half_w;
 	const float box_cy = (float)y + half_h;
 	const float r = gradient_clamp_radius(radius, w, h);
+	const float bw = gradient_clamp_border(border_width, w, h);
+	const uint_fast8_t border_alpha = gradient_extract_color_alpha(border_color);
 
 	for (int_fast16_t py = y0; py < y1; ++py)
 	{
@@ -259,12 +402,11 @@ void colpip_fill_linear_gradient(
 			const float fpx = (float)px + 0.5f;
 			uint_fast8_t stop_alpha = 255u;
 			const COLORPIP_T col = gradient_sample_color(t, stops, stop_count, spread, (uint_fast16_t)px, (uint_fast16_t)py, &stop_alpha);
-			const uint_fast8_t final_alpha = gradient_compute_pixel_alpha(fpx, fpy, box_cx, box_cy, half_w, half_h, r, alpha, stop_alpha);
 
-			if (final_alpha > 0)
-			{
-				colpip_blend_pixel_unchecked(row, col, final_alpha);
-			}
+			gradient_draw_pixel_with_border(
+				row, fpx, fpy, box_cx, box_cy, half_w, half_h, r,
+				alpha, col, stop_alpha, bw, border_color, border_alpha
+				);
 			++row;
 			t += dt;
 		}
@@ -280,6 +422,8 @@ void colpip_fill_radial_gradient(
 	uint_fast16_t w, uint_fast16_t h,
 	float radius,
 	uint_fast8_t alpha,
+	float border_width,
+	COLORPIP_T border_color,
 	float cx, float cy,
 	float rx, float ry,
 	const gx_gradient_stop_t * stops,
@@ -301,6 +445,8 @@ void colpip_fill_radial_gradient(
 	const float box_cx = (float)x + half_w;
 	const float box_cy = (float)y + half_h;
 	const float r = gradient_clamp_radius(radius, w, h);
+	const float bw = gradient_clamp_border(border_width, w, h);
+	const uint_fast8_t border_alpha = gradient_extract_color_alpha(border_color);
 
 	for (int_fast16_t py = y0; py < y1; ++py)
 	{
@@ -317,12 +463,11 @@ void colpip_fill_radial_gradient(
 
 			uint_fast8_t stop_alpha = 255u;
 			const COLORPIP_T col = gradient_sample_color(t, stops, stop_count, spread, (uint_fast16_t)px, (uint_fast16_t)py, &stop_alpha);
-			const uint_fast8_t final_alpha = gradient_compute_pixel_alpha(fpx, fpy, box_cx, box_cy, half_w, half_h, r, alpha, stop_alpha);
 
-			if (final_alpha > 0)
-			{
-				colpip_blend_pixel_unchecked(row, col, final_alpha);
-			}
+			gradient_draw_pixel_with_border(
+				row, fpx, fpy, box_cx, box_cy, half_w, half_h, r,
+				alpha, col, stop_alpha, bw, border_color, border_alpha
+				);
 			++row;
 		}
 	}
@@ -337,6 +482,8 @@ void colpip_fill_conic_gradient(
 	uint_fast16_t w, uint_fast16_t h,
 	float radius,
 	uint_fast8_t alpha,
+	float border_width,
+	COLORPIP_T border_color,
 	float cx, float cy,
 	float start_angle_deg,
 	const gx_gradient_stop_t * stops,
@@ -355,6 +502,8 @@ void colpip_fill_conic_gradient(
 	const float box_cx = (float)x + half_w;
 	const float box_cy = (float)y + half_h;
 	const float r = gradient_clamp_radius(radius, w, h);
+	const float bw = gradient_clamp_border(border_width, w, h);
+	const uint_fast8_t border_alpha = gradient_extract_color_alpha(border_color);
 
 	for (int_fast16_t py = y0; py < y1; ++py)
 	{
@@ -375,12 +524,11 @@ void colpip_fill_conic_gradient(
 
 			uint_fast8_t stop_alpha = 255u;
 			const COLORPIP_T col = gradient_sample_color(t, stops, stop_count, spread, (uint_fast16_t)px, (uint_fast16_t)py, &stop_alpha);
-			const uint_fast8_t final_alpha = gradient_compute_pixel_alpha(fpx, fpy, box_cx, box_cy, half_w, half_h, r, alpha, stop_alpha);
 
-			if (final_alpha > 0)
-			{
-				colpip_blend_pixel_unchecked(row, col, final_alpha);
-			}
+			gradient_draw_pixel_with_border(
+				row, fpx, fpy, box_cx, box_cy, half_w, half_h, r,
+				alpha, col, stop_alpha, bw, border_color, border_alpha
+				);
 			++row;
 		}
 	}
@@ -395,6 +543,8 @@ void colpip_fill_box_gradient(
 	uint_fast16_t w, uint_fast16_t h,
 	float radius,
 	uint_fast8_t alpha,
+	float border_width,
+	COLORPIP_T border_color,
 	float feather,
 	const gx_gradient_stop_t * stops,
 	uint_fast8_t stop_count,
@@ -410,6 +560,8 @@ void colpip_fill_box_gradient(
 	const float box_cx = (float)x + half_w;
 	const float box_cy = (float)y + half_h;
 	const float r = gradient_clamp_radius(radius, w, h);
+	const float bw = gradient_clamp_border(border_width, w, h);
+	const uint_fast8_t border_alpha = gradient_extract_color_alpha(border_color);
 
 	const float fx = (feather > 0.0f && feather < half_w) ? feather : half_w;
 	const float fy = (feather > 0.0f && feather < half_h) ? feather : half_h;
@@ -430,12 +582,11 @@ void colpip_fill_box_gradient(
 
 			uint_fast8_t stop_alpha = 255u;
 			const COLORPIP_T col = gradient_sample_color(t, stops, stop_count, spread, (uint_fast16_t)px, (uint_fast16_t)py, &stop_alpha);
-			const uint_fast8_t final_alpha = gradient_compute_pixel_alpha(fpx, fpy, box_cx, box_cy, half_w, half_h, r, alpha, stop_alpha);
 
-			if (final_alpha > 0)
-			{
-				colpip_blend_pixel_unchecked(row, col, final_alpha);
-			}
+			gradient_draw_pixel_with_border(
+				row, fpx, fpy, box_cx, box_cy, half_w, half_h, r,
+				alpha, col, stop_alpha, bw, border_color, border_alpha
+				);
 			++row;
 		}
 	}
