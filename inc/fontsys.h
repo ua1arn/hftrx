@@ -97,6 +97,29 @@ typedef struct unifont_tag
 	void * fontdata;			// например, для adafruint требуется место с предрасчитаной высотой шрифта и смещением baseline
 	const char * label;		// название для диагностики
 } unifont_t;
+// Поддержка шрифтов TrueType (.ttf) через stb_truetype
+typedef struct hftrx_TTFfont_tag
+{
+	const uint8_t * data;   /* Указатель на вкомпилированный бинарный массив .ttf */
+	size_t size;            /* Размер бинарного массива в байтах */
+	float pixel_height;     /* Целевая высота шрифта в пикселях */
+} hftrx_TTFfont_t;
+
+/* Непрозрачная структура состояния шрифта (определена в fontsys_ttf.c) */
+typedef struct ttffont_data_tag ttffont_data_t;
+
+/* Функции (поля unifont_t) для работы с TrueType (.ttf) */
+uint_fast8_t ttffont_width(const struct unifont_tag * font, uint_fast16_t ci);
+uint_fast8_t ttffont_height(const struct unifont_tag * font);
+uint_fast16_t ttffont_decode(const struct unifont_tag * font, char cc);
+uint_fast16_t ttffont_totalci(const struct unifont_tag * font);
+uint_fast16_t ttffont_render_char(
+	const gxdrawb_t * db,
+	uint_fast16_t xpix, uint_fast16_t ypix,
+	const struct unifont_tag * font,
+	uint_fast16_t ci,
+	COLORPIP_T fg
+	);
 
 #define TEXTSIZE_AUTO UINT16_MAX
 
@@ -199,6 +222,9 @@ extern const unifont_t unifont_msgothic_11x13_mono;
 extern const unifont_t unifont_msgothic_13x16_prop;
 extern const unifont_t unifont_msgothic_15x17_prop;
 extern const unifont_t unifont_msgothic_15x17_mono;
+
+extern const unifont_t unifont_myfont_24_raw;
+extern const unifont_t unifont_myfont_24;
 
 // todo: заменить на функции получения размера от шрифта
 #define SMALLCHARH 15 /* Font height */

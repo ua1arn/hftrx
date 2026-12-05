@@ -1,0 +1,244 @@
+/* $Id$ */
+//
+// HF Dream Receiver Project
+// Author: Genadi Zavidovskii mgs2001@mail.ru
+// UA1ARN
+//
+// TrueType (.ttf) embedded binary font support via stb_truetype
+//
+
+#include "hardware.h"
+
+#if LCDMODE_LTDC || WITHTOUCHGUI
+
+#include "formats.h"
+#include "display.h"
+#include "fontsys.h"
+
+#include <math.h>
+#include <stdlib.h>
+
+/* Configure stb_truetype to use standard C math/memory without stdio */
+#define STBTT_ifloor(x)   ((int) floorf(x))
+#define STBTT_iceil(x)    ((int) ceilf(x))
+#define STBTT_sqrt(x)     sqrtf(x)
+#define STBTT_pow(x,y)    powf(x,y)
+#define STBTT_fmod(x,y)   fmodf(x,y)
+#define STBTT_cos(x)      cosf(x)
+#define STBTT_acos(x)     acosf(x)
+#define STBTT_fabs(x)     fabsf(x)
+#define STBTT_malloc(x,u) ((void)(u), malloc(x))
+#define STBTT_free(x,u)   ((void)(u), free(x))
+#define STBTT_assert(x)   ASSERT(x)
+
+#define STB_TRUETYPE_IMPLEMENTATION
+#include "stb_truetype.h"
+
+typedef struct hftrx_TTFfont_tag
+{
+	const uint8_t * data;   /* Pointer to compiled .ttf binary array */
+	size_t size;            /* Binary array size in bytes */
+	float pixel_height;     /* Desired font height in pixels */
+} hftrx_TTFfont_t;
+
+typedef struct ttffont_data_tag
+{
+	uint8_t initialized;
+	stbtt_fontinfo info;
+	float scale;
+	int16_t baseline;
+	int16_t height;
+} ttffont_data_t;
+
+/* Lazy initialization of stbtt_fontinfo and vertical metrics */
+static const ttffont_data_t * ttffont_preparedata(const unifont_t * font)
+{
+	ttffont_data_t * const data = (ttffont_data_t *) font->fontdata;
+	if (! data->initialized)
+	{
+		const hftrx_TTFfont_t * const ttffont = (const hftrx_TTFfont_t *) font->fontraster;
+		const int offset = stbtt_GetFontOffsetForIndex(ttffont->data, 0);
+		if (offset >= 0 && stbtt_InitFont(& data->info, ttffont->data, offset))
+		{
+			int ascent = 0, descent = 0, lineGap = 0;
+			data->scale = stbtt_ScaleForPixelHeight(& data->info, ttffont->pixel_height);
+			stbtt_GetFontVMetrics(& data->info, & ascent, & descent, & lineGap);
+
+			data->baseline = (int16_t) ceilf(ascent * data->scale);
+			data->height = (int16_t) ceilf((ascent - descent) * data->scale);
+			if (data->height <= 0)
+				data->height = (int16_t) ceilf(ttffont->pixel_height);
+		}
+		data->initialized = 1;
+	}
+	return data;
+}
+
+/* Convert single-byte character (ASCII + CP1251 Cyrillic) to Unicode codepoint */
+static uint32_t ttffont_char_to_unicode(char cc)
+{
+	const uint8_t c = (uint8_t) cc;
+	if (c < 0x80u)
+		return c;
+	if (c >= 0xC0u)
+		return 0x0410u + (c - 0xC0u); /* CP1251 А..я -> U+0410..U+044F */
+	if (c == 0xA8u)
+		return 0x0401u; /* Ё */
+	if (c == 0xB8u)
+		return 0x0451u; /* ё */
+	return c;
+}
+
+/* Decode character into TrueType glyph index (returns UINT16_MAX if missing) */
+uint_fast16_t
+ttffont_decode(const unifont_t * font, char cc)
+{
+	const ttffont_data_t * const data = ttffont_preparedata(font);
+	if (data->scale <= 0.0f)
+		return UINT16_MAX;
+
+	const uint32_t codepoint = ttffont_char_to_unicode(cc);
+	const int glyph_index = stbtt_FindGlyphIndex(& data->info, (int) codepoint);
+	if (glyph_index <= 0 || glyph_index >= UINT16_MAX)
+		return UINT16_MAX;
+
+	return (uint_fast16_t) glyph_index;
+}
+
+/* Total number of glyphs in the TrueType font */
+uint_fast16_t
+ttffont_totalci(const unifont_t * font)
+{
+	const ttffont_data_t * const data = ttffont_preparedata(font);
+	if (data->scale <= 0.0f)
+		return 0;
+
+	return (data->info.numGlyphs > UINT16_MAX) ? UINT16_MAX : (uint_fast16_t) data->info.numGlyphs;
+}
+
+/* Horizontal advance width of glyph ci in pixels */
+uint_fast8_t
+ttffont_width(const unifont_t * font, uint_fast16_t ci)
+{
+	if (ci == UINT16_MAX)
+		return 0;
+
+	const ttffont_data_t * const data = ttffont_preparedata(font);
+	if (data->scale <= 0.0f)
+		return 0;
+
+	int advanceWidth = 0, leftSideBearing = 0;
+	stbtt_GetGlyphHMetrics(& data->info, (int) ci, & advanceWidth, & leftSideBearing);
+	const int adv_px = (int) (advanceWidth * data->scale + 0.5f);
+	return (adv_px > 255) ? 255u : (uint_fast8_t) adv_px;
+}
+
+/* Vertical line height in pixels */
+uint_fast8_t
+ttffont_height(const unifont_t * font)
+{
+	const ttffont_data_t * const data = ttffont_preparedata(font);
+	return (data->height > 255) ? 255u : (uint_fast8_t) data->height;
+}
+
+/* Render anti-aliased glyph ci into target gxdrawb_t buffer */
+uint_fast16_t
+ttffont_render_char(
+	const gxdrawb_t * db,
+	uint_fast16_t xpix, uint_fast16_t ypix,
+	const unifont_t * font,
+	uint_fast16_t ci,
+	COLORPIP_T fg
+	)
+{
+	if (ci == UINT16_MAX)
+		return xpix;
+
+	const ttffont_data_t * const data = ttffont_preparedata(font);
+	if (data->scale <= 0.0f)
+		return xpix;
+
+	int advanceWidth = 0, leftSideBearing = 0;
+	stbtt_GetGlyphHMetrics(& data->info, (int) ci, & advanceWidth, & leftSideBearing);
+	const uint_fast16_t next_x = xpix + (uint_fast16_t) (advanceWidth * data->scale + 0.5f);
+
+	int gw = 0, gh = 0, xoff = 0, yoff = 0;
+	uint8_t * const bitmap = stbtt_GetGlyphBitmap(
+		& data->info,
+		data->scale, data->scale,
+		(int) ci,
+		& gw, & gh, & xoff, & yoff
+		);
+
+	if (bitmap != NULL)
+	{
+		const uint_fast8_t fg_alpha = COLORPIP_A(fg);
+		const int_fast16_t dst_x0 = (int_fast16_t) xpix + xoff;
+		const int_fast16_t dst_y0 = (int_fast16_t) ypix + data->baseline + yoff;
+
+		for (int_fast16_t row = 0; row < gh; ++ row)
+		{
+			const int_fast16_t py = dst_y0 + row;
+			if (py < 0 || py >= (int_fast16_t) db->dy)
+				continue;
+
+			const uint8_t * const src_row = bitmap + row * gw;
+			for (int_fast16_t col = 0; col < gw; ++ col)
+			{
+				const int_fast16_t px = dst_x0 + col;
+				if (px < 0 || px >= (int_fast16_t) db->dx)
+					continue;
+
+				const uint8_t cov = src_row [col];
+				if (cov != 0)
+				{
+					const uint_fast8_t a = (uint_fast8_t) (((uint_fast16_t) cov * fg_alpha + 127u) / 255u);
+					if (a > 0)
+					{
+						PACKEDCOLORPIP_T * const dst = colpip_mem_at(db, (uint_fast16_t) px, (uint_fast16_t) py);
+						colpip_blend_pixel_unchecked(dst, fg, a);
+					}
+				}
+			}
+		}
+		stbtt_FreeBitmap(bitmap, NULL);
+	}
+
+	return next_x;
+}
+
+/* =========================================================================
+ * Example font instance declaration
+ * ========================================================================= */
+#if 0
+
+/* Include compiled binary array:
+ * static const uint8_t my_font_ttf[] = { 0x00, 0x01, ... };
+ */
+#include "fonts/my_font_ttf.h"
+
+static const hftrx_TTFfont_t ttfdesc_myfont_24 =
+{
+	.data = my_font_ttf,
+	.size = sizeof my_font_ttf,
+	.pixel_height = 24.0f
+};
+
+static ttffont_data_t unifontdata_myfont_24;
+
+const unifont_t unifont_myfont_24 =
+{
+	.decode = ttffont_decode,
+	.totalci = ttffont_totalci,
+	.font_drawwidthci = ttffont_width,
+	.font_drawheight = ttffont_height,
+	.font_drawci = ttffont_render_char,
+	//
+	.fontraster = & ttfdesc_myfont_24,
+	.fontdata = & unifontdata_myfont_24,
+	.label = "myfont_24"
+};
+
+#endif
+
+#endif /* LCDMODE_LTDC || WITHTOUCHGUI */
