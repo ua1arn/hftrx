@@ -103,6 +103,15 @@ display2_clock_draw(
 	uint_fast8_t yspan,
 	dctx_t * pctx
 	);
+void
+display2_voltmeter_draw(
+	const gxdrawb_t * db,
+	uint_fast8_t xgrid,
+	uint_fast8_t ygrid,
+	uint_fast8_t xspan,
+	uint_fast8_t yspan,
+	dctx_t * pctx
+	);
 
 // Параметры отображения многострочного меню для больших экранов
 typedef struct multimenuwnd_tag

@@ -691,6 +691,204 @@ display2_clock_draw(
 
 	board_rtc_cached_gettime(& hour, & minute, & seconds);
 
-	draw_mechanical_clock(db, x0pix, y0pix, ulmax(xspanpix, yspanpix), hour, minute, seconds, 0);
+	const uint_fast16_t size = ulmin(xspanpix, yspanpix);
+	const uint_fast16_t cx_off = (xspanpix - size) / 2;
+	const uint_fast16_t cy_off = (yspanpix - size) / 2;
+
+	draw_mechanical_clock(db, x0pix + cx_off, y0pix + cy_off, size, hour, minute, seconds, 0);
+}
+#include "gx_gradient.h"
+#include "fontsys.h"
+#include <stdio.h>
+
+void draw_panel_voltmeter(
+	const gxdrawb_t * db,
+	int_fast16_t x, int_fast16_t y,
+	uint_fast16_t w, uint_fast16_t h,
+	float v_min,        /* Начало шкалы (например, 0.0f) */
+	float v_max,        /* Конец шкалы (например, 15.0f или 30.0f) */
+	float voltage,      /* Текущее измеряемое напряжение */
+	const char * unit   /* Единица измерения, например "V" или "DC V" */
+	)
+{
+	if (w < 40 || h < 30 || v_max <= v_min)
+		return;
+
+	/* Нормализация значения в диапазон [0.0 .. 1.0] с небольшим запасом за упоры */
+	float norm = (voltage - v_min) / (v_max - v_min);
+	if (norm < -0.03f) norm = -0.03f;
+	if (norm > 1.03f)  norm = 1.03f;
+
+	/* 1. Внешний черный карболитовый корпус щитового прибора */
+	const float corner_r = (w < h ? w : h) * 0.08f;
+	colpip_fill_solid_roundrect(
+		db, x, y, w, h,
+		corner_r,
+		255,
+		2.0f, TFTRGB(95, 102, 110), GX_BORDER_ALL,
+		TFTRGB(24, 27, 31)
+		);
+
+	/* 2. Светлое «бумажное» окно циферблата в верхней части прибора */
+	const float pad = (w < h ? w : h) * 0.08f;
+	const int_fast16_t win_x = x + pad;
+	const int_fast16_t win_y = y + pad;
+	const uint_fast16_t win_w = w - pad * 2;
+	const uint_fast16_t win_h = h * 0.68f;
+
+	static const gx_gradient_stop_t paper_stops[] = {
+		{ 0.00f, TFTRGB(245, 243, 235) }, /* теплый белый сверху */
+		{ 0.80f, TFTRGB(228, 224, 212) },
+		{ 1.00f, TFTRGB(195, 190, 178) }  /* легкая тень по краям рамки */
+	};
+	colpip_fill_box_gradient(
+		db, win_x, win_y, win_w, win_h,
+		corner_r * 0.6f,
+		255,
+		2.0f, TFTRGB(55, 60, 68), GX_BORDER_ALL,
+		pad * 1.2f,
+		paper_stops, 3, GX_GRADIENT_PAD
+		);
+
+	/* 3. Расчет геометрии дуги шкалы (ось стрелки находится внизу корпуса) */
+	const float cx = x + w * 0.5f;
+	const float cy = y + h * 0.86f;
+
+	/* Подбираем радиус дуги так, чтобы она вписывалась и по высоте окна, и по ширине при размахе 90° */
+	const float r_by_h = (cy - win_y) * 0.86f;
+	const float r_by_w = (win_w * 0.5f) * 1.22f; /* 1 / sin(45°) ≈ 1.41, берем с запасом */
+	const float r_arc = (r_by_h < r_by_w) ? r_by_h : r_by_w;
+
+	const float start_deg = -45.0f;
+	const float sweep_deg = 90.0f;
+
+	/* 4. Тонкая дуга шкалы с выделением рабочей/опасной зоны (например, после 80% — красная) */
+	static const gx_gradient_stop_t scale_arc_stops[] = {
+		{ 0.00f, TFTRGB(25, 28, 32)   },
+		{ 0.78f, TFTRGB(25, 28, 32)   },
+		{ 0.80f, TFTRGB(210, 35, 35)  },
+		{ 1.00f, TFTRGB(210, 35, 35)  }
+	};
+	colpip_fill_arc_gradient(
+		db, cx, cy,
+		r_arc, r_arc - 1.5f,
+		start_deg, sweep_deg,
+		0, 255,
+		0, 0,
+		scale_arc_stops, 4, GX_GRADIENT_PAD
+		);
+
+	/* 5. Деления шкалы (31 штрих = 30 интервалов, каждый 5-й крупный, каждый 10-й оцифрован) */
+	colpip_draw_radial_ticks(
+		db, cx, cy,
+		r_arc + r_arc * 0.07f,      /* внешний край рисок */
+		r_arc - 1.5f,               /* внутренний край мелких рисок */
+		start_deg, sweep_deg,
+		31,                         /* 30 делений */
+		1.1f,                       /* толщина мелких штрихов */
+		TFTRGB(30, 34, 38),
+		0, 255,
+		5,                          /* каждый 5-й штрих крупнее */
+		r_arc * 0.045f,             /* выступают дальше наружу/внутрь */
+		0.8f,
+		TFTRGB(15, 18, 22)
+		);
+
+	/* 6. Оцифровка основных точек шкалы (4 подписи: 0%, 33%, 66%, 100%) */
+	{
+		const float r_labels = r_arc * 0.76f;
+		const float deg2rad = (float)(M_PI / 180.0);
+		const COLORPIP_T text_col = TFTRGB(20, 24, 28);
+		char buf[16];
+
+		for (uint_fast8_t i = 0; i <= 3; ++i)
+		{
+			const float frac = i / 3.0f;
+			const float val = v_min + (v_max - v_min) * frac;
+			snprintf(buf, sizeof(buf), "%.0f", (double)val);
+
+			const float ang_rad = (start_deg + sweep_deg * frac) * deg2rad;
+			const float lx = cx + sinf(ang_rad) * r_labels;
+			const float ly = cy - cosf(ang_rad) * r_labels;
+
+			uint_fast16_t th = 0;
+			const uint_fast16_t tw = unifont_textsize(&unifont_gothic_11x13, buf, TEXTSIZE_AUTO, &th);
+			int_fast16_t tx = (int_fast16_t)(lx - tw * 0.5f + 0.5f);
+			int_fast16_t ty = (int_fast16_t)(ly - th * 0.5f + 0.5f);
+			if (tx < 0) tx = 0;
+			if (ty < 0) ty = 0;
+
+			unifont_text(db, tx, ty, &unifont_gothic_11x13, buf, TEXTSIZE_AUTO, text_col);
+		}
+
+		/* Обозначение единицы измерения ("V") в центре шкалы */
+		if (unit != NULL && unit[0] != '\0')
+		{
+			uint_fast16_t uh = 0;
+			const uint_fast16_t uw = unifont_textsize(&unifont_gothic_12x16p, unit, TEXTSIZE_AUTO, &uh);
+			const int_fast16_t ux = (int_fast16_t)(cx - uw * 0.5f + 0.5f);
+			const int_fast16_t uy = (int_fast16_t)(cy - r_arc * 0.46f - uh * 0.5f + 0.5f);
+			unifont_text(db, ux, uy, &unifont_gothic_12x16p, unit, TEXTSIZE_AUTO, TFTRGB(45, 50, 58));
+		}
+	}
+
+	/* 7. Тонкая ножевидная стрелка вольтметра */
+	const float needle_angle = start_deg + norm * sweep_deg;
+	colpip_draw_gauge_needle(
+		db, cx, cy,
+		needle_angle,
+		r_arc * 1.04f,              /* кончик заходит прямо на риски */
+		0,                          /* противовес скрыт под нижней крышкой */
+		r_arc * 0.035f,             /* ширина у основания */
+		1.0f,                       /* тонкое ножевидное острие */
+		r_arc * 0.05f,
+		255,
+		0.6f, TFTRGB(120, 20, 20),
+		TFTRGB(215, 35, 35)         /* классическая красная стрелка */
+		);
+
+	/* 8. Нижняя декоративная накладка корпуса (закрывает ось стрелки, как у щитовых приборов) */
+	const int_fast16_t cap_y = win_y + win_h - 2;
+	const uint_fast16_t cap_h = (y + h) - cap_y;
+	if (cap_h > 4)
+	{
+		colpip_fill_solid_roundrect(
+			db, x, cap_y, w, cap_h,
+			corner_r,
+			255,
+			2.0f, TFTRGB(95, 102, 110),
+			GX_BORDER_LEFT | GX_BORDER_RIGHT | GX_BORDER_BOTTOM,
+			TFTRGB(24, 27, 31)
+			);
+
+		/* Горизонтальная фаска на стыке окна и нижней крышки */
+		colpip_fill_solid_roundrect(
+			db, win_x, cap_y, win_w, 3,
+			0, 255, 0, 0, GX_BORDER_NONE,
+			TFTRGB(55, 60, 68)
+			);
+	}
+}
+void
+display2_voltmeter_draw(
+	const gxdrawb_t * db,
+	uint_fast8_t xgrid,
+	uint_fast8_t ygrid,
+	uint_fast8_t xspan,
+	uint_fast8_t yspan,
+	dctx_t * pctx
+	)
+{
+	const uint_fast8_t pathi = 0;
+	const uint_fast16_t x0pix = GRID2X(xgrid);
+	const uint_fast16_t y0pix = GRID2Y(ygrid);
+	const uint_fast16_t xspanpix = GRID2X(xspan);
+	const uint_fast16_t yspanpix = GRID2Y(yspan);
+
+	/* Подставьте актуальную функцию чтения напряжения питания в вашем проекте */
+	uint_fast8_t volt = hamradio_get_volt_value();	// Напряжение в сотнях милливольт т.е. 151 = 15.1 вольта
+	const float voltage = volt / 10.0f; /* например, 13.8f */
+
+	draw_panel_voltmeter(db, x0pix, y0pix, xspanpix, yspanpix, 0.0f, 15.0f, voltage, "V");
 }
 
