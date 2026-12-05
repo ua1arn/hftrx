@@ -521,9 +521,9 @@ static const struct qmkey qmdefs [NQMKEYS] =
 	{ KIF_SLOW,		KBD_CODE_BAND_DOWN,		KBD_CODE_BAND_DOWN, 	' ', },		// 13 BAND DOWN on front panel
 	{ KIF_NONE,		KBD_CODE_DISPMODE,		KBD_CODE_MENU,			' ', },		// 14 FUNC A - 3rd small encoder (encoder_ENC3F object)
 	{ KIF_NONE,		KBD_CODE_MODE,			KBD_CODE_MODEMOD,		' ', },		// 15 FUNC B - 4th small encoder (encoder_ENC4F object)
-	{ KIF_NONE,		KBD_CODE_A_EQ_B,		KBD_CODE_MAX,			' ', },		// 16 A=B
+	{ KIF_NONE,		KBD_CODE_A_EQ_B,		KBD_CODE_DWATCHTOGGLE,	' ', },		// 16 A=B
 	{ KIF_ERASE,	KBD_CODE_RIT,			KBD_CODE_RIT_HOLDED,	' ', },		// 17 RIT
-	{ KIF_NONE,		KBD_CODE_A_EX_B,		KBD_CODE_MAX,			' ', },		// 18 A/B
+	{ KIF_NONE,		KBD_CODE_A_EX_B,		KBD_CODE_SPLIT,			' ', },		// 18 A/B
 	{ KIF_NONE,		KBD_ENC1F_PRESS,		KBD_ENC1F_HOLD,			' ', },		// 19 RF/SPD - 1st small encoder (encoder_ENC1F object)
 	{ KIF_NONE,		KBD_CODE_ATT,			KBD_CODE_PAMP, 			' ', },		// 20 ATT/IPO ATT/PRE
 	{ KIF_NONE,		KBD_CODE_ANTNN_HOLDED,	KBD_CODE_MAX,			' ', },		// 21 ANT1/ANT2
