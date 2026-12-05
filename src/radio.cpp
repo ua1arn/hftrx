@@ -4411,6 +4411,7 @@ struct nvmap {
 	uint8_t galignmode;			/* режимы для настройки аппаратной части (0-нормальная работа) */
 #endif /* LO1MODE_HYBRID */
 #if WITHUSEDUALWATCH
+	uint8_t	dwatchenable;
 	uint8_t dwatchmode;		// Левый/правый, A - main RX, B - sub RX
 #endif /* WITHUSEDUALWATCH */
 #if WITHENCODER
@@ -12011,6 +12012,22 @@ static const struct paramdefdef xdwatchmode =
 	& dwatchmode,	// uint_fast8_t value pointer
 	getzerobase, /* складывается со смещением и отображается */
 	getvaltextmaisubrxmode, /* getvaltext получить текст значения параметра - see RJ_CB */
+};
+
+static uint8_t dwatchenable;
+
+// включить
+static const struct paramdefdef xdwatchenable =
+{
+	QLABEL3("DUALEN", "Dual RX", "DUALEN"), 0, RJ_ON,	ISTEP1,
+	ITEM_VALUE | ITEM_LISTSELECT,
+	0, MAINSUBRXMODE_COUNT - 1,
+	OFFSETOF(struct nvmap, dwatchenable),
+	getselector0, nvramoffs0, valueoffs0,
+	NULL,	// uint_fast16_t value pointer
+	& dwatchenable,	// uint_fast8_t value pointer
+	getzerobase, /* складывается со смещением и отображается */
+	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
 };
 
 // Показ маркера полосы пропускания второго VFO
