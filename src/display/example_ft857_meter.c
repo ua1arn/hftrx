@@ -869,6 +869,185 @@ void draw_panel_voltmeter(
 			);
 	}
 }
+
+#include "gx_gradient.h"
+#include "fontsys.h"
+#include <math.h>
+#include <stdio.h>
+
+void draw_vma961_voltmeter(
+	const gxdrawb_t * db,
+	int_fast16_t x, int_fast16_t y,
+	uint_fast16_t size,
+	float v_min,        /* Начало шкалы (например, 0.0f) */
+	float v_max,        /* Конец шкалы (например, 15.0f, 30.0f или 300.0f) */
+	float value,        /* Текущее измеряемое значение */
+	const char * unit   /* Единица измерения, например "V", "A" или "W" */
+	)
+{
+	if (size < 60 || v_max <= v_min)
+		return;
+
+	const float span = v_max - v_min;
+	float norm = (value - v_min) / span;
+	if (norm < -0.03f) norm = -0.03f;
+	if (norm > 1.03f)  norm = 1.03f;
+
+	const float border_w = size * 0.065f;
+	const float corner_r = size * 0.035f;
+
+	/* 1. Белый циферблат с тенью по краям и широкой черной рамкой корпуса */
+	static const gx_gradient_stop_t dial_stops[] = {
+		{ 0.00f, TFTRGB(248, 250, 252) },
+		{ 0.82f, TFTRGB(238, 241, 245) },
+		{ 1.00f, TFTRGB(205, 210, 218) }
+	};
+	colpip_fill_box_gradient(
+		db, x, y, size, size,
+		corner_r,
+		255,
+		border_w, TFTRGB(22, 24, 28), GX_BORDER_ALL,
+		border_w * 1.4f,
+		dial_stops, 3, GX_GRADIENT_PAD
+		);
+
+	/* Внутренняя область циферблата */
+	const float in_x = x + border_w;
+	const float in_y = y + border_w;
+	const float in_s = size - border_w * 2;
+
+	/* 2. Ось стрелки смещена в правый нижний угол (как у VMA-961) */
+	const float cx = in_x + in_s * 0.78f;
+	const float cy = in_y + in_s * 0.78f;
+	const float r_arc = in_s * 0.66f;
+
+	/* 3. Тонкая дуга шкалы от -90° (9 часов) до 0° (12 часов) */
+	static const gx_gradient_stop_t arc_stops[] = {
+		{ 0.0f, TFTRGB(25, 28, 32) }
+	};
+	colpip_fill_arc_gradient(
+		db, cx, cy,
+		r_arc, r_arc - 1.3f,
+		-90.0f, 90.0f,
+		0, 255,
+		0, 0,
+		arc_stops, 1, GX_GRADIENT_PAD
+		);
+
+	/* 4. Равномерные деления шкалы: 31 штрих (30 интервалов), каждый 5-й крупный */
+	const COLORPIP_T tick_col = TFTRGB(25, 28, 32);
+	colpip_draw_radial_ticks(
+		db, cx, cy,
+		r_arc + r_arc * 0.06f,      /* внешний край мелких рисок */
+		r_arc - 1.3f,               /* внутренний край рисок */
+		-90.0f, 90.0f,
+		31,                         /* 30 делений по всей дуге */
+		1.1f,                       /* толщина мелких штрихов */
+		tick_col,
+		0, 255,
+		5,                          /* каждый 5-й штрих крупный (7 основных меток: 0, 5, 10, 15, 20, 25, 30) */
+		r_arc * 0.035f,
+		0.7f,
+		tick_col
+		);
+
+	/* 5. Числовые подписи (4 основные точки: 0%, 33.3%, 66.7%, 100% диапазона) */
+	{
+		const float r_txt = r_arc * 0.76f;
+		const float deg2rad = (float)(M_PI / 180.0);
+		const char * fmt = (span >= 15.0f) ? "%.0f" : ((span >= 3.0f) ? "%.1f" : "%.2f");
+		char buf[16];
+
+		for (uint_fast8_t i = 0; i <= 3; ++i)
+		{
+			const float frac = i / 3.0f;
+			const float val = v_min + span * frac;
+			snprintf(buf, sizeof(buf), fmt, (double)val);
+
+			const float ang = -90.0f + frac * 90.0f;
+			const float rad = ang * deg2rad;
+			const float tx_c = cx + sinf(rad) * r_txt;
+			const float ty_c = cy - cosf(rad) * r_txt;
+
+			uint_fast16_t th = 0;
+			const uint_fast16_t tw = unifont_textsize(&unifont_gothic_12x16p, buf, TEXTSIZE_AUTO, &th);
+			int_fast16_t tx = (int_fast16_t)(tx_c - tw * 0.5f + 0.5f);
+			int_fast16_t ty = (int_fast16_t)(ty_c - th * 0.5f + 0.5f);
+			if (tx < 0) tx = 0;
+			if (ty < 0) ty = 0;
+
+			unifont_text(db, tx, ty, &unifont_gothic_12x16p, buf, TEXTSIZE_AUTO, tick_col);
+		}
+	}
+
+	/* 6. Символ единицы измерения (unit) в левом верхнем секторе и маркировка внизу */
+	{
+		if (unit != NULL && unit[0] != '\0')
+		{
+			uint_fast16_t vh = 0;
+			const uint_fast16_t vw = unifont_textsize(&unifont_gothic_12x16p, unit, TEXTSIZE_AUTO, &vh);
+			int_fast16_t ux = (int_fast16_t)(in_x + in_s * 0.14f - vw * 0.5f);
+			int_fast16_t uy = (int_fast16_t)(in_y + in_s * 0.24f - vh * 0.5f);
+			if (ux < 0) ux = 0;
+			if (uy < 0) uy = 0;
+
+			unifont_text(db, ux, uy, &unifont_gothic_12x16p, unit, TEXTSIZE_AUTO, tick_col);
+		}
+
+		unifont_text(
+			db,
+			(uint_fast16_t)(in_x + in_s * 0.08f),
+			(uint_fast16_t)(in_y + in_s * 0.89f),
+			&unifont_gothic_11x13, "= 1.5  VMA-961", TEXTSIZE_AUTO, TFTRGB(55, 60, 68)
+			);
+	}
+
+	/* 7. Черная стрелка прибора с тонким острием */
+	const float needle_angle = -90.0f + norm * 90.0f;
+	colpip_draw_gauge_needle(
+		db, cx, cy,
+		needle_angle,
+		r_arc * 1.05f,              /* кончик доходит до середины делений */
+		r_arc * 0.08f,              /* короткий хвостовик */
+		r_arc * 0.042f,             /* ширина у оси */
+		1.0f,                       /* тонкий кончик */
+		r_arc * 0.085f,             /* крупная ступица оси */
+		255,
+		0.6f, TFTRGB(80, 85, 92),
+		TFTRGB(20, 22, 26)
+		);
+
+	/* 8. Декоративный вырез-накладка вокруг оси в правом нижнем углу и винт корректора */
+	const float hub_r = r_arc * 0.14f;
+	colpip_fill_solid_roundrect(
+		db,
+		cx - hub_r, cy - hub_r,
+		hub_r * 2, hub_r * 2,
+		hub_r,
+		255,
+		1.2f, TFTRGB(150, 155, 162), GX_BORDER_ALL,
+		TFTRGB(235, 238, 242)
+		);
+
+	const float screw_r = hub_r * 0.55f;
+	colpip_fill_solid_roundrect(
+		db,
+		cx - screw_r, cy - screw_r,
+		screw_r * 2, screw_r * 2,
+		screw_r,
+		255,
+		1.0f, TFTRGB(90, 95, 102), GX_BORDER_ALL,
+		TFTRGB(210, 214, 220)
+		);
+	colpip_fill_solid_roundrect(
+		db,
+		cx - screw_r * 0.7f, cy - 1.0f,
+		screw_r * 1.4f, 2.0f,
+		0, 255, 0, 0, GX_BORDER_NONE,
+		TFTRGB(70, 75, 82)
+		);
+}
+
 void
 display2_voltmeter_draw(
 	const gxdrawb_t * db,
@@ -884,11 +1063,16 @@ display2_voltmeter_draw(
 	const uint_fast16_t y0pix = GRID2Y(ygrid);
 	const uint_fast16_t xspanpix = GRID2X(xspan);
 	const uint_fast16_t yspanpix = GRID2Y(yspan);
+	const uint_fast16_t size = ulmin(xspanpix, yspanpix);
 
 	/* Подставьте актуальную функцию чтения напряжения питания в вашем проекте */
 	uint_fast8_t volt = hamradio_get_volt_value();	// Напряжение в сотнях милливольт т.е. 151 = 15.1 вольта
 	const float voltage = volt / 10.0f; /* например, 13.8f */
 
-	draw_panel_voltmeter(db, x0pix, y0pix, xspanpix, yspanpix, 0.0f, 15.0f, voltage, "V");
+	//draw_panel_voltmeter(db, x0pix, y0pix, xspanpix, yspanpix, 0.0f, 15.0f, voltage, "V");
+	const uint_fast16_t cx_off = (xspanpix - size) / 2;
+	const uint_fast16_t cy_off = (yspanpix - size) / 2;
+	draw_vma961_voltmeter(db, x0pix + cx_off, y0pix + cy_off, size, 0, 15, voltage, "V");
+
 }
 
