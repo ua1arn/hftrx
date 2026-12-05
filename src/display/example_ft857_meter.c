@@ -109,8 +109,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 	colpip_fill_radial_gradient(
 		bg_db,
 		0, 0, METER_W, METER_H,
-		8.0f, 255u,
-		0, COLORPIP_BLACK,
+		8.0f, 255u, 0.0, COLORPIP_RED, GX_BORDER_NONE,
 		120.0f, 78.0f,
 		145.0f, 85.0f,
 		bg_stops, 3u,
