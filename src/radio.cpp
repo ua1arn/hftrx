@@ -21205,6 +21205,9 @@ process_key_menuset0(uint_fast8_t kbch)
 		case VFOMODES_SPLIT:
 			uif_key_splitoff();
 			break;
+		default:	// RIT/XIT
+			uif_key_spliton(0);
+			break;
 		}
 		return 1;	// требуется обновление индикатора
 
