@@ -3673,6 +3673,19 @@ static void display_vox3(const gxdrawb_t * db,
 #endif /* WITHTX */
 }
 
+static void display2_dwatch4(const gxdrawb_t * db,
+		uint_fast8_t x,
+		uint_fast8_t y,
+		uint_fast8_t xspan,
+		uint_fast8_t yspan,
+		dctx_t * pctx
+		)
+{
+#if WITHUSEDUALWATCH
+	const uint_fast8_t state = hamradio_get_dwatchenenable();
+	display_2states(db, x, y, state, "DUAL", "DUAL", xspan, yspan);
+#endif /* WITHUSEDUALWATCH */
+}
 // Отображение режимов VOX и TUNE
 // Если VOX не предусмотрен, только TUNE
 static void display2_voxtune3(const gxdrawb_t * db,
