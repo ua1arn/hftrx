@@ -45,7 +45,7 @@ aptechfont_totalci(const unifont_t * font)
 
 // Для пропорциональных знакогенераторов
 // todo: нет зазора между символами
-static uint_fast8_t aptechfont_width(const unifont_t * font, uint_fast16_t ci)
+static int_fast32_t aptechfont_width(const unifont_t * font, uint_fast16_t ci)
 {
 	const uint8_t * const blob = (const uint8_t * const) font->fontraster;
 	const uint_fast16_t   font_Size_in_Bytes_over_all_included_Size_it_self = USBD_peek_u16(blob + 0); // size of zero indicates fixed width font, actual length is width * height
@@ -95,7 +95,7 @@ static const uint8_t * aptechfont_getcharraster(const unifont_t * font, uint_fas
 }
 
 // Для пропорциональных знакогенераторов
-static uint_fast8_t aptechfont_height(const unifont_t * font)
+static int_fast32_t aptechfont_height(const unifont_t * font)
 {
 	const uint8_t * const blob = (const uint8_t * const) font->fontraster;
 	const uint_fast16_t   font_Size_in_Bytes_over_all_included_Size_it_self = USBD_peek_u16(blob + 0); // size of zero indicates fixed width font, actual length is width * height
@@ -105,18 +105,18 @@ static uint_fast8_t aptechfont_height(const unifont_t * font)
 	return font_Height_in_Pixel_for_all_characters;
 }
 
-static uint_fast16_t
+static int_fast32_t
 aptechfont_render_char(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
 	)
 {
 	const uint8_t * const charraster = aptechfont_getcharraster(font, ci);
-	const uint_fast16_t width2 = font->font_drawwidthci(font, ci);
-	const uint_fast16_t height2 = font->font_drawheight(font);
+	const int_fast32_t width2 = font->font_drawwidthci(font, ci);
+	const int_fast32_t height2 = font->font_drawheight(font);
 
 	// Пиксели идут вертикальной полосой слеыв направо
 	// Младший бит - верхний

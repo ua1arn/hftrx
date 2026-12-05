@@ -280,7 +280,7 @@ void gxdrawb_initlvgl(gxdrawb_t * db, void * layerv)
 
 // Используется при выводе на графический индикатор с кординатами и размерами в пикселях
 // Многострочное отображение
-void pix_display_texts(const gxdrawb_t * db, uint_fast16_t xpixB, uint_fast16_t ypix, uint_fast16_t w, uint_fast16_t h, const gxstyle_t * dbstylep, const char * const * slines, unsigned nlines)
+void pix_display_texts(const gxdrawb_t * db, int_fast32_t xpixB, int_fast32_t ypix, int_fast32_t w, int_fast32_t h, const gxstyle_t * dbstylep, const char * const * slines, unsigned nlines)
 {
 	size_t len;
 	const unifont_t * const font = dbstylep->gfont;
@@ -407,10 +407,10 @@ static const FLASHMEM int32_t vals10 [] =
 uint_fast16_t
 pix_display_value_big(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix,	// x координата начала вывода значения
-	uint_fast16_t ypix,	// y координата начала вывода значения
-	uint_fast16_t w,
-	uint_fast16_t h,
+	int_fast32_t xpix,	// x координата начала вывода значения
+	int_fast32_t ypix,	// y координата начала вывода значения
+	int_fast32_t w,
+	int_fast32_t h,
 	int_fast32_t freq,
 	uint_fast8_t width, // = 8;	// full width
 	uint_fast8_t comma, // = 2;	// comma position (from right, inside width)
@@ -788,7 +788,7 @@ void colmain_rounded_rect(
 }
 
 
-void gxdrawb_initialize(gxdrawb_t * db, PACKEDCOLORPIP_T * buffer, uint_fast16_t dx, uint_fast16_t dy)
+void gxdrawb_initialize(gxdrawb_t * db, PACKEDCOLORPIP_T * buffer, int_fast32_t dx, int_fast32_t dy)
 {
 	ASSERT(buffer);
 	db->buffer = buffer;
@@ -800,7 +800,7 @@ void gxdrawb_initialize(gxdrawb_t * db, PACKEDCOLORPIP_T * buffer, uint_fast16_t
 	db->layerv = NULL;
 }
 
-void gxdrawb_initialize_yuv(gxdrawb_t * db, const void * buffer, uint_fast16_t dx, uint_fast16_t dy)
+void gxdrawb_initialize_yuv(gxdrawb_t * db, const void * buffer, int_fast32_t dx, int_fast32_t dy)
 {
 	ASSERT(buffer);
 	db->buffer = (PACKEDCOLORPIP_T *) buffer;
@@ -1785,10 +1785,10 @@ void graw_picture_RLE_buf(const gxdrawb_t * db, uint16_t x, uint16_t y, const pi
 
 void display_do_AA(
 	const gxdrawb_t * db,
-	uint_fast16_t col,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t row,	// вертикальная координата пикселя (0..dy-1) сверху вниз)
-	uint_fast16_t width,
-	uint_fast16_t height
+	int_fast32_t col,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t row,	// вертикальная координата пикселя (0..dy-1) сверху вниз)
+	int_fast32_t width,
+	int_fast32_t height
 	)
 {
 	ASSERT(db);

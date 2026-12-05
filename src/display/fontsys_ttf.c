@@ -117,7 +117,7 @@ ttffont_totalci(const unifont_t * font)
 }
 
 /* Horizontal advance width of glyph ci in pixels */
-static uint_fast8_t
+static int_fast32_t
 ttffont_width(const unifont_t * font, uint_fast16_t ci)
 {
 	if (ci == UINT16_MAX)
@@ -134,7 +134,7 @@ ttffont_width(const unifont_t * font, uint_fast16_t ci)
 }
 
 /* Vertical line height in pixels */
-static uint_fast8_t
+static int_fast32_t
 ttffont_height(const unifont_t * font)
 {
 	const ttffont_data_t * const data = ttffont_preparedata(font);
@@ -142,10 +142,10 @@ ttffont_height(const unifont_t * font)
 }
 
 /* Render anti-aliased glyph ci into target gxdrawb_t buffer */
-static uint_fast16_t
+static int_fast32_t
 ttffont_render_char(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,
+	int_fast32_t xpix, int_fast32_t ypix,
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
@@ -160,7 +160,7 @@ ttffont_render_char(
 
 	int advanceWidth = 0, leftSideBearing = 0;
 	stbtt_GetGlyphHMetrics(& data->info, (int) ci, & advanceWidth, & leftSideBearing);
-	const uint_fast16_t next_x = xpix + (uint_fast16_t) (advanceWidth * data->scale + 0.5f);
+	const int_fast32_t next_x = xpix + (advanceWidth * data->scale + 0.5f);
 
 	int gw = 0, gh = 0, xoff = 0, yoff = 0;
 	uint8_t * const bitmap = stbtt_GetGlyphBitmap(
@@ -173,29 +173,29 @@ ttffont_render_char(
 	if (bitmap != NULL)
 	{
 		const uint_fast8_t fg_alpha = COLORPIP_A(fg);
-		const int_fast16_t dst_x0 = (int_fast16_t) xpix + xoff;
-		const int_fast16_t dst_y0 = (int_fast16_t) ypix + data->baseline + yoff;
+		const int_fast32_t dst_x0 = (int_fast16_t) xpix + xoff;
+		const int_fast32_t dst_y0 = (int_fast16_t) ypix + data->baseline + yoff;
 
-		for (int_fast16_t row = 0; row < gh; ++ row)
+		for (int_fast32_t row = 0; row < gh; ++ row)
 		{
-			const int_fast16_t py = dst_y0 + row;
-			if (py < 0 || py >= (int_fast16_t) db->dy)
+			const int_fast32_t py = dst_y0 + row;
+			if (py < 0 || py >= db->dy)
 				continue;
 
 			const uint8_t * const src_row = bitmap + row * gw;
-			for (int_fast16_t col = 0; col < gw; ++ col)
+			for (int_fast32_t col = 0; col < gw; ++ col)
 			{
-				const int_fast16_t px = dst_x0 + col;
-				if (px < 0 || px >= (int_fast16_t) db->dx)
+				const int_fast32_t px = dst_x0 + col;
+				if (px < 0 || px >= db->dx)
 					continue;
 
 				const uint8_t cov = src_row [col];
 				if (cov != 0)
 				{
-					const uint_fast8_t a = (uint_fast8_t) (((uint_fast16_t) cov * fg_alpha + 127u) / 255u);
+					const uint_fast8_t a = (uint_fast8_t) ((cov * fg_alpha + 127u) / 255u);
 					if (a > 0)
 					{
-						PACKEDCOLORPIP_T * const dst = colpip_mem_at(db, (uint_fast16_t) px, (uint_fast16_t) py);
+						PACKEDCOLORPIP_T * const dst = colpip_mem_at(db, px, py);
 						colpip_blend_pixel_unchecked(dst, fg, a);
 					}
 				}
@@ -270,14 +270,14 @@ static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_24 =
 {
 	.data = DejaVuSansMono_Bold_ttf,
 	.size = sizeof DejaVuSansMono_Bold_ttf,
-	.pixel_height = 24.0f
+	.pixel_height = 55.0f
 };
 
 static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_14 =
 {
 	.data = DejaVuSansMono_Bold_ttf,
 	.size = sizeof DejaVuSansMono_Bold_ttf,
-	.pixel_height = 14.0f
+	.pixel_height = 40.0f
 };
 
 static ttffont_data_t unifontdata_DejaVuSansMono_Bold_ttf_24;

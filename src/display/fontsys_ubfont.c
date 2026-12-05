@@ -38,7 +38,7 @@ static void ubxfont_pixels(
 
 // return new x coordinate
 // Одна строка целиком в элементе массива charraster
-static uint_fast16_t
+static int_fast32_t
 ubxfont_put_char16(
 	const gxdrawb_t * db,
 	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
@@ -61,7 +61,7 @@ ubxfont_put_char16(
 	return xpix + width2;
 }
 
-static uint_fast16_t
+static int_fast32_t
 ubxfont_put_char32(
 	const gxdrawb_t * db,
 	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
@@ -87,7 +87,7 @@ ubxfont_put_char32(
 // ***********************
 
 // Для моноширинных знакогенераторов
-uint_fast8_t ubmfont_width(const unifont_t * font, uint_fast16_t ci)
+int_fast32_t ubmfont_width(const unifont_t * font, uint_fast16_t ci)
 {
 	const UB_Font * const ub = (const UB_Font *) font->fontraster;
 	(void) ci;
@@ -95,7 +95,7 @@ uint_fast8_t ubmfont_width(const unifont_t * font, uint_fast16_t ci)
 }
 
 // Для моноширинных знакогенераторов
-uint_fast8_t ubmfont_width32(const unifont_t * font, uint_fast16_t ci)
+int_fast32_t ubmfont_width32(const unifont_t * font, uint_fast16_t ci)
 {
 	const UB_Font32 * const ub = (const UB_Font32 *) font->fontraster;
 	(void) ci;
@@ -103,14 +103,14 @@ uint_fast8_t ubmfont_width32(const unifont_t * font, uint_fast16_t ci)
 }
 
 // Для моноширинных знакогенераторов
-uint_fast8_t ubmfont_height(const unifont_t * font)
+int_fast32_t ubmfont_height(const unifont_t * font)
 {
 	const UB_Font * const ub = (const UB_Font *) font->fontraster;
 	return ub->height;
 }
 
 // Для моноширинных знакогенераторов
-uint_fast8_t ubmfont_height32(const unifont_t * font)
+int_fast32_t ubmfont_height32(const unifont_t * font)
 {
 	const UB_Font32 * const ub = (const UB_Font32 *) font->fontraster;
 	return ub->height;
@@ -171,10 +171,10 @@ static const uint32_t * ubmfont_getcharraster32(const unifont_t * font, uint_fas
 }
 
 // Для моноширинных знакогенераторов
-uint_fast16_t
+int_fast32_t
 ubmfont_render_char16(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
@@ -182,8 +182,8 @@ ubmfont_render_char16(
 {
 	//const UB_Font * const ub = (const UB_Font *) font->fontraster;
 	const uint16_t * const charraster = ubmfont_getcharraster16(font, ci);
-	const uint_fast16_t width2 = font->font_drawwidthci(font, ci);	// number of bits (start from LSB first byte in raster)
-	const uint_fast16_t height2 = font->font_drawheight(font);	// number of rows
+	const int_fast32_t width2 = font->font_drawwidthci(font, ci);	// number of bits (start from LSB first byte in raster)
+	const int_fast32_t height2 = font->font_drawheight(font);	// number of rows
 	//const uint_fast16_t bytesw = font->bytesw;	// bytes in each chargen row (unused)
 //	PRINTF("ubmfont_render_char16: cc=%02X(%c),width2=%u\n", (unsigned char) cc, cc, width2);
 //	printhex16(0, charraster, height2 * 2);
@@ -191,10 +191,10 @@ ubmfont_render_char16(
 }
 
 // Для моноширинных знакогенераторов
-uint_fast16_t
+int_fast32_t
 ubmfont_render_char32(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
@@ -202,8 +202,8 @@ ubmfont_render_char32(
 {
 	//const UB_Font * const ub = (const UB_Font *) font->fontraster;
 	const uint32_t * const charraster = ubmfont_getcharraster32(font, ci);
-	const uint_fast16_t width2 = font->font_drawwidthci(font, ci);	// number of bits (start from LSB first byte in raster)
-	const uint_fast16_t height2 = font->font_drawheight(font);	// number of rows
+	const int_fast32_t width2 = font->font_drawwidthci(font, ci);	// number of bits (start from LSB first byte in raster)
+	const int_fast32_t height2 = font->font_drawheight(font);	// number of rows
 	//const uint_fast16_t bytesw = font->bytesw;	// bytes in each chargen row (unused)
 //	PRINTF("ubmfont_render_char16: cc=%02X(%c),width2=%u\n", (unsigned char) cc, cc, width2);
 //	printhex16(0, charraster, height2 * 2);
@@ -211,7 +211,7 @@ ubmfont_render_char32(
 }
 
 // Для пропорциональных знакогенераторов
-uint_fast8_t ubpfont_width(const struct unifont_tag * font, uint_fast16_t ci)
+int_fast32_t ubpfont_width(const struct unifont_tag * font, uint_fast16_t ci)
 {
 	const UB_pFont * const ubp = (const UB_pFont *) font->fontraster;
 	const uint16_t * const table = ubp->table; // Таблица с данными
@@ -220,7 +220,7 @@ uint_fast8_t ubpfont_width(const struct unifont_tag * font, uint_fast16_t ci)
 }
 
 // Для пропорциональных знакогенераторов
-uint_fast8_t ubpfont_width32(const struct unifont_tag * font, uint_fast16_t ci)
+int_fast32_t ubpfont_width32(const struct unifont_tag * font, uint_fast16_t ci)
 {
 	const UB_pFont32 * const ubp = (const UB_pFont32 *) font->fontraster;
 	const uint32_t * const table = ubp->table; // Таблица с данными
@@ -229,14 +229,14 @@ uint_fast8_t ubpfont_width32(const struct unifont_tag * font, uint_fast16_t ci)
 }
 
 // Для пропорциональных знакогенераторов
-uint_fast8_t ubpfont_height(const unifont_t * font)
+int_fast32_t ubpfont_height(const unifont_t * font)
 {
 	const UB_pFont * const ubp = (const UB_pFont *) font->fontraster;
 	return ubp->height;
 }
 
 // Для пропорциональных знакогенераторов
-uint_fast8_t ubpfont_height32(const unifont_t * font)
+int_fast32_t ubpfont_height32(const unifont_t * font)
 {
 	const UB_pFont32 * const ubp = (const UB_pFont32 *) font->fontraster;
 	return ubp->height;
@@ -301,26 +301,26 @@ static const uint32_t * ubpfont_getcharraster32(const unifont_t * font, uint_fas
 }
 
 // Для пропорциональных знакогенераторов
-uint_fast16_t
+int_fast32_t
 ubpfont_render_char16(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
 	)
 {
 	const uint16_t * const charraster = ubpfont_getcharraster16(font, ci);
-	const uint_fast16_t width2 = font->font_drawwidthci(font, ci);	// number of bits (start from LSB first byte in raster)
-	const uint_fast16_t height2 = font->font_drawheight(font);	// number of rows
+	const int_fast32_t width2 = font->font_drawwidthci(font, ci);	// number of bits (start from LSB first byte in raster)
+	const int_fast32_t height2 = font->font_drawheight(font);	// number of rows
 	return ubxfont_put_char16(db, xpix, ypix, font, charraster, UINT16_C(1) << width2, width2, height2, 0 /* (unused) */, fg);
 }
 
 // Для пропорциональных знакогенераторов
-uint_fast16_t
+int_fast32_t
 ubpfont_render_char32(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg

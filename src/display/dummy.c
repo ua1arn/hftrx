@@ -36,7 +36,7 @@ void display_uninitialize(void)
 {
 }
 
-void pix_display_texts(const gxdrawb_t * db, uint_fast16_t xpixB, uint_fast16_t ypix, uint_fast16_t w, uint_fast16_t h, const gxstyle_t * dbstylep, const char * const * slines, unsigned nlines)
+void pix_display_texts(const gxdrawb_t * db, int_fast32_t xpixB, int_fast32_t ypix, int_fast32_t w, int_fast32_t h, const gxstyle_t * dbstylep, const char * const * slines, unsigned nlines)
 {
 }
 

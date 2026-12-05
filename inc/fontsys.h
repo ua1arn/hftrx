@@ -90,9 +90,9 @@ typedef struct unifont_tag
 {
 	uint_fast16_t (* decode)(const struct unifont_tag * font, char cc);	// получение ci
 	uint_fast16_t (* totalci)(const struct unifont_tag * font);	// количество символов
-	uint_fast8_t (* font_drawwidthci)(const struct unifont_tag * font, uint_fast16_t ci);	// ширина в пиксеях данного символа на экране
-	uint_fast8_t (* font_drawheight)(const struct unifont_tag * font);	// высота в пикселях на экране (все символы шрифта одной высоты)
-	uint_fast16_t (* font_drawci)(const gxdrawb_t * db, uint_fast16_t xpix, uint_fast16_t ypix, const struct unifont_tag * font, uint_fast16_t ci, COLORPIP_T fg);
+	int_fast32_t (* font_drawwidthci)(const struct unifont_tag * font, uint_fast16_t ci);	// ширина в пиксеях данного символа на экране
+	int_fast32_t (* font_drawheight)(const struct unifont_tag * font);	// высота в пикселях на экране (все символы шрифта одной высоты)
+	int_fast32_t (* font_drawci)(const gxdrawb_t * db, int_fast32_t xpix, int_fast32_t ypix, const struct unifont_tag * font, uint_fast16_t ci, COLORPIP_T fg);
 	const void * fontraster;		// начало знакогенератора в памяти
 	void * fontdata;			// например, для adafruint требуется место с предрасчитаной высотой шрифта и смещением baseline
 	const char * label;		// название для диагностики
@@ -114,8 +114,8 @@ typedef struct ttffont_data_tag ttffont_data_t;
 uint_fast16_t
 unifont_text(
 	const gxdrawb_t * db,
-	uint_fast16_t x,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t y,	// вертикальная координата пикселя (0..dy-1) сверху вниз
+	int_fast32_t x,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t y,	// вертикальная координата пикселя (0..dy-1) сверху вниз
 	const unifont_t * font,
 	const char * s,
 	size_t slength,		// количество символов для печати или TEXTSIZE_AUTO - если до '\0'
@@ -134,48 +134,48 @@ unifont_textsize(
 // Функции (поля unifont_t) для работы с UB_pFont и UB_Font
 
 // Для моноширинных знакогенераторов
-uint_fast8_t ubmfont_width(const struct unifont_tag * font, uint_fast16_t ci);
-uint_fast8_t ubmfont_width32(const struct unifont_tag * font, uint_fast16_t ci);
-uint_fast8_t ubmfont_height(const unifont_t * font);
-uint_fast8_t ubmfont_height32(const unifont_t * font);
+int_fast32_t ubmfont_width(const struct unifont_tag * font, uint_fast16_t ci);
+int_fast32_t ubmfont_width32(const struct unifont_tag * font, uint_fast16_t ci);
+int_fast32_t ubmfont_height(const unifont_t * font);
+int_fast32_t ubmfont_height32(const unifont_t * font);
 uint_fast16_t ubmfont_decode(const unifont_t * font, char cc);
 uint_fast16_t ubmfont_decode32(const unifont_t * font, char cc);
 uint_fast16_t ubmfont_totalci(const unifont_t * font);
 uint_fast16_t ubmfont_totalci32(const unifont_t * font);
-uint_fast16_t ubmfont_render_char16(
+int_fast32_t ubmfont_render_char16(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
 	);
-uint_fast16_t ubmfont_render_char32(
+int_fast32_t ubmfont_render_char32(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
 	);
 
 // Для пропорциональных знакогенераторов
-uint_fast8_t ubpfont_width(const struct unifont_tag * font, uint_fast16_t ci);
-uint_fast8_t ubpfont_width32(const struct unifont_tag * font, uint_fast16_t ci);
-uint_fast8_t ubpfont_height(const unifont_t * font);
-uint_fast8_t ubpfont_height32(const unifont_t * font);
+int_fast32_t ubpfont_width(const struct unifont_tag * font, uint_fast16_t ci);
+int_fast32_t ubpfont_width32(const struct unifont_tag * font, uint_fast16_t ci);
+int_fast32_t ubpfont_height(const unifont_t * font);
+int_fast32_t ubpfont_height32(const unifont_t * font);
 uint_fast16_t ubpfont_decode(const unifont_t * font, char cc);
 uint_fast16_t ubpfont_decode32(const unifont_t * font, char cc);
 uint_fast16_t ubpfont_totalci(const unifont_t * font);
 uint_fast16_t ubpfont_totalci32(const unifont_t * font);
-uint_fast16_t ubpfont_render_char16(
+int_fast32_t ubpfont_render_char16(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
 	);
-uint_fast16_t ubpfont_render_char32(
+int_fast32_t ubpfont_render_char32(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,
 	COLORPIP_T fg
@@ -185,8 +185,8 @@ extern const unifont_t unifont_big_raw;	// non-cached version
 extern const unifont_t unifont_half_raw;	// non-cached version
 extern const unifont_t unifont_big2_raw;	// non-cached version
 extern const unifont_t unifont_half2_raw;	// non-cached version
-extern const unifont_t unifont_big2;
-extern const unifont_t unifont_half2;
+extern const unifont_t unifont_big2;	// старшие цифры - x075 font
+extern const unifont_t unifont_half2;	// младшие цифры - x075 font
 extern const unifont_t unifont_big;
 extern const unifont_t unifont_half;
 extern const unifont_t unifont_small;
@@ -225,7 +225,7 @@ extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_24;
 #define SMALLCHARH2 16 /* Font height */
 #define SMALLCHARW2 10 /* Font width */
 
-uint_fast16_t xTFT_PutChar(const gxdrawb_t * db, uint_fast16_t xpix, uint_fast16_t ypix, char Ch, const uint8_t *PtrFont, COLORPIP_T fg);
+int_fast32_t xTFT_PutChar(const gxdrawb_t * db, int_fast32_t xpix, int_fast32_t ypix, char Ch, const uint8_t *PtrFont, COLORPIP_T fg);
 
 #ifdef __cplusplus
 }

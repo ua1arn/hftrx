@@ -77,7 +77,7 @@ static uint_fast8_t adafruitfont_disabled(const hftrx_GFXglyph_t * const glyph)
 	return ! glyph->height && ! glyph->width && ! glyph->xOffset && ! glyph->yOffset;
 }
 
-static uint_fast8_t adafruitfont_width(const unifont_t * font, uint_fast16_t ci)
+static int_fast32_t adafruitfont_width(const unifont_t * font, uint_fast16_t ci)
 {
 	const hftrx_GFXfont_t * const gfxfont = (const hftrx_GFXfont_t * const) font->fontraster;
 	const hftrx_GFXglyph_t * const glyph = & gfxfont->glyph [ci];
@@ -96,17 +96,17 @@ static const uint8_t * adafruitfont_getcharraster(const unifont_t * font, uint_f
 }
 
 // Для пропорциональных знакогенераторов
-static uint_fast8_t adafruitfont_height(const unifont_t * font)
+static int_fast32_t adafruitfont_height(const unifont_t * font)
 {
 	const hftrx_GFXfont_t * const gfxfont = (const hftrx_GFXfont_t * const) font->fontraster;
 	//return gfxfont->yAdvance;
 	return adafruitfont_preparedata(font)->height;
 }
 
-static uint_fast16_t
+static int_fast32_t
 adafruitfont_render_char(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix, uint_fast16_t ypix,	// позиция символа в целевом буфере
+	int_fast32_t xpix, int_fast32_t ypix,	// позиция символа в целевом буфере
 	const unifont_t * font,
 	uint_fast16_t ci,		// код символа для отображения
 	COLORPIP_T fg

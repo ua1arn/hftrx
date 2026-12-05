@@ -218,16 +218,16 @@ COLOR24_T colorgradient(unsigned pos, unsigned maxpos);
 typedef struct gxdrawb_tag
 {
 	PACKEDCOLORPIP_T * buffer;
-	uint16_t dx;	// горизонтальный размер в пикселях
-	uint16_t dy;	// вертикальный размер в пикселях
+	int32_t dx;	// горизонтальный размер в пикселях
+	int32_t dy;	// вертикальный размер в пикселях
 	uintptr_t cachebase;
 	int32_t cachesize;
-	uint16_t stride;
+	int32_t stride;
 	void * layerv;	// LVGL lv_layer_t *
 } gxdrawb_t;
 
-void gxdrawb_initialize(gxdrawb_t * db, PACKEDCOLORPIP_T * buffer, uint_fast16_t dx, uint_fast16_t dy);
-void gxdrawb_initialize_yuv(gxdrawb_t * db, const void * buffer, uint_fast16_t dx, uint_fast16_t dy);
+void gxdrawb_initialize(gxdrawb_t * db, PACKEDCOLORPIP_T * buffer, int_fast32_t dx, int_fast32_t dy);
+void gxdrawb_initialize_yuv(gxdrawb_t * db, const void * buffer, int_fast32_t dx, int_fast32_t dy);
 void gxdrawb_initlvgl(gxdrawb_t * db, void * layer);
 
 enum gxstyle_texthalign
@@ -284,7 +284,7 @@ void display_gpu_initialize(void);		/* g2d/mdma/gpu/dma2d initialize */
 void display_text(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, const char * s, uint_fast8_t xspan, uint_fast8_t yspan, const gxstyle_t * dbstyle);		// Выдача строки из ОЗУ в указанное место экрана.
 // Используется при выводе на графический индикатор с кординатами и размерами в пикселях
 // Многострочное отображение
-void pix_display_texts(const gxdrawb_t * db, uint_fast16_t xpix, uint_fast16_t ypix, uint_fast16_t w, uint_fast16_t h, const gxstyle_t * dbstyle, const char * const * slines, unsigned nlines);
+void pix_display_texts(const gxdrawb_t * db, int_fast32_t xpix, int_fast32_t ypix, int_fast32_t w, int_fast32_t h, const gxstyle_t * dbstyle, const char * const * slines, unsigned nlines);
 
 void tc358768_initialize(const videomode_t * vdmode);
 void tc358768_wakeup(const videomode_t * vdmode);
@@ -314,10 +314,10 @@ void colpip_fill(
 // Нарисовать закрашенный или пустой прямоугольник
 void colpip_rect(
 	const gxdrawb_t * db,
-	uint_fast16_t x1,	// начальная координата
-	uint_fast16_t y1,	// начальная координата
-	uint_fast16_t x2,	// конечная координата (включена в заполняемую облсть)
-	uint_fast16_t y2,	// конечная координата (включена в заполняемую облсть)
+	int_fast32_t x1,	// начальная координата
+	int_fast32_t y1,	// начальная координата
+	int_fast32_t x2,	// конечная координата (включена в заполняемую облсть)
+	int_fast32_t y2,	// конечная координата (включена в заполняемую облсть)
 	COLORPIP_T color,
 	uint_fast8_t fill
 	);
@@ -325,14 +325,14 @@ void colpip_rect(
 // Поставить цветную точку.
 void (colpip_point)(
 	const gxdrawb_t * db,
-	uint_fast16_t col,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t row,	// вертикальная координата пикселя (0..dy-1) сверху вниз
+	int_fast32_t col,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t row,	// вертикальная координата пикселя (0..dy-1) сверху вниз
 	COLORPIP_T color
 	);
 void (colpip_point_debug)(
 	const gxdrawb_t * db,
-	uint_fast16_t col,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t row,	// вертикальная координата пикселя (0..dy-1) сверху вниз
+	int_fast32_t col,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t row,	// вертикальная координата пикселя (0..dy-1) сверху вниз
 	COLORPIP_T color,
 	const char * file,
 	int line
@@ -410,8 +410,8 @@ display_line(const gxdrawb_t * db,
 void
 colpip_fillrect(
 	const gxdrawb_t * db,
-	uint_fast16_t x, uint_fast16_t y, 	// координаты в пикселях
-	uint_fast16_t w, uint_fast16_t h, 	// размеры в пикселях
+	int_fast32_t x, int_fast32_t y, 	// координаты в пикселях
+	int_fast32_t w, int_fast32_t h, 	// размеры в пикселях
 	COLORPIP_T color
 	);
 
@@ -423,8 +423,8 @@ colpip_fillrect(
 void
 colpip_rectangle(
 	const gxdrawb_t * db,
-	uint_fast16_t x, uint_fast16_t y, 	// координаты в пикселях
-	uint_fast16_t w, uint_fast16_t h, 	// размеры в пикселях
+	int_fast32_t x, int_fast32_t y, 	// координаты в пикселях
+	int_fast32_t w, int_fast32_t h, 	// размеры в пикселях
 	COLORPIP_T color,
 	unsigned fillmask,
 	unsigned alpha
@@ -442,11 +442,11 @@ colpip_rectangle(
 void colpip_bitblt(
 	uintptr_t dstinvalidateaddr,	int_fast32_t dstinvalidatesize,	// параметры clean invalidate получателя
 	const gxdrawb_t * tdb,	// получатель
-	uint_fast16_t x,	uint_fast16_t y,	// позиция получателя
+	int_fast32_t x,	int_fast32_t y,	// позиция получателя
 	uintptr_t srcinvalidateaddr,	int_fast32_t srcinvalidatesize,	// параметры clean источника
 	const gxdrawb_t * sdb, 	// источник
-	uint_fast16_t sx,	uint_fast16_t sy,	// источник Позиция окна
-	uint_fast16_t sw,	uint_fast16_t sh,	// Размеры окна источника
+	int_fast32_t sx,	int_fast32_t sy,	// источник Позиция окна
+	int_fast32_t sw,	int_fast32_t sh,	// Размеры окна источника
 	unsigned bitbltmask, COLORPIP_T keycolor
 	);
 
@@ -454,12 +454,12 @@ void colpip_bitblt(
 void colpip_stretchblt(
 	uintptr_t dstinvalidateaddr,	int_fast32_t dstinvalidatesize,	// параметры clean invalidate получателя
 	const gxdrawb_t * tdb,	// получатель
-	uint_fast16_t x,	uint_fast16_t y,	// позиция получателя
-	uint_fast16_t w,	uint_fast16_t h,	// Размеры окна получателя
+	int_fast32_t x,	int_fast32_t y,	// позиция получателя
+	int_fast32_t w,	int_fast32_t h,	// Размеры окна получателя
 	uintptr_t srcinvalidateaddr,	int_fast32_t srcinvalidatesize,	// параметры clean источника
 	const gxdrawb_t * sdb,	// source buffer
-	uint_fast16_t sx,	uint_fast16_t sy,	// источник Позиция (размеры совпадают с получателем)
-	uint_fast16_t sw,	uint_fast16_t sh,	// Размеры окна источника
+	int_fast32_t sx,	int_fast32_t sy,	// источник Позиция (размеры совпадают с получателем)
+	int_fast32_t sw,	int_fast32_t sh,	// Размеры окна источника
 	unsigned keyflag, COLORPIP_T keycolor
 	);
 
@@ -467,13 +467,13 @@ void colpip_stretchblt(
 void colpip_copyrotate(
 	uintptr_t dstinvalidateaddr,	int_fast32_t dstinvalidatesize,	// параметры clean invalidate получателя
 	const gxdrawb_t * tdb,	// получатель
-	uint_fast16_t x,	// начальная координата
-	uint_fast16_t y,	// начальная координата
+	int_fast32_t x,	// начальная координата
+	int_fast32_t y,	// начальная координата
 	uintptr_t srcinvalidateaddr,	int_fast32_t srcinvalidatesize,	// параметры clean источника
 	const gxdrawb_t * sdb,	// source buffer
-	uint_fast16_t sx,	// начальная координата
-	uint_fast16_t sy,	// начальная координата
-	uint_fast16_t w, uint_fast16_t h,	// source rectangle size
+	int_fast32_t sx,	// начальная координата
+	int_fast32_t sy,	// начальная координата
+	int_fast32_t w, int_fast32_t h,	// source rectangle size
 	uint_fast8_t mx,	// X mirror flag
 	uint_fast8_t my,	// X mirror flag
 	unsigned angle	// positive CCW angle
@@ -548,8 +548,8 @@ colpip_set_hline(
 PACKEDCOLORPIP_T *
 colpip_mem_at_debug(
 	const gxdrawb_t * db,
-	uint_fast16_t x,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t y,	// вертикальная координата пикселя (0..dy-1) сверху вниз
+	int_fast32_t x,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t y,	// вертикальная координата пикселя (0..dy-1) сверху вниз
 	const char * file,
 	int line
 	);
@@ -558,8 +558,8 @@ colpip_mem_at_debug(
 const PACKEDCOLORPIP_T *
 colpip_const_mem_at_debug(
 	const gxdrawb_t * db,
-	uint_fast16_t x,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t y,	// вертикальная координата пикселя (0..dy-1) сверху вниз
+	int_fast32_t x,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t y,	// вертикальная координата пикселя (0..dy-1) сверху вниз
 	const char * file,
 	int line
 	);
@@ -568,8 +568,8 @@ colpip_const_mem_at_debug(
 #define colpip_const_mem_at(a,b,c) (colpip_const_mem_at_debug((a), (b), (c), __FILE__, __LINE__))
 
 void colpip_putpixel(const gxdrawb_t * db,
-	uint_fast16_t x,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t y,	// вертикальная координата пикселя (0..dy-1) сверху вниз
+	int_fast32_t x,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t y,	// вертикальная координата пикселя (0..dy-1) сверху вниз
 	COLORPIP_T color
 	);
 
@@ -630,14 +630,14 @@ void hwaccel_bitblt(
 	uintptr_t srcinvalidateaddr,	// параметры clean источника
 	int_fast32_t srcinvalidatesize,
 	const gxdrawb_t * sdb,
-	uint_fast16_t sw,	uint_fast16_t sh,	// Размеры окна источника
+	int_fast32_t sw,	int_fast32_t sh,	// Размеры окна источника
 	unsigned keyflag, COLORPIP_T keycolor
 	);
 
 // Установить прозрачность для прямоугольника
 void display_transparency(const gxdrawb_t * db,
-	uint_fast16_t x1, uint_fast16_t y1,
-	uint_fast16_t x2, uint_fast16_t y2,
+	int_fast32_t x1, int_fast32_t y1,
+	int_fast32_t x2, int_fast32_t y2,
 	uint_fast8_t alpha	// на сколько затемнять цвета (0 - чёрный, 255 - без изменений)
 	);
 
@@ -646,12 +646,12 @@ int gpu_fillrect(
 	int_fast32_t dstinvalidatesize,
 	unsigned tstride,
 	PACKEDCOLORPIP_T * __restrict buffer,
-	uint_fast16_t dx,	// ширина буфера
-	uint_fast16_t dy,	// высота буфера
-	uint_fast16_t x,	// позиция
-	uint_fast16_t y,	// позиция
-	uint_fast16_t w,	// ширниа
-	uint_fast16_t h,	// высота
+	int_fast32_t dx,	// ширина буфера
+	int_fast32_t dy,	// высота буфера
+	int_fast32_t x,	// позиция
+	int_fast32_t y,	// позиция
+	int_fast32_t w,	// ширниа
+	int_fast32_t h,	// высота
 	COLORPIP_T color,	// цвет
 	unsigned fillmask,
 	unsigned alpha	// 0..255 for FILL_FLAG_MIXBG
@@ -668,10 +668,10 @@ void colpip_line(
 uint_fast16_t
 pix_display_value_big(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix,	// x координата начала вывода значения
-	uint_fast16_t ypix,	// y координата начала вывода значения
-	uint_fast16_t w,
-	uint_fast16_t h,
+	int_fast32_t xpix,	// x координата начала вывода значения
+	int_fast32_t ypix,	// y координата начала вывода значения
+	int_fast32_t w,
+	int_fast32_t h,
 	int_fast32_t freq,
 	uint_fast8_t width, // = 8;	// full width
 	uint_fast8_t comma, // = 2;	// comma position (from right, inside width)
@@ -690,8 +690,8 @@ void rendered_value_big_initialize(const gxstyle_t * gxstyle, const gxstyle_t * 
 
 void display_floodfill(
 	const gxdrawb_t * db,
-	uint_fast16_t x,	// начальная координата
-	uint_fast16_t y,	// начальная координата
+	int_fast32_t x,	// начальная координата
+	int_fast32_t y,	// начальная координата
 	COLORPIP_T newColor,
 	COLORPIP_T oldColor
 	);
@@ -703,10 +703,10 @@ COLORPIP_T getshadedcolor(
 
 void display_do_AA(
 	const gxdrawb_t * db,
-	uint_fast16_t col,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t row,	// вертикальная координата пикселя (0..dy-1) сверху вниз)
-	uint_fast16_t width,
-	uint_fast16_t height
+	int_fast32_t col,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t row,	// вертикальная координата пикселя (0..dy-1) сверху вниз)
+	int_fast32_t width,
+	int_fast32_t height
 	);
 
 int display_vtty_putchar(char ch);
@@ -729,14 +729,14 @@ typedef struct
 } picRLE_t;
 
 COLORPIP_T convert_565_to_a888(uint16_t color);
-void graw_picture_RLE(const gxdrawb_t * db, uint16_t x, uint16_t y, const picRLE_t * picture, PACKEDCOLORPIP_T bg_color);
-void graw_picture_RLE_buf(const gxdrawb_t * db, uint16_t x, uint16_t y, const picRLE_t * picture, COLORPIP_T bg_color);
+void graw_picture_RLE(const gxdrawb_t * db, int_fast32_t x, int_fast32_t y, const picRLE_t * picture, PACKEDCOLORPIP_T bg_color);
+void graw_picture_RLE_buf(const gxdrawb_t * db, int_fast32_t x, int_fast32_t y, const picRLE_t * picture, COLORPIP_T bg_color);
 
 #endif /* WITHRLEDECOMPRESS */
 
 typedef struct pipparams_tag
 {
-	uint16_t x, y, w, h;	// в пикселях
+	int_fast32_t x, y, w, h;	// в пикселях
 } pipparams_t;
 
 void display2_getpipparams(pipparams_t * p);	/* получить координаты окна с панорамой и/или водопадом. */

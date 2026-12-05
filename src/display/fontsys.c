@@ -18,8 +18,8 @@
 uint_fast16_t
 unifont_text(
 	const gxdrawb_t * db,
-	uint_fast16_t xpix,	// горизонтальная координата пикселя (0..dx-1) слева направо
-	uint_fast16_t ypix,	// вертикальная координата пикселя (0..dy-1) сверху вниз
+	int_fast32_t xpix,	// горизонтальная координата пикселя (0..dx-1) слева направо
+	int_fast32_t ypix,	// вертикальная координата пикселя (0..dy-1) сверху вниз
 	const unifont_t * font,
 	const char * s,
 	size_t slength,		// количество символов для печати или TEXTSIZE_AUTO - если до '\0'
@@ -61,8 +61,8 @@ unifont_textsize(
 
 typedef struct ufcache_tag
 {
-	unsigned cellw;	// размер поля символа по горизонтали
-	unsigned cellh;	// размер поля символа по вертикали
+	int32_t cellw;	// размер поля символа по горизонтали
+	int32_t cellh;	// размер поля символа по вертикали
 	PACKEDCOLORPIP_T * rendered;	// буфер
 	gxdrawb_t dbv;
 	PACKEDCOLORPIP_T fg;	// цыет символа, использовавшийся при создании алманаха
@@ -82,19 +82,19 @@ static uint_fast16_t ufcached_totalci(const struct unifont_tag * font)
 	return pf->totalci(pf);
 }
 
-static uint_fast8_t ufcached_drawwidth(const struct unifont_tag * font, uint_fast16_t ci)	// ширина в пиксеях данного символа (может быть меньше чем поле width)
+static int_fast32_t ufcached_drawwidth(const struct unifont_tag * font, uint_fast16_t ci)	// ширина в пиксеях данного символа (может быть меньше чем поле width)
 {
 	const unifont_t * const pf = (const unifont_t *) font->fontraster;	// parent unifont_t object
 	return pf->font_drawwidthci(pf, ci);
 }
 
-static uint_fast8_t ufcached_drawheight(const struct unifont_tag * font)	// высота в пикселях (се символы шрифта одной высоты)
+static int_fast32_t ufcached_drawheight(const struct unifont_tag * font)	// высота в пикселях (се символы шрифта одной высоты)
 {
 	const unifont_t * const pf = (const unifont_t *) font->fontraster;	// parent unifont_t object
 	return pf->font_drawheight(pf);
 }
 
-static uint_fast16_t ufcached_drawci(const gxdrawb_t * db, uint_fast16_t xpix, uint_fast16_t ypix, const struct unifont_tag * font, uint_fast16_t ci, COLORPIP_T fg)
+static int_fast32_t ufcached_drawci(const gxdrawb_t * db, int_fast32_t xpix, int_fast32_t ypix, const struct unifont_tag * font, uint_fast16_t ci, COLORPIP_T fg)
 {
 	const unifont_t * const pf = (const unifont_t *) font->fontraster;	// parent unifont_t object
 #if WITHPRERENDER
@@ -131,11 +131,11 @@ static void ufcached_prerender(const unifont_t * font, COLORPIP_T fg, COLORPIP_T
 	const unifont_t * const pf = (const unifont_t *) font->fontraster;	// parent unifont_t object
 	ufcache_t * const cache = (ufcache_t *) font->fontdata;
 	const uint_fast16_t cicount = pf->totalci(pf);
-	uint_fast16_t w;
+	int_fast32_t w;
 	uint_fast16_t ci;
 	for (ci = 0, w = 0; ci < cicount; ++ ci)
 	{
-		w = ulmax16(w, pf->font_drawwidthci(pf, ci));
+		w = slmax32(w, pf->font_drawwidthci(pf, ci));
 	}
 	cache->cellw = w;	// самый большой размер
 	cache->cellh = pf->font_drawheight(pf);
@@ -172,7 +172,7 @@ const unifont_t unifont_big =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_big_raw,
+	.fontraster = & unifont_DejaVuSansMono_Bold_ttf_24_raw,
 	.fontdata = & unifont_big0,
 	.label = "unifont_big"
 };
@@ -186,7 +186,7 @@ const unifont_t unifont_half =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_half_raw,
+	.fontraster = & unifont_DejaVuSansMono_Bold_ttf_24_raw,
 	.fontdata = & unifont_half0,
 	.label = "unifont_half"
 };
@@ -200,7 +200,7 @@ const unifont_t unifont_big2 =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_big2_raw,
+	.fontraster = & unifont_DejaVuSansMono_Bold_ttf_14_raw,
 	.fontdata = & unifont_big20,
 	.label = "unifont_big2"
 };
@@ -214,7 +214,7 @@ const unifont_t unifont_half2 =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_half2_raw,
+	.fontraster = & unifont_DejaVuSansMono_Bold_ttf_14_raw,
 	.fontdata = & unifont_half20,
 	.label = "unifont_half2"
 };

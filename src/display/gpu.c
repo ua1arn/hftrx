@@ -1071,12 +1071,12 @@ int gpu_fillrect(
 	int_fast32_t dstinvalidatesize,
 	unsigned tstride,
 	PACKEDCOLORPIP_T * __restrict buffer,
-	uint_fast16_t dx,	// ширина буфера
-	uint_fast16_t dy,	// высота буфера
-	uint_fast16_t x,	// позиция
-	uint_fast16_t y,	// позиция
-	uint_fast16_t w,	// ширниа
-	uint_fast16_t h,	// высота
+	int_fast32_t dx,	// ширина буфера
+	int_fast32_t dy,	// высота буфера
+	int_fast32_t x,	// позиция
+	int_fast32_t y,	// позиция
+	int_fast32_t w,	// ширниа
+	int_fast32_t h,	// высота
 	COLORPIP_T color,	// цвет
 	unsigned fillmask,
 	unsigned alpha	// 0..255 for FILL_FLAG_MIXBG
@@ -1678,12 +1678,12 @@ int gpu_fillrect(
 	int_fast32_t dstinvalidatesize,
 	unsigned tstride,
 	PACKEDCOLORPIP_T * __restrict buffer,
-	uint_fast16_t dx,	// ширина буфера
-	uint_fast16_t dy,	// высота буфера
-	uint_fast16_t x,	// позиция
-	uint_fast16_t y,	// позиция
-	uint_fast16_t w,	// ширниа
-	uint_fast16_t h,	// высота
+	int_fast32_t dx,	// ширина буфера
+	int_fast32_t dy,	// высота буфера
+	int_fast32_t x,	// позиция
+	int_fast32_t y,	// позиция
+	int_fast32_t w,	// ширниа
+	int_fast32_t h,	// высота
 	COLORPIP_T color,	// цвет
 	unsigned fillmask,
 	unsigned alpha	// 0..255 for FILL_FLAG_MIXBG

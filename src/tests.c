@@ -8282,9 +8282,9 @@ void hightests(void)
 
 
 		////display_text(& dbv, 0, 0, "Start2...", 10, 16, & dbstylev);
-		static const char msg [] = "HELLO! test: 0123456789+-.#";
+		//static const char msg [] = "HELLO! test: 0123456789+-.#";
 		//static const char msg [] = "HELLO! test";
-		//static const char msg [] = "01234567890._";
+		static const char msg [] = "01234567890._";
 		static const unifont_t * const fonts [] =
 		{
 			& unifont_small,
@@ -8308,8 +8308,8 @@ void hightests(void)
 //			& unifont_msgothic_15x17_mono,
 //			& unifont_big_raw,
 //			& unifont_big2_raw,
-//			& unifont_half_raw,
-//			& unifont_half2_raw,
+			& unifont_half_raw,
+			& unifont_half2_raw,
 			& unifont_Eurostile_ttf_24_raw,
 			& unifont_Eurostile_ttf_14_raw,
 			& unifont_DejaVuSansMono_Bold_ttf_24_raw,

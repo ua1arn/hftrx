@@ -41,7 +41,7 @@ cpfont_bitpacknormal_totalci(const unifont_t * font)
 	return last - first + 1;
 }
 
-uint_fast8_t cpfont_bitpacknormal_height(const struct unifont_tag * font)	// высота в пикселях (все символы шрифта одной высоты)
+int_fast32_t cpfont_bitpacknormal_height(const struct unifont_tag * font)	// высота в пикселях (все символы шрифта одной высоты)
 {
 	const uint8_t * const blob = (const uint8_t * const) font->fontraster;
 	return USBD_peek_u16(blob + 8);
@@ -58,7 +58,7 @@ static uint_fast16_t cpfont_bitpacknormal_paramstart(const struct unifont_tag * 
 	return paramstart;
 }
 
-uint_fast8_t cpfont_bitpacknormal_width(const struct unifont_tag * font, uint_fast16_t ci)	// ширина в пиксеях данного символа на экране
+int_fast32_t cpfont_bitpacknormal_width(const struct unifont_tag * font, uint_fast16_t ci)	// ширина в пиксеях данного символа на экране
 {
 	const uint8_t * const blob = (const uint8_t * const) font->fontraster;
 	const uint_fast16_t paramstart = cpfont_bitpacknormal_paramstart(font, ci);	// параметры для данного символа
@@ -89,7 +89,7 @@ static const uint8_t * cpfont_bitpacknormal_getcharraster(const struct unifont_t
 //в отличии от стандартной функции  void TFT_Write_Char(unsigned int c, unsigned int x, unsigned int y)
 //затирает ранее выведенные символы
 //использует стандартные шрифты MIKROELEKTRONIKA
-uint_fast16_t xTFT_PutChar(const gxdrawb_t * db, uint_fast16_t xpix, uint_fast16_t ypix, char Ch, const uint8_t *PtrFont, COLORPIP_T fg)
+int_fast32_t xTFT_PutChar(const gxdrawb_t * db, int_fast32_t xpix, int_fast32_t ypix, char Ch, const uint8_t *PtrFont, COLORPIP_T fg)
 {
 	unsigned char first_ch, last_ch; //номера первого и последнего символа в массиве шрифта
 	unsigned int ch_addr;             //адрес символа в массиве
@@ -170,12 +170,12 @@ uint_fast16_t xTFT_PutChar(const gxdrawb_t * db, uint_fast16_t xpix, uint_fast16
 }
 #endif
 
-uint_fast16_t cpfont_bitpacknormal_draw(const gxdrawb_t * db, uint_fast16_t xpix, uint_fast16_t ypix, const struct unifont_tag * font, uint_fast16_t ci, COLORPIP_T fg)
+int_fast32_t cpfont_bitpacknormal_draw(const gxdrawb_t * db, int_fast32_t xpix, int_fast32_t ypix, const struct unifont_tag * font, uint_fast16_t ci, COLORPIP_T fg)
 {
 	const uint8_t * const blob = (const uint8_t * const) font->fontraster;
 	const uint_fast16_t paramstart = cpfont_bitpacknormal_paramstart(font, ci);	// параметры для данного символа
-	const uint_fast16_t width2 = blob [paramstart + 2];
-	const uint_fast16_t height2 = font->font_drawheight(font);
+	const int_fast32_t width2 = blob [paramstart + 2];
+	const int_fast32_t height2 = font->font_drawheight(font);
 	const uint8_t * raster = cpfont_bitpacknormal_getcharraster(font, ci);
 	if (raster)
 	{
