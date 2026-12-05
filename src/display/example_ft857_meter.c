@@ -149,7 +149,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(25, 20, 12),
 		&unifont_gothic_12x16p,//&unifont_msgothic_10x13_prop,
 		smeter_marks, (uint_fast16_t)(sizeof(smeter_marks) / sizeof(smeter_marks[0])),
-		smeter_sectors, 2u
+		smeter_sectors, (uint_fast16_t)(sizeof(smeter_sectors) / sizeof(smeter_sectors[0]))
 	};
 
 	analog_scale_draw_custom(bg_db, &dial, &smeter_scale);
@@ -179,7 +179,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(25, 20, 12),
 		&unifont_gothic_12x16p,//&unifont_gothic_11x13,
 		po_marks, (uint_fast16_t)(sizeof(po_marks) / sizeof(po_marks[0])),
-		po_track_bg, 1u
+		po_track_bg, (uint_fast16_t)(sizeof(po_track_bg) / sizeof(po_track_bg[0]))
 	};
 
 	analog_scale_draw_custom(bg_db, &dial, &po_scale);
@@ -207,7 +207,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 		TFTRGB(25, 20, 12),
 		&unifont_gothic_12x16p,//&unifont_small,
 		swr_marks, (uint_fast16_t)(sizeof(swr_marks) / sizeof(swr_marks[0])),
-		swr_track_bg, 1u
+		swr_track_bg, (uint_fast16_t)(sizeof(swr_track_bg) / sizeof(swr_track_bg[0]))
 	};
 
 	analog_scale_draw_custom(bg_db, &dial, &swr_scale);
