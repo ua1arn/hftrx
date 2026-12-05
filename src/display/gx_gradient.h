@@ -129,35 +129,39 @@ void colpip_fill_arc_gradient(
 	gx_gradient_spread_t spread
 	);
 
-/* 6. Radial scale ticks (dial graduations) with anti-aliasing */
+/* 6. Radial scale ticks with optional major tick emphasis */
 void colpip_draw_radial_ticks(
 	const gxdrawb_t * db,
-	float cx, float cy,             /* Center of dial in target buffer coordinates */
-	float r_outer,                  /* Outer tick radius in pixels */
-	float r_inner,                  /* Inner tick radius in pixels */
-	float start_angle_deg,          /* First tick angle (0 deg = 12 o'clock, CW positive) */
-	float sweep_angle_deg,          /* Total angular span in degrees */
-	uint_fast16_t tick_count,       /* Number of ticks (>= 2 for full span, 1 for single tick) */
-	float thickness,                /* Tick line thickness in pixels */
-	uint_fast8_t round_caps,        /* 1 = rounded tick ends, 0 = flat ends */
+	float cx, float cy,             /* Center of scale in target buffer coordinates */
+	float r_outer,                  /* Outer radius of ticks */
+	float r_inner,                  /* Inner radius of minor ticks */
+	float start_angle_deg,          /* Start angle (0 deg = top / 12 o'clock, CW positive) */
+	float sweep_angle_deg,          /* Angular span in degrees */
+	uint_fast16_t tick_count,       /* Total number of ticks (>= 2 for full span) */
+	float thickness,                /* Thickness of minor ticks in pixels */
+	COLORPIP_T color,               /* Color of minor ticks */
+	uint_fast8_t round_caps,        /* 1 = rounded tick ends, 0 = flat tick ends */
 	uint_fast8_t alpha,             /* Global layer opacity (0..255) */
-	COLORPIP_T color                /* Tick color */
+	uint_fast16_t major_step,       /* Emphasize every N-th tick (0 = all ticks equal) */
+	float major_length_add,         /* Extra inward length for major ticks in pixels */
+	float major_thickness_add,      /* Extra thickness for major ticks in pixels */
+	COLORPIP_T major_color          /* Color of major ticks */
 	);
 
-/* 7. Analog gauge needle (tapered pointer with optional counterweight and border) */
+/* 7. Tapered analog gauge needle with counterweight tail, hub and optional border */
 void colpip_draw_gauge_needle(
 	const gxdrawb_t * db,
 	float cx, float cy,             /* Pivot center in target buffer coordinates */
-	float angle_deg,                /* Pointer direction (0 deg = 12 o'clock, CW positive) */
-	float length_tip,               /* Distance from pivot to pointer tip in pixels */
-	float length_tail,              /* Counterweight tail length opposite to tip (>= 0) */
-	float width_pivot,              /* Needle width at pivot/tail in pixels */
-	float width_tip,                /* Needle width at tip in pixels (0 = sharp point) */
-	float pivot_radius,             /* Optional circular hub radius around (cx, cy) (<= 0 = none) */
+	float angle_deg,                /* Pointer angle (0 deg = top / 12 o'clock, CW positive) */
+	float length_tip,               /* Distance from pivot to pointer tip */
+	float length_tail,              /* Distance from pivot to counterweight tail */
+	float width_pivot,              /* Total width at pivot base in pixels */
+	float width_tip,                /* Total width at pointer tip in pixels */
+	float pivot_radius,             /* Radius of central hub circle (0 = none) */
 	uint_fast8_t alpha,             /* Global layer opacity (0..255) */
-	float border_width,             /* Outline thickness in pixels (<= 0 = no border) */
+	float border_width,             /* Outline thickness in pixels (<= 0 = no outline) */
 	COLORPIP_T border_color,        /* Outline color */
-	COLORPIP_T fill_color           /* Needle fill color */
+	COLORPIP_T fill_color           /* Needle body color */
 	);
 
 #ifdef __cplusplus

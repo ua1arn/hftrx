@@ -376,3 +376,112 @@ display2_sm_ft857_draw(
 			power_angle, swrV / 10.f);
 }
 
+#include "gx_gradient.h"
+
+void draw_analog_meter(
+	const gxdrawb_t * db,
+	int_fast16_t x, int_fast16_t y,
+	uint_fast16_t size,
+	float value_norm /* Текущее значение от 0.0f до 1.0f */
+	)
+{
+	if (value_norm < 0) value_norm = 0;
+	if (value_norm > 1) value_norm = 1;
+
+	const float cx = x + size * 0.5f;
+	const float cy = y + size * 0.5f;
+	const float r_base = size * 0.5f;
+
+	/* 1. Корпус прибора (темный скругленный квадрат с металлической фаской) */
+	colpip_fill_solid_roundrect(
+		db, x, y, size, size,
+		size * 0.14f,               /* скругление углов */
+		255,
+		3.0f,                       /* толщина внешней рамки */
+		TFTRGB(130, 140, 150),
+		GX_BORDER_ALL,
+		TFTRGB(22, 26, 30)
+		);
+
+	/* 2. Внутренний циферблат (радиальный градиент для эффекта глубины и подсветки) */
+	static const gx_gradient_stop_t dial_bg_stops[] = {
+		{ 0.0f, TFTRGB(42, 48, 56) },
+		{ 0.8f, TFTRGB(24, 28, 33) },
+		{ 1.0f, TFTRGB(14, 16, 20) }
+	};
+	const float dial_r = r_base * 0.88f;
+	colpip_fill_radial_gradient(
+		db,
+		x + (size - dial_r * 2) * 0.5f,
+		y + (size - dial_r * 2) * 0.5f,
+		dial_r * 2, dial_r * 2,
+		dial_r,                     /* radius == half_w превращает прямоугольник в круг */
+		255,
+		1.5f, TFTRGB(65, 72, 80), GX_BORDER_ALL,
+		cx, cy - r_base * 0.1f,     /* легкое смещение блика вверх */
+		dial_r, dial_r,
+		dial_bg_stops, 3, GX_GRADIENT_PAD
+		);
+
+	/* 3. Цветная дуга зон шкалы (зеленая -> желтая -> красная зона перегрузки) */
+	static const gx_gradient_stop_t scale_zone_stops[] = {
+		{ 0.00f, TFTRGB(30, 190, 95)  },
+		{ 0.65f, TFTRGB(235, 190, 20) },
+		{ 0.82f, TFTRGB(235, 55, 55)  },
+		{ 1.00f, TFTRGB(235, 55, 55)  }
+	};
+	colpip_fill_arc_gradient(
+		db, cx, cy,
+		r_base * 0.78f,             /* внешний радиус дуги */
+		r_base * 0.72f,             /* внутренний радиус дуги */
+		-135.0f, 270.0f,            /* от -135° до +135° */
+		1,                          /* скругленные торцы */
+		180,                        /* полупрозрачность, чтобы не перебивать деления */
+		0, 0,
+		scale_zone_stops, 4, GX_GRADIENT_PAD
+		);
+
+	/* 4. Радиальные деления шкалы (21 штрих, каждый 5-й — крупный) */
+	colpip_draw_radial_ticks(
+		db, cx, cy,
+		r_base * 0.68f,             /* внешний радиус рисок */
+		r_base * 0.59f,             /* внутренний радиус мелких рисок */
+		-135.0f, 270.0f,
+		21,                         /* всего 21 деление (20 интервалов по 5%) */
+		1.4f,                       /* толщина мелких штрихов */
+		TFTRGB(180, 190, 200),
+		1,                          /* скругленные концы штрихов */
+		255,
+		5,                          /* каждый 5-й штрих выделяем */
+		r_base * 0.06f,             /* удлиняем крупные штрихи к центру */
+		1.2f,                       /* утолщаем крупные штрихи */
+		TFTRGB(255, 255, 255)       /* ярко-белый цвет основных делений */
+		);
+
+	/* 5. Стрелка прибора (динамическая часть) */
+	const float needle_angle = -135.0f + value_norm * 270.0f;
+	colpip_draw_gauge_needle(
+		db, cx, cy,
+		needle_angle,
+		r_base * 0.74f,             /* длина рабочей части стрелки */
+		r_base * 0.18f,             /* длина противовеса */
+		r_base * 0.045f,            /* ширина у оси */
+		1.5f,                       /* ширина на кончике */
+		r_base * 0.09f,             /* радиус центральной оси (ступицы) */
+		255,
+		1.0f, TFTRGB(40, 10, 10),   /* темная окантовка для контраста */
+		TFTRGB(245, 65, 50)         /* ярко-оранжево-красная стрелка */
+		);
+
+	/* 6. Декоративный колпачок поверх оси стрелки */
+	const float cap_r = r_base * 0.05f;
+	colpip_fill_solid_roundrect(
+		db,
+		cx - cap_r, cy - cap_r,
+		cap_r * 2, cap_r * 2,
+		cap_r,
+		255,
+		1.0f, TFTRGB(90, 100, 110), GX_BORDER_ALL,
+		TFTRGB(35, 40, 45)
+		);
+}
