@@ -118,8 +118,8 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 
 	/* 2. Top scale: Linear S-meter (S1..S9 +20..+60 dB) */
 	static const scale_sector_t smeter_sectors[2] = {
-		{ 212.0f, 215.0f, MAIN_ANGLE_START, MAIN_ANGLE_S9,  0.5f, TFTRGB( 40, 165,  60), TFTRGB( 20,  90,  30) },
-		{ 212.0f, 215.0f, MAIN_ANGLE_S9,    MAIN_ANGLE_END, 0.5f, TFTRGB(215,  45,  35), TFTRGB(120,  20,  15) }
+		{ 210.0f, 215.0f, MAIN_ANGLE_START, MAIN_ANGLE_S9,  0.5f, TFTRGB( 40, 165,  60), TFTRGB( 20,  90,  30) },
+		{ 210.0f, 215.0f, MAIN_ANGLE_S9,    MAIN_ANGLE_END, 0.5f, TFTRGB(215,  45,  35), TFTRGB(120,  20,  15) }
 	};
 
 	static const scale_mark_t smeter_marks[] = {
@@ -199,7 +199,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 	};
 
 	static const scale_custom_t swr_scale = {
-		169.5f, 0.0f,
+		166.5f, 0.0f,
 		SWR_ANGLE_START, SWR_ANGLE_END,
 		SCALE_TICK_INWARD,
 		TFTRGB(35, 25, 15),
@@ -219,9 +219,9 @@ void ft857_meter_render_frame(
 	uint_fast16_t dst_x,
 	uint_fast16_t dst_y,
 	const gxdrawb_t * bg_db,
-	float main_signal_lelel,
-	float main_signal_peak,
-	float po_peak_watts,
+	float main_signal_deg,
+	float main_signal_peak_deg,
+	float po_peak_deg,
 	float swr_val
 	)
 {
@@ -245,7 +245,6 @@ void ft857_meter_render_frame(
 	};
 
 	/* 2. Draw PO Peak Hold sector (4 px wide: R = 183.5 .. 187.5) */
-	const float po_peak_deg = po_watts_to_angle(po_peak_watts);
 	if (po_peak_deg > MAIN_ANGLE_START + 0.3f)
 	{
 		const scale_sector_t po_fill = {
@@ -262,11 +261,13 @@ void ft857_meter_render_frame(
 	const float swr_deg = swr_to_angle(swr_val);
 	if (swr_deg > SWR_ANGLE_START + 0.3f)
 	{
+		const float r_inner = 168.5f;          /* Inner radius of sector band in pixels */
+		const float r_outer = 173.5f;          /* Outer radius of sector band in pixels */
 		const float green_end = (swr_deg < 0.0f) ? swr_deg : 0.0f;
 		if (green_end > SWR_ANGLE_START + 0.2f)
 		{
 			const scale_sector_t swr_green = {
-				169.5f, 173.5f,
+				r_inner, r_outer,
 				SWR_ANGLE_START, green_end,
 				0.0f,
 				TFTRGB(35, 175, 65),
@@ -277,7 +278,7 @@ void ft857_meter_render_frame(
 		if (swr_deg > 0.0f)
 		{
 			const scale_sector_t swr_red = {
-				169.5f, 173.5f,
+				r_inner, r_outer,
 				0.0f, swr_deg,
 				0.0f,
 				TFTRGB(220, 40, 35),
@@ -298,7 +299,7 @@ void ft857_meter_render_frame(
 		TFTRGB(230, 50, 30),
 		TFTRGB(30, 15, 10)
 	};
-	analog_needle_draw_diamond(screen_db, &smeter_diamond, smeter_dbm_to_angle(main_signal_peak), NULL);
+	analog_needle_draw_diamond(screen_db, &smeter_diamond, main_signal_peak_deg, NULL);
 
 	/* 5. Draw primary linear needle (pass NULL for dirty rect) */
 	const analog_needle_cfg_t main_needle = {
@@ -306,10 +307,10 @@ void ft857_meter_render_frame(
 		dial.cy,
 		180.0f,
 		220.5f,
-		1.5f,
+		4.5f,
 		TFTRGB(25, 20, 15)
 	};
-	analog_needle_draw_line(screen_db, &main_needle, smeter_dbm_to_angle(main_signal_lelel), NULL);
+	analog_needle_draw_line(screen_db, &main_needle, main_signal_deg, NULL);
 }
 
 
@@ -360,16 +361,18 @@ display2_sm_ft857_draw(
 	const adcvalholder_t powerV = board_getadc_filtered_truevalue2(PWRMRRIX, & powerTraceV);	// без возможных тормозов на SPI при чтении
 	int_fast32_t gp = normalize(powerV, 0, maxpwrcali * 16, 100);
 	int_fast32_t gptrace = normalize(powerTraceV, 0, maxpwrcali * 16, 100);
-	//const int_fast32_t swrV = get_swr(swr_fullscale);
-	const int_fast32_t swrV = 15;	// 1.5
-
+	const uint_fast16_t swr_fullscale = (SWRMIN * 40 / 10) - SWRMIN;	// количество рисок в шкале ииндикатора
+	const int_fast32_t swrV = get_swr(swr_fullscale);
+	const int tx = hamradio_get_tx();
+	float signal_angle = smeter_dbm_to_angle(rssi10 / 10.0f);
+	float power_angle = po_watts_to_angle(gp);
 	ASSERT(xspanpix == smbg.dx);
 	ASSERT(yspanpix == smbg.dy);
 	ft857_meter_render_frame(
 			db,
 			x0pix, y0pix,	// получатель - позиция
 			& smbg,
-			rssi10 / 10.0f, agcfence10 / 10.0f,
-			gptrace, swrV / 10.f);
+			tx ? power_angle : signal_angle, smeter_dbm_to_angle(agcfence10 / 10.0f),
+			power_angle, swrV / 10.f);
 }
 
