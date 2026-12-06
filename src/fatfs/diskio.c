@@ -19,7 +19,7 @@
 
 #if WITHUSERAMDISK
 
-static ALIGNX_BEGIN
+static __NO_INIT ALIGNX_BEGIN
 	uint8_t ramdiskbuff [(uint_fast64_t) WITHUSERAMDISKSIZEKB * 1024 / FF_MAX_SS][FF_MAX_SS]
 	ALIGNX_END;
 
