@@ -123,12 +123,37 @@ static uint8_t       *ep0_rx_ptr = NULL;
 static uint16_t      ep0_xfer_len = 0;
 static uint8_t       pending_dev_addr = 0; // Адрес применяется ПОСЛЕ Status Stage!
 static int 				connect_hs = 0;
+/* Коллбэк, вызываемый после приёма всех байт в стадии DATA OUT (до отправки IN ZLP) */
+typedef void (*ep0_rx_done_cb_t)(uint8_t *buf, uint16_t len);
 
-/* Чтение/запись в FIFO EP0 (32-битный доступ) */
-static void ep0_read_fifo(void *buf, uint16_t len) {
+static ep0_rx_done_cb_t ep0_rx_done_cb = NULL;
+static uint16_t         ep0_rx_total   = 0;
+
+/* Инициация приёма данных от хоста на EP0 (стадия DATA OUT) */
+static inline bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t max_len, ep0_rx_done_cb_t cb) {
+    if (setup->wLength > max_len) {
+        return false; // Хост пытается прислать больше, чем вмещает наш буфер -> вернём STALL
+    }
+    ep0_rx_ptr     = (uint8_t *)buf;
+    ep0_xfer_len   = setup->wLength;
+    ep0_rx_total   = setup->wLength;
+    ep0_rx_done_cb = cb;
+    return true;
+}
+
+/* Инициация передачи ответа на EP0 (с учетом запрошенного хостом setup->wLength) */
+static inline bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len) {
+    ep0_tx_ptr   = (const uint8_t *)data;
+    ep0_xfer_len = MIN(setup->wLength, len);
+    return true;
+}
+
+/* Универсальное чтение из FIFO конечной точки ep_num (поддержка невыровненного буфера) */
+static void usb_fifo_read(uint8_t ep_num, void *buf, uint16_t len) {
     uint8_t *dst = (uint8_t *)buf;
-    volatile uint32_t *fifo = &WITHUSBHW_DEVICE->USB_EPFIFO[0];
-    volatile uint8_t *fifo8 = (volatile uint8_t *)fifo;
+    volatile uint32_t *fifo  = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
+    volatile uint8_t  *fifo8 = (volatile uint8_t *)fifo;
+
     while (len >= 4) {
         uint32_t word = *fifo;
         dst[0] = (uint8_t)(word >> 0);
@@ -140,26 +165,27 @@ static void ep0_read_fifo(void *buf, uint16_t len) {
     }
     while (len > 0) {
         *dst++ = *fifo8;
-        -- len;
+        --len;
     }
 }
 
-static void ep0_write_fifo(const void *buf, uint16_t len) {
+/* Универсальная запись в FIFO конечной точки ep_num (поддержка невыровненного буфера) */
+static void usb_fifo_write(uint8_t ep_num, const void *buf, uint16_t len) {
     const uint8_t *src = (const uint8_t *)buf;
-    volatile uint32_t *fifo = &WITHUSBHW_DEVICE->USB_EPFIFO[0];
-    volatile uint8_t *fifo8 = (volatile uint8_t *)fifo;
+    volatile uint32_t *fifo  = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
+    volatile uint8_t  *fifo8 = (volatile uint8_t *)fifo;
+
     while (len >= 4) {
-        uint32_t word = (uint32_t)src[0]
-                      | ((uint32_t)src[1] << 8)
-                      | ((uint32_t)src[2] << 16)
-                      | ((uint32_t)src[3] << 24);
-        *fifo = word;
+        *fifo = (uint32_t)src[0]
+              | ((uint32_t)src[1] << 8)
+              | ((uint32_t)src[2] << 16)
+              | ((uint32_t)src[3] << 24);
         src += 4;
         len -= 4;
     }
     while (len > 0) {
         *fifo8 = *src++;
-        -- len;
+        --len;
     }
 }
 
@@ -168,7 +194,7 @@ static void ep0_continue_tx(void) {
     uint16_t chunk = (ep0_xfer_len > EP0_MAX_PACKET_SIZE) ? EP0_MAX_PACKET_SIZE : ep0_xfer_len;
 
     if (chunk > 0) {
-        ep0_write_fifo(ep0_tx_ptr, chunk);
+    	usb_fifo_write(0, ep0_tx_ptr, chunk);
         ep0_tx_ptr   += chunk;
         ep0_xfer_len -= chunk;
     }
@@ -246,9 +272,7 @@ static bool handle_setup_request(const usb_setup_t *setup) {
             case 0x00: /* GET_STATUS */
                 ep0_ctrl_buf[0] = 0x00; // Bus-powered, no remote wakeup
                 ep0_ctrl_buf[1] = 0x00;
-                ep0_tx_ptr   = ep0_ctrl_buf;
-                ep0_xfer_len = MIN(setup->wLength, 2);
-                return true;
+                return ep0_start_tx(setup, ep0_ctrl_buf, 2);
 
             case 0x01: /* CLEAR_FEATURE */
             case 0x03: /* SET_FEATURE */
@@ -282,33 +306,36 @@ static bool handle_setup_request(const usb_setup_t *setup) {
 
                 switch (desc_type) {
                     case 0x01: /* Device Descriptor */
-                        ep0_tx_ptr   = DeviceDescrTbl [0].data;//usb_device_desc;
-                        ep0_xfer_len = MIN(setup->wLength, DeviceDescrTbl [0].size);//MIN(setup->wLength, sizeof(usb_device_desc));
-                       return true;
+                    	return ep0_start_tx(setup, DeviceDescrTbl [0].data, DeviceDescrTbl [0].size);
 
                     case 0x02: /* Configuration Descriptor */
-                        ep0_tx_ptr   = usb_config_desc;
-                        ep0_xfer_len = MIN(setup->wLength, sizeof(usb_config_desc));
-                        return true;
+					   	if (desc_index < USBD_CONFIGCOUNT)
+					   	{
+					   		return ep0_start_tx(setup, ConfigDescrTbl [desc_index].data, ConfigDescrTbl [desc_index].size);
+					   	}
+					   	return false;
 
                     case 0x03: /* String Descriptor */
-                        if (desc_index == 0) {
-                            ep0_tx_ptr   = usb_str_lang;
-                            ep0_xfer_len = MIN(setup->wLength, sizeof(usb_str_lang));
-                            return true;
-                        } else if (desc_index == 1) {
-                            ep0_tx_ptr   = usb_str_manuf;
-                            ep0_xfer_len = MIN(setup->wLength, sizeof(usb_str_manuf));
-                            return true;
-                        } else if (desc_index == 2) {
-                            ep0_tx_ptr   = usb_str_product;
-                            ep0_xfer_len = MIN(setup->wLength, sizeof(usb_str_product));
-                            return true;
-                        }
+					   	if (desc_index == 0xEE && MsftStringDescr [0].size != 0)
+					   	{
+							// WCID devices support
+							// Microsoft OS String Descriptor, ReqLength=0x12
+							// See OS_Desc_Intro.doc, Table 3 describes the OS string descriptor’s fields.
+					   		return ep0_start_tx(setup, MsftStringDescr [0].data, MsftStringDescr [0].size);
+					   	}
+					   	else if (desc_index < usbd_get_stringsdesc_count())
+						{
+					   		return ep0_start_tx(setup, StringDescrTbl [desc_index].data, StringDescrTbl [desc_index].size);
+						}
                         return false; // Неизвестный индекс строки -> STALL
 
                     case 0x06: /* Device Qualifier (запрашивается хостом в High-Speed) */
-                        /* Возврат false (STALL) штатно сообщает хосту, что устройство работает только на одной скорости */
+                    	return ep0_start_tx(setup, DeviceQualifierTbl [0].data, DeviceQualifierTbl [0].size);
+					case 0x0F:	// BOS
+						if (BinaryDeviceObjectStoreTbl [0].size != 0)
+						{
+							return ep0_start_tx(setup, BinaryDeviceObjectStoreTbl[0].data, BinaryDeviceObjectStoreTbl [0].size);
+						}
                         return false;
 
                     default:
@@ -318,9 +345,7 @@ static bool handle_setup_request(const usb_setup_t *setup) {
 
             case 0x08: /* GET_CONFIGURATION */
                 ep0_ctrl_buf[0] = current_config;
-                ep0_tx_ptr   = ep0_ctrl_buf;
-                ep0_xfer_len = MIN(setup->wLength, 1);
-                return true;
+            	return ep0_start_tx(setup, ep0_ctrl_buf, 1);
 
             case 0x09: /* SET_CONFIGURATION */
                 current_config = (uint8_t)(setup->wValue & 0xFF);
@@ -332,9 +357,7 @@ static bool handle_setup_request(const usb_setup_t *setup) {
 
             case 0x0A: /* GET_INTERFACE */
                 ep0_ctrl_buf[0] = 0;
-                ep0_tx_ptr   = ep0_ctrl_buf;
-                ep0_xfer_len = MIN(setup->wLength, 1);
-                return true;
+            	return ep0_start_tx(setup, ep0_ctrl_buf, 1);
 
             case 0x0B: /* SET_INTERFACE */
                 return true;
@@ -357,7 +380,7 @@ static uint16_t ep0_prepare_tx_csr(void) {
     uint16_t chunk = (ep0_xfer_len > EP0_MAX_PACKET_SIZE) ? EP0_MAX_PACKET_SIZE : ep0_xfer_len;
 
     if (chunk > 0) {
-        ep0_write_fifo(ep0_tx_ptr, chunk);
+    	usb_fifo_write(0, ep0_tx_ptr, chunk);
         ep0_tx_ptr   += chunk;
         ep0_xfer_len -= chunk;
     }
@@ -406,7 +429,7 @@ void usb_ep0_irq_handler(void) {
                 }
 
                 usb_setup_t setup;
-                ep0_read_fifo(&setup, 8);
+                usb_fifo_read(0, &setup, 8);
 
                 if (!handle_setup_request(&setup)) {
                     /* Запрос не поддерживается — отправляем STALL */
@@ -452,7 +475,7 @@ void usb_ep0_irq_handler(void) {
                 if (count > ep0_xfer_len) count = ep0_xfer_len;
 
                 if (ep0_rx_ptr && count > 0) {
-                    ep0_read_fifo(ep0_rx_ptr, count);
+                	usb_fifo_read(0, ep0_rx_ptr, count);
                     ep0_rx_ptr += count;
                 }
                 ep0_xfer_len -= count;
@@ -561,46 +584,6 @@ void usb_configure_endpoints(void) {
 
     /* EP1 OUT (512 байт): адрес 576 (0x240), размер FIFO_SZ_512 */
     usb_ep_out_open(1, 512, 64 + 512, FIFO_SZ_512, false);
-}
-
-/* Универсальный доступ к FIFO любой конечной точки ep_num */
-static void usb_fifo_write(uint8_t ep_num, const void *buf, uint16_t len) {
-    const uint8_t *src = (const uint8_t *)buf;
-    volatile uint32_t *fifo = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
-    volatile uint8_t *fifo8 = (volatile uint8_t *)fifo;
-
-    while (len >= 4) {
-        *fifo = (uint32_t)src[0]
-              | ((uint32_t)src[1] << 8)
-              | ((uint32_t)src[2] << 16)
-              | ((uint32_t)src[3] << 24);
-        src += 4;
-        len -= 4;
-    }
-    while (len > 0) {
-        *fifo8 = *src++;
-        -- len;
-    }
-}
-
-static void usb_fifo_read(uint8_t ep_num, void *buf, uint16_t len) {
-    uint8_t *dst = (uint8_t *)buf;
-    volatile uint32_t *fifo = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
-    volatile uint8_t *fifo8 = (volatile uint8_t *)fifo;
-
-    while (len >= 4) {
-        uint32_t word = *fifo;
-        dst[0] = (uint8_t)(word >> 0);
-        dst[1] = (uint8_t)(word >> 8);
-        dst[2] = (uint8_t)(word >> 16);
-        dst[3] = (uint8_t)(word >> 24);
-        dst += 4;
-        len -= 4;
-    }
-    while (len > 0) {
-        *dst++ = *fifo8;
-        -- len;
-    }
 }
 
 /* Отправка одного пакета в хост (возвращает false, если FIFO занято предыдущим пакетом) */
