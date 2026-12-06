@@ -209,6 +209,181 @@ static void ep0_continue_tx(void) {
     }
 }
 
+#define MUSB_MAX_EPS 6 // EP0 + EP1..EP5
+
+typedef void (*usb_bulk_tx_cb_t)(uint8_t ep_num, uint32_t sent_len);
+typedef void (*usb_bulk_rx_cb_t)(uint8_t ep_num, uint8_t *buf, uint32_t recv_len);
+
+typedef struct {
+    const uint8_t   *ptr;
+    uint32_t         rem_len;
+    uint32_t         total_len;
+    uint16_t         mps;          // MaxPacketSize (512 для HS, 64 для FS)
+    bool             need_zlp;     // Нужно ли отправить ZLP в конце
+    volatile bool    busy;
+    usb_bulk_tx_cb_t done_cb;
+} bulk_tx_state_t;
+
+typedef struct {
+    uint8_t         *buf;
+    uint32_t         max_len;
+    uint32_t         received;
+    uint16_t         mps;
+    volatile bool    busy;
+    usb_bulk_rx_cb_t done_cb;
+} bulk_rx_state_t;
+
+static bulk_tx_state_t bulk_tx[MUSB_MAX_EPS];
+static bulk_rx_state_t bulk_rx[MUSB_MAX_EPS];
+
+void on_usb_ep_in_complete(uint8_t ep_num) {
+    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) return;
+    bulk_tx_state_t *tx = &bulk_tx[ep_num];
+
+    if (!tx->busy) return;
+
+    MUSB_EPINDEX = ep_num;
+
+    /* 1. Если ещё остались данные — грузим следующий пакет */
+    if (tx->rem_len > 0) {
+        uint16_t chunk = (tx->rem_len > tx->mps) ? tx->mps : (uint16_t)tx->rem_len;
+        usb_fifo_write(ep_num, tx->ptr, chunk);
+        tx->ptr     += chunk;
+        tx->rem_len -= chunk;
+
+        uint16_t csr = WITHUSBHW_DEVICE->USB_TXCSRHI;
+        csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
+        csr |= TXCSR_TXPKTRDY;
+        WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+        return;
+    }
+
+    /* 2. Если все данные ушли, но длина была кратна MPS — отправляем ZLP */
+    if (tx->need_zlp) {
+        tx->need_zlp = false;
+        uint16_t csr = WITHUSBHW_DEVICE->USB_TXCSRHI;
+        csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
+        csr |= TXCSR_TXPKTRDY;
+        WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+        return;
+    }
+
+    /* 3. Передача полностью завершена */
+    tx->busy = false;
+    if (tx->done_cb != NULL) {
+        tx->done_cb(ep_num, tx->total_len);
+    }
+}
+
+void on_usb_ep_out_ready(uint8_t ep_num) {
+    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) return;
+    bulk_rx_state_t *rx = &bulk_rx[ep_num];
+
+    /* Если приложение ещё не предоставило приёмный буфер — НЕ сбрасываем RXPKTRDY!
+       Аппаратура MUSB будет автоматически отвечать хосту NAK (Flow Control), пока буфер не освободится */
+    if (!rx->busy || rx->buf == NULL) {
+        return;
+    }
+
+    MUSB_EPINDEX = ep_num;
+    uint16_t csr = WITHUSBHW_DEVICE->USB_RXCSRHI;
+    if ((csr & RXCSR_RXPKTRDY) == 0) {
+        return;
+    }
+
+    uint16_t count = (uint16_t)(WITHUSBHW_DEVICE->USB_RXCOUNT & 0x1FFF);
+    uint32_t space = rx->max_len - rx->received;
+    uint16_t to_read = (count > space) ? (uint16_t)space : count;
+
+    if (to_read > 0) {
+        usb_fifo_read(ep_num, rx->buf + rx->received, to_read);
+        rx->received += to_read;
+    }
+
+    /* Освобождаем FIFO для приёма следующего пакета */
+    csr &= ~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+
+    /* Завершаем трансфер, если принят короткий пакет (< MPS, включая ZLP) или буфер заполнен */
+    if (count < rx->mps || rx->received >= rx->max_len) {
+        rx->busy = false;
+        if (rx->done_cb != NULL) {
+            rx->done_cb(ep_num, rx->buf, rx->received);
+        }
+    }
+}
+
+/* Запуск неблокирующей отправки произвольного буфера по Bulk IN */
+bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, usb_bulk_tx_cb_t cb) {
+    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS || bulk_tx[ep_num].busy) {
+        return false;
+    }
+
+    MUSB_EPINDEX = ep_num;
+    uint16_t mps = WITHUSBHW_DEVICE->USB_TXMAXP;
+    if (mps == 0) {
+        return false; // Конечная точка не открыта
+    }
+
+    bulk_tx_state_t *tx = &bulk_tx[ep_num];
+    tx->ptr       = (const uint8_t *)data;
+    tx->rem_len   = len;
+    tx->total_len = len;
+    tx->mps       = mps;
+    /* По стандарту USB Bulk: если длина > 0 и кратна MPS, в конце нужен ZLP */
+    tx->need_zlp  = (len > 0) && ((len % mps) == 0);
+    tx->done_cb   = cb;
+    tx->busy      = true;
+
+    /* Отправляем первый пакет */
+    uint16_t chunk = (len > mps) ? mps : (uint16_t)len;
+    if (chunk > 0) {
+        usb_fifo_write(ep_num, tx->ptr, chunk);
+        tx->ptr     += chunk;
+        tx->rem_len -= chunk;
+    }
+
+    uint16_t csr = WITHUSBHW_DEVICE->USB_TXCSRHI;
+    csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
+    csr |= TXCSR_TXPKTRDY;
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+
+    return true;
+}
+
+/* Подготовка буфера для приёма данных от хоста по Bulk OUT */
+bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len, usb_bulk_rx_cb_t cb) {
+    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS || bulk_rx[ep_num].busy) {
+        return false;
+    }
+
+    MUSB_EPINDEX = ep_num;
+    uint16_t mps = WITHUSBHW_DEVICE->USB_RXMAXP;
+    if (mps == 0) {
+        return false;
+    }
+
+    bulk_rx_state_t *rx = &bulk_rx[ep_num];
+    rx->buf      = (uint8_t *)buf;
+    rx->max_len  = max_len;
+    rx->received = 0;
+    rx->mps      = mps;
+    rx->done_cb  = cb;
+    rx->busy     = true;
+
+    /* Если к моменту вызова usb_bulk_receive в FIFO уже лежит пакет от хоста — вычитываем сразу */
+    if (WITHUSBHW_DEVICE->USB_RXCSRHI & RXCSR_RXPKTRDY) {
+        on_usb_ep_out_ready(ep_num);
+    }
+
+    return true;
+}
+
+/* Проверка занятости каналов */
+bool usb_bulk_tx_busy(uint8_t ep_num) { return (ep_num < MUSB_MAX_EPS) ? bulk_tx[ep_num].busy : false; }
+bool usb_bulk_rx_busy(uint8_t ep_num) { return (ep_num < MUSB_MAX_EPS) ? bulk_rx[ep_num].busy : false; }
+
+
 /* Пользовательский обработчик SETUP-запросов (заглушка под ваши дескрипторы) */
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
@@ -586,15 +761,15 @@ void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_b
     WITHUSBHW_DEVICE->USB_EPINTE |= (1U << (ep_num + 16));
 }
 
-/* Пример вызова в SET_CONFIGURATION для Bulk IN/OUT по 512 байт (High-Speed) */
 void usb_configure_endpoints(void) {
-    /* EP0 занимает 0..63 байт */
-    /* EP1 IN  (512 байт): адрес 64  (0x040), размер FIFO_SZ_512 */
-    usb_ep_in_open(1, 512, 64, FIFO_SZ_512, false);
+    uint16_t mps = connect_hs ? 512 : 64;
+    uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
 
-    /* EP1 OUT (512 байт): адрес 576 (0x240), размер FIFO_SZ_512 */
-    usb_ep_out_open(1, 512, 64 + 512, FIFO_SZ_512, false);
+    /* EP0 занимает 0..63 байт */
+    usb_ep_in_open(1, mps, 64, sz, false);
+    usb_ep_out_open(1, mps, 64 + mps, sz, false);
 }
+
 
 /* Отправка одного пакета в хост (возвращает false, если FIFO занято предыдущим пакетом) */
 bool usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len) {
@@ -640,11 +815,6 @@ uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len) {
     return read_len;
 }
 
-/* Внешние коллбэки приложения */
-extern void usb_ep0_irq_handler(void);
-extern void on_usb_ep_in_complete(uint8_t ep_num);
-extern void on_usb_ep_out_ready(uint8_t ep_num);
-
 void MUSB_IRQHandler(void) {
     /* Сохраняем текущий EPINDEX, если прерывание сработало поверх кода в main loop */
     uint8_t saved_epindex = MUSB_EPINDEX;
@@ -673,6 +843,11 @@ void MUSB_IRQHandler(void) {
         WITHUSBHW_DEVICE->USB_RXMAXP = 64;
         WITHUSBHW_DEVICE->USB_TXFIFO = MAKE_FIFO_CFG(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
         WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
+
+        for (uint8_t i = 0; i < MUSB_MAX_EPS; i++) {
+            bulk_tx[i].busy = false;
+            bulk_rx[i].busy = false;
+        }
 
         /* Примечание: здесь можно проверить (MUSB_POWER & POWER_HSMODE),
            чтобы узнать, согласовалась ли скорость High-Speed (480 Мбит/с) или Full-Speed (12 Мбит/с) */
@@ -721,13 +896,4 @@ void MUSB_IRQHandler(void) {
 
     /* Восстанавливаем EPINDEX */
     MUSB_EPINDEX = saved_epindex;
-}
-
-extern void on_usb_ep_in_complete(uint8_t ep_num)
-{
-
-}
-extern void on_usb_ep_out_ready(uint8_t ep_num)
-{
-
 }
