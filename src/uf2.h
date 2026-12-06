@@ -4,24 +4,25 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-#define UF2_MAGIC_START0    0x0A324655UL
+#define UF2_MAGIC_START0    0x0A324655UL // "UF2\n"
 #define UF2_MAGIC_START1    0x9E5D5157UL
 #define UF2_MAGIC_END       0x0AB16F30UL
 
-#define UF2_FLAG_NOFLASH    0x00000001UL
-#define UF2_FLAG_FAMILY_ID  0x00002000UL
+#define UF2_FLAG_NOFLASH    0x00000001UL // Informational block, do not write to Flash
+#define UF2_FLAG_FAMILY_ID  0x00002000UL // fileSize field holds the Family ID
 
-// Параметры Flash (32 МБ, сектора по 4 КБ)
-#define FLASH_TOTAL_SIZE    (32UL * 1024UL * 1024UL) // 32 МБ
-#define FLASH_SECTOR_SIZE   4096UL                   // 4 КБ
-#define FLASH_NUM_SECTORS   (FLASH_TOTAL_SIZE / FLASH_SECTOR_SIZE) // 8192 сектора
-#define ERASE_MASK_BYTES    (FLASH_NUM_SECTORS / 8)  // 1024 байта (1 КБ)
+// Target Flash configuration (32 MB total, 4 KB erase sectors)
+#define FLASH_TOTAL_SIZE    (32UL * 1024UL * 1024UL) // 32 MB
+#define FLASH_SECTOR_SIZE   4096UL                   // 4 KB
+#define FLASH_NUM_SECTORS   (FLASH_TOTAL_SIZE / FLASH_SECTOR_SIZE) // 8192 sectors
+#define ERASE_MASK_BYTES    (FLASH_NUM_SECTORS / 8)  // 1024 bytes (1 KB)
 
-// Параметры битовой маски блоков UF2 (при стандартном payload = 256 байт)
+// UF2 block tracking configuration (assuming 256-byte standard payload)
 #define UF2_MIN_PAYLOAD     256UL
-#define MAX_UF2_BLOCKS      (FLASH_TOTAL_SIZE / UF2_MIN_PAYLOAD) // 131 072 блока
-#define WRITTEN_MASK_BYTES  (MAX_UF2_BLOCKS / 8)     // 16 384 байта (16 КБ)
+#define MAX_UF2_BLOCKS      (FLASH_TOTAL_SIZE / UF2_MIN_PAYLOAD) // 131072 blocks
+#define WRITTEN_MASK_BYTES  (MAX_UF2_BLOCKS / 8)     // 16384 bytes (16 KB)
 
+// Standard 512-byte UF2 block layout
 typedef struct __attribute__((packed)) {
     uint32_t magicStart0;
     uint32_t magicStart1;
@@ -30,16 +31,17 @@ typedef struct __attribute__((packed)) {
     uint32_t payloadSize;
     uint32_t blockNo;
     uint32_t numBlocks;
-    uint32_t fileSize;
+    uint32_t fileSize; // Holds Family ID if UF2_FLAG_FAMILY_ID is set
     uint8_t  data[476];
     uint32_t magicEnd;
 } UF2_Block_t;
 
+// Bootloader flashing session state (~17 KB RAM footprint)
 typedef struct {
     uint32_t numBlocks;
     uint32_t blocksWritten;
-    uint8_t  erasedMask[ERASE_MASK_BYTES];     // 1 КБ: стёртые сектора Flash
-    uint8_t  writtenMask[WRITTEN_MASK_BYTES];  // 16 КБ: принятые блоки UF2
+    uint8_t  erasedMask[ERASE_MASK_BYTES];    // Bitmask of erased 4 KB Flash sectors
+    uint8_t  writtenMask[WRITTEN_MASK_BYTES]; // Bitmask of received UF2 block indices
     bool     complete;
 } UF2_State_t;
 
