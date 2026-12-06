@@ -117,6 +117,9 @@ typedef struct __attribute__((packed)) {
     uint16_t wLength;
 } usb_setup_t;
 
+static bool cdc_handle_class_request(const usb_setup_t *setup);
+void cdc_configure_endpoints(void);
+
 static ep0_state_t   ep0_state = EP0_STATE_IDLE;
 static const uint8_t *ep0_tx_ptr = NULL;
 static uint8_t       *ep0_rx_ptr = NULL;
@@ -538,7 +541,10 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                 return true;
         }
     }
-
+    if (req_type == 0x20)
+    {
+    	return cdc_handle_class_request(setup);
+    }
     /* 2. Здесь можно добавить обработку Class/Vendor запросов (например, CDC SET_LINE_CODING) */
     if (req_type == 0x20 || req_type == 0x40) {
         // Если запрос с DATA OUT (хост шлет параметры), задайте:
@@ -764,10 +770,15 @@ void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_b
 void usb_configure_endpoints(void) {
     uint16_t mps = connect_hs ? 512 : 64;
     uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
+    /* EP0 занимает 0..63 (64 байта) */
+    uint16_t addr = 64;
 
-    /* EP0 занимает 0..63 байт */
-    usb_ep_in_open(1, mps, 64, sz, false);
-    usb_ep_out_open(1, mps, 64 + mps, sz, false);
+    /* Если EP1 используется: */
+//    usb_ep_in_open(1, mps, addr, sz, false);   addr += mps;
+//    usb_ep_out_open(1, mps, addr, sz, false);  addr += mps;
+    cdc_configure_endpoints();
+
+    /* Дальше с текущего значения addr (например, с 1280 или с 208) можно открывать Isochronous точки UAC2 */
 }
 
 
@@ -814,6 +825,132 @@ uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len) {
 
     return read_len;
 }
+
+//////////////
+#define CDC_CTRL_IFACE      1U
+#define CDC_EP_OUT          2U
+#define CDC_EP_IN           3U
+#define CDC_EP_INT          4U
+
+/* Стандартные запросы класса CDC-ACM */
+#define CDC_SET_LINE_CODING         0x20U
+#define CDC_GET_LINE_CODING         0x21U
+#define CDC_SET_CONTROL_LINE_STATE  0x22U
+#define CDC_SEND_BREAK              0x23U
+
+typedef struct __attribute__((packed)) {
+    uint32_t dwDTERate;     // Скорость (например, 115200)
+    uint8_t  bCharFormat;   // 0 = 1 Stop bit, 1 = 1.5 Stop bits, 2 = 2 Stop bits
+    uint8_t  bParityType;   // 0 = None, 1 = Odd, 2 = Even, 3 = Mark, 4 = Space
+    uint8_t  bDataBits;     // 5, 6, 7, 8 или 16
+} cdc_line_coding_t;
+
+static cdc_line_coding_t cdc_line_coding = {
+    .dwDTERate   = 115200,
+    .bCharFormat = 0,
+    .bParityType = 0,
+    .bDataBits   = 8
+};
+
+static uint8_t  cdc_ctrl_line_state = 0; // Бит 0: DTR, Бит 1: RTS
+static bool     cdc_port_open       = false;
+static uint8_t  cdc_rx_pkt_buf[64];      // Буфер приёма одного Bulk-пакета
+
+/* Коллбэк завершения приёма SET_LINE_CODING */
+static void on_cdc_line_coding_received(uint8_t *buf, uint16_t len) {
+    if (len == sizeof(cdc_line_coding_t)) {
+        memcpy(&cdc_line_coding, buf, sizeof(cdc_line_coding_t));
+        /* Здесь можно обновить настройки аппаратного UART, если используется мост USB-UART */
+    }
+}
+
+/* Вызывать из handle_setup_request() при (setup->bmRequestType & 0x60) == 0x20 */
+static bool cdc_handle_class_request(const usb_setup_t *setup) {
+    /* Проверяем, что запрос адресован CDC Control интерфейсу (wIndex == 1) */
+    if ((setup->wIndex & 0xFF) != CDC_CTRL_IFACE) {
+        return false;
+    }
+
+    switch (setup->bRequest) {
+        case CDC_SET_LINE_CODING:
+            return ep0_start_rx(setup, &cdc_line_coding, sizeof(cdc_line_coding), on_cdc_line_coding_received);
+
+        case CDC_GET_LINE_CODING:
+            return ep0_start_tx(setup, &cdc_line_coding, sizeof(cdc_line_coding));
+
+        case CDC_SET_CONTROL_LINE_STATE:
+            cdc_ctrl_line_state = (uint8_t)(setup->wValue & 0xFF);
+            cdc_port_open = (cdc_ctrl_line_state & 0x01) != 0; // DTR = 1 -> терминал открыл порт
+            return true; // Отправит IN ZLP
+
+        case CDC_SEND_BREAK:
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+/* Пользовательский коллбэк: вызывается при приходе данных от ПК в COM-порт */
+extern void on_cdc_data_received(const uint8_t *data, uint32_t len);
+
+/* Внутренний коллбэк завершения приёма пакета по Bulk OUT */
+static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
+    (void)ep_num;
+    if (recv_len > 0) {
+        on_cdc_data_received(buf, recv_len);
+    }
+    /* Перезапускаем приём следующего пакета от хоста */
+    usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+}
+
+/* Открытие точек CDC (вызывать в SET_CONFIGURATION) */
+void cdc_configure_endpoints(void) {
+    /* EP0 занимает 0..63 байт */
+    usb_ep_out_open(CDC_EP_OUT, 64, 64,  FIFO_SZ_64, false); // EP2 OUT: 64..127
+    usb_ep_in_open(CDC_EP_IN,   64, 128, FIFO_SZ_64, false); // EP3 IN:  128..191
+    usb_ep_in_open(CDC_EP_INT,  10, 192, FIFO_SZ_16, false); // EP4 IN:  192..207
+
+    /* Запускаем приём первого пакета от хоста */
+    usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+}
+
+/* Отправка данных в ПК (неблокирующая; коллбэк cb может быть NULL) */
+bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb) {
+    if (current_config == 0) {
+        return false;
+    }
+    return usb_bulk_transmit(CDC_EP_IN, data, len, cb);
+}
+
+bool cdc_send_serial_state(uint16_t serial_state_bitmap) {
+    static uint8_t notif[10] = {
+        0xA1,       // bmRequestType: Device-to-Host, Class, Interface
+        0x20,       // bNotification: SERIAL_STATE
+        0x00, 0x00, // wValue
+        CDC_CTRL_IFACE, 0x00, // wIndex (Interface 1)
+        0x02, 0x00, // wLength = 2
+        0x00, 0x00  // Data: UART State bitmap (Bit 0: DCD, Bit 1: DSR)
+    };
+    notif[8] = (uint8_t)(serial_state_bitmap & 0xFF);
+    notif[9] = (uint8_t)(serial_state_bitmap >> 8);
+
+    return usb_ep_send_packet(CDC_EP_INT, notif, sizeof(notif));
+}
+
+void on_cdc_data_received(const uint8_t *data, uint32_t len) {
+    /* Внимание: буфер cdc_rx_pkt_buf перезапишется сразу после возврата из on_cdc_data_received,
+       поэтому для теста передаём его синхронно или копируем во временный tx-буфер */
+    static uint8_t echo_buf[64];
+    if (!usb_bulk_tx_busy(CDC_EP_IN) && len <= sizeof(echo_buf)) {
+        memcpy(echo_buf, data, len);
+        cdc_send_data(echo_buf, len, NULL);
+    }
+}
+
+
+////////////
+///
 
 void MUSB_IRQHandler(void) {
     /* Сохраняем текущий EPINDEX, если прерывание сработало поверх кода в main loop */
