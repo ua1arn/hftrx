@@ -49,7 +49,7 @@ EndBSPDependencies */
 #include "src/usb/usb200.h"
 #include "src/usb/usbch9.h"
 
-extern USBD_StorageTypeDef mscStorage;
+USBD_StorageTypeDef mscStorage;
 
 __ALIGN_BEGIN USBD_MSC_BOT_HandleTypeDef mscBOT __ALIGN_END;
 

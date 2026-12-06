@@ -25194,7 +25194,7 @@ application_initialize(void)
 		rc = f_mkfs("0:", NULL, work, sizeof (work));
 		if (rc != FR_OK)
 		{
-			PRINTF(PSTR("ramdisk: f_mkfs failure\n"));
+			PRINTF(PSTR("ramdisk: f_mkfs failure, rc=%d\n"), (int) rc);
 		}
 		else
 		{

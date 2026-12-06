@@ -90,10 +90,11 @@ static uint8_t altinterfaces [INTERFACE_count];
 
 #define USB_CBW_LEN				(31)
 #define USB_CBW_SIG				(0x43425355)
+#define AW_RAMDISK_SIZE (getRamDiskSize())
+#define AW_RAMDISK_BASE (getRamDiskBase())
 
 #define USB_CSW_LEN				(13)
 #define USB_CSW_SIG				(0x53425355)
-
 #define  wBoot_part_start(part)      0
 #define  wBoot_part_capacity(sect)   (AW_RAMDISK_SIZE/512)                     /* ����� �������� ������������ �����, ������ = 512 ���� */
 #define  wBoot_part_count(sect)      1
