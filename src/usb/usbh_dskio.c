@@ -279,7 +279,7 @@ DRESULT USB_Get_Block_Size(
 	DWORD  *buff	/* Data buffer to store read data */
 	)
 {
-	* buff = tuh_msc_get_block_size(devad, lun);
+	* buff = tuh_msc_get_block_size(devad, lun) / FF_MAX_SS;
 	return RES_OK;
 }
 

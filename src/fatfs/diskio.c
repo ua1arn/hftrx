@@ -40,7 +40,7 @@ DRESULT RAMDISK_Get_Block_Size (
 	DWORD  *buff	/* Data buffer to store read data */
 	)
 {
-	* buff = FF_MAX_SS;
+	* buff = 1;
 	return RES_OK;
 }
 

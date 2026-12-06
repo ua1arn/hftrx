@@ -3495,7 +3495,7 @@ DRESULT SD_Get_Block_Size (
 		const unsigned au = array_get_bits(sdhost_sdcard_SDSTATUS, 512, 431, 4);	// [431:428] AU_SIZE
 		const unsigned es = array_get_bits(sdhost_sdcard_SDSTATUS, 512, 423, 16);	// [423:408] ERASE_SIZE
 		PRINTF(PSTR("ioctl: GET_BLOCK_SIZE: AU_SIZE=0x%02x, ERASE_SIZE=0x%04x\n"), au, es);
-		* buff = aus [au] * es;
+		* buff = aus [au] * es / FF_MAX_SS;
 		return RES_OK;
 	}
 	return RES_ERROR;
@@ -4623,7 +4623,8 @@ DRESULT MMC_Get_Block_Size (
 	DWORD  *buff	/* Data buffer to store read data */
 	)
 {
-	return RES_ERROR;
+	* buff = 1;
+	return RES_OK;
 }
 
 static 

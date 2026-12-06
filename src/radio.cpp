@@ -25188,10 +25188,39 @@ application_initialize(void)
 #endif /* WITHCAT */
 #if WITHUSERAMDISK
 	{
-		ALIGNX_BEGIN BYTE work [FF_MAX_SS] ALIGNX_END;
+		static ALIGNX_BEGIN BYTE work [FF_MAX_SS] ALIGNX_END;
 		FRESULT rc;
-		PRINTF(PSTR("ramdisk: start formatting\n"));
-		rc = f_mkfs("0:", NULL, work, sizeof (work));
+#if 0
+		// Таблица размеров разделов (до 4 элементов для MBR).
+		// Значения <= 100 задают размер в процентах от всего диска,
+		// значения > 100 задают точный размер в секторах.
+		// 0 означает конец списка разделов.
+		LBA_t plist[] = { 100, 0, 0, 0 }; // Один раздел на 100% диска
+
+		PRINTF(PSTR("ramdisk: start partitioning\n"));
+		//BYTE work[FF_MAX_SS];   // Буфер размером не менее размера сектора
+		// Первый аргумент (0) — номер ФИЗИЧЕСКОГО диска (pdrv), а не строка!
+		rc = f_fdisk(0, plist, work);
+		if (rc != FR_OK)
+		{
+			PRINTF(PSTR("ramdisk: f_fdisk failure, rc=%d\n"), (int) rc);
+		}
+		else
+		{
+			PRINTF(PSTR("ramdisk: f_fdisk okay\n"));
+		}
+#endif
+		PRINTF("ramdisk: start formatting\n");
+		const MKFS_PARM opt = {
+			.fmt = FM_FAT32,      // Автовыбор FAT16/FAT32
+			.n_fat = 1,         // Для RAM-диска достаточно 1 копии таблицы FAT
+			.align = 0,         // Автовыравнивание (через GET_BLOCK_SIZE)
+			.n_root = 0,        // По умолчанию (512 записей для FAT16)
+			.au_size = 0        // Автовыбор размера кластера
+		};
+		// 0: это USB FLASH
+		// 1: это RAM DISK
+		rc = f_mkfs("1:", &opt, work, sizeof(work));
 		if (rc != FR_OK)
 		{
 			PRINTF(PSTR("ramdisk: f_mkfs failure, rc=%d\n"), (int) rc);
@@ -25201,7 +25230,7 @@ application_initialize(void)
 			PRINTF(PSTR("ramdisk: f_mkfs okay\n"));
 		}
 	}
-#endif
+#endif /* WITHUSERAMDISK */
 #if WITHUSEAUDIOREC
 	sdcardinitialize();			// перевод state machine в начальное состояние
 #endif /* WITHUSEAUDIOREC */
