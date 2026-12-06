@@ -90,19 +90,20 @@ static uint8_t altinterfaces [INTERFACE_count];
 
 #define USB_CBW_LEN				(31)
 #define USB_CBW_SIG				(0x43425355)
-#define AW_RAMDISK_SIZE (getRamDiskSize())
-#define AW_RAMDISK_BASE (getRamDiskBase())
 
 #define USB_CSW_LEN				(13)
 #define USB_CSW_SIG				(0x53425355)
 #define  wBoot_part_start(part)      0
-#define  wBoot_part_capacity(sect)   (AW_RAMDISK_SIZE/512)                     /* ����� �������� ������������ �����, ������ = 512 ���� */
+#define  wBoot_part_capacity(sect)   (getRamDiskSize() / 512)                     /* ����� �������� ������������ �����, ������ = 512 ���� */
 #define  wBoot_part_count(sect)      1
 
 static int wBoot_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
 {
- #if DISK_DDR
-  memcpy(pBuffer,(void*)(AW_RAMDISK_BASE+(start*512)),nblock*512);
+#if WITHUSEUF2DISK
+	handle_block_read(start, nblock, pBuffer);
+#elif DISK_DDR
+	TP();
+  memcpy(pBuffer,(void*)(getRamDiskBase()+(start*512)),nblock*512);
  #else
 //  TryRead:
   if (mmc_read_blocks(pBuffer,start,nblock)!=nblock)
@@ -118,8 +119,10 @@ static int wBoot_block_read(unsigned int start,unsigned int nblock,void *pBuffer
 
 static int wBoot_block_write(unsigned int start,unsigned int nblock,void *pBuffer)
 {
- #if DISK_DDR
-  memcpy((void*)(AW_RAMDISK_BASE+(start*512)),pBuffer,nblock*512);
+#if WITHUSEUF2DISK
+	handle_block_write(start, nblock, pBuffer);
+#elif DISK_DDR
+  memcpy((void*)(getRamDiskBase()+(start*512)),pBuffer,nblock*512);
  #else
 //  TryWrite:
   if (mmc_write_blocks(pBuffer,start,nblock)!=nblock)

@@ -119,6 +119,135 @@ const struct drvfunc RAMDISK_drvfunc =
 
 #endif /* WITHUSERAMDISK */
 
+#if WITHUSEUF2DISK
+
+#include "src/uf2.h"
+
+static UF2_State_t gUF2_State;
+//
+//uintptr_t getRamDiskBase(void)
+//{
+//	return (uintptr_t) ramdiskbuff;
+//}
+//
+size_t getRamDiskSize(void)
+{
+	return FLASH_NUM_SECTORS * FF_MAX_SS;
+}
+
+// for _USE_MKFS
+static
+DRESULT U2FDISK_Get_Block_Size (
+	BYTE drv,		/* Physical drive nmuber (0..) */
+	DWORD  *buff	/* Data buffer to store read data */
+	)
+{
+	* buff = 1;
+	return RES_OK;
+}
+
+// for _USE_MKFS
+static
+DRESULT U2FDISK_Get_Sector_Count (
+	BYTE drv,		/* Physical drive nmuber (0..) */
+	LBA_t  *buff	/* Data buffer to store read data */
+	)
+{
+	//PRINTF(PSTR("U2FDISK_Get_Sector_Count: drv=%d\n"), (int) drv);
+	* buff = FLASH_NUM_SECTORS;
+	return RES_OK;
+}
+
+/* запись буферизированных данных на носитель */
+static
+DRESULT U2FDISK_Sync(BYTE drv)
+{
+	return RES_OK;
+}
+
+static
+DSTATUS U2FDISK_Initialize (
+	BYTE drv				/* Physical drive nmuber (0..) */
+)
+{
+	uf2_init(& gUF2_State);
+	return 0;
+}
+
+
+static
+DSTATUS U2FDISK_Status (
+	BYTE drv		/* Physical drive nmuber (0..) */
+)
+{
+	return 0;
+}
+
+// write a size Byte big block beginning at the address.
+static
+DRESULT U2FDISK_disk_write(
+	BYTE drv,			/* Physical drive nmuber (0..) */
+	const BYTE *buff,	/* Data to be written */
+	LBA_t sector,		/* Sector address (LBA) */
+	UINT count			/* Number of sectors to write */
+	)
+{
+	while (count --)
+	{
+		uf2_process_block(& gUF2_State, buff);
+		buff += FF_MAX_SS;
+	}
+	return RES_OK;
+}
+
+// read a size Byte big block beginning at the address.
+static DRESULT
+U2FDISK_disk_read(
+	BYTE drv,			/* Physical drive nmuber (0..) */
+	BYTE *buff,		/* Data buffer to store read data */
+	LBA_t sector,	/* Sector address (LBA) */
+	UINT count		/* Number of sectors to read */
+	)
+{
+	while (count --)
+	{
+		ghost_fat_read_sector(sector, buff);
+		buff += FF_MAX_SS;
+		sector += 1;
+	}
+	return RES_OK;
+}
+
+const struct drvfunc U2FDISK_drvfunc =
+{
+	U2FDISK_Initialize,
+	U2FDISK_Status,
+	U2FDISK_Sync,
+	U2FDISK_disk_write,
+	U2FDISK_disk_read,
+	U2FDISK_Get_Sector_Count,
+	U2FDISK_Get_Block_Size,
+};
+void handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
+{
+	U2FDISK_disk_read(0, pBuffer, start, nblock);
+}
+void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer)
+{
+	U2FDISK_disk_write(0, pBuffer, start, nblock);
+}
+
+extern bool flash_erase_sector_4k(uint32_t sector_addr)
+{
+	return false;
+}
+extern bool flash_write(uint32_t addr, const uint8_t *data, uint32_t len)
+{
+	return false;
+}
+
+#endif /* WITHUSEUF2DISK */
+
 static const struct drvfunc * const drvfuncs [] =
 {
 #if WITHUSEUSBFLASH
@@ -133,6 +262,9 @@ static const struct drvfunc * const drvfuncs [] =
 #if WITHUSERAMDISK
 	& RAMDISK_drvfunc,
 #endif /* WITHUSERAMDISK */
+#if WITHUSEUF2DISK
+	& U2FDISK_drvfunc,
+#endif /* WITHUSEUF2DISK */
 };
 /*
 	TODO:

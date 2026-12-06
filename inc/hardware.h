@@ -830,6 +830,8 @@ void testsloopprocessing(void);
 
 uintptr_t getRamDiskBase(void);
 size_t getRamDiskSize(void);
+void handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer);
+void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer);
 
 void lowinitialize(void);
 void applowinitialize(void);

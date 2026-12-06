@@ -111,8 +111,6 @@ bool uf2_process_block(UF2_State_t *state, const uint8_t *sector_512b) {
     return true;
 }
 
-UF2_State_t gUF2_State;
-
 #include <stdint.h>
 #include <string.h>
 

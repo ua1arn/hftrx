@@ -25186,12 +25186,6 @@ application_initialize(void)
 #if WITHCAT
 	cat_initialize();
 #endif /* WITHCAT */
-#if WITHUSEUF2DISK
-	{
-#include "uf2.h"
-		uf2_init(& gUF2_State);
-	}
-#endif /* WITHUSEUF2DISK */
 #if WITHUSERAMDISK
 	{
 		static ALIGNX_BEGIN BYTE work [FF_MAX_SS] ALIGNX_END;

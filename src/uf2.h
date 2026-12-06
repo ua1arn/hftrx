@@ -49,6 +49,4 @@ void uf2_init(UF2_State_t *state);
 bool uf2_process_block(UF2_State_t *state, const uint8_t *sector_512b);
 void ghost_fat_read_sector(uint32_t lba, uint8_t *buffer);
 
-extern UF2_State_t gUF2_State;
-
 #endif // UF2_H
