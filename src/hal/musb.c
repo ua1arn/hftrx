@@ -453,9 +453,7 @@ void usb_ep0_irq_handler(void) {
                     /* 3. Запускаем передачу пакета в хост */
                     MUSB_CSR0 = tx_flags;
                 } else {
-                    /* Host-to-Device (DATA OUT): разрешаем хосту слать данные */
-                    ep0_xfer_len = setup.wLength;
-                    // ep0_rx_ptr = ваш буфер приема;
+                    /* Host-to-Device (DATA OUT): ep0_rx_ptr и ep0_xfer_len уже заданы в ep0_start_rx() */
                     ep0_state = EP0_STATE_RX;
                     MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY;
                 }
@@ -472,16 +470,22 @@ void usb_ep0_irq_handler(void) {
         case EP0_STATE_RX:
             if (csr0 & CSR0_RXPKTRDY) {
                 uint16_t count = (uint16_t)(WITHUSBHW_DEVICE->USB_RXCOUNT & 0x1FFF);
-                if (count > ep0_xfer_len) count = ep0_xfer_len;
+                if (count > ep0_xfer_len) {
+                    count = ep0_xfer_len;
+                }
 
-                if (ep0_rx_ptr && count > 0) {
-                	usb_fifo_read(0, ep0_rx_ptr, count);
+                if (ep0_rx_ptr != NULL && count > 0) {
+                    usb_fifo_read(0, ep0_rx_ptr, count);
                     ep0_rx_ptr += count;
                 }
                 ep0_xfer_len -= count;
 
                 if (ep0_xfer_len == 0 || count < EP0_MAX_PACKET_SIZE) {
-                    /* Приняли все данные -> переходим в фазу статуса (IN ZLP) */
+                    /* Все данные приняты: вызываем обработчик полученных параметров */
+                    if (ep0_rx_done_cb != NULL) {
+                        ep0_rx_done_cb(ep0_rx_ptr - ep0_rx_total, ep0_rx_total);
+                        ep0_rx_done_cb = NULL;
+                    }
                     ep0_state = EP0_STATE_STATUS;
                     MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY | CSR0_DATAEND;
                 } else {
@@ -492,10 +496,16 @@ void usb_ep0_irq_handler(void) {
 
         case EP0_STATE_STATUS:
             if (pending_dev_addr != 0) {
-                WITHUSBHW_DEVICE->FIFO[0].USB_TXFADDR = pending_dev_addr;
+                WITHUSBHW_DEVICE->FIFO[0].USB_TXFADDR = pending_dev_addr & 0x7F;
+                __DSB();
                 pending_dev_addr = 0;
             }
             ep0_state = EP0_STATE_IDLE;
+
+            /* Если за время Status Stage уже успел прийти новый SETUP — обрабатываем сразу */
+            if (MUSB_CSR0 & CSR0_RXPKTRDY) {
+                usb_ep0_irq_handler();
+            }
             break;
     }
 }
