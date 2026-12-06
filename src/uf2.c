@@ -1,74 +1,108 @@
 #include "uf2.h"
+#include <string.h>
 
-// Настройки под ваш микроконтроллер
-#define APP_START_ADDR      0x08004000UL // Начало основной прошивки (после Bootloader)
-#define APP_END_ADDR        0x08080000UL // Конец доступной Flash-памяти
-#define FLASH_PAGE_SIZE     2048UL       // Размер страницы/сектора стирания Flash (в байтах)
-#define EXPECTED_FAMILY_ID  0x57755A57UL // Ваш Family ID (0 — отключить проверку)
+// Адресное пространство Flash (пример для QSPI в Memory-Mapped режиме на 0x90000000)
+#define FLASH_BASE_ADDR     0x90000000UL
+#define APP_START_ADDR      0x90000000UL
+#define APP_END_ADDR        (FLASH_BASE_ADDR + FLASH_TOTAL_SIZE)
+#define EXPECTED_FAMILY_ID  0x57755A57UL // Замените на ваш или 0 для отключения
 
-// --- Функции-обёртки под HAL вашего МК (нужно реализовать) ---
-extern bool flash_erase_page(uint32_t page_addr);
+extern bool flash_erase_sector_4k(uint32_t sector_addr);
 extern bool flash_write(uint32_t addr, const uint8_t *data, uint32_t len);
-// --------------------------------------------------------------
+
+// Утилиты для работы с битовыми масками
+static inline bool bit_is_set(const uint8_t *mask, uint32_t idx) {
+    return (mask[idx >> 3] & (1U << (idx & 7))) != 0;
+}
+
+static inline void bit_set(uint8_t *mask, uint32_t idx) {
+    mask[idx >> 3] |= (1U << (idx & 7));
+}
 
 void uf2_init(UF2_State_t *state) {
     state->numBlocks = 0;
     state->blocksWritten = 0;
-    state->lastErasedPageAddr = 0xFFFFFFFFUL;
     state->complete = false;
+    memset(state->erasedMask, 0, sizeof(state->erasedMask));
+    memset(state->writtenMask, 0, sizeof(state->writtenMask));
 }
 
 bool uf2_process_block(UF2_State_t *state, const uint8_t *sector_512b) {
     const UF2_Block_t *block = (const UF2_Block_t *)sector_512b;
 
-    // 1. Проверка магических чисел (отсеиваем системный мусор ОС: FAT, каталоги и т.д.)
+    // 1. Проверка сигнатур UF2
     if (block->magicStart0 != UF2_MAGIC_START0 ||
         block->magicStart1 != UF2_MAGIC_START1 ||
         block->magicEnd    != UF2_MAGIC_END) {
-        return false; // Не UF2-блок, просто игнорируем
+        return false;
     }
 
-    // 2. Пропускаем информационные блоки, не предназначенные для Flash
+    // 2. Пропуск информационных блоков (не для Flash)
     if (block->flags & UF2_FLAG_NOFLASH) {
         return true;
     }
 
-    // 3. Проверка Family ID (если включена)
+    // 3. Проверка Family ID
     if (EXPECTED_FAMILY_ID != 0 && (block->flags & UF2_FLAG_FAMILY_ID)) {
         if (block->fileSize != EXPECTED_FAMILY_ID) {
-            return false; // Прошивка от другого микроконтроллера
+            return false;
         }
     }
 
-    // 4. Защита границ памяти (не даём затереть сам Bootloader или выйти за пределы Flash)
+    // 4. Защита границ массива writtenMask
+    if (block->numBlocks == 0 ||
+        block->numBlocks > MAX_UF2_BLOCKS ||
+        block->blockNo >= block->numBlocks) {
+        return false;
+    }
+
+    // 5. Автосброс при повторном копировании файла (если пришёл блок №0, но он ещё не был записан в текущей сессии,
+    //    а другие блоки уже есть — значит, началась новая попытка копирования после обрыва)
+    if (block->blockNo == 0 && state->blocksWritten > 0 && !bit_is_set(state->writtenMask, 0)) {
+        uf2_init(state);
+    }
+
+    // 6. Если этот блок уже был успешно записан ранее (дубликат от ОС) — просто подтверждаем без повторной записи
+    if (bit_is_set(state->writtenMask, block->blockNo)) {
+        return true;
+    }
+
+    // 7. Проверка границ адресов Flash
     if (block->targetAddr < APP_START_ADDR ||
         (block->targetAddr + block->payloadSize) > APP_END_ADDR ||
         block->payloadSize > 476) {
         return false;
     }
 
-    // 5. Вычисление адреса страницы Flash и её стирание (только один раз)
-    uint32_t page_addr = block->targetAddr & ~(FLASH_PAGE_SIZE - 1);
-    if (page_addr != state->lastErasedPageAddr) {
-        if (!flash_erase_page(page_addr)) {
-            return false; // Ошибка стирания Flash
+    // 8. Стирание нужных 4КБ секторов Flash (только если ещё не стирались)
+    uint32_t offset = block->targetAddr - FLASH_BASE_ADDR;
+    uint32_t start_sector = offset / FLASH_SECTOR_SIZE;
+    uint32_t end_sector = (offset + block->payloadSize - 1) / FLASH_SECTOR_SIZE;
+
+    for (uint32_t sec = start_sector; sec <= end_sector; sec++) {
+        if (!bit_is_set(state->erasedMask, sec)) {
+            uint32_t sector_addr = FLASH_BASE_ADDR + (sec * FLASH_SECTOR_SIZE);
+            if (!flash_erase_sector_4k(sector_addr)) {
+                return false;
+            }
+            bit_set(state->erasedMask, sec);
         }
-        state->lastErasedPageAddr = page_addr;
     }
 
-    // 6. Запись полезных данных во Flash
+    // 9. Запись полезных данных во Flash
     if (!flash_write(block->targetAddr, block->data, block->payloadSize)) {
-        return false; // Ошибка записи Flash
+        return false;
     }
 
-    // 7. Отслеживание прогресса
+    // 10. Фиксация принятого блока в маске и обновление счётчика
+    bit_set(state->writtenMask, block->blockNo);
+
     if (state->numBlocks == 0) {
         state->numBlocks = block->numBlocks;
     }
     state->blocksWritten++;
 
-    // Если приняты все блоки — сигнализируем о готовности к перезагрузке
-    if (state->numBlocks > 0 && state->blocksWritten >= state->numBlocks) {
+    if (state->blocksWritten >= state->numBlocks) {
         state->complete = true;
     }
 
