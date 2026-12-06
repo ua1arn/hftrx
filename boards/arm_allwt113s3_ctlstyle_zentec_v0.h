@@ -316,7 +316,8 @@
 	#define WITHUSESDCARD		1	// Включение поддержки SD CARD/ eMMC
 	//#define WITHUSEUSBFLASH		1	// Включение поддержки USB memory stick
 	//#define WITHUSERAMDISK			1			// создание FATFS диска в озу
-	//#define WITHUSERAMDISKSIZEKB	(16uL * 1024)	// размр в килобайтах FATFS диска в озу
+	//#define WITHUSERAMDISKSIZEKB	(16uL * 1024)	// раземр в килобайтах FATFS диска в озу
+	//#define WITHUSEUF2DISK			1			// создание виртуального диска для обновления firmware
 
 	#define FORMATFROMLIBRARY 	1
 	//#define WITHUSBHEADSET	1
