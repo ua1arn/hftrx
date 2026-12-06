@@ -117,8 +117,58 @@ typedef struct __attribute__((packed)) {
     uint16_t wLength;
 } usb_setup_t;
 
+/* Коллбэк, вызываемый после приёма всех байт в стадии DATA OUT (до отправки IN ZLP) */
+typedef void (*ep0_rx_done_cb_t)(uint8_t *buf, uint16_t len);
+
+static inline bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len);
+static inline bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t max_len, ep0_rx_done_cb_t cb);
+
+/* Буфер для коротких ответов (например, GET_STATUS = 2 байта) */
+static uint8_t ep0_ctrl_buf[8];
+static uint8_t current_config = 0;
+
 static bool cdc_handle_class_request(const usb_setup_t *setup);
 void cdc_configure_endpoints(void);
+
+
+/* Настройка одной TX (IN) конечной точки */
+void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
+    MUSB_EPINDEX = ep_num;
+
+    WITHUSBHW_DEVICE->USB_TXMAXP = max_pkt_size;
+    WITHUSBHW_DEVICE->USB_TXFIFO = MAKE_FIFO_CFG(fifo_addr_bytes, fifo_sz_code, false);
+
+    uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO;
+    if (is_iso) {
+        csr |= TXCSR_ISO;
+    }
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr; // Повторная запись нужна при Double Buffering для сброса обоих банков
+
+    /* Разрешаем TX прерывание для ep_num (младшие 16 бит USB_EPINTE) */
+    WITHUSBHW_DEVICE->USB_EPINTE |= (1U << ep_num);
+}
+
+/* Настройка одной RX (OUT) конечной точки */
+void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
+    MUSB_EPINDEX = ep_num;
+
+    WITHUSBHW_DEVICE->USB_RXMAXP = max_pkt_size;
+    WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(fifo_addr_bytes, fifo_sz_code, false);
+
+    /* Если точка использует тот же номер, что и TX, сбрасываем бит TXCSR_MODE */
+    WITHUSBHW_DEVICE->USB_TXCSRHI &= ~TXCSR_MODE;
+
+    uint16_t csr = RXCSR_CLRDATATOG | RXCSR_FLUSHFIFO;
+    if (is_iso) {
+        csr |= RXCSR_ISO;
+    }
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+
+    /* Разрешаем RX прерывание для ep_num (старшие 16 бит USB_EPINTE) */
+    WITHUSBHW_DEVICE->USB_EPINTE |= (1U << (ep_num + 16));
+}
 
 static ep0_state_t   ep0_state = EP0_STATE_IDLE;
 static const uint8_t *ep0_tx_ptr = NULL;
@@ -126,8 +176,6 @@ static uint8_t       *ep0_rx_ptr = NULL;
 static uint16_t      ep0_xfer_len = 0;
 static uint8_t       pending_dev_addr = 0; // Адрес применяется ПОСЛЕ Status Stage!
 static int 				connect_hs = 0;
-/* Коллбэк, вызываемый после приёма всех байт в стадии DATA OUT (до отправки IN ZLP) */
-typedef void (*ep0_rx_done_cb_t)(uint8_t *buf, uint16_t len);
 
 static ep0_rx_done_cb_t ep0_rx_done_cb = NULL;
 static uint16_t         ep0_rx_total   = 0;
@@ -387,6 +435,392 @@ bool usb_bulk_tx_busy(uint8_t ep_num) { return (ep_num < MUSB_MAX_EPS) ? bulk_tx
 bool usb_bulk_rx_busy(uint8_t ep_num) { return (ep_num < MUSB_MAX_EPS) ? bulk_rx[ep_num].busy : false; }
 
 
+/* Отправка одного пакета в хост (возвращает false, если FIFO занято предыдущим пакетом) */
+bool usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len) {
+    MUSB_EPINDEX = ep_num;
+
+    if (WITHUSBHW_DEVICE->USB_TXCSRHI & TXCSR_TXPKTRDY) {
+        return false; // Предыдущий пакет еще не забран хостом
+    }
+
+    if (len > 0 && data != NULL) {
+        usb_fifo_write(ep_num, data, len);
+    }
+
+    /* Устанавливаем TXPKTRDY (сохраняя бит MODE) */
+    uint16_t csr = WITHUSBHW_DEVICE->USB_TXCSRHI;
+    csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
+    csr |= TXCSR_TXPKTRDY;
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+
+    return true;
+}
+
+/* Чтение принятого пакета (вызывается из RX прерывания ep_num) */
+uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len) {
+    MUSB_EPINDEX = ep_num;
+
+    uint16_t csr = WITHUSBHW_DEVICE->USB_RXCSRHI;
+    if ((csr & RXCSR_RXPKTRDY) == 0) {
+        return 0;
+    }
+
+    uint16_t count = (uint16_t)(WITHUSBHW_DEVICE->USB_RXCOUNT & 0x1FFF);
+    uint16_t read_len = (count > max_len) ? max_len : count;
+
+    if (read_len > 0 && buf != NULL) {
+        usb_fifo_read(ep_num, buf, read_len);
+    }
+
+    /* Если в FIFO оставались лишние байты, сбрасываем остаток, иначе сбрасываем только RXPKTRDY */
+    csr &= ~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+
+    return read_len;
+}
+
+/// DFU+++
+
+#define DFU_IFACE_NUM       0U
+#define DFU_TRANSFER_SIZE   256U // Должно совпадать с wTransferSize в DFU Functional Descriptor
+
+/* Коды Class-запросов DFU 1.1 (bRequest) */
+#define DFU_DETACH          0x00U
+#define DFU_DNLOAD          0x01U
+#define DFU_UPLOAD          0x02U
+#define DFU_GETSTATUS       0x03U
+#define DFU_CLRSTATUS       0x04U
+#define DFU_GETSTATE        0x05U
+#define DFU_ABORT           0x06U
+
+/* Состояния автомата DFU (bState) */
+typedef enum {
+    STATE_APP_IDLE                = 0,
+    STATE_APP_DETACH              = 1,
+    STATE_DFU_IDLE                = 2,
+    STATE_DFU_DNLOAD_SYNC         = 3,
+    STATE_DFU_DNBUSY              = 4,
+    STATE_DFU_DNLOAD_IDLE         = 5,
+    STATE_DFU_MANIFEST_SYNC       = 6,
+    STATE_DFU_MANIFEST            = 7,
+    STATE_DFU_MANIFEST_WAIT_RESET = 8,
+    STATE_DFU_UPLOAD_IDLE         = 9,
+    STATE_DFU_ERROR               = 10
+} dfu_state_t;
+
+/* Коды ошибок DFU (bStatus) */
+typedef enum {
+    DFU_STATUS_OK               = 0x00,
+    DFU_STATUS_ERR_TARGET       = 0x01,
+    DFU_STATUS_ERR_FILE         = 0x02,
+    DFU_STATUS_ERR_WRITE        = 0x03,
+    DFU_STATUS_ERR_ERASE        = 0x04,
+    DFU_STATUS_ERR_CHECK_ERASED = 0x05,
+    DFU_STATUS_ERR_PROG         = 0x06,
+    DFU_STATUS_ERR_VERIFY       = 0x07,
+    DFU_STATUS_ERR_ADDRESS      = 0x08,
+    DFU_STATUS_ERR_NOTDONE      = 0x09,
+    DFU_STATUS_ERR_FIRMWARE     = 0x0A,
+    DFU_STATUS_ERR_VENDOR       = 0x0B,
+    DFU_STATUS_ERR_USBR         = 0x0C,
+    DFU_STATUS_ERR_POR          = 0x0D,
+    DFU_STATUS_ERR_UNKNOWN      = 0x0E,
+    DFU_STATUS_ERR_STALLEDPKT   = 0x0F
+} dfu_status_t;
+
+typedef struct __attribute__((packed)) {
+    uint8_t bStatus;
+    uint8_t bwPollTimeout[3]; // 24-битное время ожидания в мс до следующего DFU_GETSTATUS
+    uint8_t bState;
+    uint8_t iString;
+} dfu_status_resp_t;
+
+static dfu_state_t  dfu_state      = STATE_DFU_IDLE;
+static dfu_status_t dfu_status     = DFU_STATUS_OK;
+static uint8_t      dfu_alt_setting = 0; // 0 = APPLICATION, 1 = BOOTLOADER
+static uint8_t      dfu_xfer_buf[DFU_TRANSFER_SIZE];
+static dfu_status_resp_t dfu_status_resp;
+
+/* Поля для отложенной записи во Flash из основного цикла (чтобы не тормозить USB IRQ!) */
+static volatile bool     dfu_write_pending = false;
+static volatile uint16_t dfu_pending_block = 0;
+static volatile uint16_t dfu_pending_len   = 0;
+
+/* Вызывается из main loop, когда dfu_write_pending == true */
+extern bool target_dfu_write_block(uint8_t alt_setting, uint16_t block_num, const uint8_t *data, uint16_t len);
+extern uint16_t target_dfu_read_block(uint8_t alt_setting, uint16_t block_num, uint8_t *data, uint16_t max_len);
+extern bool target_dfu_manifest(uint8_t alt_setting);
+
+/* Коллбэк завершения приёма пакета данных DFU_DNLOAD */
+static void on_dfu_dnload_rx_done(uint8_t *buf, uint16_t len) {
+    (void)buf;
+    dfu_pending_len   = len;
+    dfu_write_pending = true;
+    dfu_state         = STATE_DFU_DNLOAD_SYNC;
+}
+
+/* Вызывать из handle_setup_request() при (setup->bmRequestType & 0x60) == 0x20 и wIndex == 0 */
+static bool dfu_handle_class_request(const usb_setup_t *setup) {
+    if ((setup->wIndex & 0xFF) != DFU_IFACE_NUM) {
+        return false;
+    }
+
+    switch (setup->bRequest) {
+        case DFU_DNLOAD:
+            if (dfu_state != STATE_DFU_IDLE && dfu_state != STATE_DFU_DNLOAD_IDLE) {
+                dfu_state  = STATE_DFU_ERROR;
+                dfu_status = DFU_STATUS_ERR_STALLEDPKT;
+                return false;
+            }
+            if (setup->wLength == 0) {
+                /* ZLP от хоста означает завершение передачи прошивки -> стадия Manifestation */
+                dfu_state = STATE_DFU_MANIFEST_SYNC;
+                return true;
+            }
+            dfu_pending_block = setup->wValue;
+            return ep0_start_rx(setup, dfu_xfer_buf, DFU_TRANSFER_SIZE, on_dfu_dnload_rx_done);
+
+        case DFU_UPLOAD:
+            if (dfu_state != STATE_DFU_IDLE && dfu_state != STATE_DFU_UPLOAD_IDLE) {
+                dfu_state  = STATE_DFU_ERROR;
+                dfu_status = DFU_STATUS_ERR_STALLEDPKT;
+                return false;
+            }
+            {
+                uint16_t read_len = target_dfu_read_block(dfu_alt_setting, setup->wValue, dfu_xfer_buf, setup->wLength);
+                if (read_len < setup->wLength) {
+                    /* Короткий пакет (или 0 байт) сигнализирует хосту о конце чтения Flash */
+                    dfu_state = STATE_DFU_IDLE;
+                } else {
+                    dfu_state = STATE_DFU_UPLOAD_IDLE;
+                }
+                return ep0_start_tx(setup, dfu_xfer_buf, read_len);
+            }
+
+        case DFU_GETSTATUS:
+        {
+            uint32_t poll_timeout_ms = 0;
+
+            switch (dfu_state) {
+                case STATE_DFU_DNLOAD_SYNC:
+                    if (dfu_write_pending) {
+                        dfu_state       = STATE_DFU_DNBUSY;
+                        poll_timeout_ms = 10; // Просим хост подождать 10 мс
+                    } else {
+                        dfu_state       = STATE_DFU_DNLOAD_IDLE;
+                    }
+                    break;
+
+                case STATE_DFU_DNBUSY:
+                    if (dfu_write_pending) {
+                        poll_timeout_ms = 10; // Всё ещё пишем Flash
+                    } else {
+                        dfu_state       = STATE_DFU_DNLOAD_IDLE;
+                    }
+                    break;
+
+                case STATE_DFU_MANIFEST_SYNC:
+                    /* Финализация прошивки (проверка CRC / сброс кэша) */
+                    if (target_dfu_manifest(dfu_alt_setting)) {
+                        dfu_state = STATE_DFU_IDLE; // bitManifestationTolerant = 1 -> возврат в IDLE
+                    } else {
+                        dfu_state  = STATE_DFU_ERROR;
+                        dfu_status = DFU_STATUS_ERR_FIRMWARE;
+                    }
+                    break;
+
+                default:
+                    break;
+            }
+
+            dfu_status_resp.bStatus          = (uint8_t)dfu_status;
+            dfu_status_resp.bwPollTimeout[0] = (uint8_t)(poll_timeout_ms & 0xFF);
+            dfu_status_resp.bwPollTimeout[1] = (uint8_t)((poll_timeout_ms >> 8) & 0xFF);
+            dfu_status_resp.bwPollTimeout[2] = (uint8_t)((poll_timeout_ms >> 16) & 0xFF);
+            dfu_status_resp.bState           = (uint8_t)dfu_state;
+            dfu_status_resp.iString          = 0;
+
+            return ep0_start_tx(setup, &dfu_status_resp, sizeof(dfu_status_resp));
+        }
+
+        case DFU_CLRSTATUS:
+            if (dfu_state == STATE_DFU_ERROR) {
+                dfu_state  = STATE_DFU_IDLE;
+                dfu_status = DFU_STATUS_OK;
+                return true;
+            }
+            return false;
+
+        case DFU_GETSTATE:
+            ep0_ctrl_buf[0] = (uint8_t)dfu_state;
+            return ep0_start_tx(setup, ep0_ctrl_buf, 1);
+
+        case DFU_ABORT:
+            dfu_write_pending = false;
+            dfu_state         = STATE_DFU_IDLE;
+            dfu_status        = DFU_STATUS_OK;
+            return true;
+
+        case DFU_DETACH:
+            /* Устройство уже в DFU-режиме (композитный интерфейс) */
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+void dfu_poll_task(void) {
+    if (dfu_write_pending) {
+        if (!target_dfu_write_block(dfu_alt_setting, dfu_pending_block, dfu_xfer_buf, dfu_pending_len)) {
+            dfu_status = DFU_STATUS_ERR_WRITE;
+            dfu_state  = STATE_DFU_ERROR;
+        }
+        dfu_write_pending = false;
+    }
+}
+
+extern bool target_dfu_write_block(uint8_t alt_setting, uint16_t block_num, const uint8_t *data, uint16_t len)
+{
+	return true;
+}
+extern uint16_t target_dfu_read_block(uint8_t alt_setting, uint16_t block_num, uint8_t *data, uint16_t max_len)
+{
+	return true;
+}
+extern bool target_dfu_manifest(uint8_t alt_setting)
+{
+	return true;
+}
+
+/// DFU---
+
+////////////// CDC++
+#define CDC_CTRL_IFACE      1U
+#define CDC_EP_OUT          2U
+#define CDC_EP_IN           3U
+#define CDC_EP_INT          4U
+
+/* Стандартные запросы класса CDC-ACM */
+#define CDC_SET_LINE_CODING         0x20U
+#define CDC_GET_LINE_CODING         0x21U
+#define CDC_SET_CONTROL_LINE_STATE  0x22U
+#define CDC_SEND_BREAK              0x23U
+
+typedef struct __attribute__((packed)) {
+    uint32_t dwDTERate;     // Скорость (например, 115200)
+    uint8_t  bCharFormat;   // 0 = 1 Stop bit, 1 = 1.5 Stop bits, 2 = 2 Stop bits
+    uint8_t  bParityType;   // 0 = None, 1 = Odd, 2 = Even, 3 = Mark, 4 = Space
+    uint8_t  bDataBits;     // 5, 6, 7, 8 или 16
+} cdc_line_coding_t;
+
+static cdc_line_coding_t cdc_line_coding = {
+    .dwDTERate   = 115200,
+    .bCharFormat = 0,
+    .bParityType = 0,
+    .bDataBits   = 8
+};
+
+static uint8_t  cdc_ctrl_line_state = 0; // Бит 0: DTR, Бит 1: RTS
+static bool     cdc_port_open       = false;
+static uint8_t  cdc_rx_pkt_buf[64];      // Буфер приёма одного Bulk-пакета
+
+/* Коллбэк завершения приёма SET_LINE_CODING */
+static void on_cdc_line_coding_received(uint8_t *buf, uint16_t len) {
+    if (len == sizeof(cdc_line_coding_t)) {
+        memcpy(&cdc_line_coding, buf, sizeof(cdc_line_coding_t));
+        /* Здесь можно обновить настройки аппаратного UART, если используется мост USB-UART */
+    }
+}
+
+/* Вызывать из handle_setup_request() при (setup->bmRequestType & 0x60) == 0x20 */
+static bool cdc_handle_class_request(const usb_setup_t *setup) {
+    /* Проверяем, что запрос адресован CDC Control интерфейсу (wIndex == 1) */
+    if ((setup->wIndex & 0xFF) != CDC_CTRL_IFACE) {
+        return false;
+    }
+
+    switch (setup->bRequest) {
+        case CDC_SET_LINE_CODING:
+            return ep0_start_rx(setup, &cdc_line_coding, sizeof(cdc_line_coding), on_cdc_line_coding_received);
+
+        case CDC_GET_LINE_CODING:
+            return ep0_start_tx(setup, &cdc_line_coding, sizeof(cdc_line_coding));
+
+        case CDC_SET_CONTROL_LINE_STATE:
+            cdc_ctrl_line_state = (uint8_t)(setup->wValue & 0xFF);
+            cdc_port_open = (cdc_ctrl_line_state & 0x01) != 0; // DTR = 1 -> терминал открыл порт
+            return true; // Отправит IN ZLP
+
+        case CDC_SEND_BREAK:
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+/* Пользовательский коллбэк: вызывается при приходе данных от ПК в COM-порт */
+extern void on_cdc_data_received(const uint8_t *data, uint32_t len);
+
+/* Внутренний коллбэк завершения приёма пакета по Bulk OUT */
+static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
+    (void)ep_num;
+    if (recv_len > 0) {
+        on_cdc_data_received(buf, recv_len);
+    }
+    /* Перезапускаем приём следующего пакета от хоста */
+    usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+}
+
+/* Открытие точек CDC (вызывать в SET_CONFIGURATION) */
+void cdc_configure_endpoints(void) {
+    /* EP0 занимает 0..63 байт */
+    usb_ep_out_open(CDC_EP_OUT, 64, 64,  FIFO_SZ_64, false); // EP2 OUT: 64..127
+    usb_ep_in_open(CDC_EP_IN,   64, 128, FIFO_SZ_64, false); // EP3 IN:  128..191
+    usb_ep_in_open(CDC_EP_INT,  10, 192, FIFO_SZ_16, false); // EP4 IN:  192..207
+
+    /* Запускаем приём первого пакета от хоста */
+    usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+}
+
+/* Отправка данных в ПК (неблокирующая; коллбэк cb может быть NULL) */
+bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb) {
+    if (current_config == 0) {
+        return false;
+    }
+    return usb_bulk_transmit(CDC_EP_IN, data, len, cb);
+}
+
+bool cdc_send_serial_state(uint16_t serial_state_bitmap) {
+    static uint8_t notif[10] = {
+        0xA1,       // bmRequestType: Device-to-Host, Class, Interface
+        0x20,       // bNotification: SERIAL_STATE
+        0x00, 0x00, // wValue
+        CDC_CTRL_IFACE, 0x00, // wIndex (Interface 1)
+        0x02, 0x00, // wLength = 2
+        0x00, 0x00  // Data: UART State bitmap (Bit 0: DCD, Bit 1: DSR)
+    };
+    notif[8] = (uint8_t)(serial_state_bitmap & 0xFF);
+    notif[9] = (uint8_t)(serial_state_bitmap >> 8);
+
+    return usb_ep_send_packet(CDC_EP_INT, notif, sizeof(notif));
+}
+
+void on_cdc_data_received(const uint8_t *data, uint32_t len) {
+    /* Внимание: буфер cdc_rx_pkt_buf перезапишется сразу после возврата из on_cdc_data_received,
+       поэтому для теста передаём его синхронно или копируем во временный tx-буфер */
+    static uint8_t echo_buf[64];
+    if (!usb_bulk_tx_busy(CDC_EP_IN) && len <= sizeof(echo_buf)) {
+        memcpy(echo_buf, data, len);
+        cdc_send_data(echo_buf, len, NULL);
+    }
+}
+
+
+//////////// CDC--
+///
+
 /* Пользовательский обработчик SETUP-запросов (заглушка под ваши дескрипторы) */
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
@@ -429,10 +863,6 @@ static const uint8_t usb_config_desc[] = {
 static const uint8_t usb_str_lang[]    = { 0x04, 0x03, 0x09, 0x04 }; // English (US)
 static const uint8_t usb_str_manuf[]   = { 0x12, 0x03, 'A',0,'l',0,'l',0,'w',0,'i',0,'n',0,'n',0,'e',0,'r',0 };
 static const uint8_t usb_str_product[] = { 0x16, 0x03, 'B',0,'a',0,'r',0,'e',0,'M',0,'e',0,'t',0,'a',0,'l',0,'U',0,'S',0,'B',0 };
-
-/* Буфер для коротких ответов (например, GET_STATUS = 2 байта) */
-static uint8_t ep0_ctrl_buf[8];
-static uint8_t current_config = 0;
 
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
@@ -533,17 +963,36 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                 }
                 return true;
 
+//            case 0x0A: /* GET_INTERFACE */
+//                ep0_ctrl_buf[0] = 0;
+//            	return ep0_start_tx(setup, ep0_ctrl_buf, 1);
+//
+//            case 0x0B: /* SET_INTERFACE */
+//                return true;
             case 0x0A: /* GET_INTERFACE */
-                ep0_ctrl_buf[0] = 0;
-            	return ep0_start_tx(setup, ep0_ctrl_buf, 1);
+                ep0_ctrl_buf[0] = ((setup->wIndex & 0xFF) == DFU_IFACE_NUM) ? dfu_alt_setting : 0;
+                return ep0_start_tx(setup, ep0_ctrl_buf, 1);
 
             case 0x0B: /* SET_INTERFACE */
+                if ((setup->wIndex & 0xFF) == DFU_IFACE_NUM) {
+                    dfu_alt_setting = (uint8_t)(setup->wValue & 0xFF);
+                    dfu_state       = STATE_DFU_IDLE;
+                    dfu_status      = DFU_STATUS_OK;
+                }
                 return true;
         }
     }
     if (req_type == 0x20)
     {
-    	return cdc_handle_class_request(setup);
+    	switch (setup->wIndex)
+    	{
+    	case DFU_IFACE_NUM:
+    		return dfu_handle_class_request(setup);
+    	case CDC_CTRL_IFACE:
+    		return cdc_handle_class_request(setup);
+
+    	}
+    	return false;
     }
     /* 2. Здесь можно добавить обработку Class/Vendor запросов (например, CDC SET_LINE_CODING) */
     if (req_type == 0x20 || req_type == 0x40) {
@@ -728,45 +1177,6 @@ void musb_device_init(void) {
     WITHUSBHW_DEVICE->USB_EPINTE  = (1U << 0); // Разрешаем прерывание только для EP0 (остальные после SET_CONFIGURATION)
 }
 
-/* Настройка одной TX (IN) конечной точки */
-void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
-    MUSB_EPINDEX = ep_num;
-
-    WITHUSBHW_DEVICE->USB_TXMAXP = max_pkt_size;
-    WITHUSBHW_DEVICE->USB_TXFIFO = MAKE_FIFO_CFG(fifo_addr_bytes, fifo_sz_code, false);
-
-    uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO;
-    if (is_iso) {
-        csr |= TXCSR_ISO;
-    }
-    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
-    WITHUSBHW_DEVICE->USB_TXCSRHI = csr; // Повторная запись нужна при Double Buffering для сброса обоих банков
-
-    /* Разрешаем TX прерывание для ep_num (младшие 16 бит USB_EPINTE) */
-    WITHUSBHW_DEVICE->USB_EPINTE |= (1U << ep_num);
-}
-
-/* Настройка одной RX (OUT) конечной точки */
-void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
-    MUSB_EPINDEX = ep_num;
-
-    WITHUSBHW_DEVICE->USB_RXMAXP = max_pkt_size;
-    WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(fifo_addr_bytes, fifo_sz_code, false);
-
-    /* Если точка использует тот же номер, что и TX, сбрасываем бит TXCSR_MODE */
-    WITHUSBHW_DEVICE->USB_TXCSRHI &= ~TXCSR_MODE;
-
-    uint16_t csr = RXCSR_CLRDATATOG | RXCSR_FLUSHFIFO;
-    if (is_iso) {
-        csr |= RXCSR_ISO;
-    }
-    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
-    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
-
-    /* Разрешаем RX прерывание для ep_num (старшие 16 бит USB_EPINTE) */
-    WITHUSBHW_DEVICE->USB_EPINTE |= (1U << (ep_num + 16));
-}
-
 void usb_configure_endpoints(void) {
     uint16_t mps = connect_hs ? 512 : 64;
     uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
@@ -782,175 +1192,6 @@ void usb_configure_endpoints(void) {
 }
 
 
-/* Отправка одного пакета в хост (возвращает false, если FIFO занято предыдущим пакетом) */
-bool usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len) {
-    MUSB_EPINDEX = ep_num;
-
-    if (WITHUSBHW_DEVICE->USB_TXCSRHI & TXCSR_TXPKTRDY) {
-        return false; // Предыдущий пакет еще не забран хостом
-    }
-
-    if (len > 0 && data != NULL) {
-        usb_fifo_write(ep_num, data, len);
-    }
-
-    /* Устанавливаем TXPKTRDY (сохраняя бит MODE) */
-    uint16_t csr = WITHUSBHW_DEVICE->USB_TXCSRHI;
-    csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
-    csr |= TXCSR_TXPKTRDY;
-    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
-
-    return true;
-}
-
-/* Чтение принятого пакета (вызывается из RX прерывания ep_num) */
-uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len) {
-    MUSB_EPINDEX = ep_num;
-
-    uint16_t csr = WITHUSBHW_DEVICE->USB_RXCSRHI;
-    if ((csr & RXCSR_RXPKTRDY) == 0) {
-        return 0;
-    }
-
-    uint16_t count = (uint16_t)(WITHUSBHW_DEVICE->USB_RXCOUNT & 0x1FFF);
-    uint16_t read_len = (count > max_len) ? max_len : count;
-
-    if (read_len > 0 && buf != NULL) {
-        usb_fifo_read(ep_num, buf, read_len);
-    }
-
-    /* Если в FIFO оставались лишние байты, сбрасываем остаток, иначе сбрасываем только RXPKTRDY */
-    csr &= ~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
-    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
-
-    return read_len;
-}
-
-//////////////
-#define CDC_CTRL_IFACE      1U
-#define CDC_EP_OUT          2U
-#define CDC_EP_IN           3U
-#define CDC_EP_INT          4U
-
-/* Стандартные запросы класса CDC-ACM */
-#define CDC_SET_LINE_CODING         0x20U
-#define CDC_GET_LINE_CODING         0x21U
-#define CDC_SET_CONTROL_LINE_STATE  0x22U
-#define CDC_SEND_BREAK              0x23U
-
-typedef struct __attribute__((packed)) {
-    uint32_t dwDTERate;     // Скорость (например, 115200)
-    uint8_t  bCharFormat;   // 0 = 1 Stop bit, 1 = 1.5 Stop bits, 2 = 2 Stop bits
-    uint8_t  bParityType;   // 0 = None, 1 = Odd, 2 = Even, 3 = Mark, 4 = Space
-    uint8_t  bDataBits;     // 5, 6, 7, 8 или 16
-} cdc_line_coding_t;
-
-static cdc_line_coding_t cdc_line_coding = {
-    .dwDTERate   = 115200,
-    .bCharFormat = 0,
-    .bParityType = 0,
-    .bDataBits   = 8
-};
-
-static uint8_t  cdc_ctrl_line_state = 0; // Бит 0: DTR, Бит 1: RTS
-static bool     cdc_port_open       = false;
-static uint8_t  cdc_rx_pkt_buf[64];      // Буфер приёма одного Bulk-пакета
-
-/* Коллбэк завершения приёма SET_LINE_CODING */
-static void on_cdc_line_coding_received(uint8_t *buf, uint16_t len) {
-    if (len == sizeof(cdc_line_coding_t)) {
-        memcpy(&cdc_line_coding, buf, sizeof(cdc_line_coding_t));
-        /* Здесь можно обновить настройки аппаратного UART, если используется мост USB-UART */
-    }
-}
-
-/* Вызывать из handle_setup_request() при (setup->bmRequestType & 0x60) == 0x20 */
-static bool cdc_handle_class_request(const usb_setup_t *setup) {
-    /* Проверяем, что запрос адресован CDC Control интерфейсу (wIndex == 1) */
-    if ((setup->wIndex & 0xFF) != CDC_CTRL_IFACE) {
-        return false;
-    }
-
-    switch (setup->bRequest) {
-        case CDC_SET_LINE_CODING:
-            return ep0_start_rx(setup, &cdc_line_coding, sizeof(cdc_line_coding), on_cdc_line_coding_received);
-
-        case CDC_GET_LINE_CODING:
-            return ep0_start_tx(setup, &cdc_line_coding, sizeof(cdc_line_coding));
-
-        case CDC_SET_CONTROL_LINE_STATE:
-            cdc_ctrl_line_state = (uint8_t)(setup->wValue & 0xFF);
-            cdc_port_open = (cdc_ctrl_line_state & 0x01) != 0; // DTR = 1 -> терминал открыл порт
-            return true; // Отправит IN ZLP
-
-        case CDC_SEND_BREAK:
-            return true;
-
-        default:
-            return false;
-    }
-}
-
-/* Пользовательский коллбэк: вызывается при приходе данных от ПК в COM-порт */
-extern void on_cdc_data_received(const uint8_t *data, uint32_t len);
-
-/* Внутренний коллбэк завершения приёма пакета по Bulk OUT */
-static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
-    (void)ep_num;
-    if (recv_len > 0) {
-        on_cdc_data_received(buf, recv_len);
-    }
-    /* Перезапускаем приём следующего пакета от хоста */
-    usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
-}
-
-/* Открытие точек CDC (вызывать в SET_CONFIGURATION) */
-void cdc_configure_endpoints(void) {
-    /* EP0 занимает 0..63 байт */
-    usb_ep_out_open(CDC_EP_OUT, 64, 64,  FIFO_SZ_64, false); // EP2 OUT: 64..127
-    usb_ep_in_open(CDC_EP_IN,   64, 128, FIFO_SZ_64, false); // EP3 IN:  128..191
-    usb_ep_in_open(CDC_EP_INT,  10, 192, FIFO_SZ_16, false); // EP4 IN:  192..207
-
-    /* Запускаем приём первого пакета от хоста */
-    usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
-}
-
-/* Отправка данных в ПК (неблокирующая; коллбэк cb может быть NULL) */
-bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb) {
-    if (current_config == 0) {
-        return false;
-    }
-    return usb_bulk_transmit(CDC_EP_IN, data, len, cb);
-}
-
-bool cdc_send_serial_state(uint16_t serial_state_bitmap) {
-    static uint8_t notif[10] = {
-        0xA1,       // bmRequestType: Device-to-Host, Class, Interface
-        0x20,       // bNotification: SERIAL_STATE
-        0x00, 0x00, // wValue
-        CDC_CTRL_IFACE, 0x00, // wIndex (Interface 1)
-        0x02, 0x00, // wLength = 2
-        0x00, 0x00  // Data: UART State bitmap (Bit 0: DCD, Bit 1: DSR)
-    };
-    notif[8] = (uint8_t)(serial_state_bitmap & 0xFF);
-    notif[9] = (uint8_t)(serial_state_bitmap >> 8);
-
-    return usb_ep_send_packet(CDC_EP_INT, notif, sizeof(notif));
-}
-
-void on_cdc_data_received(const uint8_t *data, uint32_t len) {
-    /* Внимание: буфер cdc_rx_pkt_buf перезапишется сразу после возврата из on_cdc_data_received,
-       поэтому для теста передаём его синхронно или копируем во временный tx-буфер */
-    static uint8_t echo_buf[64];
-    if (!usb_bulk_tx_busy(CDC_EP_IN) && len <= sizeof(echo_buf)) {
-        memcpy(echo_buf, data, len);
-        cdc_send_data(echo_buf, len, NULL);
-    }
-}
-
-
-////////////
-///
 
 void MUSB_IRQHandler(void) {
     /* Сохраняем текущий EPINDEX, если прерывание сработало поверх кода в main loop */
