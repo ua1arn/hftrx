@@ -117,7 +117,7 @@ static int8_t ramdisk_Init(uint8_t lun)
 static int8_t ramdisk_GetCapacity(uint8_t lun, uint32_t *block_num, uint16_t *block_size)
 {
 	* block_size = 512;
-	* block_num = getRamDiskSize() / 512;
+	* block_num = handle_disk_size() / 512;
 
 	return 0; // 0 - okatn or non-zero - no media
 }

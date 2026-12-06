@@ -28,7 +28,7 @@ uintptr_t getRamDiskBase(void)
 	return (uintptr_t) ramdiskbuff;
 }
 
-size_t getRamDiskSize(void)
+size_t handle_disk_size(void)
 {
 	return sizeof ramdiskbuff;
 }
@@ -117,6 +117,17 @@ const struct drvfunc RAMDISK_drvfunc =
 	RAMDISK_Get_Block_Size,
 };
 
+// device-mode virtual disk access
+void handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
+{
+	RAMDISK_disk_read(0, pBuffer, start, nblock);
+}
+// device-mode virtual disk access
+void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer)
+{
+	RAMDISK_disk_write(0, pBuffer, start, nblock);
+}
+
 #endif /* WITHUSERAMDISK */
 
 #if WITHUSEUF2DISK
@@ -124,15 +135,10 @@ const struct drvfunc RAMDISK_drvfunc =
 #include "src/uf2.h"
 
 static UF2_State_t gUF2_State;
-//
-//uintptr_t getRamDiskBase(void)
-//{
-//	return (uintptr_t) ramdiskbuff;
-//}
-//
-size_t getRamDiskSize(void)
+
+size_t handle_disk_size(void)
 {
-	return FLASH_NUM_SECTORS * FF_MAX_SS;
+	return (size_t) FLASH_NUM_SECTORS * FF_MAX_SS;
 }
 
 // for _USE_MKFS
@@ -228,10 +234,13 @@ const struct drvfunc U2FDISK_drvfunc =
 	U2FDISK_Get_Sector_Count,
 	U2FDISK_Get_Block_Size,
 };
+
+// device-mode virtual disk access
 void handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
 {
 	U2FDISK_disk_read(0, pBuffer, start, nblock);
 }
+// device-mode virtual disk access
 void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer)
 {
 	U2FDISK_disk_write(0, pBuffer, start, nblock);

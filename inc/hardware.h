@@ -827,9 +827,9 @@ int blinky_main(void);
 void processmessages(uint_fast16_t * kbch, uint_fast8_t * kbready);
 void testsloopprocessing(void);
 
-
 uintptr_t getRamDiskBase(void);
-size_t getRamDiskSize(void);
+size_t handle_disk_size(void);
+// device-mode virtual disk access
 void handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer);
 void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer);
 
