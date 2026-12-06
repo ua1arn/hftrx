@@ -172,6 +172,7 @@ typedef struct {
 	//Function Description
 #if WITHUSBDMSC
 	usb_device_msc device_msc;
+	__ALIGNED(64)	uint8_t buffer [512];
 #endif /* WITHUSBDMSC */
 
 #if WITHUSBDEV_DMAENABLE
@@ -205,7 +206,6 @@ typedef struct {
 	#define USB_EPOUT_TIMEOUTMAX 0x1000
 	uint32_t epout_timeoutv[USB_MAX_EP_NO];
 
-	__ALIGNED(64)	uint8_t buffer [512];
 
 } usb_struct, *pusb_struct;
 
