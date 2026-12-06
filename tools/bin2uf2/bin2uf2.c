@@ -11,6 +11,7 @@
 #define UF2_PAYLOAD_SIZE    256U         /* Fixed 256-byte aligned payload per block */
 #define UF2_DATA_AREA_SIZE  476U
 #define FLASH_ERASED_BYTE   0xFFU        /* Padding value matching erased NOR Flash state */
+#define MAX_SEGMENTS        64           /* Maximum number of binary segments per UF2 file */
 
 /* C89-compatible fixed-width integer types */
 typedef unsigned long  u32_t;
@@ -18,6 +19,14 @@ typedef unsigned char  u8_t;
 
 /* Compile-time assertion ensuring u32_t is at least 32 bits wide */
 typedef char assert_u32_size[(sizeof(u32_t) >= 4) ? 1 : -1];
+
+/* Descriptor for a single binary segment */
+typedef struct {
+    const char *path;
+    u32_t       base_addr;
+    u32_t       file_size;
+    u32_t       num_blocks;
+} Segment_t;
 
 /* Internal representation of a 512-byte UF2 block */
 typedef struct {
@@ -57,131 +66,192 @@ static void serialize_uf2_block(u8_t *out_512b, const UF2_Block_t *blk) {
 }
 
 static void print_usage(const char *prog_name) {
-    fprintf(stderr, "Usage: %s <input.bin> <output.uf2> <base_addr_hex> [family_id_hex]\n", prog_name);
+    fprintf(stderr, "Usage: %s <output.uf2> <family_id_hex> <file1.bin> <addr1_hex> [<file2.bin> <addr2_hex> ...]\n", prog_name);
+    fprintf(stderr, "Note:  Use 0x0 for family_id_hex to disable Family ID tagging.\n");
     fprintf(stderr, "Example:\n");
-    fprintf(stderr, "  %s firmware.bin firmware.uf2 0x90000000 0x57755A57\n", prog_name);
+    fprintf(stderr, "  %s image.uf2 0x414C4C57 boot.bin 0x00000000 app.bin 0x00010000 rootfs.bin 0x00200000\n", prog_name);
+}
+
+/* Query input file size and compute required 256-byte UF2 block count */
+static int probe_segment(Segment_t *seg) {
+    FILE *fp;
+    long sz;
+
+    fp = fopen(seg->path, "rb");
+    if (!fp) {
+        fprintf(stderr, "Error: Cannot open input file '%s': %s\n", seg->path, strerror(errno));
+        return -1;
+    }
+
+    if (fseek(fp, 0, SEEK_END) != 0) {
+        fprintf(stderr, "Error: Failed to seek input file '%s'\n", seg->path);
+        fclose(fp);
+        return -1;
+    }
+
+    sz = ftell(fp);
+    fclose(fp);
+
+    if (sz <= 0) {
+        fprintf(stderr, "Error: Input file '%s' is empty or unreadable\n", seg->path);
+        return -1;
+    }
+
+    seg->file_size  = (u32_t)sz;
+    seg->num_blocks = (seg->file_size + UF2_PAYLOAD_SIZE - 1UL) / UF2_PAYLOAD_SIZE;
+    return 0;
 }
 
 int main(int argc, char *argv[]) {
-    const char *in_path;
     const char *out_path;
-    u32_t base_addr;
     u32_t family_id;
-    FILE *fin;
+    Segment_t segments[MAX_SEGMENTS];
+    int num_segments;
+    u32_t total_blocks;
+    int i;
     FILE *fout;
-    long file_size;
-    u32_t num_blocks;
     u32_t flags;
-    u32_t block_no;
+    u32_t global_block_no;
 
-    if (argc < 4 || argc > 5) {
+    /* Requires at least: prog <out.uf2> <family_id> <file1> <addr1> (5 args) and pairs thereafter */
+    if (argc < 5 || ((argc - 3) % 2) != 0) {
         print_usage(argv[0]);
         return EXIT_FAILURE;
     }
 
-    in_path   = argv[1];
-    out_path  = argv[2];
-    family_id = 0UL;
+    out_path     = argv[1];
+    num_segments = (argc - 3) / 2;
 
-    /* Parse base target Flash address */
+    if (num_segments > MAX_SEGMENTS) {
+        fprintf(stderr, "Error: Too many segments (%d). Maximum allowed is %d\n", num_segments, MAX_SEGMENTS);
+        return EXIT_FAILURE;
+    }
+
+    /* Parse Family ID */
     {
         char *endptr = NULL;
         errno = 0;
-        base_addr = (u32_t)strtoul(argv[3], &endptr, 0);
+        family_id = (u32_t)strtoul(argv[2], &endptr, 0);
         if (errno != 0 || *endptr != '\0') {
-            fprintf(stderr, "Error: Invalid base address '%s'\n", argv[3]);
+            fprintf(stderr, "Error: Invalid family ID '%s'\n", argv[2]);
             return EXIT_FAILURE;
         }
     }
 
-    /* Parse optional 32-bit Family ID */
-    if (argc == 5) {
+    /* Pass 1: Parse segment arguments, probe file sizes, and sum total UF2 blocks */
+    total_blocks = 0UL;
+    for (i = 0; i < num_segments; i++) {
+        int arg_idx = 3 + (i * 2);
         char *endptr = NULL;
+
+        segments[i].path = argv[arg_idx];
+
         errno = 0;
-        family_id = (u32_t)strtoul(argv[4], &endptr, 0);
+        segments[i].base_addr = (u32_t)strtoul(argv[arg_idx + 1], &endptr, 0);
         if (errno != 0 || *endptr != '\0') {
-            fprintf(stderr, "Error: Invalid family ID '%s'\n", argv[4]);
+            fprintf(stderr, "Error: Invalid address '%s' for file '%s'\n",
+                    argv[arg_idx + 1], segments[i].path);
             return EXIT_FAILURE;
         }
+
+        if (probe_segment(&segments[i]) != 0) {
+            return EXIT_FAILURE;
+        }
+
+        total_blocks += segments[i].num_blocks;
     }
 
-    /* Open input binary file */
-    fin = fopen(in_path, "rb");
-    if (!fin) {
-        fprintf(stderr, "Error: Cannot open input file '%s': %s\n", in_path, strerror(errno));
-        return EXIT_FAILURE;
-    }
+    /* Check for overlapping Flash address ranges between segments */
+    for (i = 0; i < num_segments; i++) {
+        int j;
+        u32_t start_a = segments[i].base_addr;
+        u32_t end_a   = start_a + (segments[i].num_blocks * UF2_PAYLOAD_SIZE);
 
-    /* Determine input file size */
-    if (fseek(fin, 0, SEEK_END) != 0) {
-        fprintf(stderr, "Error: Failed to seek input file\n");
-        fclose(fin);
-        return EXIT_FAILURE;
-    }
+        for (j = i + 1; j < num_segments; j++) {
+            u32_t start_b = segments[j].base_addr;
+            u32_t end_b   = start_b + (segments[j].num_blocks * UF2_PAYLOAD_SIZE);
 
-    file_size = ftell(fin);
-    if (file_size <= 0) {
-        fprintf(stderr, "Error: Input file is empty or unreadable\n");
-        fclose(fin);
-        return EXIT_FAILURE;
+            if (start_a < end_b && start_b < end_a) {
+                fprintf(stderr, "Error: Address overlap between '%s' [0x%08lX..0x%08lX] and '%s' [0x%08lX..0x%08lX]\n",
+                        segments[i].path, start_a, end_a - 1UL,
+                        segments[j].path, start_b, end_b - 1UL);
+                return EXIT_FAILURE;
+            }
+        }
     }
-    rewind(fin);
 
     /* Open output UF2 file */
     fout = fopen(out_path, "wb");
     if (!fout) {
         fprintf(stderr, "Error: Cannot open output file '%s': %s\n", out_path, strerror(errno));
-        fclose(fin);
         return EXIT_FAILURE;
     }
 
-    num_blocks = (u32_t)(((unsigned long)file_size + UF2_PAYLOAD_SIZE - 1UL) / UF2_PAYLOAD_SIZE);
-    flags      = (family_id != 0UL) ? UF2_FLAG_FAMILY_ID : 0x00000000UL;
+    flags = (family_id != 0UL) ? UF2_FLAG_FAMILY_ID : 0x00000000UL;
+    global_block_no = 0UL;
 
-    /* Process and write UF2 blocks */
-    for (block_no = 0UL; block_no < num_blocks; block_no++) {
-        UF2_Block_t block;
-        u8_t raw_sector[512];
-        size_t bytes_read;
+    /* Pass 2: Read each segment and emit sequential UF2 blocks */
+    for (i = 0; i < num_segments; i++) {
+        FILE *fin;
+        u32_t seg_blk;
 
-        memset(&block, 0, sizeof(block));
-
-        /* Pre-fill payload area with 0xFF so partial last block is padded to 256 bytes */
-        memset(block.data, FLASH_ERASED_BYTE, UF2_PAYLOAD_SIZE);
-
-        bytes_read = fread(block.data, 1, UF2_PAYLOAD_SIZE, fin);
-        if (bytes_read == 0 && ferror(fin)) {
-            fprintf(stderr, "Error: Read failure at block %lu\n", block_no);
-            fclose(fin);
+        fin = fopen(segments[i].path, "rb");
+        if (!fin) {
+            fprintf(stderr, "Error: Cannot reopen input file '%s': %s\n",
+                    segments[i].path, strerror(errno));
             fclose(fout);
             return EXIT_FAILURE;
         }
 
-        block.magicStart0 = UF2_MAGIC_START0;
-        block.magicStart1 = UF2_MAGIC_START1;
-        block.flags       = flags;
-        block.targetAddr  = base_addr + (block_no * UF2_PAYLOAD_SIZE);
-        block.payloadSize = UF2_PAYLOAD_SIZE; /* Always 256 bytes for Flash write alignment */
-        block.blockNo     = block_no;
-        block.numBlocks   = num_blocks;
-        block.fileSize    = family_id;
-        block.magicEnd    = UF2_MAGIC_END;
+        for (seg_blk = 0UL; seg_blk < segments[i].num_blocks; seg_blk++) {
+            UF2_Block_t block;
+            u8_t raw_sector[512];
+            size_t bytes_read;
 
-        serialize_uf2_block(raw_sector, &block);
+            memset(&block, 0, sizeof(block));
+            memset(block.data, FLASH_ERASED_BYTE, UF2_PAYLOAD_SIZE);
 
-        if (fwrite(raw_sector, 1, sizeof(raw_sector), fout) != sizeof(raw_sector)) {
-            fprintf(stderr, "Error: Write failure at block %lu\n", block_no);
-            fclose(fin);
-            fclose(fout);
-            return EXIT_FAILURE;
+            bytes_read = fread(block.data, 1, UF2_PAYLOAD_SIZE, fin);
+            if (bytes_read == 0 && ferror(fin)) {
+                fprintf(stderr, "Error: Read failure in '%s' at block %lu\n",
+                        segments[i].path, seg_blk);
+                fclose(fin);
+                fclose(fout);
+                return EXIT_FAILURE;
+            }
+
+            block.magicStart0 = UF2_MAGIC_START0;
+            block.magicStart1 = UF2_MAGIC_START1;
+            block.flags       = flags;
+            block.targetAddr  = segments[i].base_addr + (seg_blk * UF2_PAYLOAD_SIZE);
+            block.payloadSize = UF2_PAYLOAD_SIZE;
+            block.blockNo     = global_block_no;
+            block.numBlocks   = total_blocks;
+            block.fileSize    = family_id;
+            block.magicEnd    = UF2_MAGIC_END;
+
+            serialize_uf2_block(raw_sector, &block);
+
+            if (fwrite(raw_sector, 1, sizeof(raw_sector), fout) != sizeof(raw_sector)) {
+                fprintf(stderr, "Error: Write failure at global block %lu\n", global_block_no);
+                fclose(fin);
+                fclose(fout);
+                return EXIT_FAILURE;
+            }
+
+            global_block_no++;
         }
+
+        fclose(fin);
+        printf("  [Segment %d] %-24s -> addr 0x%08lX, size %lu bytes (%lu blocks)\n",
+               i + 1, segments[i].path, segments[i].base_addr,
+               segments[i].file_size, segments[i].num_blocks);
     }
 
-    fclose(fin);
     fclose(fout);
 
-    printf("Successfully converted '%s' (%ld bytes, padded to %lu bytes) -> '%s' (%lu UF2 blocks, base 0x%08lX)\n",
-           in_path, file_size, num_blocks * UF2_PAYLOAD_SIZE, out_path, num_blocks, base_addr);
+    printf("Successfully created '%s': %d segment(s), %lu total UF2 blocks (%lu bytes)\n",
+           out_path, num_segments, total_blocks, total_blocks * 512UL);
 
     return EXIT_SUCCESS;
 }
