@@ -126,20 +126,43 @@ static int 				connect_hs = 0;
 /* Чтение/запись в FIFO EP0 (32-битный доступ) */
 static void ep0_read_fifo(void *buf, uint16_t len) {
     uint8_t *dst = (uint8_t *)buf;
-    volatile uint32_t *fifo_addr = &WITHUSBHW_DEVICE->USB_EPFIFO[0];
-    while (len > 0) {
-        *dst++ = *(volatile uint8_t *)fifo_addr;
-        len--;
+    volatile uint32_t *fifo = &WITHUSBHW_DEVICE->USB_EPFIFO[0];
+    while (len >= 4) {
+        uint32_t word = *fifo;
+        dst[0] = (uint8_t)(word >> 0);
+        dst[1] = (uint8_t)(word >> 8);
+        dst[2] = (uint8_t)(word >> 16);
+        dst[3] = (uint8_t)(word >> 24);
+        dst += 4;
+        len -= 4;
+    }
+    if (len > 0) {
+        uint32_t word = *fifo;
+        for (uint16_t i = 0; i < len; i++) {
+            dst[i] = (uint8_t)(word >> (i * 8));
+        }
     }
 }
 
 static void ep0_write_fifo(const void *buf, uint16_t len) {
+	printhex_titled(0, buf, len, "ep0_write_fifo");
     const uint8_t *src = (const uint8_t *)buf;
-    uintptr_t fifo_addr = (uintptr_t)&WITHUSBHW_DEVICE->USB_EPFIFO[0];
-  /* Остаток (1..3 байта) — СТРОГО побайтово! */
-    while (len > 0) {
-        *(volatile uint8_t *)fifo_addr = *src++;
-        len--;
+    volatile uint32_t *fifo = &WITHUSBHW_DEVICE->USB_EPFIFO[0];
+    while (len >= 4) {
+        uint32_t word = (uint32_t)src[0]
+                      | ((uint32_t)src[1] << 8)
+                      | ((uint32_t)src[2] << 16)
+                      | ((uint32_t)src[3] << 24);
+        *fifo = word;
+        src += 4;
+        len -= 4;
+    }
+    if (len > 0) {
+        uint32_t word = 0;
+        for (uint16_t i = 0; i < len; i++) {
+            word |= ((uint32_t)src[i] << (i * 8));
+        }
+        *fifo = word;
     }
 }
 
@@ -210,9 +233,13 @@ static const uint8_t usb_str_product[] = { 0x16, 0x03, 'B',0,'a',0,'r',0,'e',0,'
 static uint8_t ep0_ctrl_buf[8];
 static uint8_t current_config = 0;
 
+#define MIN(a, b) (((a) < (b)) ? (a) : (b))
+
+/* Внешняя функция из прошлого шаблона, открывающая EP1 IN / EP1 OUT */
+extern void usb_configure_endpoints(void);
 
 static bool handle_setup_request(const usb_setup_t *setup) {
-	//PRINTHEX(*setup);
+	PRINTHEX(*setup);
     uint8_t req_type = setup->bmRequestType & 0x60; // Тип запроса: Standard (0x00), Class (0x20), Vendor (0x40)
     uint8_t recipient = setup->bmRequestType & 0x1F; // Получатель: Device (0), Interface (1), Endpoint (2)
 
@@ -236,11 +263,11 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                     if (ep_num > 0 && ep_num <= 5) {
                         MUSB_EPINDEX = ep_num;
                         if (is_in) {
-                            WITHUSBHW_DEVICE->USB_TXCSRHI &= ~TXCSR_SENDSTALL;
-                            WITHUSBHW_DEVICE->USB_TXCSRHI |= TXCSR_CLRDATATOG;
+                            USB20_OTG_DEVICE->USB_TXCSRHI &= ~TXCSR_SENDSTALL;
+                            USB20_OTG_DEVICE->USB_TXCSRHI |= TXCSR_CLRDATATOG;
                         } else {
-                            WITHUSBHW_DEVICE->USB_RXCSRHI &= ~RXCSR_SENDSTALL;
-                            WITHUSBHW_DEVICE->USB_RXCSRHI |= RXCSR_CLRDATATOG;
+                            USB20_OTG_DEVICE->USB_RXCSRHI &= ~RXCSR_SENDSTALL;
+                            USB20_OTG_DEVICE->USB_RXCSRHI |= RXCSR_CLRDATATOG;
                         }
                         MUSB_EPINDEX = 0; // Возвращаем индекс на EP0!
                     }
@@ -249,7 +276,6 @@ static bool handle_setup_request(const usb_setup_t *setup) {
 
             case 0x05: /* SET_ADDRESS */
                 /* Сохраняем адрес. Он запишется в FIFO[0].USB_TXFADDR в фазе EP0_STATE_STATUS! */
-            	//WITHUSBHW_DEVICE->FIFO[0].USB_TXFADDR = setup->wValue & 0x7F;
                 pending_dev_addr = (uint8_t)(setup->wValue & 0x7F);
                 return true;
 
@@ -329,48 +355,31 @@ static bool handle_setup_request(const usb_setup_t *setup) {
     return false; // Любой неподдерживаемый запрос завершаем STALL
 }
 
-/* Загружает очередную порцию в FIFO и возвращает биты для записи в CSR0 */
-static uint16_t ep0_prepare_tx_csr(void) {
-    uint16_t chunk = (ep0_xfer_len > EP0_MAX_PACKET_SIZE) ? EP0_MAX_PACKET_SIZE : ep0_xfer_len;
 
-    if (chunk > 0) {
-        ep0_write_fifo(ep0_tx_ptr, chunk);
-        ep0_tx_ptr   += chunk;
-        ep0_xfer_len -= chunk;
-    }
-
-    if (chunk < EP0_MAX_PACKET_SIZE) {
-        /* Последний пакет в DATA IN: аппаратура сама завершит Status Stage (OUT ZLP),
-           поэтому сразу возвращаем автомат в IDLE! */
-        ep0_state = EP0_STATE_IDLE;
-        return (CSR0_TXPKTRDY | CSR0_DATAEND);
-    } else {
-        /* Ровно 64 байта — ждём прерывания для отправки остатка или ZLP */
-        ep0_state = EP0_STATE_TX;
-        return CSR0_TXPKTRDY;
-    }
-}
-
+/* Главный обработчик прерывания EP0 (вызывается при бите 0 в USB_EPINTF) */
 void usb_ep0_irq_handler(void) {
-    MUSB_EPINDEX = 0;
+    MUSB_EPINDEX = 0; // Обязательно выбираем EP0 перед чтением CSR0!
     uint16_t csr0 = MUSB_CSR0;
 
+    /* 1. Обработка завершенного STALL */
     if (csr0 & CSR0_SENTSTALL) {
-        MUSB_CSR0 = 0;
+        MUSB_CSR0 = 0; // Сбрасываем SENTSTALL
         ep0_state = EP0_STATE_IDLE;
         return;
     }
 
+    /* 2. Хост прервал текущую транзакцию новым SETUP-пакетом */
     if (csr0 & CSR0_SETUPEND) {
         MUSB_CSR0 = CSR0_SERVICED_SETUPEND;
         ep0_state = EP0_STATE_IDLE;
-        csr0 = MUSB_CSR0;
+        csr0 = MUSB_CSR0; // Перечитываем статус после сброса SETUPEND
     }
 
+    /* 3. Конечный автомат по текущему состоянию */
     switch (ep0_state) {
         case EP0_STATE_IDLE:
             if (csr0 & CSR0_RXPKTRDY) {
-                uint16_t count = *(volatile uint16_t *)&WITHUSBHW_DEVICE->USB_RXCOUNT & 0x1FFF;
+                uint16_t count = (uint16_t)(WITHUSBHW_DEVICE->USB_RXCOUNT & 0x1FFF);
                 if (count != 8) {
                     MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY | CSR0_SENDSTALL;
                     break;
@@ -380,22 +389,25 @@ void usb_ep0_irq_handler(void) {
                 ep0_read_fifo(&setup, 8);
 
                 if (!handle_setup_request(&setup)) {
+                    /* Запрос не поддерживается — отправляем STALL */
                     MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY | CSR0_SENDSTALL;
                     ep0_state = EP0_STATE_IDLE;
                     break;
                 }
 
                 if (setup.wLength == 0) {
-                    /* Нет фазы данных (SET_ADDRESS, SET_CONFIGURATION) -> ждём завершения IN ZLP */
+                    /* Транзакция без фазы данных (например, SET_ADDRESS, SET_CONFIGURATION) */
                     ep0_state = EP0_STATE_STATUS;
                     MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY | CSR0_DATAEND;
                 } else if (setup.bmRequestType & 0x80) {
-                    /* DATA IN -> ОДНА атомарная запись в CSR0! */
-                    uint16_t tx_flags = ep0_prepare_tx_csr();
-                    MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY | tx_flags;
+                    /* Device-to-Host (DATA IN): сбрасываем RXPKTRDY и грузим первый пакет */
+                    MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY;
+                    ep0_state = EP0_STATE_TX;
+                    ep0_continue_tx();
                 } else {
-                    /* DATA OUT */
+                    /* Host-to-Device (DATA OUT): разрешаем хосту слать данные */
                     ep0_xfer_len = setup.wLength;
+                    // ep0_rx_ptr = ваш буфер приема;
                     ep0_state = EP0_STATE_RX;
                     MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY;
                 }
@@ -403,14 +415,15 @@ void usb_ep0_irq_handler(void) {
             break;
 
         case EP0_STATE_TX:
+            /* Прерывание пришло после ACK от хоста (TXPKTRDY сбросился аппаратно) */
             if ((csr0 & CSR0_TXPKTRDY) == 0) {
-                MUSB_CSR0 = ep0_prepare_tx_csr();
+                ep0_continue_tx();
             }
             break;
 
         case EP0_STATE_RX:
             if (csr0 & CSR0_RXPKTRDY) {
-                uint16_t count = *(volatile uint16_t *)&WITHUSBHW_DEVICE->USB_RXCOUNT & 0x1FFF;
+                uint16_t count = (uint16_t)(WITHUSBHW_DEVICE->USB_RXCOUNT & 0x1FFF);
                 if (count > ep0_xfer_len) count = ep0_xfer_len;
 
                 if (ep0_rx_ptr && count > 0) {
@@ -420,6 +433,7 @@ void usb_ep0_irq_handler(void) {
                 ep0_xfer_len -= count;
 
                 if (ep0_xfer_len == 0 || count < EP0_MAX_PACKET_SIZE) {
+                    /* Приняли все данные -> переходим в фазу статуса (IN ZLP) */
                     ep0_state = EP0_STATE_STATUS;
                     MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY | CSR0_DATAEND;
                 } else {
@@ -429,18 +443,11 @@ void usb_ep0_irq_handler(void) {
             break;
 
         case EP0_STATE_STATUS:
-            /* Сюда попадаем ТОЛЬКО после wLength == 0 (SET_ADDRESS) или DATA OUT */
             if (pending_dev_addr != 0) {
-                WITHUSBHW_DEVICE->FIFO[0].USB_TXFADDR = pending_dev_addr & 0x7F;
-                __DSB();
+                USB20_OTG_DEVICE->FIFO[0].USB_TXFADDR = pending_dev_addr;
                 pending_dev_addr = 0;
             }
             ep0_state = EP0_STATE_IDLE;
-
-            /* Если за время Status Stage уже успел прийти новый SETUP — обрабатываем сразу! */
-            if (MUSB_CSR0 & CSR0_RXPKTRDY) {
-                usb_ep0_irq_handler();
-            }
             break;
     }
 }
@@ -466,7 +473,7 @@ void musb_device_init(void) {
     WITHUSBHW_DEVICE->FIFO[0].USB_TXFADDR = 0;
 
     /* 5. Включаем High-Speed и подтягиваем D+ (SoftConnect) */
-    MUSB_POWER = 0*POWER_HSENAB | POWER_SOFTCONN;
+    MUSB_POWER = POWER_HSENAB | POWER_SOFTCONN;
 
     /* 6. Очищаем и разрешаем прерывания шины (RESET, SUSPEND, RESUME) и EP0 */
     WITHUSBHW_DEVICE->USB_INTUSB  = 0xFF;
@@ -529,6 +536,7 @@ void usb_configure_endpoints(void) {
 static void usb_fifo_write(uint8_t ep_num, const void *buf, uint16_t len) {
     const uint8_t *src = (const uint8_t *)buf;
     volatile uint32_t *fifo = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
+    volatile uint8_t *fifo8 = (volatile uint8_t *)fifo;
 
     while (len >= 4) {
         *fifo = (uint32_t)src[0]
@@ -538,18 +546,16 @@ static void usb_fifo_write(uint8_t ep_num, const void *buf, uint16_t len) {
         src += 4;
         len -= 4;
     }
-    if (len > 0) {
-        uint32_t word = 0;
-        for (uint16_t i = 0; i < len; i++) {
-            word |= ((uint32_t)src[i] << (i * 8));
-        }
-        *fifo = word;
+    while (len > 0) {
+        *fifo8 = *src++;
+        -- len;
     }
 }
 
 static void usb_fifo_read(uint8_t ep_num, void *buf, uint16_t len) {
     uint8_t *dst = (uint8_t *)buf;
     volatile uint32_t *fifo = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
+    volatile uint8_t *fifo8 = (volatile uint8_t *)fifo;
 
     while (len >= 4) {
         uint32_t word = *fifo;
@@ -560,11 +566,9 @@ static void usb_fifo_read(uint8_t ep_num, void *buf, uint16_t len) {
         dst += 4;
         len -= 4;
     }
-    if (len > 0) {
-        uint32_t word = *fifo;
-        for (uint16_t i = 0; i < len; i++) {
-            dst[i] = (uint8_t)(word >> (i * 8));
-        }
+    while (len > 0) {
+        *dst++ = *fifo8;
+        -- len;
     }
 }
 
