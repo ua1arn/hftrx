@@ -100,13 +100,13 @@ static uint8_t altinterfaces [INTERFACE_count];
 static int wBoot_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
 {
 	handle_block_read(start, nblock, pBuffer);
-	return 0;
+	return 0;	// no error
 }
 
 static int wBoot_block_write(unsigned int start,unsigned int nblock,void *pBuffer)
 {
 	handle_block_write(start, nblock, pBuffer);
-	return 0;
+	return 0;	// no error
 }
 #endif /* WITHUSBDMSC */
 /////////////////////////////////////
