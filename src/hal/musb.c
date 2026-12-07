@@ -435,7 +435,7 @@ void on_usb_ep_out_ready(uint8_t ep_num) {
 }
 
 /* Запуск неблокирующей отправки произвольного буфера по Bulk IN */
-bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, usb_bulk_tx_cb_t cb) {
+bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, bool auto_zlp, usb_bulk_tx_cb_t cb) {
     if (ep_num == 0 || ep_num >= MUSB_MAX_EPS || bulk_tx[ep_num].busy) {
         return false;
     }
@@ -443,24 +443,22 @@ bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, usb_bulk_
     usb_select_ep(ep_num);
     uint16_t mps = WITHUSBHW_DEVICE->USB_TXMAXP;
     if (mps == 0) {
-        return false; // Конечная точка не открыта
+        return false;
     }
 
     bulk_tx_state_t *tx = &bulk_tx[ep_num];
-    bool is_iso = (ep_tx_type[ep_num] == USBD_EP_TYPE_ISOC);
     uint16_t raw_mps = mps & 0x07FFU;
 
     tx->ptr       = (const uint8_t *)data;
     tx->rem_len   = len;
     tx->total_len = len;
     tx->mps       = raw_mps;
-    /* Для Isochronous ZLP при совпадении с MPS не отправляется! */
-    tx->need_zlp  = (!is_iso) && (len > 0) && ((len % raw_mps) == 0);
+    /* ZLP отправляется ТОЛЬКО если явно запрошен (auto_zlp == true) и длина кратна MPS */
+    tx->need_zlp  = auto_zlp && (len > 0) && ((len % raw_mps) == 0);
     tx->done_cb   = cb;
     tx->busy      = true;
 
-    /* Отправляем первый пакет */
-    uint16_t chunk = (len > mps) ? mps : (uint16_t)len;
+    uint16_t chunk = (len > raw_mps) ? raw_mps : (uint16_t)len;
     if (chunk > 0) {
         usb_fifo_write(ep_num, tx->ptr, chunk);
         tx->ptr     += chunk;
@@ -1035,7 +1033,7 @@ bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb) {
     if (current_config == 0) {
         return false;
     }
-    return usb_bulk_transmit(USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F, data, len, cb);
+    return usb_bulk_transmit(USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F, data, len, true, cb);
 }
 
 bool cdc_send_serial_state(uint16_t serial_state_bitmap) {
@@ -1132,7 +1130,7 @@ static void msc_send_csw(uint8_t status) {
                          : 0;
     bot_csw.bStatus      = status;
     bot_state            = BOT_STATE_SEND_CSW;
-    usb_bulk_transmit(MSC_EP_IN, &bot_csw, sizeof(bot_csw), msc_ep_in_cb);
+    usb_bulk_transmit(MSC_EP_IN, &bot_csw, sizeof(bot_csw), false, msc_ep_in_cb);
 }
 
 static void msc_process_cbw(void) {
@@ -1158,7 +1156,7 @@ static void msc_process_cbw(void) {
             bot_transferred = len;
             bot_state       = BOT_STATE_DATA_IN;
             scsi_blk_cnt    = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
             break;
         }
 
@@ -1171,7 +1169,7 @@ static void msc_process_cbw(void) {
             bot_transferred   = len;
             bot_state         = BOT_STATE_DATA_IN;
             scsi_blk_cnt      = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
             break;
         }
 
@@ -1193,7 +1191,7 @@ static void msc_process_cbw(void) {
             bot_transferred = len;
             bot_state       = BOT_STATE_DATA_IN;
             scsi_blk_cnt    = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
             break;
         }
 
@@ -1211,7 +1209,7 @@ static void msc_process_cbw(void) {
             bot_transferred = len;
             bot_state       = BOT_STATE_DATA_IN;
             scsi_blk_cnt    = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
             break;
         }
 
@@ -1223,7 +1221,7 @@ static void msc_process_cbw(void) {
             bot_transferred   = len;
             bot_state         = BOT_STATE_DATA_IN;
             scsi_blk_cnt      = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
             break;
         }
 
@@ -1240,7 +1238,7 @@ static void msc_process_cbw(void) {
                 scsi_blk_cnt--;
                 bot_transferred += MSC_SECTOR_SIZE;
                 bot_state        = BOT_STATE_DATA_IN;
-                usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_in_cb);
+                usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, false, msc_ep_in_cb);
             }
             break;
 
@@ -1263,14 +1261,15 @@ static void msc_process_cbw(void) {
             break;
     }
 }
+
 static void msc_ep_in_cb(uint8_t ep_num, uint32_t sent_len) {
     (void)ep_num; (void)sent_len;
     if (bot_state == BOT_STATE_DATA_IN) {
         if (scsi_blk_cnt > 0) {
-            uf2_disk_read_sector(scsi_lba++, bot_sector_buf);
+            handle_block_read(scsi_lba++, 1, bot_sector_buf);
             scsi_blk_cnt--;
             bot_transferred += MSC_SECTOR_SIZE;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, false, msc_ep_in_cb);
         } else {
             msc_send_csw(0);
         }

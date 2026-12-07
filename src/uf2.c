@@ -131,7 +131,7 @@ bool uf2_process_block(UF2_State_t *state, const uint8_t *sector_512b) {
 #define DATA_START          (ROOT_DIR_START + ROOT_DIR_SECTORS) // LBA 97
 
 static const char info_txt_content[] =
-    "UF2 Bootloader v1.0\r\n"
+	WITHBRANDSTR " UF2 Bootloader v1.0\r\n"
     "Drop .uf2 firmware file here.\r\n";
 
 // FAT16 Boot Sector / BIOS Parameter Block (BPB) for a 32 MB volume
