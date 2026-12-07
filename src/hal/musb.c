@@ -92,8 +92,6 @@
 #define FIFO_SZ_256         5U
 #define FIFO_SZ_512         6U
 #define FIFO_SZ_1024        7U
-#define MAKE_FIFO_CFG(addr_bytes, sz_code, double_buf) \
-    ((((uint32_t)(addr_bytes) >> 3) << 16) | ((double_buf) ? (1U << 4) : 0U) | ((sz_code) & 0x0FU))
 
 #define EP0_MAX_PACKET_SIZE     64U
 
@@ -127,12 +125,19 @@ static bool cdc_handle_class_request(const usb_setup_t *setup);
 void cdc_configure_endpoints(uint16_t * addr);
 
 
+static uint32_t make_fifo_cfg(uint32_t addr_bytes, uint32_t sz_code, uint32_t double_buf) {
+	return  ((((uint32_t)(addr_bytes) >> 3) << 16) |
+			((double_buf) ? (1U << 4) : 0U) |
+			((sz_code) & 0x0FU));
+
+}
+
 /* Настройка одной TX (IN) конечной точки */
 void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
     MUSB_EPINDEX = ep_num;
 
     WITHUSBHW_DEVICE->USB_TXMAXP = max_pkt_size;
-    WITHUSBHW_DEVICE->USB_TXFIFO = MAKE_FIFO_CFG(fifo_addr_bytes, fifo_sz_code, false);
+    WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
 
     uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO;
     if (is_iso) {
@@ -150,7 +155,7 @@ void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_b
     MUSB_EPINDEX = ep_num;
 
     WITHUSBHW_DEVICE->USB_RXMAXP = max_pkt_size;
-    WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(fifo_addr_bytes, fifo_sz_code, false);
+    WITHUSBHW_DEVICE->USB_RXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
 
     /* НЕ сбрасываем TXCSR_MODE! Если этот ep_num также открыт как TX (например, EP2 IN/OUT),
        сброс TXCSR_MODE переведёт общий контроллер точки в режим только приёма и заблокирует TX! */
@@ -215,8 +220,8 @@ static inline bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t ma
 
 /* Инициация передачи ответа на EP0 (с учетом запрошенного хостом setup->wLength) */
 static inline bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len) {
-	if (data == NULL || len == 0)
-		return false;
+//	if (data == NULL || len == 0)
+//		return false;
     ep0_tx_ptr   = (const uint8_t *)data;
     ep0_xfer_len = MIN(setup->wLength, len);
     return true;
@@ -225,8 +230,8 @@ static inline bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint
 /* Универсальное чтение из FIFO конечной точки ep_num (поддержка невыровненного буфера) */
 static void usb_fifo_read(uint8_t ep_num, void *buf, uint16_t len) {
     uint8_t *dst = (uint8_t *)buf;
-    volatile uint32_t *fifo  = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
-    volatile uint8_t  *fifo8 = (volatile uint8_t *)fifo;
+    volatile uint32_t *const fifo  = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
+    volatile uint8_t  *const fifo8 = (volatile uint8_t *)fifo;
 
     while (len >= 4) {
         uint32_t word = *fifo;
@@ -246,8 +251,8 @@ static void usb_fifo_read(uint8_t ep_num, void *buf, uint16_t len) {
 /* Универсальная запись в FIFO конечной точки ep_num (поддержка невыровненного буфера) */
 static void usb_fifo_write(uint8_t ep_num, const void *buf, uint16_t len) {
     const uint8_t *src = (const uint8_t *)buf;
-    volatile uint32_t *fifo  = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
-    volatile uint8_t  *fifo8 = (volatile uint8_t *)fifo;
+    volatile uint32_t *const fifo  = &WITHUSBHW_DEVICE->USB_EPFIFO[ep_num];
+    volatile uint8_t  *const fifo8 = (volatile uint8_t *)fifo;
 
     while (len >= 4) {
         *fifo = (uint32_t)src[0]
@@ -1349,7 +1354,7 @@ USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uin
     if (is_in) {
         ep_tx_type[ep_num] = ep_type;
         WITHUSBHW_DEVICE->USB_TXMAXP = ep_mps; // В MUSB формат TXMAXP совпадает с wMaxPacketSize (включая биты 12:11)
-        WITHUSBHW_DEVICE->USB_TXFIFO = MAKE_FIFO_CFG(fifo_alloc_ptr, sz_code, use_dpb);
+        WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(fifo_alloc_ptr, sz_code, use_dpb);
 
         uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO | (is_iso ? TXCSR_ISO : 0U);
         WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
@@ -1359,7 +1364,7 @@ USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uin
     } else {
         ep_rx_type[ep_num] = ep_type;
         WITHUSBHW_DEVICE->USB_RXMAXP = ep_mps;
-        WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(fifo_alloc_ptr, sz_code, use_dpb);
+        WITHUSBHW_DEVICE->USB_RXFIFO = make_fifo_cfg(fifo_alloc_ptr, sz_code, use_dpb);
 
         /* Если точка не используется как TX, сбрасываем MODE */
         if (ep_tx_type[ep_num] == 0) {
@@ -1478,48 +1483,49 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                 return true;
 
             case 0x06: /* GET_DESCRIPTOR */
-            {
-                uint8_t desc_type  = (uint8_t)(setup->wValue >> 8);
-                uint8_t desc_index = (uint8_t)(setup->wValue & 0xFF);
+				{
+					const uint8_t desc_type  = (uint8_t)(setup->wValue >> 8);
+					const uint8_t desc_index = (uint8_t)(setup->wValue & 0xFF);
 
-                switch (desc_type) {
-                    case 0x01: /* Device Descriptor */
-                    	return ep0_start_tx(setup, DeviceDescrTbl [0].data, DeviceDescrTbl [0].size);
+					switch (desc_type) {
+						case 0x01: /* Device Descriptor */
+							return ep0_start_tx(setup, DeviceDescrTbl [0].data, DeviceDescrTbl [0].size);
 
-                    case 0x02: /* Configuration Descriptor */
-					   	if (desc_index < USBD_CONFIGCOUNT)
-					   	{
-					   		return ep0_start_tx(setup, ConfigDescrTbl [desc_index].data, ConfigDescrTbl [desc_index].size);
-					   	}
-					   	return false;
+						case 0x02: /* Configuration Descriptor */
+							if (desc_index < USBD_CONFIGCOUNT)
+							{
+								return ep0_start_tx(setup, ConfigDescrTbl [desc_index].data, ConfigDescrTbl [desc_index].size);
+							}
+							return false;
 
-                    case 0x03: /* String Descriptor */
-					   	if (desc_index == 0xEE && MsftStringDescr [0].size != 0)
-					   	{
-							// WCID devices support
-							// Microsoft OS String Descriptor, ReqLength=0x12
-							// See OS_Desc_Intro.doc, Table 3 describes the OS string descriptor’s fields.
-					   		return ep0_start_tx(setup, MsftStringDescr [0].data, MsftStringDescr [0].size);
-					   	}
-					   	else if (desc_index < usbd_get_stringsdesc_count())
-						{
-					   		return ep0_start_tx(setup, StringDescrTbl [desc_index].data, StringDescrTbl [desc_index].size);
-						}
-                        return false; // Неизвестный индекс строки -> STALL
+						case 0x03: /* String Descriptor */
+							if (desc_index == 0xEE && MsftStringDescr [0].size != 0)
+							{
+								// WCID devices support
+								// Microsoft OS String Descriptor, ReqLength=0x12
+								// See OS_Desc_Intro.doc, Table 3 describes the OS string descriptor’s fields.
+								return ep0_start_tx(setup, MsftStringDescr [0].data, MsftStringDescr [0].size);
+							}
+							else if (desc_index < usbd_get_stringsdesc_count())
+							{
+								return ep0_start_tx(setup, StringDescrTbl [desc_index].data, StringDescrTbl [desc_index].size);
+							}
+							return false; // Неизвестный индекс строки -> STALL
 
-                    case 0x06: /* Device Qualifier (запрашивается хостом в High-Speed) */
-                    	return ep0_start_tx(setup, DeviceQualifierTbl [0].data, DeviceQualifierTbl [0].size);
-					case 0x0F:	// BOS
-						if (BinaryDeviceObjectStoreTbl [0].size != 0)
-						{
-							return ep0_start_tx(setup, BinaryDeviceObjectStoreTbl[0].data, BinaryDeviceObjectStoreTbl [0].size);
-						}
-                        return false;
+						case 0x06: /* Device Qualifier (запрашивается хостом в High-Speed) */
+							return ep0_start_tx(setup, DeviceQualifierTbl [0].data, DeviceQualifierTbl [0].size);
+						case 0x0F:	// BOS
+							if (BinaryDeviceObjectStoreTbl [0].size != 0)
+							{
+								return ep0_start_tx(setup, BinaryDeviceObjectStoreTbl[0].data, BinaryDeviceObjectStoreTbl [0].size);
+							}
+							return false;
 
-                    default:
-                        return false;
-                }
-            }
+						default:
+							return false;
+					}
+				}
+				return false;
 
             case 0x08: /* GET_CONFIGURATION */
                 ep0_ctrl_buf[0] = current_config;
@@ -1786,8 +1792,8 @@ void musb_device_init(void) {
     MUSB_EPINDEX = 0;
     WITHUSBHW_DEVICE->USB_TXMAXP = 64;
     WITHUSBHW_DEVICE->USB_RXMAXP = 64;
-    WITHUSBHW_DEVICE->USB_TXFIFO = MAKE_FIFO_CFG(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
-    WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
+    WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
+    WITHUSBHW_DEVICE->USB_RXFIFO = make_fifo_cfg(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
 
     /* 5. Включаем High-Speed и подтягиваем D+ (SoftConnect) */
     MUSB_POWER = POWER_HSENAB | POWER_SOFTCONN;
@@ -1817,8 +1823,8 @@ void musb_device_init(void) {
 }
 
 void usb_configure_endpoints(void) {
-    uint16_t mps = connect_hs ? 512 : 64;
-    uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
+//    uint16_t mps = connect_hs ? 512 : 64;
+//    uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
     /* EP0 занимает 0..63 (64 байта) */
     uint16_t addr = 64;
 
@@ -1863,8 +1869,8 @@ void MUSB_IRQHandler(void) {
         MUSB_EPINDEX = 0;
         WITHUSBHW_DEVICE->USB_TXMAXP = 64;
         WITHUSBHW_DEVICE->USB_RXMAXP = 64;
-        WITHUSBHW_DEVICE->USB_TXFIFO = MAKE_FIFO_CFG(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
-        WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
+        WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
+        WITHUSBHW_DEVICE->USB_RXFIFO = make_fifo_cfg(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
 
         for (uint8_t i = 0; i < MUSB_MAX_EPS; i++) {
             bulk_tx[i].busy = false;
