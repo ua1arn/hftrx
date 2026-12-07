@@ -12686,7 +12686,7 @@ static void board_setrtcstrobe(uint_fast8_t val)
 
 #endif /* defined (RTC1_TYPE) */
 
-
+#if WITHCAT
 static uint_fast8_t findcatbaudrate(uint_fast8_t old, uint_fast32_t baudrate)
 {
 	const uint_fast8_t v = baudrate / BRSCALE;
@@ -12709,6 +12709,7 @@ static uint_fast8_t findcattype(uint_fast8_t old, uint_fast8_t code)
 	}
 	return old;
 }
+#endif /* WITHCAT */
 
 static int_fast32_t
 
