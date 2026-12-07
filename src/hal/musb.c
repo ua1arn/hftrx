@@ -1001,6 +1001,237 @@ void on_cdc_data_received(const uint8_t *data, uint32_t len) {
 //////////// CDC--
 ///
 
+/// MSC+++
+///
+///
+///
+#include "src/uf2.h"
+
+#define MSC_IFACE_NUM       6U      // Номер интерфейса MSC в вашем дескрипторе
+#define MSC_EP_IN           1U      // EP1 IN (0x81)
+#define MSC_EP_OUT          1U      // EP1 OUT (0x01)
+#define MSC_SECTOR_SIZE     512U
+
+/* Ваши существующие функции работы с виртуальным диском UF2 (512 байт/сектор) */
+extern uint32_t uf2_disk_get_sector_count(void);
+extern bool     uf2_disk_read_sector(uint32_t lba, uint8_t *buf);
+extern bool     uf2_disk_write_sector(uint32_t lba, const uint8_t *buf);
+
+typedef struct __attribute__((packed)) {
+    uint32_t dSignature;          // 0x43425355 ("USBC")
+    uint32_t dTag;
+    uint32_t dDataTransferLength;
+    uint8_t  bmFlags;
+    uint8_t  bLUN;
+    uint8_t  bCBLength;
+    uint8_t  CB[16];
+} msc_cbw_t;
+
+typedef struct __attribute__((packed)) {
+    uint32_t dSignature;          // 0x53425355 ("USBS")
+    uint32_t dTag;
+    uint32_t dDataResidue;
+    uint8_t  bStatus;             // 0 = Passed, 1 = Failed
+} msc_csw_t;
+
+typedef enum {
+    BOT_STATE_IDLE = 0,
+    BOT_STATE_DATA_IN,
+    BOT_STATE_DATA_OUT,
+    BOT_STATE_SEND_CSW
+} bot_state_t;
+
+static bot_state_t   bot_state = BOT_STATE_IDLE;
+static msc_cbw_t     bot_cbw;
+static msc_csw_t     bot_csw;
+static uint8_t       bot_sector_buf[MSC_SECTOR_SIZE];
+static uint32_t      scsi_lba     = 0;
+static uint32_t      scsi_blk_cnt = 0;
+static volatile bool msc_write_pending = false;
+
+static void msc_ep_in_cb(uint8_t ep_num, uint32_t sent_len);
+static void msc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len);
+
+static void msc_send_csw(uint8_t status) {
+    bot_csw.dSignature   = 0x53425355UL;
+    bot_csw.dTag         = bot_cbw.dTag;
+    bot_csw.dDataResidue = 0;
+    bot_csw.bStatus      = status;
+    bot_state            = BOT_STATE_SEND_CSW;
+    usb_bulk_transmit(MSC_EP_IN, &bot_csw, sizeof(bot_csw), msc_ep_in_cb);
+}
+
+static void msc_process_cbw(void) {
+    switch (bot_cbw.CB[0]) {
+        case 0x00: /* TEST UNIT READY */
+        case 0x1E: /* PREVENT ALLOW MEDIUM REMOVAL */
+        case 0x35: /* SYNCHRONIZE CACHE (10) */
+            msc_send_csw(0);
+            break;
+
+        case 0x12: /* INQUIRY */
+        {
+            static const uint8_t inq[36] = {
+                0x00, 0x80, 0x02, 0x02, 31, 0, 0, 0,
+                'A','l','l','w','i','n','n','e',
+                'F','a','l','c','o','n',' ','U','F','2',' ','D','i','s','k',' ',
+                '1','.','0','0'
+            };
+            uint16_t len = (bot_cbw.dDataTransferLength < 36) ? (uint16_t)bot_cbw.dDataTransferLength : 36;
+            memcpy(bot_sector_buf, inq, len);
+            bot_state    = BOT_STATE_DATA_IN;
+            scsi_blk_cnt = 0;
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, msc_ep_in_cb);
+            break;
+        }
+
+        case 0x03: /* REQUEST SENSE */
+            memset(bot_sector_buf, 0, 18);
+            bot_sector_buf[0] = 0x70;
+            bot_sector_buf[7] = 10;
+            bot_state         = BOT_STATE_DATA_IN;
+            scsi_blk_cnt      = 0;
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, 18, msc_ep_in_cb);
+            break;
+
+        case 0x25: /* READ CAPACITY (10) */
+        {
+            uint32_t last_lba = uf2_disk_get_sector_count() - 1;
+            bot_sector_buf[0] = (uint8_t)(last_lba >> 24);
+            bot_sector_buf[1] = (uint8_t)(last_lba >> 16);
+            bot_sector_buf[2] = (uint8_t)(last_lba >> 8);
+            bot_sector_buf[3] = (uint8_t)(last_lba);
+            bot_sector_buf[4] = 0; bot_sector_buf[5] = 0;
+            bot_sector_buf[6] = 0x02; bot_sector_buf[7] = 0x00; // 512 байт
+            bot_state         = BOT_STATE_DATA_IN;
+            scsi_blk_cnt      = 0;
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, 8, msc_ep_in_cb);
+            break;
+        }
+
+        case 0x1A: /* MODE SENSE (6) */
+            memset(bot_sector_buf, 0, 4);
+            bot_sector_buf[0] = 3;
+            bot_state         = BOT_STATE_DATA_IN;
+            scsi_blk_cnt      = 0;
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, 4, msc_ep_in_cb);
+            break;
+
+        case 0x28: /* READ (10) */
+            scsi_lba     = ((uint32_t)bot_cbw.CB[2] << 24) | ((uint32_t)bot_cbw.CB[3] << 16)
+
+                         | ((uint32_t)bot_cbw.CB[4] << 8)  | (uint32_t)bot_cbw.CB[5];
+            scsi_blk_cnt = ((uint32_t)bot_cbw.CB[7] << 8)  | (uint32_t)bot_cbw.CB[8];
+
+            if (scsi_blk_cnt == 0) {
+                msc_send_csw(0);
+            } else {
+                uf2_disk_read_sector(scsi_lba++, bot_sector_buf);
+                scsi_blk_cnt--;
+                bot_state = BOT_STATE_DATA_IN;
+                usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_in_cb);
+            }
+            break;
+
+        case 0x2A: /* WRITE (10) */
+            scsi_lba     = ((uint32_t)bot_cbw.CB[2] << 24) | ((uint32_t)bot_cbw.CB[3] << 16)
+
+                         | ((uint32_t)bot_cbw.CB[4] << 8)  | (uint32_t)bot_cbw.CB[5];
+            scsi_blk_cnt = ((uint32_t)bot_cbw.CB[7] << 8)  | (uint32_t)bot_cbw.CB[8];
+
+            if (scsi_blk_cnt == 0) {
+                msc_send_csw(0);
+            } else {
+                bot_state = BOT_STATE_DATA_OUT;
+                usb_bulk_receive(MSC_EP_OUT, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_out_cb);
+            }
+            break;
+
+        default:
+            msc_send_csw(1);
+            break;
+    }
+}
+
+static void msc_ep_in_cb(uint8_t ep_num, uint32_t sent_len) {
+    (void)ep_num; (void)sent_len;
+    if (bot_state == BOT_STATE_DATA_IN) {
+        if (scsi_blk_cnt > 0) {
+            uf2_disk_read_sector(scsi_lba++, bot_sector_buf);
+            scsi_blk_cnt--;
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_in_cb);
+        } else {
+            msc_send_csw(0);
+        }
+    } else if (bot_state == BOT_STATE_SEND_CSW) {
+        bot_state = BOT_STATE_IDLE;
+        usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb);
+    }
+}
+
+static void msc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
+    (void)ep_num; (void)buf;
+    if (bot_state == BOT_STATE_IDLE) {
+        if (recv_len == sizeof(msc_cbw_t) && bot_cbw.dSignature == 0x43425355UL) {
+            msc_process_cbw();
+        } else {
+            usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb);
+        }
+    } else if (bot_state == BOT_STATE_DATA_OUT) {
+        /* Передаём сектор в DPC-задачу для записи во Flash без удержания USB IRQ */
+        msc_write_pending = true;
+    }
+}
+
+/* Фоновая задача DPC (регистрируется через board_dpc_addentry) */
+void msc_poll_task(void *ctx) {
+    (void)ctx;
+    if (!msc_write_pending) return;
+
+    bool ok = uf2_disk_write_sector(scsi_lba, bot_sector_buf);
+    msc_write_pending = false;
+    scsi_lba++;
+    scsi_blk_cnt--;
+
+    if (!ok) {
+        msc_send_csw(1);
+    } else if (scsi_blk_cnt > 0) {
+        usb_bulk_receive(MSC_EP_OUT, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_out_cb);
+    } else {
+        msc_send_csw(0);
+    }
+}
+
+/* Class-запросы MSC BOT (вызывать из handle_setup_request при req_type == 0x20) */
+static bool msc_handle_class_request(const usb_setup_t *setup) {
+    if ((setup->wIndex & 0xFF) != MSC_IFACE_NUM) return false;
+    if (setup->bRequest == 0xFE) { // GET_MAX_LUN
+        ep0_ctrl_buf[0] = 0;
+        return ep0_start_tx(setup, ep0_ctrl_buf, 1);
+    }
+    if (setup->bRequest == 0xFF) { // BOT_RESET
+        bot_state = BOT_STATE_IDLE;
+        return true;
+    }
+    return false;
+}
+
+/* Открытие точек MSC (вызывать в usb_configure_endpoints при SET_CONFIGURATION) */
+void msc_configure_endpoints(void) {
+    uint16_t mps = connect_hs ? 512 : 64;
+    uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
+
+    /* Размещаем после точек CDC (64..207 байт), с адреса 256 */
+    usb_ep_in_open(MSC_EP_IN,   mps, 256,       sz, false);
+    usb_ep_out_open(MSC_EP_OUT, mps, 256 + mps, sz, false);
+
+    bot_state         = BOT_STATE_IDLE;
+    msc_write_pending = false;
+    usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb);
+}
+
+
+/// MSC---
 /* Пользовательский обработчик SETUP-запросов (заглушка под ваши дескрипторы) */
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
@@ -1305,7 +1536,8 @@ static bool handle_setup_request(const usb_setup_t *setup) {
     		return dfu_handle_class_request(setup);
     	case CDC_CTRL_IFACE:
     		return cdc_handle_class_request(setup);
-
+    	case MSC_IFACE_NUM:
+    		return msc_handle_class_request(setup);
     	}
     	return false;
     }
@@ -1525,6 +1757,12 @@ void musb_device_init(void) {
 		dpcobj_initialize(& dpcobj, dfu_poll_task, NULL, "dfu_poll_task");
 		board_dpc_addentry(& dpcobj, board_dpc_coreid());
 	}
+	{
+		static dpcobj_t dpcobj;	// DFU write support
+
+		dpcobj_initialize(& dpcobj, msc_poll_task, NULL, "msc_uf2_poll_task");
+		board_dpc_addentry(& dpcobj, board_dpc_coreid());
+	}
 }
 
 void usb_configure_endpoints(void) {
@@ -1537,7 +1775,7 @@ void usb_configure_endpoints(void) {
 //    usb_ep_in_open(1, mps, addr, sz, false);   addr += mps;
 //    usb_ep_out_open(1, mps, addr, sz, false);  addr += mps;
     cdc_configure_endpoints();
-
+    msc_configure_endpoints();
     /* Дальше с текущего значения addr (например, с 1280 или с 208) можно открывать Isochronous точки UAC2 */
 }
 
