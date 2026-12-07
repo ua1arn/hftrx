@@ -5,10 +5,10 @@
 #include <string.h>
 
 // Memory map boundaries (example for memory-mapped QSPI Flash at 0x90000000)
-#define FLASH_BASE_ADDR     0x90000000UL
-#define APP_START_ADDR      0x90000000UL
+#define FLASH_BASE_ADDR     0//0x90000000UL
+#define APP_START_ADDR      0//0x90000000UL
 #define APP_END_ADDR        (FLASH_BASE_ADDR + FLASH_TOTAL_SIZE)
-#define EXPECTED_FAMILY_ID  0x57755A57UL // Set to 0 to bypass Family ID check
+#define EXPECTED_FAMILY_ID  0x414C4C57 //0x57755A57UL // Set to 0 to bypass Family ID check
 
 // Hardware-specific Flash driver prototypes (must be implemented by user)
 extern bool flash_erase_sector_4k(uint32_t sector_addr);
@@ -33,6 +33,7 @@ void uf2_init(UF2_State_t *state) {
 bool uf2_process_block(UF2_State_t *state, const uint8_t *sector_512b) {
     const UF2_Block_t *block = (const UF2_Block_t *)sector_512b;
 
+	//printhex_titled(0, sector_512b, 512, "uf2_process_block");
     // 1. Validate UF2 magic numbers (ignore non-UF2 sectors like FAT/directory entries)
     if (block->magicStart0 != UF2_MAGIC_START0 ||
         block->magicStart1 != UF2_MAGIC_START1 ||
@@ -221,18 +222,4 @@ void ghost_fat_read_sector(uint32_t lba, uint8_t *buffer) {
     }
 
     // Remaining sectors (LBA 98..65535) return zero-filled buffers
-}
-uint32_t uf2_disk_get_sector_count(void)
-{
-	return FLASH_NUM_SECTORS;
-}
-bool uf2_disk_read_sector(uint32_t lba, uint8_t *buf)
-{
-	ghost_fat_read_sector(lba, buf);
-	return true;
-}
-bool uf2_disk_write_sector(uint32_t lba, const uint8_t *buf)
-{
-	uf2_process_block(& gUF2_State, buf);
-	return true;
 }

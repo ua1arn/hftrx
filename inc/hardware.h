@@ -835,6 +835,7 @@ size_t handle_disk_size(void);
 bool handle_block_read(uint_fast64_t start,unsigned int nblock,void *pBuffer);
 bool handle_block_write(uint_fast64_t start,unsigned int nblock,const void *pBuffer);
 uint_fast64_t handle_sectors_count(void);
+void handle_u2f_init(void);
 
 void lowinitialize(void);
 void applowinitialize(void);

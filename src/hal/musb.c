@@ -1080,11 +1080,6 @@ void on_cdc_data_received(const uint8_t *data, uint32_t len) {
 #define MSC_EP_OUT          (USBD_EP_MSC_OUT & 0x0F)      // EP1 OUT (0x01)
 #define MSC_SECTOR_SIZE     512U
 
-/* Ваши существующие функции работы с виртуальным диском UF2 (512 байт/сектор) */
-extern uint32_t uf2_disk_get_sector_count(void);
-extern bool     uf2_disk_read_sector(uint32_t lba, uint8_t *buf);
-extern bool     uf2_disk_write_sector(uint32_t lba, const uint8_t *buf);
-
 typedef struct __attribute__((packed)) {
     uint32_t dSignature;          // 0x43425355 ("USBC")
     uint32_t dTag;
