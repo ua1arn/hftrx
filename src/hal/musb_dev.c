@@ -670,7 +670,7 @@ static bool handle_setup_request(const usb_setup_t *setup)
 #endif
 			return true;
 		}
-		}
+		} /* switch */
 	}
 	if (req_type == 0x20)
 	{
