@@ -22,7 +22,7 @@
 //#define WITHUACPLAYER 1	/* проигрывание с USB по умолчанию включено */
 //#define WITHSWRPROT 0			/* ОТЛАДКА - отключена защитa по КСВ */
 //#define WITHHEATPROT 0			/* ОТЛАДКА - отключена защитa по перегреву */
-//#define WITHRTOS (1 && ! WITHISBOOTLOADER)
+#define WITHRTOS (1 && ! WITHISBOOTLOADER)
 //#define FORMATFROMLIBRARY 	1
 //#define WITHTXCPATHCALIBRATE 1	/* при изменении параметров интерполятора в FPGA выполняем калибровку HARDWARE_DUCSCALE */
 
