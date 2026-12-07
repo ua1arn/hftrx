@@ -8,7 +8,9 @@
 #include "hardware.h"
 #include "src/usb/usbch9.h"
 #include "formats.h"
+#include "buffers.h"
 #include "usbd_def.h"
+
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
@@ -150,8 +152,8 @@ void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_b
     WITHUSBHW_DEVICE->USB_RXMAXP = max_pkt_size;
     WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(fifo_addr_bytes, fifo_sz_code, false);
 
-    /* Если точка использует тот же номер, что и TX, сбрасываем бит TXCSR_MODE */
-    WITHUSBHW_DEVICE->USB_TXCSRHI &= ~TXCSR_MODE;
+    /* НЕ сбрасываем TXCSR_MODE! Если этот ep_num также открыт как TX (например, EP2 IN/OUT),
+       сброс TXCSR_MODE переведёт общий контроллер точки в режим только приёма и заблокирует TX! */
 
     uint16_t csr = RXCSR_CLRDATATOG | RXCSR_FLUSHFIFO;
     if (is_iso) {
@@ -987,9 +989,9 @@ static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
 /* Открытие точек CDC (вызывать в SET_CONFIGURATION) */
 void cdc_configure_endpoints(uint16_t * addr) {
     /* EP0 занимает 0..63 байт */
-    usb_ep_out_open(CDC_EP_OUT, 64, * addr,  FIFO_SZ_64, false); * addr = fifobaseinc(* addr, 64); // EP2 OUT: 64..127
-    usb_ep_in_open(CDC_EP_IN,   64, * addr, FIFO_SZ_64, false); * addr = fifobaseinc(* addr, 64);  // EP3 IN:  128..191
-    usb_ep_in_open(CDC_EP_INT,  10, * addr, FIFO_SZ_16, false); * addr = fifobaseinc(* addr, 10);  // EP4 IN:  192..207
+    usb_ep_out_open(CDC_EP_OUT, VIRTUAL_COM_PORT_OUT_DATA_SIZE, * addr,  FIFO_SZ_64, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_OUT_DATA_SIZE); // EP2 OUT: 64..127
+    usb_ep_in_open(CDC_EP_IN,   VIRTUAL_COM_PORT_IN_DATA_SIZE, * addr, FIFO_SZ_64, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_IN_DATA_SIZE);  // EP3 IN:  128..191
+    usb_ep_in_open(CDC_EP_INT,  VIRTUAL_COM_PORT_NOTIFY_SIZE, * addr, FIFO_SZ_16, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_NOTIFY_SIZE);  // EP4 IN:  192..207
 
     /* Запускаем приём первого пакета от хоста */
     usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
@@ -1251,8 +1253,10 @@ static bool msc_handle_class_request(const usb_setup_t *setup) {
 
 /* Открытие точек MSC (вызывать в usb_configure_endpoints при SET_CONFIGURATION) */
 void msc_configure_endpoints(uint16_t * addr) {
-    uint16_t mps = connect_hs ? 512 : 64;
-    uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
+//    uint16_t mps = connect_hs ? 512 : 64;
+//    uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
+    uint16_t mps = 64;
+    uint8_t  sz  = FIFO_SZ_64;
 
     usb_ep_in_open(MSC_EP_IN,   mps, * addr, sz, false); * addr = fifobaseinc(* addr, mps);
     usb_ep_out_open(MSC_EP_OUT, mps, * addr, sz, false); * addr = fifobaseinc(* addr, mps);
