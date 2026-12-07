@@ -30,15 +30,7 @@
 #define CSR0_SERVICED_RXPKTRDY  (1U << 6)
 #define CSR0_SERVICED_SETUPEND  (1U << 7)
 
-#include <stdint.h>
-#include <stdbool.h>
-
-/* Побайтовый доступ к USB_GCS (Offset 0x040) */
-#define MUSB_POWER      (*((volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_GCS + 0)))
-#define MUSB_DEVCTL     (*((volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_GCS + 1)))
-#define MUSB_EPINDEX    (*((volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_GCS + 2)))
-#define MUSB_VEND0      (*((volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_GCS + 3)))
-
+#
 /* Биты POWER */
 #define POWER_SUSPENDM      (1U << 0)
 #define POWER_SUSPEND       (1U << 1)
@@ -554,11 +546,14 @@ extern uint16_t target_dfu_read_block(uint8_t alt_setting, uint16_t block_num, u
 extern bool target_dfu_manifest(uint8_t alt_setting);
 
 /* Коллбэк завершения приёма пакета данных DFU_DNLOAD */
+static volatile bool dfu_first_status_pending = false;
+
 static void on_dfu_dnload_rx_done(uint8_t *buf, uint16_t len) {
     (void)buf;
-    dfu_pending_len   = len;
-    dfu_write_pending = true;
-    dfu_state         = STATE_DFU_DNLOAD_SYNC;
+    dfu_pending_len          = len;
+    dfu_write_pending        = true;
+    dfu_first_status_pending = true; // Гарантируем, что 1-й GETSTATUS вернёт DNBUSY!
+    dfu_state                = STATE_DFU_DNLOAD_SYNC;
 }
 
 /* Вызывать из handle_setup_request() при (setup->bmRequestType & 0x60) == 0x20 и wIndex == 0 */
@@ -604,14 +599,15 @@ static bool dfu_handle_class_request(const usb_setup_t *setup) {
             uint32_t poll_timeout_ms = 0;
 
             switch (dfu_state) {
-                case STATE_DFU_DNLOAD_SYNC:
-                    if (dfu_write_pending) {
-                        dfu_state       = STATE_DFU_DNBUSY;
-                        poll_timeout_ms = 10; // Просим хост подождать 10 мс
-                    } else {
-                        dfu_state       = STATE_DFU_DNLOAD_IDLE;
-                    }
-                    break;
+				case STATE_DFU_DNLOAD_SYNC:
+					if (dfu_write_pending || dfu_first_status_pending) {
+						dfu_first_status_pending = false;
+						dfu_state                = STATE_DFU_DNBUSY;
+						poll_timeout_ms          = 10;
+					} else {
+						dfu_state                = STATE_DFU_DNLOAD_IDLE;
+					}
+					break;
 
                 case STATE_DFU_DNBUSY:
                     if (dfu_write_pending) {
