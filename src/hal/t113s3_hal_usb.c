@@ -9,7 +9,7 @@
 #if WITHTINYUSB
 #include "tusb.h"
 #endif
-#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED) && 1
 
 #include "board.h"
 #include "buffers.h"
@@ -4963,7 +4963,6 @@ static uint32_t usb_device_function(PCD_HandleTypeDef *hpcd)
 
 void usbd_pipes_initialize(USBD_HandleTypeDef * pdev)
 {
-	return;
 	PCD_HandleTypeDef * hpcd = (PCD_HandleTypeDef*) pdev->pData;
 	ASSERT(hpcd != NULL);
 	usb_struct * const pusb = & hpcd->awxx_usb;
