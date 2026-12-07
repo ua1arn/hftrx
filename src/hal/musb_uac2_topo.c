@@ -1,7 +1,7 @@
 /*
  * musb_uac2_topo.c
  * Обработчики запросов к узлам топологии USB Audio Class 2.0 (UAC2):
- * Clock Source, Clock Multiplier, Feature Unit.
+ * Clock Source, Clock Multiplier, Feature Unit (без глобальных буферов).
  */
 
 #include "hardware.h"
@@ -24,9 +24,6 @@ enum
 {
 	VolMin = VOLMIN, VolMax = VOLMAX, VolResoluion = VOLGRAN, VolCurr = VOLMAX
 };
-
-/* Буфер для ответов на запросы IN и приёма параметров OUT по EP0 */
-static uint8_t uac2_ep0_buf[64];
 
 /* Fill Layout 1 Parameter Block */
 static unsigned USBD_fill_range_lay1pb(uint8_t *b, uint_fast8_t vmin,
@@ -65,9 +62,10 @@ static unsigned USBD_fill_range_lay3pb(uint8_t *b, uint_fast32_t vmin,
 }
 
 /* UAC2: FeatureUnit */
-static unsigned USBD_UAC2_FeatureUnit_req(const usb_setup_t *req, uint8_t *buff,
-		uint32_t count)
+static unsigned USBD_UAC2_FeatureUnit_req(uac2_inst_t *uac,
+		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
+	(void) uac;
 	(void) count;
 	const uint_fast8_t controlID = HI_BYTE(req->wValue);
 
@@ -109,9 +107,10 @@ static unsigned USBD_UAC2_FeatureUnit_req(const usb_setup_t *req, uint8_t *buff,
 }
 
 /* UAC2: ClockMultiplier 48k */
-static unsigned USBD_UAC2_CloclMultiplier_req_48k(const usb_setup_t *req,
-		uint8_t *buff, uint32_t count)
+static unsigned USBD_UAC2_CloclMultiplier_req_48k(uac2_inst_t *uac,
+		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
+	(void) uac;
 	(void) count;
 	const uint_fast8_t controlID = HI_BYTE(req->wValue);
 	const uint_fast32_t denominator = 1;
@@ -141,9 +140,10 @@ static unsigned USBD_UAC2_CloclMultiplier_req_48k(const usb_setup_t *req,
 }
 
 /* UAC2: ClockMultiplier 96k */
-static unsigned USBD_UAC2_CloclMultiplier_req_96k(const usb_setup_t *req,
-		uint8_t *buff, uint32_t count)
+static unsigned USBD_UAC2_CloclMultiplier_req_96k(uac2_inst_t *uac,
+		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
+	(void) uac;
 	(void) count;
 	const uint_fast8_t controlID = HI_BYTE(req->wValue);
 	const uint_fast32_t denominator = 1;
@@ -173,9 +173,10 @@ static unsigned USBD_UAC2_CloclMultiplier_req_96k(const usb_setup_t *req,
 }
 
 /* UAC2: ClockSource 48k */
-static unsigned USBD_UAC2_ClockSource_req_48k(const usb_setup_t *req,
-		uint8_t *buff, uint32_t count)
+static unsigned USBD_UAC2_ClockSource_req_48k(uac2_inst_t *uac,
+		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
+	(void) uac;
 	const uint_fast8_t controlID = HI_BYTE(req->wValue);
 	const uint_fast32_t freq = dsp_get_samplerateuacin_audio48();
 
@@ -216,9 +217,10 @@ static unsigned USBD_UAC2_ClockSource_req_48k(const usb_setup_t *req,
 }
 
 /* UAC2: ClockSource RTS */
-static unsigned USBD_UAC2_ClockSource_req_rts(const usb_setup_t *req,
-		uint8_t *buff, uint32_t count)
+static unsigned USBD_UAC2_ClockSource_req_rts(uac2_inst_t *uac,
+		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
+	(void) uac;
 	const uint_fast8_t controlID = HI_BYTE(req->wValue);
 	const uint_fast32_t freq = dsp_get_samplerateuacin_rts();
 
@@ -258,9 +260,9 @@ static unsigned USBD_UAC2_ClockSource_req_rts(const usb_setup_t *req,
 	return 0;
 }
 
-/* Внутренняя маршрутизация по terminalID */
-static unsigned uac2_dispatch_terminal(const usb_setup_t *req, uint8_t *buff,
-		uint32_t count)
+/* Внутренняя маршрутизация по terminalID с передачей контекста uac */
+static unsigned uac2_dispatch_terminal(uac2_inst_t *uac, const usb_setup_t *req,
+		uint8_t *buff, uint32_t count)
 {
 	const uint_fast8_t interfacev = LO_BYTE(req->wIndex);
 	const uint_fast8_t terminalID = HI_BYTE(req->wIndex);
@@ -279,19 +281,19 @@ static unsigned uac2_dispatch_terminal(const usb_setup_t *req, uint8_t *buff,
 	case UACTEix(TERMINAL_ID_CLKMULTIPLIER, UACOFFS_IN48):
 	case UACTEix(TERMINAL_ID_CLKMULTIPLIER, UACOFFS_OUT48):
 	case UACTEix(TERMINAL_ID_CLKMULTIPLIER, UACOFFS_IN48_OUT48):
-		return USBD_UAC2_CloclMultiplier_req_48k(req, buff, count);
+		return USBD_UAC2_CloclMultiplier_req_48k(uac, req, buff, count);
 
 	case UACTEix(TERMINAL_ID_CLKMULTIPLIER, UACOFFS_INRTS):
-		return USBD_UAC2_CloclMultiplier_req_96k(req, buff, count);
+		return USBD_UAC2_CloclMultiplier_req_96k(uac, req, buff, count);
 
 	case UACTEix(TERMINAL_ID_CLKSOURCE, UACOFFS_IN48):
 	case UACTEix(TERMINAL_ID_CLKSOURCE, UACOFFS_OUT48):
 	case UACTEix(TERMINAL_ID_CLKSOURCE, UACOFFS_IN48_OUT48):
-		return USBD_UAC2_ClockSource_req_48k(req, buff, count);
+		return USBD_UAC2_ClockSource_req_48k(uac, req, buff, count);
 
 	case UACTEix(TERMINAL_ID_CLKSOURCE, UACOFFS_IN48_INRTS):
 	case UACTEix(TERMINAL_ID_CLKSOURCE, UACOFFS_INRTS):
-		return USBD_UAC2_ClockSource_req_rts(req, buff, count);
+		return USBD_UAC2_ClockSource_req_rts(uac, req, buff, count);
 
 	case UACTEix(TERMINAL_ID_FU2a_IN, UACOFFS_IN48):
 	case UACTEix(TERMINAL_ID_FU2a_IN, UACOFFS_OUT48):
@@ -303,32 +305,38 @@ static unsigned uac2_dispatch_terminal(const usb_setup_t *req, uint8_t *buff,
 	case UACTEix(TERMINAL_ID_FU2a_OUT, UACOFFS_IN48_OUT48):
 	case UACTEix(TERMINAL_ID_FU2a_OUT, UACOFFS_IN48_INRTS):
 	case UACTEix(TERMINAL_ID_FU2a_OUT, UACOFFS_INRTS):
-		return USBD_UAC2_FeatureUnit_req(req, buff, count);
+		return USBD_UAC2_FeatureUnit_req(uac, req, buff, count);
 	}
 }
 
-/* Коллбэк завершения приёма данных EP0 DATA OUT для UAC2 */
-static usb_setup_t uac2_pending_out_setup;
-
+/* Коллбэк завершения приёма данных EP0 DATA OUT для конкретного экземпляра uac */
 static void uac2_ep0_out_done_cb(uint8_t *buf, uint16_t len, void *ctx)
 {
-	(void) ctx;
-	uac2_dispatch_terminal(&uac2_pending_out_setup, buf, len);
+	uac2_inst_t *uac = (uac2_inst_t*) ctx;
+	if (uac == NULL)
+	{
+		return;
+	}
+	uac2_dispatch_terminal(uac, &uac->pending_out_setup, buf, len);
 }
 
 bool uac2_topology_class_request(uac2_inst_t *uac, const usb_setup_t *setup)
 {
-	(void) uac;
+	if (uac == NULL || setup == NULL)
+	{
+		return false;
+	}
+
 	if (setup->bmRequestType & USB_REQ_TYPE_DIR)
 	{
 		/* Device-to-Host (GET_CUR / GET_RANGE) */
-		unsigned len = uac2_dispatch_terminal(setup, uac2_ep0_buf,
-				sizeof(uac2_ep0_buf));
+		unsigned len = uac2_dispatch_terminal(uac, setup, uac->ep0_buf,
+				sizeof(uac->ep0_buf));
 		if (len == 0 || setup->wLength == 0)
 		{
 			return false;
 		}
-		return ep0_start_tx(setup, uac2_ep0_buf,
+		return ep0_start_tx(setup, uac->ep0_buf,
 				ulmin16((uint16_t) len, setup->wLength));
 	}
 	else
@@ -336,11 +344,11 @@ bool uac2_topology_class_request(uac2_inst_t *uac, const usb_setup_t *setup)
 		/* Host-to-Device (SET_CUR) */
 		if (setup->wLength == 0)
 		{
-			uac2_dispatch_terminal(setup, uac2_ep0_buf, 0);
+			uac2_dispatch_terminal(uac, setup, uac->ep0_buf, 0);
 			return true;
 		}
-		uac2_pending_out_setup = *setup;
-		return ep0_start_rx(setup, uac2_ep0_buf, sizeof(uac2_ep0_buf),
+		uac->pending_out_setup = *setup;
+		return ep0_start_rx(setup, uac->ep0_buf, sizeof(uac->ep0_buf),
 				uac2_ep0_out_done_cb, uac);
 	}
 }

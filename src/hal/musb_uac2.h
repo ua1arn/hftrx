@@ -15,6 +15,7 @@ extern "C" {
 #endif
 
 #define UAC2_MAX_PACKET_SIZE    512U
+#define UAC2_EP0_BUF_SIZE       64U
 #define UAC2_IFACE_NONE         0xFFU
 #define UAC2_EP_NONE            0x00U
 
@@ -43,11 +44,15 @@ typedef struct uac2_inst {
     uint16_t         ep_in_mps;     // wMaxPacketSize для IN
     uint16_t         ep_out_mps;    // wMaxPacketSize для OUT
 
-    /* Состояние стриминга и буферы пакетов */
+    /* Состояние стриминга и буферы микрокадров */
     bool             in_streaming;
     bool             out_streaming;
     uint8_t          in_pkt_buf[UAC2_MAX_PACKET_SIZE];
     uint8_t          out_pkt_buf[UAC2_MAX_PACKET_SIZE];
+
+    /* Контекст и буфер для обработки Class-запросов топологии на EP0 */
+    usb_setup_t      pending_out_setup;
+    uint8_t          ep0_buf[UAC2_EP0_BUF_SIZE];
 
     /* Прикладные обработчики и пользовательский контекст */
     uac2_callbacks_t cb;
