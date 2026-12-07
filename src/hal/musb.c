@@ -388,9 +388,6 @@ void on_usb_ep_out_ready(uint8_t ep_num) {
     /* Освобождаем FIFO для приёма следующего пакета */
     csr &= ~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
     WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
-    /* Освобождаем FIFO для приёма следующего пакета */
-    csr &= ~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
-    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
 
     /* Для Isochronous завершаем трансфер сразу после одного пакета (не ждём короткий пакет) */
     /* Завершаем трансфер, если принят короткий пакет (< MPS, включая ZLP) или буфер заполнен */
