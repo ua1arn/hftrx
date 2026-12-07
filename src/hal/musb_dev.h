@@ -59,9 +59,11 @@ bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t max_len, ep0_rx_
 bool ep0_send_u8(const usb_setup_t *setup, uint8_t val);
 
 /* Управление конечными точками EP1..EP5 и распределением FIFO */
-uint16_t musb_fifo_alloc_next(uint16_t current_addr, uint16_t max_pkt_size);
+uint16_t musb_fifo_alloc_next(uint16_t current_addr, uint16_t max_pkt_size, bool is_dpb);
 void     usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso);
 void     usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso);
+void     usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso, bool is_dpb);
+void     usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso, bool is_dpb);
 
 /* Передача и приём данных (Bulk / Interrupt / Isochronous) */
 bool     usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, bool auto_zlp, usb_bulk_tx_cb_t cb, void *ctx);
@@ -71,8 +73,6 @@ bool     usb_bulk_rx_busy(uint8_t ep_num);
 bool     usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len);
 uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len);
 
-void usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso);
-void usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso);
 
 #ifdef __cplusplus
 }

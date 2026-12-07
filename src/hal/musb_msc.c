@@ -247,8 +247,8 @@ void msc_configure_endpoints(uint16_t *addr, void *ctx) {
     const uint16_t mps = musb_is_high_speed() ? MSC_DATA_MAX_PACKET_SIZE_HS : MSC_DATA_MAX_PACKET_SIZE_FS;
     const uint8_t  sz  = (mps == 512) ? FIFO_SZ_512 : FIFO_SZ_64;
 
-    usb_ep_in_open(msc->ep_in,   mps, *addr, sz, false); *addr = musb_fifo_alloc_next(*addr, mps);
-    usb_ep_out_open(msc->ep_out, mps, *addr, sz, false); *addr = musb_fifo_alloc_next(*addr, mps);
+    usb_ep_in_open(msc->ep_in,   mps, *addr, sz, false); *addr = musb_fifo_alloc_next(*addr, mps, false);
+    usb_ep_out_open(msc->ep_out, mps, *addr, sz, false); *addr = musb_fifo_alloc_next(*addr, mps, false);
 
     msc->state         = BOT_STATE_IDLE;
     msc->write_pending = false;

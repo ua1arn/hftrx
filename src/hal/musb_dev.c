@@ -203,12 +203,55 @@ static uint32_t aw_log2(uint32_t x)
 	return (x > (UINT32_C(1) << val)) + val;
 }
 
-uint16_t musb_fifo_alloc_next(uint16_t current_addr, uint16_t max_pkt_size)
-{
+uint16_t musb_fifo_alloc_next(uint16_t current_addr, uint16_t max_pkt_size, bool is_dpb) {
 	const uint32_t GRANULATION = 8;
-	const uint32_t fifosize = GRANULATION
-			<< aw_log2((max_pkt_size + (GRANULATION - 1)) / GRANULATION);
-	return (uint16_t) (current_addr + fifosize);
+    const uint32_t fifosize = GRANULATION << aw_log2((max_pkt_size + (GRANULATION - 1)) / GRANULATION);
+    return (uint16_t)(current_addr + (is_dpb ? 2U : 1U) * fifosize);
+}
+
+void usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso, bool is_dpb) {
+    usb_select_ep(ep_num);
+
+    ep_tx_type[ep_num] = is_iso ? USBD_EP_TYPE_ISOC : USBD_EP_TYPE_BULK;
+    WITHUSBHW_DEVICE->USB_TXMAXP = max_pkt_size;
+    WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, is_dpb ? 1U : 0U);
+
+    /* Маскируем прерывание EP — точку обслуживает внешний DMAC */
+    WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << ep_num);
+    WITHUSBHW_DEVICE->USB_EPINTF  =  (1U << ep_num);
+
+    volatile uint8_t *txcsrh = (volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_TXCSRHI + 1);
+    *txcsrh = 0x20U | (is_iso ? 0x40U : 0x00U); // MODE + ISO
+
+    /* Двойной сброс FIFO обязателен при включении Double Packet Buffering */
+    uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO | (is_iso ? TXCSR_ISO : 0U);
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+
+    /* Включаем аппаратную генерацию DRQ в DMAC и автоустановку TXPKTRDY */
+    csr = TXCSR_MODE | (is_iso ? TXCSR_ISO : 0U) | TXCSR_AUTOSET | TXCSR_DMAREQENAB;
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+}
+
+void usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso, bool is_dpb) {
+    usb_select_ep(ep_num);
+
+    ep_rx_type[ep_num] = is_iso ? USBD_EP_TYPE_ISOC : USBD_EP_TYPE_BULK;
+    WITHUSBHW_DEVICE->USB_RXMAXP = max_pkt_size;
+    WITHUSBHW_DEVICE->USB_RXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, is_dpb ? 1U : 0U);
+
+    /* Маскируем прерывание EP — точку обслуживает внешний DMAC */
+    WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << (ep_num + 16));
+    WITHUSBHW_DEVICE->USB_EPINTF  =  (1U << (ep_num + 16));
+
+    /* Двойной сброс FIFO обязателен при включении Double Packet Buffering */
+    uint16_t csr = RXCSR_CLRDATATOG | RXCSR_FLUSHFIFO | (is_iso ? RXCSR_ISO : 0U);
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+
+    /* Включаем аппаратную генерацию DRQ в DMAC и автоочистку RXPKTRDY */
+    csr = (is_iso ? RXCSR_ISO : 0U) | RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB;
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
 }
 
 void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size,
@@ -515,49 +558,6 @@ uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len)
 			~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
 	WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
 	return read_len;
-}
-
-void usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
-    usb_select_ep(ep_num);
-
-    ep_tx_type[ep_num] = is_iso ? USBD_EP_TYPE_ISOC : USBD_EP_TYPE_BULK;
-    WITHUSBHW_DEVICE->USB_TXMAXP = max_pkt_size;
-    WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
-
-    /* Маскируем прерывание EP — точку обслуживает внешний DMAC */
-    WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << ep_num);
-    WITHUSBHW_DEVICE->USB_EPINTF  =  (1U << ep_num);
-
-    volatile uint8_t *txcsrh = (volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_TXCSRHI + 1);
-    *txcsrh = 0x20U | (is_iso ? 0x40U : 0x00U); // MODE + ISO
-
-    uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO | (is_iso ? TXCSR_ISO : 0U);
-    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
-    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
-
-    /* Включаем аппаратную генерацию запросов DRQ в DMAC и автоматическую установку TXPKTRDY */
-    csr = TXCSR_MODE | (is_iso ? TXCSR_ISO : 0U) | TXCSR_AUTOSET | TXCSR_DMAREQENAB;
-    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
-}
-
-void usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
-    usb_select_ep(ep_num);
-
-    ep_rx_type[ep_num] = is_iso ? USBD_EP_TYPE_ISOC : USBD_EP_TYPE_BULK;
-    WITHUSBHW_DEVICE->USB_RXMAXP = max_pkt_size;
-    WITHUSBHW_DEVICE->USB_RXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
-
-    /* Маскируем прерывание EP — точку обслуживает внешний DMAC */
-    WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << (ep_num + 16));
-    WITHUSBHW_DEVICE->USB_EPINTF  =  (1U << (ep_num + 16));
-
-    uint16_t csr = RXCSR_CLRDATATOG | RXCSR_FLUSHFIFO | (is_iso ? RXCSR_ISO : 0U);
-    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
-    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
-
-    /* Включаем аппаратную генерацию запросов DRQ в DMAC и автоочистку RXPKTRDY */
-    csr = (is_iso ? RXCSR_ISO : 0U) | RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB;
-    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
 }
 
 static void usb_configure_all_endpoints(void)

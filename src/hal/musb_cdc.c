@@ -94,13 +94,13 @@ void cdc_configure_endpoints(uint16_t *addr, void *ctx) {
     const uint8_t data_sz = (cdc->data_mps == 512) ? FIFO_SZ_512 : FIFO_SZ_64;
 
     usb_ep_out_open(cdc->ep_out, VIRTUAL_COM_PORT_OUT_DATA_SIZE, *addr, data_sz, false);
-    *addr = musb_fifo_alloc_next(*addr, VIRTUAL_COM_PORT_OUT_DATA_SIZE);
+    *addr = musb_fifo_alloc_next(*addr, VIRTUAL_COM_PORT_OUT_DATA_SIZE, false);
 
     usb_ep_in_open(cdc->ep_in, cdc->data_mps, *addr, data_sz, false);
-    *addr = musb_fifo_alloc_next(*addr, cdc->data_mps);
+    *addr = musb_fifo_alloc_next(*addr, cdc->data_mps, false);
 
     usb_ep_in_open(cdc->ep_int, cdc->int_mps, *addr, FIFO_SZ_16, false);
-    *addr = musb_fifo_alloc_next(*addr, cdc->int_mps);
+    *addr = musb_fifo_alloc_next(*addr, cdc->int_mps, false);
 
     usb_bulk_receive(cdc->ep_out, cdc->rx_pkt_buf, sizeof(cdc->rx_pkt_buf), cdc_ep_out_cb, cdc);
 }

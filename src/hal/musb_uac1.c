@@ -113,14 +113,14 @@ void uac1_configure_endpoints(uint16_t *addr, void *ctx) {
 
     if (uac->ep_in != UAC1_EP_NONE && uac->ep_in_mps > 0) {
         uint8_t sz_in = uac1_mps_to_fifo_sz(uac->ep_in_mps);
-        usb_ep_in_open_dma(uac->ep_in, uac->ep_in_mps, *addr, sz_in, true);
-        *addr = musb_fifo_alloc_next(*addr, uac->ep_in_mps & 0x07FFU);
+        usb_ep_in_open_dma(uac->ep_in, uac->ep_in_mps, *addr, sz_in, true, true);
+        *addr = musb_fifo_alloc_next(*addr, uac->ep_in_mps & 0x07FFU, true);
     }
 
     if (uac->ep_out != UAC1_EP_NONE && uac->ep_out_mps > 0) {
         uint8_t sz_out = uac1_mps_to_fifo_sz(uac->ep_out_mps);
-        usb_ep_out_open_dma(uac->ep_out, uac->ep_out_mps, *addr, sz_out, true);
-        *addr = musb_fifo_alloc_next(*addr, uac->ep_out_mps & 0x07FFU);
+        usb_ep_out_open_dma(uac->ep_out, uac->ep_out_mps, *addr, sz_out, true, true);
+        *addr = musb_fifo_alloc_next(*addr, uac->ep_out_mps & 0x07FFU, true);
     }
 }
 
