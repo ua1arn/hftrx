@@ -1,7 +1,7 @@
 /*
  * musb_uac1_topo.c
  * Обработчики запросов к узлам топологии USB Audio Class 1.0 (UAC1):
- * Feature Unit, Selector Unit.
+ * Feature Unit, Selector Unit (все буферы размещены в uac1_inst_t).
  */
 
 #include "hardware.h"
@@ -27,10 +27,9 @@ enum {
     VolCurr      = VOLMAX
 };
 
-static uint8_t uac1_ep0_buf[64];
-
 /* UAC1: Выполнение запроса к FeatureUnit UAC1 */
-static unsigned USBD_UAC1_FeatureUnit_req(const usb_setup_t *req, uint8_t *buff, uint32_t count) {
+static unsigned USBD_UAC1_FeatureUnit_req(uac1_inst_t *uac, const usb_setup_t *req, uint8_t *buff, uint32_t count) {
+    (void)uac;
     (void)count;
     const uint_fast8_t interfacev = LO_BYTE(req->wIndex);
     const uint_fast8_t terminalID = HI_BYTE(req->wIndex);
@@ -74,7 +73,8 @@ static unsigned USBD_UAC1_FeatureUnit_req(const usb_setup_t *req, uint8_t *buff,
 }
 
 /* UAC1: Выполнение запроса к Selector UAC1 */
-static unsigned USBD_UAC1_Selector_req(const usb_setup_t *req, uint8_t *buff, uint32_t count) {
+static unsigned USBD_UAC1_Selector_req(uac1_inst_t *uac, const usb_setup_t *req, uint8_t *buff, uint32_t count) {
+    (void)uac;
     (void)count;
     switch (req->bRequest) {
         default:
@@ -98,8 +98,8 @@ static unsigned USBD_UAC1_Selector_req(const usb_setup_t *req, uint8_t *buff, ui
     }
 }
 
-/* Внутренняя маршрутизация по terminalID для UAC1 */
-static unsigned uac1_dispatch_terminal(const usb_setup_t *req, uint8_t *buff, uint32_t count) {
+/* Внутренняя маршрутизация по terminalID для UAC1 с передачей контекста uac */
+static unsigned uac1_dispatch_terminal(uac1_inst_t *uac, const usb_setup_t *req, uint8_t *buff, uint32_t count) {
     const uint_fast8_t interfacev = LO_BYTE(req->wIndex);
     const uint_fast8_t terminalID = HI_BYTE(req->wIndex);
 
@@ -119,51 +119,42 @@ static unsigned uac1_dispatch_terminal(const usb_setup_t *req, uint8_t *buff, ui
         case UACTEix(TERMINAL_ID_FU1a_OUT, UACOFFS_IN48_OUT48):
         case UACTEix(TERMINAL_ID_FU1a_OUT, UACOFFS_IN48_INRTS):
         case UACTEix(TERMINAL_ID_FU1a_OUT, UACOFFS_INRTS):
-            return USBD_UAC1_FeatureUnit_req(req, buff, count);
+            return USBD_UAC1_FeatureUnit_req(uac, req, buff, count);
 
         case TERMINAL_ID_SELECTOR_6:
-            return USBD_UAC1_Selector_req(req, buff, count);
+            return USBD_UAC1_Selector_req(uac, req, buff, count);
     }
 }
 
-static usb_setup_t uac1_pending_out_setup;
-
+/* Коллбэк завершения приёма данных EP0 DATA OUT для конкретного экземпляра uac */
 static void uac1_ep0_out_done_cb(uint8_t *buf, uint16_t len, void *ctx) {
-    (void)ctx;
-    uac1_dispatch_terminal(&uac1_pending_out_setup, buf, len);
+    uac1_inst_t *uac = (uac1_inst_t *)ctx;
+    if (uac == NULL) {
+        return;
+    }
+    uac1_dispatch_terminal(uac, &uac->pending_out_setup, buf, len);
 }
 
-bool uac1_topology_class_request(const usb_setup_t *setup) {
-    const uint8_t ifc = LO_BYTE(setup->wIndex);
-    bool is_uac1_ctrl = false;
-
-#if WITHUSBUACIN
-    if (ifc == INTERFACE_AUDIO_CONTROL_MIKE) is_uac1_ctrl = true;
-#if WITHUSBUACIN2
-    if (ifc == INTERFACE_AUDIO_CONTROL_RTS)  is_uac1_ctrl = true;
-#endif
-#endif
-#if WITHUSBUACOUT
-    if (ifc == INTERFACE_AUDIO_CONTROL_SPK)  is_uac1_ctrl = true;
-#endif
-
-    if (!is_uac1_ctrl) {
+bool uac1_topology_class_request(uac1_inst_t *uac, const usb_setup_t *setup) {
+    if (uac == NULL || setup == NULL) {
         return false;
     }
 
     if (setup->bmRequestType & USB_REQ_TYPE_DIR) {
-        unsigned len = uac1_dispatch_terminal(setup, uac1_ep0_buf, sizeof(uac1_ep0_buf));
+        /* Device-to-Host (GET_CUR / GET_MIN / GET_MAX / GET_RES) */
+        unsigned len = uac1_dispatch_terminal(uac, setup, uac->ep0_buf, sizeof(uac->ep0_buf));
         if (len == 0 || setup->wLength == 0) {
             return false;
         }
-        return ep0_start_tx(setup, uac1_ep0_buf, ulmin16((uint16_t)len, setup->wLength));
+        return ep0_start_tx(setup, uac->ep0_buf, ulmin16((uint16_t)len, setup->wLength));
     } else {
+        /* Host-to-Device (SET_CUR) */
         if (setup->wLength == 0) {
-            uac1_dispatch_terminal(setup, uac1_ep0_buf, 0);
+            uac1_dispatch_terminal(uac, setup, uac->ep0_buf, 0);
             return true;
         }
-        uac1_pending_out_setup = *setup;
-        return ep0_start_rx(setup, uac1_ep0_buf, sizeof(uac1_ep0_buf), uac1_ep0_out_done_cb, NULL);
+        uac->pending_out_setup = *setup;
+        return ep0_start_rx(setup, uac->ep0_buf, sizeof(uac->ep0_buf), uac1_ep0_out_done_cb, uac);
     }
 }
 

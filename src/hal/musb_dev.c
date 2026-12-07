@@ -21,10 +21,15 @@
 #if WITHUSBDMSC
 #include "musb_msc.h"
 #endif
-#if WITHUAC2
+#if WITHUSBUAC && WITHUAC2
 #include "musb_uac2.h"
 static uac2_inst_t uac2_voice;
 static uac2_inst_t uac2_rts;
+#endif
+#if WITHUSBUAC && !WITHUAC2
+#include "musb_uac1.h"
+static uac1_inst_t uac1_voice;
+static uac1_inst_t uac1_rts;
 #endif
 
 #include <string.h>
@@ -506,6 +511,7 @@ uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len)
 	WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
 	return read_len;
 }
+
 static void usb_configure_all_endpoints(void)
 {
 	uint16_t addr = 64;
@@ -518,11 +524,20 @@ static void usb_configure_all_endpoints(void)
 #if WITHUSBDMSC
 	msc_configure_endpoints(&addr, &msc_inst);
 #endif
-#if WITHUAC2
+#if WITHUSBUAC && WITHUAC2
 	uac2_configure_endpoints(&addr, &uac2_voice);
+#if WITHUSBUACIN2
 	uac2_configure_endpoints(&addr, &uac2_rts);
 #endif
+#endif
+#if WITHUSBUAC && !WITHUAC2
+	uac1_configure_endpoints(&addr, &uac1_voice);
+#if WITHUSBUACIN2
+	uac1_configure_endpoints(&addr, &uac1_rts);
+#endif
+#endif
 }
+
 static bool handle_setup_request(const usb_setup_t *setup)
 {
 	uint8_t req_type = setup->bmRequestType & 0x60;
@@ -535,8 +550,8 @@ static bool handle_setup_request(const usb_setup_t *setup)
 			ep0_ctrl_buf[0] = 0x00;
 			ep0_ctrl_buf[1] = 0x00;
 			return ep0_start_tx(setup, ep0_ctrl_buf, 2);
-		case 0x01: /* CLEAR_FEATURE /
-		 case 0x03: / SET_FEATURE */
+		case 0x01: /* CLEAR_FEATURE */
+		case 0x03: /* SET_FEATURE */
 			if (recipient == 2 && setup->wValue == 0)
 			{
 				uint8_t ep_num = setup->wIndex & 0x0F;
@@ -640,9 +655,17 @@ static bool handle_setup_request(const usb_setup_t *setup)
 				dfu_set_interface(&dfu_inst, alt_settings[ifc]);
 			}
 #endif
-#if WITHUAC2
+#if WITHUSBUAC && WITHUAC2
 			uac2_set_interface(&uac2_voice, (uint8_t)ifc, alt_settings[ifc]);
+#if WITHUSBUACIN2
 			uac2_set_interface(&uac2_rts, (uint8_t)ifc, alt_settings[ifc]);
+#endif
+#endif
+#if WITHUSBUAC && !WITHUAC2
+			uac1_set_interface(&uac1_voice, (uint8_t)ifc, alt_settings[ifc]);
+#if WITHUSBUACIN2
+			uac1_set_interface(&uac1_rts, (uint8_t)ifc, alt_settings[ifc]);
+#endif
 #endif
 			return true;
 		}
@@ -677,18 +700,21 @@ static bool handle_setup_request(const usb_setup_t *setup)
 		if (uac2_handle_class_request(setup, &uac2_voice)) {
 		    return true;
 		}
+#if WITHUSBUACIN2
 		if (uac2_handle_class_request(setup, &uac2_rts)) {
 		    return true;
 		}
-
+#endif
 #endif
 #if WITHUSBUAC && !WITHUAC2
-		if (uac1_topology_class_request(setup, &uac2_voice)) {
+		if (uac1_handle_class_request(setup, &uac1_voice)) {
 		    return true;
 		}
-		if (uac1_topology_class_request(setup, &uac2_rts)) {
+#if WITHUSBUACIN2
+		if (uac1_handle_class_request(setup, &uac1_rts)) {
 		    return true;
 		}
+#endif
 #endif
 		return false;
 	}
@@ -887,15 +913,50 @@ void musb_device_init(void)
 	msc_init_instance(&msc_inst, INTERFACE_MSC_CONTROL, USBD_EP_MSC_IN,
 			USBD_EP_MSC_OUT);
 #endif
-#if WITHUAC2
+#if WITHUSBUAC && WITHUAC2
 	uac2_init_instance(&uac2_voice,
-					INTERFACE_AUDIO_CONTROL_MIKE,
+#if WITHUSBUACIN
+	                   INTERFACE_AUDIO_CONTROL_MIKE,
 	                   INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,
-	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC);
+#else
+	                   INTERFACE_AUDIO_CONTROL_SPK,
+	                   UAC2_IFACE_NONE,      UAC2_EP_NONE,      0,
+#endif
+#if WITHUSBUACOUT
+	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC
+#else
+	                   UAC2_IFACE_NONE,      UAC2_EP_NONE,      0
+#endif
+	                   );
+#if WITHUSBUACIN2
 	uac2_init_instance(&uac2_rts,
-					INTERFACE_AUDIO_CONTROL_RTS,
+	                   INTERFACE_AUDIO_CONTROL_RTS,
 	                   INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-	                   UAC2_IFACE_NONE,    UAC2_EP_NONE,   0);
+	                   UAC2_IFACE_NONE,     UAC2_EP_NONE,   0);
+#endif
+#endif
+
+#if WITHUSBUAC && !WITHUAC2
+	uac1_init_instance(&uac1_voice,
+#if WITHUSBUACIN
+	                   INTERFACE_AUDIO_CONTROL_MIKE,
+	                   INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,
+#else
+	                   INTERFACE_AUDIO_CONTROL_SPK,
+	                   UAC1_IFACE_NONE,      UAC1_EP_NONE,      0,
+#endif
+#if WITHUSBUACOUT
+	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC
+#else
+	                   UAC1_IFACE_NONE,      UAC1_EP_NONE,      0
+#endif
+	                   );
+#if WITHUSBUACIN2
+	uac1_init_instance(&uac1_rts,
+	                   INTERFACE_AUDIO_CONTROL_RTS,
+	                   INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
+	                   UAC1_IFACE_NONE,     UAC1_EP_NONE,   0);
+#endif
 #endif
 }
 void MUSB_IRQHandler(void)
@@ -924,6 +985,18 @@ void MUSB_IRQHandler(void)
 		}
 		alt_settings_reset();
 		connect_hs = (POWER_HSMODE & MUSB_POWER);
+#if WITHUSBUAC && WITHUAC2
+		uac2_reset_state(&uac2_voice);
+#if WITHUSBUACIN2
+		uac2_reset_state(&uac2_rts);
+#endif
+#endif
+#if WITHUSBUAC && !WITHUAC2
+		uac1_reset_state(&uac1_voice);
+#if WITHUSBUACIN2
+		uac1_reset_state(&uac1_rts);
+#endif
+#endif
 	}
 	if (ep_intf & (1U << 0))
 	{
