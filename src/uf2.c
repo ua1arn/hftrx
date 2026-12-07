@@ -1,3 +1,6 @@
+#include "hardware.h"
+#include "formats.h"
+
 #include "uf2.h"
 #include <string.h>
 
@@ -173,7 +176,6 @@ typedef struct __attribute__((packed)) {
 
 void ghost_fat_read_sector(uint32_t lba, uint8_t *buffer) {
     memset(buffer, 0, SECTOR_SIZE);
-
     // 1. Boot Sector (LBA 0)
     if (lba == 0) {
         memcpy(buffer, boot_sector_header, sizeof(boot_sector_header));

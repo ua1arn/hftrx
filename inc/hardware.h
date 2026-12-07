@@ -832,8 +832,9 @@ void testsloopprocessing(void);
 uintptr_t getRamDiskBase(void);
 size_t handle_disk_size(void);
 // device-mode virtual disk access
-void handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer);
-void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer);
+bool handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer);
+bool handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer);
+uint64_t handle_sectors_count(void);
 
 void lowinitialize(void);
 void applowinitialize(void);

@@ -1156,8 +1156,8 @@ static void msc_process_cbw(void) {
             uint16_t len = (bot_cbw.dDataTransferLength < 36) ? (uint16_t)bot_cbw.dDataTransferLength : 36;
             memcpy(bot_sector_buf, inq, len);
             bot_transferred = len;
-            bot_state    = BOT_STATE_DATA_IN;
-            scsi_blk_cnt = 0;
+            bot_state       = BOT_STATE_DATA_IN;
+            scsi_blk_cnt    = 0;
             usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, msc_ep_in_cb);
             break;
         }
@@ -1177,7 +1177,7 @@ static void msc_process_cbw(void) {
 
         case 0x23: /* READ FORMAT CAPACITIES */
         {
-            uint32_t blk_cnt = uf2_disk_get_sector_count();
+            uint64_t blk_cnt = handle_sectors_count();
             memset(bot_sector_buf, 0, 12);
             bot_sector_buf[3]  = 0x08;
             bot_sector_buf[4]  = (uint8_t)(blk_cnt >> 24);
@@ -1199,7 +1199,7 @@ static void msc_process_cbw(void) {
 
         case 0x25: /* READ CAPACITY (10) */
         {
-            uint32_t last_lba = uf2_disk_get_sector_count() - 1;
+            uint64_t last_lba = handle_sectors_count() - 1;
             bot_sector_buf[0] = (uint8_t)(last_lba >> 24);
             bot_sector_buf[1] = (uint8_t)(last_lba >> 16);
             bot_sector_buf[2] = (uint8_t)(last_lba >> 8);
@@ -1209,8 +1209,8 @@ static void msc_process_cbw(void) {
 
             uint16_t len = (bot_cbw.dDataTransferLength < 8) ? (uint16_t)bot_cbw.dDataTransferLength : 8;
             bot_transferred = len;
-            bot_state         = BOT_STATE_DATA_IN;
-            scsi_blk_cnt      = 0;
+            bot_state       = BOT_STATE_DATA_IN;
+            scsi_blk_cnt    = 0;
             usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, msc_ep_in_cb);
             break;
         }
@@ -1236,10 +1236,10 @@ static void msc_process_cbw(void) {
             if (scsi_blk_cnt == 0) {
                 msc_send_csw(0);
             } else {
-                uf2_disk_read_sector(scsi_lba++, bot_sector_buf);
+            	handle_block_read(scsi_lba++, 1, bot_sector_buf);
                 scsi_blk_cnt--;
                 bot_transferred += MSC_SECTOR_SIZE;
-                bot_state = BOT_STATE_DATA_IN;
+                bot_state        = BOT_STATE_DATA_IN;
                 usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_in_cb);
             }
             break;
@@ -1284,7 +1284,7 @@ void msc_poll_task(void *ctx) {
     (void)ctx;
     if (!msc_write_pending) return;
 
-    bool ok = uf2_disk_write_sector(scsi_lba, bot_sector_buf);
+    bool ok = handle_block_write(scsi_lba, 1, bot_sector_buf);
     msc_write_pending = false;
     scsi_lba++;
     scsi_blk_cnt--;

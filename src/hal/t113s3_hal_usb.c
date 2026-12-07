@@ -94,7 +94,7 @@ static uint8_t altinterfaces [INTERFACE_count];
 #define USB_CSW_LEN				(13)
 #define USB_CSW_SIG				(0x53425355)
 #define  wBoot_part_start(part)      0
-#define  wBoot_part_capacity(sect)   (handle_disk_size() / 512)                     /* ����� �������� ������������ �����, ������ = 512 ���� */
+#define  wBoot_part_capacity(sect)   (handle_sectors_count())                     /* ����� �������� ������������ �����, ������ = 512 ���� */
 #define  wBoot_part_count(sect)      1
 
 static int wBoot_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
