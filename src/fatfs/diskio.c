@@ -134,7 +134,7 @@ void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuff
 
 #include "src/uf2.h"
 
-static UF2_State_t gUF2_State;
+UF2_State_t gUF2_State;
 
 size_t handle_disk_size(void)
 {

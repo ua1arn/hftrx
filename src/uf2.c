@@ -220,3 +220,17 @@ void ghost_fat_read_sector(uint32_t lba, uint8_t *buffer) {
 
     // Remaining sectors (LBA 98..65535) return zero-filled buffers
 }
+uint32_t uf2_disk_get_sector_count(void)
+{
+	return FLASH_NUM_SECTORS;
+}
+bool uf2_disk_read_sector(uint32_t lba, uint8_t *buf)
+{
+	ghost_fat_read_sector(lba, buf);
+	return true;
+}
+bool uf2_disk_write_sector(uint32_t lba, const uint8_t *buf)
+{
+	uf2_process_block(& gUF2_State, buf);
+	return true;
+}

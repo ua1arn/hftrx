@@ -6,6 +6,7 @@
  */
 
 #include "hardware.h"
+#include "src/usb/usbch9.h"
 #include "formats.h"
 #include "usbd_def.h"
 #include <stdint.h>
@@ -121,7 +122,7 @@ static uint8_t ep0_ctrl_buf[8];
 static uint8_t current_config = 0;
 
 static bool cdc_handle_class_request(const usb_setup_t *setup);
-void cdc_configure_endpoints(void);
+void cdc_configure_endpoints(uint16_t * addr);
 
 
 /* Настройка одной TX (IN) конечной точки */
@@ -161,6 +162,31 @@ void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_b
 
     /* Разрешаем RX прерывание для ep_num (старшие 16 бит USB_EPINTE) */
     WITHUSBHW_DEVICE->USB_EPINTE |= (1U << (ep_num + 16));
+}
+
+static uint32_t aw_log2(uint32_t x)
+{
+	uint32_t input;
+	uint32_t val;
+
+ 	input = x;
+ 	val = 0;
+ 	while (input>1)
+ 	{
+		input = input >> 1;
+		val++;
+ 	}
+
+ 	return (x > (UINT32_C(1) << val)) + val;
+}
+
+static uint16_t fifobaseinc(uint16_t fifo_addr, uint16_t maxpktsz)
+{
+	const uint32_t GRANULATION = 8;	/* адреса и размеры при задании параметров FIFO кратны 8 байт */
+	const uint32_t fifosize = GRANULATION << aw_log2((maxpktsz + (GRANULATION - 1)) / GRANULATION);
+	enum { is_dpb = 0 };
+	fifo_addr += (!! is_dpb + 1) * fifosize;	/* двойной размер после округления - double buffer уже учтено */
+	return fifo_addr;
 }
 
 static ep0_state_t   ep0_state = EP0_STATE_IDLE;
@@ -493,8 +519,9 @@ uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len) {
 }
 
 /// DFU+++
+#if WITHUSBDFU
 
-#define DFU_IFACE_NUM       0U
+#define DFU_IFACE_NUM       INTERFACE_DFU_CONTROL
 #define DFU_TRANSFER_SIZE   256U // Должно совпадать с wTransferSize в DFU Functional Descriptor
 
 /* Коды Class-запросов DFU 1.1 (bRequest) */
@@ -872,14 +899,18 @@ bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 {
 	return true;
 }
+#endif /* WITHUSBDFU */
 
 /// DFU---
 
 ////////////// CDC++
-#define CDC_CTRL_IFACE      1U
-#define CDC_EP_OUT          2U
-#define CDC_EP_IN           3U
-#define CDC_EP_INT          4U
+#if WITHUSBCDCACM
+
+#define CDC_CTRL_IFACE      USBD_CDCACM_IFC(INTERFACE_CDC_CONTROL, 0)
+#define CDC_DATA_IFACE      USBD_CDCACM_IFC(INTERFACE_CDC_DATA, 0)
+#define CDC_EP_OUT          (USBD_CDCACM_OUT_EP(USBD_EP_CDCACM_OUT, 0) & 0x0F)
+#define CDC_EP_IN           (USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, 0) & 0x0F)
+#define CDC_EP_INT          (USBD_CDCACM_NOTIFY_EP(USBD_EP_CDCACM_NOTIFY, 0) & 0x0F)
 
 /* Стандартные запросы класса CDC-ACM */
 #define CDC_SET_LINE_CODING         0x20U
@@ -954,11 +985,11 @@ static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
 }
 
 /* Открытие точек CDC (вызывать в SET_CONFIGURATION) */
-void cdc_configure_endpoints(void) {
+void cdc_configure_endpoints(uint16_t * addr) {
     /* EP0 занимает 0..63 байт */
-    usb_ep_out_open(CDC_EP_OUT, 64, 64,  FIFO_SZ_64, false); // EP2 OUT: 64..127
-    usb_ep_in_open(CDC_EP_IN,   64, 128, FIFO_SZ_64, false); // EP3 IN:  128..191
-    usb_ep_in_open(CDC_EP_INT,  10, 192, FIFO_SZ_16, false); // EP4 IN:  192..207
+    usb_ep_out_open(CDC_EP_OUT, 64, * addr,  FIFO_SZ_64, false); * addr = fifobaseinc(* addr, 64); // EP2 OUT: 64..127
+    usb_ep_in_open(CDC_EP_IN,   64, * addr, FIFO_SZ_64, false); * addr = fifobaseinc(* addr, 64);  // EP3 IN:  128..191
+    usb_ep_in_open(CDC_EP_INT,  10, * addr, FIFO_SZ_16, false); * addr = fifobaseinc(* addr, 10);  // EP4 IN:  192..207
 
     /* Запускаем приём первого пакета от хоста */
     usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
@@ -997,6 +1028,7 @@ void on_cdc_data_received(const uint8_t *data, uint32_t len) {
     }
 }
 
+#endif /* WITHUSBCDCACM */
 
 //////////// CDC--
 ///
@@ -1004,12 +1036,13 @@ void on_cdc_data_received(const uint8_t *data, uint32_t len) {
 /// MSC+++
 ///
 ///
-///
+#if WITHUSBDMSC
+
 #include "src/uf2.h"
 
-#define MSC_IFACE_NUM       6U      // Номер интерфейса MSC в вашем дескрипторе
-#define MSC_EP_IN           1U      // EP1 IN (0x81)
-#define MSC_EP_OUT          1U      // EP1 OUT (0x01)
+#define MSC_IFACE_NUM       INTERFACE_MSC_CONTROL      // Номер интерфейса MSC в вашем дескрипторе
+#define MSC_EP_IN           USBD_EP_MSC_IN      // EP1 IN (0x81)
+#define MSC_EP_OUT          USBD_EP_MSC_OUT      // EP1 OUT (0x01)
 #define MSC_SECTOR_SIZE     512U
 
 /* Ваши существующие функции работы с виртуальным диском UF2 (512 байт/сектор) */
@@ -1217,21 +1250,21 @@ static bool msc_handle_class_request(const usb_setup_t *setup) {
 }
 
 /* Открытие точек MSC (вызывать в usb_configure_endpoints при SET_CONFIGURATION) */
-void msc_configure_endpoints(void) {
+void msc_configure_endpoints(uint16_t * addr) {
     uint16_t mps = connect_hs ? 512 : 64;
     uint8_t  sz  = connect_hs ? FIFO_SZ_512 : FIFO_SZ_64;
 
-    /* Размещаем после точек CDC (64..207 байт), с адреса 256 */
-    usb_ep_in_open(MSC_EP_IN,   mps, 256,       sz, false);
-    usb_ep_out_open(MSC_EP_OUT, mps, 256 + mps, sz, false);
+    usb_ep_in_open(MSC_EP_IN,   mps, * addr, sz, false); * addr = fifobaseinc(* addr, mps);
+    usb_ep_out_open(MSC_EP_OUT, mps, * addr, sz, false); * addr = fifobaseinc(* addr, mps);
 
     bot_state         = BOT_STATE_IDLE;
     msc_write_pending = false;
     usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb);
 }
 
-
+#endif /* WITHUSBDMSC */
 /// MSC---
+///
 /* Пользовательский обработчик SETUP-запросов (заглушка под ваши дескрипторы) */
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
@@ -1532,12 +1565,18 @@ static bool handle_setup_request(const usb_setup_t *setup) {
     {
     	switch (setup->wIndex)
     	{
+#if WITHUSBDFU
     	case DFU_IFACE_NUM:	// INTERFACE_DFU_CONTROL
     		return dfu_handle_class_request(setup);
+#endif /* WITHUSBDFU */
+#if WITHUSBCDCACM
     	case CDC_CTRL_IFACE:
     		return cdc_handle_class_request(setup);
+#endif /* WITHUSBCDCACM */
+#if WITHUSBDMSC
     	case MSC_IFACE_NUM:
     		return msc_handle_class_request(setup);
+#endif /* WITHUSBDMSC */
     	}
     	return false;
     }
@@ -1751,18 +1790,22 @@ void musb_device_init(void) {
 
     WITHUSBHW_DEVICE->USB_EPINTF  = 0xFFFFFFFF;
     WITHUSBHW_DEVICE->USB_EPINTE  = (1U << 0); // Разрешаем прерывание только для EP0 (остальные после SET_CONFIGURATION)
+#if WITHUSBDFU
 	{
 		static dpcobj_t dpcobj;	// DFU write support
 
 		dpcobj_initialize(& dpcobj, dfu_poll_task, NULL, "dfu_poll_task");
 		board_dpc_addentry(& dpcobj, board_dpc_coreid());
 	}
+#endif /* WITHUSBDFU */
+#if WITHUSBDMSC
 	{
 		static dpcobj_t dpcobj;	// DFU write support
 
 		dpcobj_initialize(& dpcobj, msc_poll_task, NULL, "msc_uf2_poll_task");
 		board_dpc_addentry(& dpcobj, board_dpc_coreid());
 	}
+#endif /* WITHUSBDMSC */
 }
 
 void usb_configure_endpoints(void) {
@@ -1771,11 +1814,12 @@ void usb_configure_endpoints(void) {
     /* EP0 занимает 0..63 (64 байта) */
     uint16_t addr = 64;
 
-    /* Если EP1 используется: */
-//    usb_ep_in_open(1, mps, addr, sz, false);   addr += mps;
-//    usb_ep_out_open(1, mps, addr, sz, false);  addr += mps;
-    cdc_configure_endpoints();
-    msc_configure_endpoints();
+#if WITHUSBCDCACM
+    cdc_configure_endpoints(& addr);
+#endif /* WITHUSBCDCACM */
+#if WITHUSBDMSC
+    msc_configure_endpoints(& addr);
+#endif /* WITHUSBDMSC */
     /* Дальше с текущего значения addr (например, с 1280 или с 208) можно открывать Isochronous точки UAC2 */
 }
 
