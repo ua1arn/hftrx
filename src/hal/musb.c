@@ -9,7 +9,9 @@
 #include "src/usb/usbch9.h"
 #include "formats.h"
 #include "buffers.h"
+#include "clocks.h"
 #include "usbd_def.h"
+#include "musb_ll_if.h"
 
 #include <stdint.h>
 #include <stdbool.h>
@@ -123,11 +125,12 @@ static uint8_t current_config = 0;
 static uint8_t alt_settings [INTERFACE_count]; // 0 = APPLICATION, 1 = BOOTLOADER
 
 static void alt_settings_reset(void) {
+	//TP();
 	memset(alt_settings, 0, sizeof alt_settings);
 }
 
 static bool cdc_handle_class_request(const usb_setup_t *setup);
-void cdc_configure_endpoints(uint16_t * addr);
+void cdc_configure_endpoints(uint16_t * addr, unsigned offset);
 
 
 static uint32_t make_fifo_cfg(uint32_t addr_bytes, uint32_t sz_code, uint32_t double_buf) {
@@ -137,6 +140,22 @@ static uint32_t make_fifo_cfg(uint32_t addr_bytes, uint32_t sz_code, uint32_t do
 
 }
 
+static void usb_select_ep(uint8_t ep_num)
+{
+	ASSERT(ep_num >= 0 && ep_num <= 15);
+	WITHUSBHW_DEVICE->USB_GCS = (WITHUSBHW_DEVICE->USB_GCS & ~ (UINT32_C(0x0F) << 16)) |
+			ep_num * (UINT32_C(1) << 16) | // EPIND
+		0;
+	local_wait32mask(& WITHUSBHW_DEVICE->USB_GCS, (UINT32_C(0x0F) << 16), ep_num * (UINT32_C(1) << 16), LOCAL_WAITINFINITY);
+//	while ((((WITHUSBHW_DEVICE->USB_GCS >> 16)) & 0x0F) != ep_ind)
+//		;
+}
+
+static uint8_t usb_get_ep(void)
+{
+	return (WITHUSBHW_DEVICE->USB_GCS >> 16) & 0x0F;
+}
+
 /* Настройка одной TX (IN) конечной точки */
 void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
     MUSB_EPINDEX = ep_num;
@@ -144,15 +163,16 @@ void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_by
     WITHUSBHW_DEVICE->USB_TXMAXP = max_pkt_size;
     WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
 
-    uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO;
-    if (is_iso) {
-        csr |= TXCSR_ISO;
-    }
-    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
-    WITHUSBHW_DEVICE->USB_TXCSRHI = csr; // Повторная запись нужна при Double Buffering для сброса обоих банков
+    /* Обязательно 8-битная запись в старший байт TXCSRH (offset 0x083) для установки бита MODE (0x20)! */
+    volatile uint8_t *txcsrh = (volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_TXCSRHI + 1);
+    *txcsrh = 0x20U | (is_iso ? 0x40U : 0x00U);
 
-    /* Разрешаем TX прерывание для ep_num (младшие 16 бит USB_EPINTE) */
+    uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO | (is_iso ? TXCSR_ISO : 0U);
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+
     WITHUSBHW_DEVICE->USB_EPINTE |= (1U << ep_num);
+    WITHUSBHW_DEVICE->USB_EPINTF  = (1U << ep_num);
 }
 
 /* Настройка одной RX (OUT) конечной точки */
@@ -174,6 +194,7 @@ void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_b
 
     /* Разрешаем RX прерывание для ep_num (старшие 16 бит USB_EPINTE) */
     WITHUSBHW_DEVICE->USB_EPINTE |= (1U << (ep_num + 16));
+    WITHUSBHW_DEVICE->USB_EPINTF  = (1U << (ep_num + 16));
 }
 
 static uint32_t aw_log2(uint32_t x)
@@ -917,12 +938,6 @@ bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 ////////////// CDC++
 #if WITHUSBCDCACM
 
-#define CDC_CTRL_IFACE      (USBD_CDCACM_IFC(INTERFACE_CDC_CONTROL, 0))
-#define CDC_DATA_IFACE      (USBD_CDCACM_IFC(INTERFACE_CDC_DATA, 0))
-#define CDC_EP_OUT          (USBD_CDCACM_OUT_EP(USBD_EP_CDCACM_OUT, 0) & 0x0F)
-#define CDC_EP_IN           (USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, 0) & 0x0F)
-#define CDC_EP_INT          (USBD_CDCACM_NOTIFY_EP(USBD_EP_CDCACM_NOTIFY, 0) & 0x0F)
-
 /* Стандартные запросы класса CDC-ACM */
 #define CDC_SET_LINE_CODING         0x20U
 #define CDC_GET_LINE_CODING         0x21U
@@ -992,48 +1007,55 @@ static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
         on_cdc_data_received(buf, recv_len);
     }
     /* Перезапускаем приём следующего пакета от хоста */
-    usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+    usb_bulk_receive(USBD_CDCACM_OUT_EP(USBD_EP_CDCACM_OUT, 0) & 0x0F, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
 }
 
 /* Открытие точек CDC (вызывать в SET_CONFIGURATION) */
-void cdc_configure_endpoints(uint16_t * addr) {
-    /* EP0 занимает 0..63 байт */
-    usb_ep_out_open(CDC_EP_OUT, VIRTUAL_COM_PORT_OUT_DATA_SIZE, * addr,  FIFO_SZ_64, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_OUT_DATA_SIZE); // EP2 OUT: 64..127
-    usb_ep_in_open(CDC_EP_IN,   VIRTUAL_COM_PORT_IN_DATA_SIZE, * addr, FIFO_SZ_64, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_IN_DATA_SIZE);  // EP3 IN:  128..191
-    usb_ep_in_open(CDC_EP_INT,  VIRTUAL_COM_PORT_NOTIFY_SIZE, * addr, FIFO_SZ_16, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_NOTIFY_SIZE);  // EP4 IN:  192..207
+void cdc_configure_endpoints(uint16_t * addr, unsigned offset) {
+	const uint_fast8_t epin = USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F;
+	const uint_fast8_t epout = USBD_CDCACM_OUT_EP(USBD_EP_CDCACM_OUT, offset) & 0x0F;
+	const uint_fast8_t epint =  USBD_CDCACM_NOTIFY_EP(USBD_EP_CDCACM_NOTIFY, offset) & 0x0F;
+
+    usb_ep_out_open(epout, VIRTUAL_COM_PORT_OUT_DATA_SIZE, * addr,  FIFO_SZ_64, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_OUT_DATA_SIZE); // EP2 OUT: 64..127
+    usb_ep_in_open(epin,   VIRTUAL_COM_PORT_IN_DATA_SIZE, * addr, FIFO_SZ_64, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_IN_DATA_SIZE);  // EP3 IN:  128..191
+    usb_ep_in_open(epint,  VIRTUAL_COM_PORT_NOTIFY_SIZE, * addr, FIFO_SZ_16, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_NOTIFY_SIZE);  // EP4 IN:  192..207
 
     /* Запускаем приём первого пакета от хоста */
-    usb_bulk_receive(CDC_EP_OUT, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+    usb_bulk_receive(epout, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+    //PRINTF("cdc_configure_endpoints: epout=%02X, epin=%02X, epint=%02X\n", epout, epin, epint);
 }
 
 /* Отправка данных в ПК (неблокирующая; коллбэк cb может быть NULL) */
 bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb) {
+	enum { offset = 0 };
     if (current_config == 0) {
         return false;
     }
-    return usb_bulk_transmit(CDC_EP_IN, data, len, cb);
+    return usb_bulk_transmit(USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F, data, len, cb);
 }
 
 bool cdc_send_serial_state(uint16_t serial_state_bitmap) {
+	enum { offset = 0 };
     static uint8_t notif[10] = {
         0xA1,       // bmRequestType: Device-to-Host, Class, Interface
         0x20,       // bNotification: SERIAL_STATE
         0x00, 0x00, // wValue
-        CDC_CTRL_IFACE, 0x00, // wIndex (Interface 1)
+		USBD_CDCACM_IFC(INTERFACE_CDC_CONTROL, offset), 0x00, // wIndex (Interface 1)
         0x02, 0x00, // wLength = 2
         0x00, 0x00  // Data: UART State bitmap (Bit 0: DCD, Bit 1: DSR)
     };
     notif[8] = (uint8_t)(serial_state_bitmap & 0xFF);
     notif[9] = (uint8_t)(serial_state_bitmap >> 8);
 
-    return usb_ep_send_packet(CDC_EP_INT, notif, sizeof(notif));
+    return usb_ep_send_packet(USBD_CDCACM_NOTIFY_EP(USBD_EP_CDCACM_NOTIFY, offset) & 0x0F, notif, sizeof(notif));
 }
 
 void on_cdc_data_received(const uint8_t *data, uint32_t len) {
-    /* Внимание: буфер cdc_rx_pkt_buf перезапишется сразу после возврата из on_cdc_data_received,
+	enum { offset = 0 };
+   /* Внимание: буфер cdc_rx_pkt_buf перезапишется сразу после возврата из on_cdc_data_received,
        поэтому для теста передаём его синхронно или копируем во временный tx-буфер */
     static uint8_t echo_buf[64];
-    if (!usb_bulk_tx_busy(CDC_EP_IN) && len <= sizeof(echo_buf)) {
+    if (!usb_bulk_tx_busy(USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F) && len <= sizeof(echo_buf)) {
         memcpy(echo_buf, data, len);
         cdc_send_data(echo_buf, len, NULL);
     }
@@ -1273,6 +1295,7 @@ void msc_configure_endpoints(uint16_t * addr) {
     bot_state         = BOT_STATE_IDLE;
     msc_write_pending = false;
     usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb);
+    //PRINTF("msc_configure_endpoints: epout=%02X, epin=%02X\n", MSC_EP_OUT, MSC_EP_IN);
 }
 
 #endif /* WITHUSBDMSC */
@@ -1283,7 +1306,6 @@ void msc_configure_endpoints(uint16_t * addr) {
 extern void usb_configure_endpoints(void);
 
 #if 0
-#include "musb_ll_if.h"
 
 static USBD_HandleTypeDef *g_pdev = NULL;
 static uint32_t ep_last_rx_size[MUSB_MAX_EPS];
@@ -1536,14 +1558,24 @@ static bool handle_setup_request(const usb_setup_t *setup) {
 
             case 0x09: /* SET_CONFIGURATION */
                 current_config = (uint8_t)(setup->wValue & 0xFF);
-                if (current_config == 1) {
-                    usb_configure_endpoints(); // Открываем EP1 IN и EP1 OUT
-                    alt_settings_reset();
-                    MUSB_EPINDEX = 0;          // Обязательно возвращаем EPINDEX = 0!
-                } else {
-                    alt_settings_reset();
 
+                /* 1. Маскируем прерывания всех пользовательских EP (оставляем только EP0) */
+                WITHUSBHW_DEVICE->USB_EPINTE = (1U << 0);
+
+                /* 2. Сбрасываем программные автоматы и флаги занятости всех каналов */
+                for (uint8_t i = 1; i < MUSB_MAX_EPS; i++) {
+                    bulk_tx[i].busy = false;
+                    bulk_rx[i].busy = false;
                 }
+
+                /* 3. Если выбрана конфигурация 1 — заново открываем точки и запускаем приём */
+                if (current_config == 1) {
+                    usb_configure_endpoints();
+                }
+
+                MUSB_EPINDEX = 0; // Обязательно возвращаем EPINDEX = 0!
+                alt_settings_reset();
+                return true;
 
 //                if (g_pdev && g_pdev->pClass) {
 //                    if (g_pdev->dev_config != 0 && g_pdev->pClass->DeInit) {
@@ -1580,15 +1612,15 @@ static bool handle_setup_request(const usb_setup_t *setup) {
     }
     if (req_type == 0x20)
     {
-    	switch (setup->wIndex)
+    	switch (setup->wIndex & 0xFF)
     	{
 #if WITHUSBDFU
     	case DFU_IFACE_NUM:	// INTERFACE_DFU_CONTROL
     		return dfu_handle_class_request(setup);
 #endif /* WITHUSBDFU */
 #if WITHUSBCDCACM
-    	case CDC_CTRL_IFACE:
-    	case CDC_DATA_IFACE:
+    	case USBD_CDCACM_IFC(INTERFACE_CDC_CONTROL, 0):
+    	case USBD_CDCACM_IFC(INTERFACE_CDC_DATA, 0):
     		return cdc_handle_class_request(setup);
 #endif /* WITHUSBCDCACM */
 #if WITHUSBDMSC
@@ -1833,7 +1865,9 @@ void usb_configure_endpoints(void) {
     uint16_t addr = 64;
 
 #if WITHUSBCDCACM
-    cdc_configure_endpoints(& addr);
+    for (unsigned offset = 0; offset < WITHUSBCDCACM_N; ++ offset) {
+        cdc_configure_endpoints(& addr, offset);
+    }
 #endif /* WITHUSBCDCACM */
 #if WITHUSBDMSC
     msc_configure_endpoints(& addr);
@@ -1865,7 +1899,7 @@ void MUSB_IRQHandler(void) {
 
         /* Отключаем прерывания EP1..EP5 до нового SET_CONFIGURATION */
         WITHUSBHW_DEVICE->USB_EPINTE = (1U << 0);
-
+        WITHUSBHW_DEVICE->USB_EPINTF  = 0xFFFFFFFF;
         /* Сбрасываем конечный автомат EP0 в IDLE (переменная из предыдущего шаблона) */
         ep0_state = EP0_STATE_IDLE;
         pending_dev_addr = 0;
@@ -1907,7 +1941,7 @@ void MUSB_IRQHandler(void) {
     }
 
     /* 4. Обработка TX (IN) конечных точек EP1..EP5 (биты 1..5) */
-    for (uint8_t ep = 1; ep <= 8; ep++) {
+    for (uint8_t ep = 1; ep <= 7; ep++) {
         if (ep_intf & (1U << ep)) {
             MUSB_EPINDEX = ep;
             uint16_t txcsr = WITHUSBHW_DEVICE->USB_TXCSRHI;
@@ -1920,7 +1954,7 @@ void MUSB_IRQHandler(void) {
     }
 
     /* 5. Обработка RX (OUT) конечных точек EP1..EP5 (биты 17..21) */
-    for (uint8_t ep = 1; ep <= 8; ep++) {
+    for (uint8_t ep = 1; ep <= 7; ep++) {
         if (ep_intf & (1U << (ep + 16))) {
             MUSB_EPINDEX = ep;
             uint16_t rxcsr = WITHUSBHW_DEVICE->USB_RXCSRHI;
