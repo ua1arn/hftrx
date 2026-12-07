@@ -906,8 +906,8 @@ bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 ////////////// CDC++
 #if WITHUSBCDCACM
 
-#define CDC_CTRL_IFACE      USBD_CDCACM_IFC(INTERFACE_CDC_CONTROL, 0)
-#define CDC_DATA_IFACE      USBD_CDCACM_IFC(INTERFACE_CDC_DATA, 0)
+#define CDC_CTRL_IFACE      (USBD_CDCACM_IFC(INTERFACE_CDC_CONTROL, 0))
+#define CDC_DATA_IFACE      (USBD_CDCACM_IFC(INTERFACE_CDC_DATA, 0))
 #define CDC_EP_OUT          (USBD_CDCACM_OUT_EP(USBD_EP_CDCACM_OUT, 0) & 0x0F)
 #define CDC_EP_IN           (USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, 0) & 0x0F)
 #define CDC_EP_INT          (USBD_CDCACM_NOTIFY_EP(USBD_EP_CDCACM_NOTIFY, 0) & 0x0F)
@@ -1041,8 +1041,8 @@ void on_cdc_data_received(const uint8_t *data, uint32_t len) {
 #include "src/uf2.h"
 
 #define MSC_IFACE_NUM       INTERFACE_MSC_CONTROL      // Номер интерфейса MSC в вашем дескрипторе
-#define MSC_EP_IN           USBD_EP_MSC_IN      // EP1 IN (0x81)
-#define MSC_EP_OUT          USBD_EP_MSC_OUT      // EP1 OUT (0x01)
+#define MSC_EP_IN           (USBD_EP_MSC_IN & 0x0F)     // EP1 IN (0x81)
+#define MSC_EP_OUT          (USBD_EP_MSC_OUT & 0x0F)      // EP1 OUT (0x01)
 #define MSC_SECTOR_SIZE     512U
 
 /* Ваши существующие функции работы с виртуальным диском UF2 (512 байт/сектор) */
@@ -1548,16 +1548,22 @@ static bool handle_setup_request(const usb_setup_t *setup) {
 //            case 0x0B: /* SET_INTERFACE */
 //                return true;
             case 0x0A: /* GET_INTERFACE */
+#if WITHUSBDFU
                 ep0_ctrl_buf[0] = ((setup->wIndex & 0xFF) == DFU_IFACE_NUM) ? dfu_alt_setting : 0;
+#else
+                ep0_ctrl_buf[0] = 0;
+#endif
                 return ep0_start_tx(setup, ep0_ctrl_buf, 1);
 
             case 0x0B: /* SET_INTERFACE */
+#if WITHUSBDFU
             	if ((setup->wIndex & 0xFF) == DFU_IFACE_NUM) {
             	    dfu_alt_setting   = (uint8_t)(setup->wValue & 0xFF);
             	    dfuse_address_ptr = (dfu_alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
             	    dfu_state         = STATE_DFU_IDLE;
             	    dfu_status        = DFU_STATUS_OK;
             	}
+#endif
                 return true;
         }
     }
