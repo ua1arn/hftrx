@@ -10,6 +10,7 @@
 #include "usbd_def.h"
 #include <stdint.h>
 #include <stdbool.h>
+#include <string.h>
 
 /* Побайтовый доступ к USB_GCS (0x040), чтобы не затереть соседние поля */
 #define MUSB_POWER      (*((volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_GCS + 0)))
@@ -988,42 +989,137 @@ void on_cdc_data_received(const uint8_t *data, uint32_t len) {
 /* Внешняя функция из прошлого шаблона, открывающая EP1 IN / EP1 OUT */
 extern void usb_configure_endpoints(void);
 
-/* Device Descriptor (18 байт) */
-static const uint8_t usb_device_desc[] = {
-    0x12,       // bLength
-    0x01,       // bDescriptorType (Device)
-    0x00, 0x02, // bcdUSB 2.00
-    0xFF,       // bDeviceClass (Vendor Specific)
-    0x00,       // bDeviceSubClass
-    0x00,       // bDeviceProtocol
-    0x40,       // bMaxPacketSize0 (64 байта)
-    0x83, 0x04, // idVendor  (0x0483 - для теста)
-    0x40, 0x57, // idProduct (0x5740 - для теста)
-    0x00, 0x01, // bcdDevice 1.00
-    0x01,       // iManufacturer (индекс строки 1)
-    0x02,       // iProduct      (индекс строки 2)
-    0x00,       // iSerialNumber
-    0x01        // bNumConfigurations
-};
+#if 0
+#include "musb_ll_if.h"
 
-/* Configuration + Interface + 2 Endpoint Descriptors (32 байта) */
-/* Внимание: wMaxPacketSize для Bulk ниже задан 512 (0x00, 0x02) для High-Speed.
-   Если устройство работает на Full-Speed, замените на 64 (0x40, 0x00) */
-static const uint8_t usb_config_desc[] = {
-    /* Configuration Descriptor (9 байт) */
-    0x09, 0x02, 0x20, 0x00, 0x01, 0x01, 0x00, 0x80, 0x32,
-    /* Interface Descriptor (9 байт) */
-    0x09, 0x04, 0x00, 0x00, 0x02, 0xFF, 0x00, 0x00, 0x00,
-    /* Endpoint 1 IN Descriptor (7 байт) */
-    0x07, 0x05, 0x81, 0x02, 0x00, 0x02, 0x00,
-    /* Endpoint 1 OUT Descriptor (7 байт) */
-    0x07, 0x05, 0x01, 0x02, 0x00, 0x02, 0x00
-};
+static USBD_HandleTypeDef *g_pdev = NULL;
+static uint32_t ep_last_rx_size[MUSB_MAX_EPS];
+static uint16_t fifo_alloc_ptr = 64; // Динамический указатель распределения 8 КБ SRAM FIFO (после EP0)
 
-/* String Descriptors (UTF-16LE) */
-static const uint8_t usb_str_lang[]    = { 0x04, 0x03, 0x09, 0x04 }; // English (US)
-static const uint8_t usb_str_manuf[]   = { 0x12, 0x03, 'A',0,'l',0,'l',0,'w',0,'i',0,'n',0,'n',0,'e',0,'r',0 };
-static const uint8_t usb_str_product[] = { 0x16, 0x03, 'B',0,'a',0,'r',0,'e',0,'M',0,'e',0,'t',0,'a',0,'l',0,'U',0,'S',0,'B',0 };
+/* Коллбэк завершения Bulk/Interrupt TX -> транслируем в pClass->DataIn */
+static void musb_st_tx_done_bridge(uint8_t ep_num, uint32_t sent_len) {
+    (void)sent_len;
+//    if (g_pdev && g_pdev->pClass && g_pdev->pClass->DataIn) {
+//        g_pdev->pClass->DataIn(g_pdev, ep_num);
+//    }
+}
+
+/* Коллбэк завершения Bulk/Interrupt RX -> сохраняем длину и транслируем в pClass->DataOut */
+static void musb_st_rx_done_bridge(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
+    (void)buf;
+    ep_last_rx_size[ep_num] = recv_len;
+//    if (g_pdev && g_pdev->pClass && g_pdev->pClass->DataOut) {
+//        g_pdev->pClass->DataOut(g_pdev, ep_num);
+//    }
+}
+
+/* Коллбэк завершения EP0 DATA OUT -> транслируем в pClass->EP0_RxReady */
+static void musb_st_ep0_rx_bridge(uint8_t *buf, uint16_t len) {
+    (void)buf;
+    (void)len;
+//    if (g_pdev && g_pdev->pClass && g_pdev->pClass->EP0_RxReady) {
+//        g_pdev->pClass->EP0_RxReady(g_pdev);
+//    }
+}
+
+void USBD_RegisterClass(USBD_HandleTypeDef *pdev, USBD_ClassTypeDef *pclass) {
+    g_pdev = pdev;
+    if (pdev) {
+//        pdev->pClass = pclass;
+    }
+}
+
+/* Вспомогательный подбор кода размера FIFO под wMaxPacketSize */
+static uint8_t mps_to_fifo_sz(uint16_t mps) {
+    if (mps <= 8)   return FIFO_SZ_8;
+    if (mps <= 16)  return FIFO_SZ_16;
+    if (mps <= 32)  return FIFO_SZ_32;
+    if (mps <= 64)  return FIFO_SZ_64;
+    if (mps <= 128) return FIFO_SZ_128;
+    if (mps <= 256) return FIFO_SZ_256;
+    if (mps <= 512) return FIFO_SZ_512;
+    return FIFO_SZ_1024;
+}
+
+USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uint8_t ep_type, uint16_t ep_mps) {
+    (void)pdev;
+    uint8_t ep_num = ep_addr & 0x0F;
+    bool    is_in  = (ep_addr & 0x80) != 0;
+    bool    is_iso = (ep_type == 0x01); // USBD_EP_TYPE_ISOC == 1
+
+    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) {
+        return USBD_FAIL;
+    }
+
+    uint8_t  sz_code   = mps_to_fifo_sz(ep_mps);
+    uint16_t alloc_len = (uint16_t)(1U << (sz_code + 3)); // Выравнивание по степени двойки
+
+    if (is_in) {
+        usb_ep_in_open(ep_num, ep_mps, fifo_alloc_ptr, sz_code, is_iso);
+    } else {
+        usb_ep_out_open(ep_num, ep_mps, fifo_alloc_ptr, sz_code, is_iso);
+    }
+    fifo_alloc_ptr += alloc_len;
+
+    MUSB_EPINDEX = 0; // Возвращаем индекс на EP0
+    return USBD_OK;
+}
+
+USBD_StatusTypeDef USBD_LL_CloseEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr) {
+    (void)pdev;
+    uint8_t ep_num = ep_addr & 0x0F;
+    bool    is_in  = (ep_addr & 0x80) != 0;
+
+    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) return USBD_FAIL;
+
+    MUSB_EPINDEX = ep_num;
+    if (is_in) {
+        WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << ep_num);
+        WITHUSBHW_DEVICE->USB_TXCSRHI = TXCSR_FLUSHFIFO;
+        bulk_tx[ep_num].busy = false;
+    } else {
+        WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << (ep_num + 16));
+        WITHUSBHW_DEVICE->USB_RXCSRHI = RXCSR_FLUSHFIFO;
+        bulk_rx[ep_num].busy = false;
+    }
+    MUSB_EPINDEX = 0;
+    return USBD_OK;
+}
+
+USBD_StatusTypeDef USBD_LL_Transmit(USBD_HandleTypeDef *pdev, uint8_t ep_addr, const uint8_t *pbuf, uint32_t size) {
+    (void)pdev;
+    uint8_t ep_num = ep_addr & 0x0F;
+    return usb_bulk_transmit(ep_num, pbuf, size, musb_st_tx_done_bridge) ? USBD_OK : USBD_BUSY;
+}
+
+USBD_StatusTypeDef USBD_LL_PrepareReceive(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uint8_t *pbuf, uint32_t size) {
+    (void)pdev;
+    uint8_t ep_num = ep_addr & 0x0F;
+    return usb_bulk_receive(ep_num, pbuf, size, musb_st_rx_done_bridge) ? USBD_OK : USBD_BUSY;
+}
+
+uint32_t USBD_LL_GetRxDataSize(USBD_HandleTypeDef *pdev, uint8_t ep_addr) {
+    (void)pdev;
+    uint8_t ep_num = ep_addr & 0x0F;
+    return (ep_num < MUSB_MAX_EPS) ? ep_last_rx_size[ep_num] : 0;
+}
+
+USBD_StatusTypeDef USBD_CtlSendData(USBD_HandleTypeDef *pdev, const uint8_t *pbuf, uint16_t len) {
+    (void)pdev;
+    ep0_tx_ptr   = pbuf;
+    ep0_xfer_len = len;
+    return USBD_OK;
+}
+
+USBD_StatusTypeDef USBD_CtlPrepareRx(USBD_HandleTypeDef *pdev, uint8_t *pbuf, uint16_t len) {
+    (void)pdev;
+    ep0_rx_ptr     = pbuf;
+    ep0_xfer_len   = len;
+    ep0_rx_total   = len;
+    ep0_rx_done_cb = musb_st_ep0_rx_bridge;
+    return USBD_OK;
+}
+#endif
 
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
@@ -1122,6 +1218,15 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                     usb_configure_endpoints(); // Открываем EP1 IN и EP1 OUT
                     MUSB_EPINDEX = 0;          // Обязательно возвращаем EPINDEX = 0!
                 }
+//                if (g_pdev && g_pdev->pClass) {
+//                    if (g_pdev->dev_config != 0 && g_pdev->pClass->DeInit) {
+//                        g_pdev->pClass->DeInit(g_pdev, g_pdev->dev_config);
+//                    }
+//                    g_pdev->dev_config = current_config;
+//                    if (current_config != 0 && g_pdev->pClass->Init) {
+//                        g_pdev->pClass->Init(g_pdev, current_config);
+//                    }
+//                }
                 return true;
 
 //            case 0x0A: /* GET_INTERFACE */
@@ -1401,6 +1506,10 @@ void MUSB_IRQHandler(void) {
     WITHUSBHW_DEVICE->USB_INTUSB = int_usb;
     WITHUSBHW_DEVICE->USB_EPINTF = ep_intf;
 
+//    if ((int_usb & INTUSB_SOF) && g_pdev && g_pdev->pClass && g_pdev->pClass->SOF) {
+//        g_pdev->pClass->SOF(g_pdev);
+//    }
+
     /* 2. Обработка шинных событий */
     if (int_usb & INTUSB_RESET) {
         /* Хост выполнил USB Reset */
@@ -1428,6 +1537,12 @@ void MUSB_IRQHandler(void) {
            чтобы узнать, согласовалась ли скорость High-Speed (480 Мбит/с) или Full-Speed (12 Мбит/с) */
         connect_hs = (POWER_HSMODE & MUSB_POWER);
         //PRINTF("Connect: %s\n", connect_hs ? "HS" : "FS");
+
+//        fifo_alloc_ptr = 64; // Сбрасываем указатель распределения FIFO SRAM
+//        if (g_pdev) {
+//            g_pdev->dev_speed  = connect_hs ? 0 : 1; // 0 = USBD_SPEED_HIGH, 1 = USBD_SPEED_FULL
+//            g_pdev->dev_config [0] = 0;
+//        }
     }
 
     if (int_usb & INTUSB_SUSPEND) {

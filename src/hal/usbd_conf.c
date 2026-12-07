@@ -1572,6 +1572,7 @@ USBD_StatusTypeDef USBD_LL_DeInit(USBD_HandleTypeDef *pdev)
 
 #endif /* defined (WITHUSBHW_DEVICE) */
 
+#if 1
 /**
   * @brief  Starts the low level portion of the device driver.
   * @param  pdev: Device handle
@@ -1833,6 +1834,7 @@ void HAL_PCDEx_LPM_Callback(PCD_HandleTypeDef *hpcd, PCD_LPM_MsgTypeDef msg)
   }
 #endif /* (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F) */
 }
+#endif
 
 /**
   * @brief  Static single allocation.
