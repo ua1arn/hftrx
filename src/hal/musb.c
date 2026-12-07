@@ -129,9 +129,6 @@ static void alt_settings_reset(void) {
 	memset(alt_settings, 0, sizeof alt_settings);
 }
 
-static bool cdc_handle_class_request(const usb_setup_t *setup);
-
-
 static uint32_t make_fifo_cfg(uint32_t addr_bytes, uint32_t sz_code, uint32_t double_buf) {
 	return  ((((uint32_t)(addr_bytes) >> 3) << 16) |
 			((double_buf) ? (1U << 4) : 0U) |
@@ -320,8 +317,8 @@ static void ep0_continue_tx(void) {
 
 #define MUSB_MAX_EPS 8 // EP0 + EP1..EP5
 
-typedef void (*usb_bulk_tx_cb_t)(uint8_t ep_num, uint32_t sent_len);
-typedef void (*usb_bulk_rx_cb_t)(uint8_t ep_num, uint8_t *buf, uint32_t recv_len);
+typedef void (*usb_bulk_tx_cb_t)(uint8_t ep_num, uint32_t sent_len, void * ctx);
+typedef void (*usb_bulk_rx_cb_t)(uint8_t ep_num, uint8_t *buf, uint32_t recv_len, void * ctx);
 
 typedef struct {
     const uint8_t   *ptr;
@@ -331,6 +328,7 @@ typedef struct {
     bool             need_zlp;     // Нужно ли отправить ZLP в конце
     volatile bool    busy;
     usb_bulk_tx_cb_t done_cb;
+    void 			* done_ctx;
 } bulk_tx_state_t;
 
 typedef struct {
@@ -340,6 +338,7 @@ typedef struct {
     uint16_t         mps;
     volatile bool    busy;
     usb_bulk_rx_cb_t done_cb;
+    void 			* done_ctx;
 } bulk_rx_state_t;
 
 static bulk_tx_state_t bulk_tx[MUSB_MAX_EPS];
@@ -389,7 +388,7 @@ void on_usb_ep_in_complete(uint8_t ep_num) {
     /* 3. Передача полностью завершена */
     tx->busy = false;
     if (tx->done_cb != NULL) {
-        tx->done_cb(ep_num, tx->total_len);
+        tx->done_cb(ep_num, tx->total_len, tx->done_ctx);
     }
 }
 
@@ -429,13 +428,13 @@ void on_usb_ep_out_ready(uint8_t ep_num) {
     if (is_iso || count < rx->mps || rx->received >= rx->max_len) {
         rx->busy = false;
         if (rx->done_cb != NULL) {
-            rx->done_cb(ep_num, rx->buf, rx->received);
+            rx->done_cb(ep_num, rx->buf, rx->received, rx->done_ctx);
         }
     }
 }
 
 /* Запуск неблокирующей отправки произвольного буфера по Bulk IN */
-bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, bool auto_zlp, usb_bulk_tx_cb_t cb) {
+bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, bool auto_zlp, usb_bulk_tx_cb_t cb, void * ctx) {
     if (ep_num == 0 || ep_num >= MUSB_MAX_EPS || bulk_tx[ep_num].busy) {
         return false;
     }
@@ -474,7 +473,7 @@ bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, bool auto
 }
 
 /* Подготовка буфера для приёма данных от хоста по Bulk OUT */
-bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len, usb_bulk_rx_cb_t cb) {
+bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len, usb_bulk_rx_cb_t cb, void * ctx) {
     if (ep_num == 0 || ep_num >= MUSB_MAX_EPS || bulk_rx[ep_num].busy) {
         return false;
     }
@@ -491,6 +490,7 @@ bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len, usb_bulk_rx_c
     rx->received = 0;
     rx->mps      = mps;
     rx->done_cb  = cb;
+    rx->done_ctx = ctx;
     rx->busy     = true;
 
     /* Если к моменту вызова usb_bulk_receive в FIFO уже лежит пакет от хоста — вычитываем сразу */
@@ -640,7 +640,7 @@ static void on_dfu_dnload_rx_done(uint8_t *buf, uint16_t len) {
 }
 
 /* Вызывать из handle_setup_request() при (setup->bmRequestType & 0x60) == 0x20 и wIndex == 0 */
-static bool dfu_handle_class_request(const usb_setup_t *setup) {
+static bool dfu_handle_class_request(const usb_setup_t *setup, void * ctx) {
     if ((setup->wIndex & 0xFF) != DFU_IFACE_NUM) {
         return false;
     }
@@ -973,7 +973,7 @@ static void on_cdc_line_coding_received(uint8_t *buf, uint16_t len) {
 }
 
 /* Вызывать из handle_setup_request() при (setup->bmRequestType & 0x60) == 0x20 */
-static bool cdc_handle_class_request(const usb_setup_t *setup) {
+static bool cdc_handle_class_request(const usb_setup_t *setup, void * ctx) {
     /* Проверяем, что запрос адресован CDC Control интерфейсу (wIndex == 1) */
 //    if ((setup->wIndex & 0xFF) != CDC_CTRL_IFACE) {
 //        return false;
@@ -1000,20 +1000,20 @@ static bool cdc_handle_class_request(const usb_setup_t *setup) {
 }
 
 /* Пользовательский коллбэк: вызывается при приходе данных от ПК в COM-порт */
-extern void on_cdc_data_received(const uint8_t *data, uint32_t len);
+extern void on_cdc_data_received(const uint8_t *data, uint32_t len, void * ctx);
 
 /* Внутренний коллбэк завершения приёма пакета по Bulk OUT */
-static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
+static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len, void * ctx) {
     (void)ep_num;
     if (recv_len > 0) {
-        on_cdc_data_received(buf, recv_len);
+        on_cdc_data_received(buf, recv_len, ctx);
     }
     /* Перезапускаем приём следующего пакета от хоста */
-    usb_bulk_receive(USBD_CDCACM_OUT_EP(USBD_EP_CDCACM_OUT, 0) & 0x0F, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+    usb_bulk_receive(USBD_CDCACM_OUT_EP(USBD_EP_CDCACM_OUT, 0) & 0x0F, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb, ctx);
 }
 
 /* Открытие точек CDC (вызывать в SET_CONFIGURATION) */
-void cdc_configure_endpoints(uint16_t * addr, unsigned offset) {
+void cdc_configure_endpoints(uint16_t * addr, unsigned offset, void * ctx) {
 	const uint_fast8_t epin = USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F;
 	const uint_fast8_t epout = USBD_CDCACM_OUT_EP(USBD_EP_CDCACM_OUT, offset) & 0x0F;
 	const uint_fast8_t epint =  USBD_CDCACM_NOTIFY_EP(USBD_EP_CDCACM_NOTIFY, offset) & 0x0F;
@@ -1023,17 +1023,17 @@ void cdc_configure_endpoints(uint16_t * addr, unsigned offset) {
     usb_ep_in_open(epint,  VIRTUAL_COM_PORT_NOTIFY_SIZE, * addr, FIFO_SZ_16, false); * addr = fifobaseinc(* addr, VIRTUAL_COM_PORT_NOTIFY_SIZE);  // EP4 IN:  192..207
 
     /* Запускаем приём первого пакета от хоста */
-    usb_bulk_receive(epout, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb);
+    usb_bulk_receive(epout, cdc_rx_pkt_buf, sizeof(cdc_rx_pkt_buf), cdc_ep_out_cb, ctx);
     //PRINTF("cdc_configure_endpoints: epout=%02X, epin=%02X, epint=%02X\n", epout, epin, epint);
 }
 
 /* Отправка данных в ПК (неблокирующая; коллбэк cb может быть NULL) */
-bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb) {
+bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb, void * ctx) {
 	enum { offset = 0 };
     if (current_config == 0) {
         return false;
     }
-    return usb_bulk_transmit(USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F, data, len, true, cb);
+    return usb_bulk_transmit(USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F, data, len, true, cb, ctx);
 }
 
 bool cdc_send_serial_state(uint16_t serial_state_bitmap) {
@@ -1052,14 +1052,14 @@ bool cdc_send_serial_state(uint16_t serial_state_bitmap) {
     return usb_ep_send_packet(USBD_CDCACM_NOTIFY_EP(USBD_EP_CDCACM_NOTIFY, offset) & 0x0F, notif, sizeof(notif));
 }
 
-void on_cdc_data_received(const uint8_t *data, uint32_t len) {
+void on_cdc_data_received(const uint8_t *data, uint32_t len, void * ctx) {
 	enum { offset = 0 };
    /* Внимание: буфер cdc_rx_pkt_buf перезапишется сразу после возврата из on_cdc_data_received,
        поэтому для теста передаём его синхронно или копируем во временный tx-буфер */
     static uint8_t echo_buf[64];
     if (!usb_bulk_tx_busy(USBD_CDCACM_IN_EP(USBD_EP_CDCACM_IN, offset) & 0x0F) && len <= sizeof(echo_buf)) {
         memcpy(echo_buf, data, len);
-        cdc_send_data(echo_buf, len, NULL);
+        cdc_send_data(echo_buf, len, NULL, ctx);
     }
 }
 
@@ -1112,12 +1112,12 @@ static uint32_t      scsi_lba     = 0;
 static uint32_t      scsi_blk_cnt = 0;
 static volatile bool msc_write_pending = false;
 
-static void msc_ep_in_cb(uint8_t ep_num, uint32_t sent_len);
-static void msc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len);
+static void msc_ep_in_cb(uint8_t ep_num, uint32_t sent_len, void * ctx);
+static void msc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len, void * ctx);
 
 static uint32_t bot_transferred = 0;
 
-static void msc_send_csw(uint8_t status) {
+static void msc_send_csw(uint8_t status, void * ctx) {
     bot_csw.dSignature   = 0x53425355UL;
     bot_csw.dTag         = bot_cbw.dTag;
     bot_csw.dDataResidue = (bot_cbw.dDataTransferLength > bot_transferred)
@@ -1125,17 +1125,17 @@ static void msc_send_csw(uint8_t status) {
                          : 0;
     bot_csw.bStatus      = status;
     bot_state            = BOT_STATE_SEND_CSW;
-    usb_bulk_transmit(MSC_EP_IN, &bot_csw, sizeof(bot_csw), false, msc_ep_in_cb);
+    usb_bulk_transmit(MSC_EP_IN, &bot_csw, sizeof(bot_csw), false, msc_ep_in_cb, ctx);
 }
 
-static void msc_process_cbw(void) {
+static void msc_process_cbw(void * ctx) {
     bot_transferred = 0;
 
     switch (bot_cbw.CB[0]) {
         case 0x00: /* TEST UNIT READY */
         case 0x1E: /* PREVENT ALLOW MEDIUM REMOVAL */
         case 0x35: /* SYNCHRONIZE CACHE (10) */
-            msc_send_csw(0);
+            msc_send_csw(0, ctx);
             break;
 
         case 0x12: /* INQUIRY */
@@ -1151,7 +1151,7 @@ static void msc_process_cbw(void) {
             bot_transferred = len;
             bot_state       = BOT_STATE_DATA_IN;
             scsi_blk_cnt    = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb, ctx);
             break;
         }
 
@@ -1164,7 +1164,7 @@ static void msc_process_cbw(void) {
             bot_transferred   = len;
             bot_state         = BOT_STATE_DATA_IN;
             scsi_blk_cnt      = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb, ctx);
             break;
         }
 
@@ -1186,7 +1186,7 @@ static void msc_process_cbw(void) {
             bot_transferred = len;
             bot_state       = BOT_STATE_DATA_IN;
             scsi_blk_cnt    = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb, ctx);
             break;
         }
 
@@ -1204,7 +1204,7 @@ static void msc_process_cbw(void) {
             bot_transferred = len;
             bot_state       = BOT_STATE_DATA_IN;
             scsi_blk_cnt    = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb, ctx);
             break;
         }
 
@@ -1216,7 +1216,7 @@ static void msc_process_cbw(void) {
             bot_transferred   = len;
             bot_state         = BOT_STATE_DATA_IN;
             scsi_blk_cnt      = 0;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, len, false, msc_ep_in_cb, ctx);
             break;
         }
 
@@ -1227,13 +1227,13 @@ static void msc_process_cbw(void) {
             scsi_blk_cnt = ((uint32_t)bot_cbw.CB[7] << 8)  | (uint32_t)bot_cbw.CB[8];
 
             if (scsi_blk_cnt == 0) {
-                msc_send_csw(0);
+                msc_send_csw(0, ctx);
             } else {
             	handle_block_read(scsi_lba++, 1, bot_sector_buf);
                 scsi_blk_cnt--;
                 bot_transferred += MSC_SECTOR_SIZE;
                 bot_state        = BOT_STATE_DATA_IN;
-                usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, false, msc_ep_in_cb);
+                usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, false, msc_ep_in_cb, ctx);
             }
             break;
 
@@ -1244,33 +1244,33 @@ static void msc_process_cbw(void) {
             scsi_blk_cnt = ((uint32_t)bot_cbw.CB[7] << 8)  | (uint32_t)bot_cbw.CB[8];
 
             if (scsi_blk_cnt == 0) {
-                msc_send_csw(0);
+                msc_send_csw(0, ctx);
             } else {
                 bot_state = BOT_STATE_DATA_OUT;
-                usb_bulk_receive(MSC_EP_OUT, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_out_cb);
+                usb_bulk_receive(MSC_EP_OUT, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_out_cb, ctx);
             }
             break;
 
         default:
-            msc_send_csw(1);
+            msc_send_csw(1, ctx);
             break;
     }
 }
 
-static void msc_ep_in_cb(uint8_t ep_num, uint32_t sent_len) {
+static void msc_ep_in_cb(uint8_t ep_num, uint32_t sent_len, void * ctx) {
     (void)ep_num; (void)sent_len;
     if (bot_state == BOT_STATE_DATA_IN) {
         if (scsi_blk_cnt > 0) {
             handle_block_read(scsi_lba++, 1, bot_sector_buf);
             scsi_blk_cnt--;
             bot_transferred += MSC_SECTOR_SIZE;
-            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, false, msc_ep_in_cb);
+            usb_bulk_transmit(MSC_EP_IN, bot_sector_buf, MSC_SECTOR_SIZE, false, msc_ep_in_cb, ctx);
         } else {
-            msc_send_csw(0);
+            msc_send_csw(0, ctx);
         }
     } else if (bot_state == BOT_STATE_SEND_CSW) {
         bot_state = BOT_STATE_IDLE;
-        usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb);
+        usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb, ctx);
     }
 }
 
@@ -1285,21 +1285,21 @@ void msc_poll_task(void *ctx) {
     bot_transferred += MSC_SECTOR_SIZE;
 
     if (!ok) {
-        msc_send_csw(1);
+        msc_send_csw(1, ctx);
     } else if (scsi_blk_cnt > 0) {
-        usb_bulk_receive(MSC_EP_OUT, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_out_cb);
+        usb_bulk_receive(MSC_EP_OUT, bot_sector_buf, MSC_SECTOR_SIZE, msc_ep_out_cb, ctx);
     } else {
-        msc_send_csw(0);
+        msc_send_csw(0, ctx);
     }
 }
 
-static void msc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
+static void msc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len, void * ctx) {
     (void)ep_num; (void)buf;
     if (bot_state == BOT_STATE_IDLE) {
         if (recv_len == sizeof(msc_cbw_t) && bot_cbw.dSignature == 0x43425355UL) {
-            msc_process_cbw();
+            msc_process_cbw(ctx);
         } else {
-            usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb);
+            usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb, ctx);
         }
     } else if (bot_state == BOT_STATE_DATA_OUT) {
         /* Передаём сектор в DPC-задачу для записи во Flash без удержания USB IRQ */
@@ -1308,7 +1308,7 @@ static void msc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len) {
 }
 
 /* Class-запросы MSC BOT (вызывать из handle_setup_request при req_type == 0x20) */
-static bool msc_handle_class_request(const usb_setup_t *setup) {
+static bool msc_handle_class_request(const usb_setup_t *setup, void * ctx) {
     if ((setup->wIndex & 0xFF) != MSC_IFACE_NUM) return false;
     if (setup->bRequest == 0xFE) { // GET_MAX_LUN
         ep0_ctrl_buf[0] = 0;
@@ -1322,7 +1322,7 @@ static bool msc_handle_class_request(const usb_setup_t *setup) {
 }
 
 /* Открытие точек MSC (вызывать в usb_configure_endpoints при SET_CONFIGURATION) */
-void msc_configure_endpoints(uint16_t * addr) {
+void msc_configure_endpoints(uint16_t * addr, void * ctx) {
     const uint16_t mps = MSC_DATA_MAX_PACKET_SIZE_HS;
     const uint8_t  sz  = mps == 512 ? FIFO_SZ_512 : FIFO_SZ_64;
 
@@ -1331,7 +1331,7 @@ void msc_configure_endpoints(uint16_t * addr) {
 
     bot_state         = BOT_STATE_IDLE;
     msc_write_pending = false;
-    usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb);
+    usb_bulk_receive(MSC_EP_OUT, &bot_cbw, sizeof(bot_cbw), msc_ep_out_cb, ctx);
     //PRINTF("msc_configure_endpoints: epout=%02X, epin=%02X\n", MSC_EP_OUT, MSC_EP_IN);
 }
 
@@ -1650,16 +1650,16 @@ static bool handle_setup_request(const usb_setup_t *setup) {
     	{
 #if WITHUSBDFU
     	case DFU_IFACE_NUM:	// INTERFACE_DFU_CONTROL
-    		return dfu_handle_class_request(setup);
+    		return dfu_handle_class_request(setup, NULL);
 #endif /* WITHUSBDFU */
 #if WITHUSBCDCACM
     	case USBD_CDCACM_IFC(INTERFACE_CDC_CONTROL, 0):
     	case USBD_CDCACM_IFC(INTERFACE_CDC_DATA, 0):
-    		return cdc_handle_class_request(setup);
+    		return cdc_handle_class_request(setup, NULL);
 #endif /* WITHUSBCDCACM */
 #if WITHUSBDMSC
     	case MSC_IFACE_NUM:
-    		return msc_handle_class_request(setup);
+    		return msc_handle_class_request(setup, NULL);
 #endif /* WITHUSBDMSC */
     	}
     	return false;
@@ -1900,11 +1900,11 @@ void usb_configure_endpoints(void) {
 
 #if WITHUSBCDCACM
     for (unsigned offset = 0; offset < WITHUSBCDCACM_N; ++ offset) {
-        cdc_configure_endpoints(& addr, offset);
+        cdc_configure_endpoints(& addr, offset, NULL);
     }
 #endif /* WITHUSBCDCACM */
 #if WITHUSBDMSC
-    msc_configure_endpoints(& addr);
+    msc_configure_endpoints(& addr, NULL);
 #endif /* WITHUSBDMSC */
     /* Дальше с текущего значения addr (например, с 1280 или с 208) можно открывать Isochronous точки UAC2 */
 }
