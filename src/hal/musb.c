@@ -16,7 +16,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <string.h>
-
+#if 0
 /* Побайтовый доступ к USB_GCS (0x040), чтобы не затереть соседние поля */
 #define MUSB_POWER      (*((volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_GCS + 0)))
 #define MUSB_DEVCTL     (*((volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_GCS + 1)))
@@ -2003,3 +2003,4 @@ void MUSB_IRQHandler(void) {
     /* Восстанавливаем EPINDEX */
 	usb_select_ep(saved_epindex);
 }
+#endif
