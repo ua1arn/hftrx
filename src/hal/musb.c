@@ -120,6 +120,11 @@ static inline bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t ma
 /* Буфер для коротких ответов (например, GET_STATUS = 2 байта) */
 static uint8_t ep0_ctrl_buf[8];
 static uint8_t current_config = 0;
+static uint8_t alt_settings [INTERFACE_count]; // 0 = APPLICATION, 1 = BOOTLOADER
+
+static void alt_settings_reset(void) {
+	memset(alt_settings, 0, sizeof alt_settings);
+}
 
 static bool cdc_handle_class_request(const usb_setup_t *setup);
 void cdc_configure_endpoints(uint16_t * addr);
@@ -587,7 +592,6 @@ typedef struct __attribute__((packed)) {
 
 static dfu_state_t  dfu_state      = STATE_DFU_IDLE;
 static dfu_status_t dfu_status     = DFU_STATUS_OK;
-static uint8_t      dfu_alt_setting = 0; // 0 = APPLICATION, 1 = BOOTLOADER
 static uint8_t      dfu_xfer_buf[DFU_TRANSFER_SIZE];
 static dfu_status_resp_t dfu_status_resp;
 
@@ -640,7 +644,8 @@ static bool dfu_handle_class_request(const usb_setup_t *setup) {
                 return false;
             }
             {
-                uint16_t read_len = target_dfu_read_block(dfu_alt_setting, setup->wValue, dfu_xfer_buf, setup->wLength);
+            	// dfu_alt_setting: 0 = APPLICATION, 1 = BOOTLOADER
+                uint16_t read_len = target_dfu_read_block(alt_settings [INTERFACE_DFU_CONTROL], setup->wValue, dfu_xfer_buf, setup->wLength);
                 if (read_len < setup->wLength) {
                     /* Короткий пакет (или 0 байт) сигнализирует хосту о конце чтения Flash */
                     dfu_state = STATE_DFU_IDLE;
@@ -680,7 +685,8 @@ static bool dfu_handle_class_request(const usb_setup_t *setup) {
 
                 case STATE_DFU_MANIFEST_SYNC:
                     /* Финализация прошивки (проверка CRC / сброс кэша) */
-                    if (target_dfu_manifest(dfu_alt_setting)) {
+                	// dfu_alt_setting: 0 = APPLICATION, 1 = BOOTLOADER
+                    if (target_dfu_manifest(alt_settings [INTERFACE_DFU_CONTROL])) {
                         dfu_state = STATE_DFU_IDLE; // bitManifestationTolerant = 1 -> возврат в IDLE
                     } else {
                         dfu_state  = STATE_DFU_ERROR;
@@ -883,7 +889,8 @@ bool target_dfu_manifest(uint8_t alt_setting) {
 
 void dfu_poll_task(void * ctx) {
     if (dfu_write_pending) {
-        if (!target_dfu_write_block(dfu_alt_setting, dfu_pending_block, dfu_xfer_buf, dfu_pending_len)) {
+    	// dfu_alt_setting: 0 = APPLICATION, 1 = BOOTLOADER
+        if (!target_dfu_write_block(alt_settings [INTERFACE_DFU_CONTROL], dfu_pending_block, dfu_xfer_buf, dfu_pending_len)) {
             dfu_status = DFU_STATUS_ERR_WRITE;
             dfu_state  = STATE_DFU_ERROR;
         }
@@ -1535,8 +1542,13 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                 current_config = (uint8_t)(setup->wValue & 0xFF);
                 if (current_config == 1) {
                     usb_configure_endpoints(); // Открываем EP1 IN и EP1 OUT
+                    alt_settings_reset();
                     MUSB_EPINDEX = 0;          // Обязательно возвращаем EPINDEX = 0!
+                } else {
+                    alt_settings_reset();
+
                 }
+
 //                if (g_pdev && g_pdev->pClass) {
 //                    if (g_pdev->dev_config != 0 && g_pdev->pClass->DeInit) {
 //                        g_pdev->pClass->DeInit(g_pdev, g_pdev->dev_config);
@@ -1548,30 +1560,26 @@ static bool handle_setup_request(const usb_setup_t *setup) {
 //                }
                 return true;
 
-//            case 0x0A: /* GET_INTERFACE */
-//                ep0_ctrl_buf[0] = 0;
-//            	return ep0_start_tx(setup, ep0_ctrl_buf, 1);
-//
-//            case 0x0B: /* SET_INTERFACE */
-//                return true;
             case 0x0A: /* GET_INTERFACE */
-#if WITHUSBDFU
-                ep0_ctrl_buf[0] = ((setup->wIndex & 0xFF) == DFU_IFACE_NUM) ? dfu_alt_setting : 0;
-#else
-                ep0_ctrl_buf[0] = 0;
-#endif
-                return ep0_start_tx(setup, ep0_ctrl_buf, 1);
+				{
+					const unsigned ifc = setup->wIndex & 0xFF;
+	                ep0_ctrl_buf[0] = alt_settings [ifc];
+	                return ep0_start_tx(setup, ep0_ctrl_buf, 1);
+				}
 
             case 0x0B: /* SET_INTERFACE */
+				{
+					const unsigned ifc = setup->wIndex & 0xFF;
+					alt_settings [ifc] = (uint8_t)(setup->wValue & 0xFF);
 #if WITHUSBDFU
-            	if ((setup->wIndex & 0xFF) == DFU_IFACE_NUM) {
-            	    dfu_alt_setting   = (uint8_t)(setup->wValue & 0xFF);
-            	    dfuse_address_ptr = (dfu_alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
-            	    dfu_state         = STATE_DFU_IDLE;
-            	    dfu_status        = DFU_STATUS_OK;
-            	}
+					if (ifc == INTERFACE_DFU_CONTROL) {
+						dfuse_address_ptr = (alt_settings [INTERFACE_DFU_CONTROL] == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+						dfu_state         = STATE_DFU_IDLE;
+						dfu_status        = DFU_STATUS_OK;
+					}
 #endif
-                return true;
+				}
+				return true;
         }
     }
     if (req_type == 0x20)
@@ -1876,7 +1884,7 @@ void MUSB_IRQHandler(void) {
             bulk_tx[i].busy = false;
             bulk_rx[i].busy = false;
         }
-
+        alt_settings_reset();
         /* Примечание: здесь можно проверить (MUSB_POWER & POWER_HSMODE),
            чтобы узнать, согласовалась ли скорость High-Speed (480 Мбит/с) или Full-Speed (12 Мбит/с) */
         connect_hs = (POWER_HSMODE & MUSB_POWER);
