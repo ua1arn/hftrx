@@ -158,7 +158,7 @@ static uint8_t usb_get_ep(void)
 
 /* Настройка одной TX (IN) конечной точки */
 void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
 
     WITHUSBHW_DEVICE->USB_TXMAXP = max_pkt_size;
     WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
@@ -177,7 +177,7 @@ void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_by
 
 /* Настройка одной RX (OUT) конечной точки */
 void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
 
     WITHUSBHW_DEVICE->USB_RXMAXP = max_pkt_size;
     WITHUSBHW_DEVICE->USB_RXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
@@ -356,7 +356,7 @@ void on_usb_ep_in_complete(uint8_t ep_num) {
 
     if (!tx->busy) return;
 
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
 
     /* 1. Если ещё остались данные — грузим следующий пакет */
     if (tx->rem_len > 0) {
@@ -399,7 +399,7 @@ void on_usb_ep_out_ready(uint8_t ep_num) {
         return;
     }
 
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
     uint16_t csr = WITHUSBHW_DEVICE->USB_RXCSRHI;
     if ((csr & RXCSR_RXPKTRDY) == 0) {
         return;
@@ -436,7 +436,7 @@ bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, usb_bulk_
         return false;
     }
 
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
     uint16_t mps = WITHUSBHW_DEVICE->USB_TXMAXP;
     if (mps == 0) {
         return false; // Конечная точка не открыта
@@ -477,7 +477,7 @@ bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len, usb_bulk_rx_c
         return false;
     }
 
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
     uint16_t mps = WITHUSBHW_DEVICE->USB_RXMAXP;
     if (mps == 0) {
         return false;
@@ -506,7 +506,7 @@ bool usb_bulk_rx_busy(uint8_t ep_num) { return (ep_num < MUSB_MAX_EPS) ? bulk_rx
 
 /* Отправка одного пакета в хост (возвращает false, если FIFO занято предыдущим пакетом) */
 bool usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len) {
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
 
     if (WITHUSBHW_DEVICE->USB_TXCSRHI & TXCSR_TXPKTRDY) {
         return false; // Предыдущий пакет еще не забран хостом
@@ -527,7 +527,7 @@ bool usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len) {
 
 /* Чтение принятого пакета (вызывается из RX прерывания ep_num) */
 uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len) {
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
 
     uint16_t csr = WITHUSBHW_DEVICE->USB_RXCSRHI;
     if ((csr & RXCSR_RXPKTRDY) == 0) {
@@ -1377,7 +1377,7 @@ USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uin
         return USBD_FAIL; // Превышен объём 8 КБ FIFO SRAM
     }
 
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
     if (is_in) {
         ep_tx_type[ep_num] = ep_type;
         WITHUSBHW_DEVICE->USB_TXMAXP = ep_mps; // В MUSB формат TXMAXP совпадает с wMaxPacketSize (включая биты 12:11)
@@ -1406,7 +1406,7 @@ USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uin
     }
 
     fifo_alloc_ptr += alloc_len;
-    MUSB_EPINDEX = 0;
+    usb_select_ep(0);
     return USBD_OK;
 }
 
@@ -1417,7 +1417,7 @@ USBD_StatusTypeDef USBD_LL_CloseEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr) {
 
     if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) return USBD_FAIL;
 
-    MUSB_EPINDEX = ep_num;
+    usb_select_ep(ep_num);
     if (is_in) {
         WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << ep_num);
         WITHUSBHW_DEVICE->USB_TXCSRHI = TXCSR_FLUSHFIFO;
@@ -1427,7 +1427,7 @@ USBD_StatusTypeDef USBD_LL_CloseEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr) {
         WITHUSBHW_DEVICE->USB_RXCSRHI = RXCSR_FLUSHFIFO;
         bulk_rx[ep_num].busy = false;
     }
-    MUSB_EPINDEX = 0;
+    usb_select_ep(0);
     return USBD_OK;
 }
 
@@ -1489,7 +1489,7 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                     uint8_t ep_num = setup->wIndex & 0x0F;
                     bool is_in = (setup->wIndex & 0x80) != 0;
                     if (ep_num > 0 && ep_num <= 5) {
-                        MUSB_EPINDEX = ep_num;
+                        usb_select_ep(ep_num);
                         if (is_in) {
                             WITHUSBHW_DEVICE->USB_TXCSRHI &= ~TXCSR_SENDSTALL;
                             WITHUSBHW_DEVICE->USB_TXCSRHI |= TXCSR_CLRDATATOG;
@@ -1497,7 +1497,7 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                             WITHUSBHW_DEVICE->USB_RXCSRHI &= ~RXCSR_SENDSTALL;
                             WITHUSBHW_DEVICE->USB_RXCSRHI |= RXCSR_CLRDATATOG;
                         }
-                        MUSB_EPINDEX = 0; // Возвращаем индекс на EP0!
+                        usb_select_ep(0); // Возвращаем индекс на EP0!
                     }
                 }
                 return true;
@@ -1573,7 +1573,7 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                     usb_configure_endpoints();
                 }
 
-                MUSB_EPINDEX = 0; // Обязательно возвращаем EPINDEX = 0!
+                usb_select_ep(0); // Обязательно возвращаем EPINDEX = 0!
                 alt_settings_reset();
                 return true;
 
@@ -1696,7 +1696,7 @@ static uint16_t ep0_prepare_tx_csr(void) {
 
 /* Главный обработчик прерывания EP0 (вызывается при бите 0 в USB_EPINTF) */
 void usb_ep0_irq_handler(void) {
-    MUSB_EPINDEX = 0; // Обязательно выбираем EP0 перед чтением CSR0!
+    usb_select_ep(0); // Обязательно выбираем EP0 перед чтением CSR0!
     uint16_t csr0 = MUSB_CSR0;
 
     /* 1. Обработка завершенного STALL */
@@ -1825,7 +1825,7 @@ void musb_device_init(void) {
     /* 4. Сбрасываем адрес устройства */
     WITHUSBHW_DEVICE->FIFO[0].USB_TXFADDR = 0;
 
-    MUSB_EPINDEX = 0;
+    usb_select_ep(0);
     WITHUSBHW_DEVICE->USB_TXMAXP = 64;
     WITHUSBHW_DEVICE->USB_RXMAXP = 64;
     WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
@@ -1879,7 +1879,7 @@ void usb_configure_endpoints(void) {
 
 void MUSB_IRQHandler(void) {
     /* Сохраняем текущий EPINDEX, если прерывание сработало поверх кода в main loop */
-    uint8_t saved_epindex = MUSB_EPINDEX;
+    uint8_t saved_epindex = usb_get_ep();
 
     /* 1. Считываем и сбрасываем флаги прерываний (Write-1-to-Clear) */
     uint32_t int_usb = WITHUSBHW_DEVICE->USB_INTUSB;
@@ -1904,7 +1904,7 @@ void MUSB_IRQHandler(void) {
         ep0_state = EP0_STATE_IDLE;
         pending_dev_addr = 0;
 
-        MUSB_EPINDEX = 0;
+        usb_select_ep(0);
         WITHUSBHW_DEVICE->USB_TXMAXP = 64;
         WITHUSBHW_DEVICE->USB_RXMAXP = 64;
         WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(0, FIFO_SZ_64, false); // Адрес 0, размер 64 байта
