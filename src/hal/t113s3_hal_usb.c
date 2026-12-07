@@ -94,7 +94,7 @@ static uint8_t altinterfaces [INTERFACE_count];
 #define USB_CSW_LEN				(13)
 #define USB_CSW_SIG				(0x53425355)
 #define  wBoot_part_start(part)      0
-#define  wBoot_part_capacity(sect)   (handle_sectors_count())                     /* ����� �������� ������������ �����, ������ = 512 ���� */
+#define  wBoot_part_capacity(sect)   (handle_disk_size() / 512)                     /* ����� �������� ������������ �����, ������ = 512 ���� */
 #define  wBoot_part_count(sect)      1
 
 static int wBoot_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
@@ -2074,7 +2074,7 @@ static uint16_t cdcXbuffinlevel [WITHUSBCDCACM_N];
 static __ALIGN_BEGIN uint8_t cdc_epXdatabuffout [USB_OTG_MAX_EP0_SIZE] __ALIGN_END;
 
 //static uint32_t dwDTERate [WITHUSBCDCACM_N];
-
+#if 0
 #define MAIN_CDC_OFFSET 0
 #if WITHUSBCDCACM_N > 1
 	#define SECOND_CDC_OFFSET 1
@@ -2148,99 +2148,6 @@ uint_fast8_t usbd_cdc2_getdtr(void)
 #else /* WITHUSBCDCACM_N > 1 */
 	return 0;
 #endif /* WITHUSBCDCACM_N > 1 */
-}
-
-static volatile uint8_t usbd_cdc_txenabled [WITHUSBCDCACM_N];	/* виртуальный флаг разрешения прерывания по готовности передатчика - HARDWARE_CDC_ONTXCHAR*/
-static volatile uint8_t usbd_cdc_zlp_pending [WITHUSBCDCACM_N];
-static uint32_t usbd_cdc_txlen [WITHUSBCDCACM_N];	/* количество данных в буфере */
-
-/* использование буфера принятых данных */
-static void cdcXout_buffer_save(
-	const uint8_t * data,
-	unsigned length,
-	unsigned offset
-	)
-{
-	unsigned i;
-	//PRINTF("CDC%u:%u '%*.*s'\n", offset, length, length, length, data);
-
-	for (i = 0; usbd_cdcX_rxenabled [offset] && i < length; ++ i)
-	{
-		HARDWARE_CDC_ONRXCHAR(offset, data [i]);
-	}
-}
-
-static void setup_dma_rx(uint_fast8_t dmach, uint_fast8_t pipe, uintptr_t addr, uint_fast16_t size)
-{
-	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG = 0;
-
-	WITHUSBHW_DEVICE->USB_DMA [dmach].BC = size;	// 18 bit
-	WITHUSBHW_DEVICE->USB_DMA [dmach].SDRAM_ADD = addr;
-	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG =
-		(0x07FF & size) * (UINT32_C(1) << 16) |	// DMA Burst Length - 11 bit
-		0x01 * (UINT32_C(1) << 4) |	// 1: USB FIFO to SDRAM
-		(0x0F & pipe) * (UINT32_C(1) << 0) |	// DMA Channel for Endpoint
-		0;
-	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG |= (UINT32_C(1) << 31);	// DMA Channel Enable
-}
-
-static void setup_dma_tx(uint_fast8_t dmach, uint_fast8_t pipe, uintptr_t addr, uint_fast16_t burst, uint_fast16_t size)
-{
-	if ((size % 2) == 0)
-		burst = 4;
-	else
-		burst = size;
-
-	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG = 0;
-
-	WITHUSBHW_DEVICE->USB_DMA [dmach].BC = size;	// 18 bit
-	WITHUSBHW_DEVICE->USB_DMA [dmach].SDRAM_ADD = addr;
-	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG =
-		(0x07FF & burst) * (UINT32_C(1) << 16) |	// DMA Burst Length - 11 bit
-		0x00 * (UINT32_C(1) << 4) |		// 0: SDRAM to USB FIFO
-		(0x0F & pipe) * (UINT32_C(1) << 0) |	// DMA Channel for Endpoint
-		0;
-	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG |= (UINT32_C(1) << 31);	// DMA Channel Enable
-}
-
-
-
-typedef struct transfer
-{
-    unsigned score;
-    uintptr_t addr;
-    unsigned size;
-} transfer_t;
-
-static transfer_t t0;
-
-static void setup_ep_transfer_rx(transfer_t * const tr, uint_fast8_t dmach, uint_fast8_t pipe, uintptr_t addr, uint_fast16_t size, unsigned maxpkt)
-{
-	dcache_clean_invalidate(addr, size);
-    tr->addr = addr;
-    tr->size = size;
-    tr->score = 0;
-    setup_dma_rx(dmach, pipe, tr->addr + tr->score, ulmin(maxpkt, tr->size - tr->score));
-}
-
-static void save_ep_chunk(transfer_t * const tr, uint_fast8_t dmach, uint_fast8_t pipe, unsigned size, int last, unsigned maxpkt, unsigned offset)
-{
-    PRINTF("save_ep_chunk: size=%u\n", size);
-    unsigned chunk = ulmin(tr->size - tr->score, size);
-    tr->score += chunk;
-    if (last || tr->score >= tr->size || size < maxpkt)
-    {
-        cdcXout_buffer_save((const uint8_t *) tr->addr, tr->score, offset);
-        setup_ep_transfer_rx(tr, dmach, pipe, tr->addr, tr->size, maxpkt);		// restart
-        tr->score = 0;
-    }
-    setup_dma_rx(dmach, pipe, tr->addr + tr->score, ulmin(maxpkt, tr->size - tr->score));
-}
-
-static void setup_ep_transfer_tx(transfer_t * const tr, uint_fast8_t dmach, uint_fast8_t pipe, uintptr_t addr, uint_fast16_t size, unsigned maxpkt)
-{
-	dcache_clean(addr, size);
-	setup_dma_tx(dmach, pipe, addr, maxpkt, size);
 }
 
 /* временное решение для передачи (вызывается при запрещённых прерываниях). */
@@ -2359,6 +2266,101 @@ usbd_cdc_tx(void * ctx, uint_fast8_t c)
 	cdcXbuffin [offset] [cdcXbuffinlevel [offset] ++] = c;
 	IRQLSPIN_UNLOCK(& catlock, oldIrql);
 }
+#endif
+
+static volatile uint8_t usbd_cdc_txenabled [WITHUSBCDCACM_N];	/* виртуальный флаг разрешения прерывания по готовности передатчика - HARDWARE_CDC_ONTXCHAR*/
+static volatile uint8_t usbd_cdc_zlp_pending [WITHUSBCDCACM_N];
+static uint32_t usbd_cdc_txlen [WITHUSBCDCACM_N];	/* количество данных в буфере */
+
+/* использование буфера принятых данных */
+static void cdcXout_buffer_save(
+	const uint8_t * data,
+	unsigned length,
+	unsigned offset
+	)
+{
+	unsigned i;
+	//PRINTF("CDC%u:%u '%*.*s'\n", offset, length, length, length, data);
+
+	for (i = 0; usbd_cdcX_rxenabled [offset] && i < length; ++ i)
+	{
+		HARDWARE_CDC_ONRXCHAR(offset, data [i]);
+	}
+}
+
+static void setup_dma_rx(uint_fast8_t dmach, uint_fast8_t pipe, uintptr_t addr, uint_fast16_t size)
+{
+	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG = 0;
+
+	WITHUSBHW_DEVICE->USB_DMA [dmach].BC = size;	// 18 bit
+	WITHUSBHW_DEVICE->USB_DMA [dmach].SDRAM_ADD = addr;
+	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG =
+		(0x07FF & size) * (UINT32_C(1) << 16) |	// DMA Burst Length - 11 bit
+		0x01 * (UINT32_C(1) << 4) |	// 1: USB FIFO to SDRAM
+		(0x0F & pipe) * (UINT32_C(1) << 0) |	// DMA Channel for Endpoint
+		0;
+	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG |= (UINT32_C(1) << 31);	// DMA Channel Enable
+}
+
+static void setup_dma_tx(uint_fast8_t dmach, uint_fast8_t pipe, uintptr_t addr, uint_fast16_t burst, uint_fast16_t size)
+{
+	if ((size % 2) == 0)
+		burst = 4;
+	else
+		burst = size;
+
+	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG = 0;
+
+	WITHUSBHW_DEVICE->USB_DMA [dmach].BC = size;	// 18 bit
+	WITHUSBHW_DEVICE->USB_DMA [dmach].SDRAM_ADD = addr;
+	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG =
+		(0x07FF & burst) * (UINT32_C(1) << 16) |	// DMA Burst Length - 11 bit
+		0x00 * (UINT32_C(1) << 4) |		// 0: SDRAM to USB FIFO
+		(0x0F & pipe) * (UINT32_C(1) << 0) |	// DMA Channel for Endpoint
+		0;
+	WITHUSBHW_DEVICE->USB_DMA [dmach].CHAN_CFG |= (UINT32_C(1) << 31);	// DMA Channel Enable
+}
+
+
+
+typedef struct transfer
+{
+    unsigned score;
+    uintptr_t addr;
+    unsigned size;
+} transfer_t;
+
+static transfer_t t0;
+
+static void setup_ep_transfer_rx(transfer_t * const tr, uint_fast8_t dmach, uint_fast8_t pipe, uintptr_t addr, uint_fast16_t size, unsigned maxpkt)
+{
+	dcache_clean_invalidate(addr, size);
+    tr->addr = addr;
+    tr->size = size;
+    tr->score = 0;
+    setup_dma_rx(dmach, pipe, tr->addr + tr->score, ulmin(maxpkt, tr->size - tr->score));
+}
+
+static void save_ep_chunk(transfer_t * const tr, uint_fast8_t dmach, uint_fast8_t pipe, unsigned size, int last, unsigned maxpkt, unsigned offset)
+{
+    PRINTF("save_ep_chunk: size=%u\n", size);
+    unsigned chunk = ulmin(tr->size - tr->score, size);
+    tr->score += chunk;
+    if (last || tr->score >= tr->size || size < maxpkt)
+    {
+        cdcXout_buffer_save((const uint8_t *) tr->addr, tr->score, offset);
+        setup_ep_transfer_rx(tr, dmach, pipe, tr->addr, tr->size, maxpkt);		// restart
+        tr->score = 0;
+    }
+    setup_dma_rx(dmach, pipe, tr->addr + tr->score, ulmin(maxpkt, tr->size - tr->score));
+}
+
+static void setup_ep_transfer_tx(transfer_t * const tr, uint_fast8_t dmach, uint_fast8_t pipe, uintptr_t addr, uint_fast16_t size, unsigned maxpkt)
+{
+	dcache_clean(addr, size);
+	setup_dma_tx(dmach, pipe, addr, maxpkt, size);
+}
+
 
 static void usb_dev_bulk_xfer_cdc(pusb_struct pusb, unsigned offset)
 {
@@ -2741,6 +2743,7 @@ static uint32_t set_fifo_ep(pusb_struct pusb, uint32_t ep_no, uint32_t ep_dir, u
 
 static void awxx_setup_fifo(pusb_struct pusb)
 {
+	return;
     const uint32_t fifo_base = 64;
 	uint32_t fifo_addr = fifo_base;
 	enum { EP_DIR_IN = 1, EP_DIR_OUT = 0 };
@@ -4960,6 +4963,7 @@ static uint32_t usb_device_function(PCD_HandleTypeDef *hpcd)
 
 void usbd_pipes_initialize(USBD_HandleTypeDef * pdev)
 {
+	return;
 	PCD_HandleTypeDef * hpcd = (PCD_HandleTypeDef*) pdev->pData;
 	ASSERT(hpcd != NULL);
 	usb_struct * const pusb = & hpcd->awxx_usb;
