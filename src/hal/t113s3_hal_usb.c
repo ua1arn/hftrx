@@ -585,14 +585,14 @@ static void usb_set_eprx_fifo_addr(pusb_struct pusb, uint32_t addr)
 	WITHUSBHW_DEVICE->USB_RXFIFO = (WITHUSBHW_DEVICE->USB_RXFIFO & ~ (UINT32_C(0x1FFF) << 16)) | (((addr >> 3) & 0x1FFF) << 16);
 }
 
-static uint32_t usb_get_testc(pusb_struct pusb)
-{
-	return (WITHUSBHW_DEVICE->USB_TESTC >> 16) & 0xFF;
-}
-
 static void usb_set_eptx_faddr(pusb_struct pusb, uint32_t fifo, uint32_t faddr)
 {
 	WITHUSBHW_DEVICE->FIFO [fifo].USB_TXFADDR = faddr & 0x7F;
+}
+
+static uint32_t usb_get_testc(pusb_struct pusb)
+{
+	return (WITHUSBHW_DEVICE->USB_TESTC >> 16) & 0xFF;
 }
 
 // host

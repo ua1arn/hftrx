@@ -946,9 +946,9 @@ static void on_cdc_line_coding_received(uint8_t *buf, uint16_t len) {
 /* Вызывать из handle_setup_request() при (setup->bmRequestType & 0x60) == 0x20 */
 static bool cdc_handle_class_request(const usb_setup_t *setup) {
     /* Проверяем, что запрос адресован CDC Control интерфейсу (wIndex == 1) */
-    if ((setup->wIndex & 0xFF) != CDC_CTRL_IFACE) {
-        return false;
-    }
+//    if ((setup->wIndex & 0xFF) != CDC_CTRL_IFACE) {
+//        return false;
+//    }
 
     switch (setup->bRequest) {
         case CDC_SET_LINE_CODING:
@@ -1578,6 +1578,7 @@ static bool handle_setup_request(const usb_setup_t *setup) {
 #endif /* WITHUSBDFU */
 #if WITHUSBCDCACM
     	case CDC_CTRL_IFACE:
+    	case CDC_DATA_IFACE:
     		return cdc_handle_class_request(setup);
 #endif /* WITHUSBCDCACM */
 #if WITHUSBDMSC
