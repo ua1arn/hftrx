@@ -23,8 +23,8 @@
 #endif
 #if WITHUAC2
 #include "musb_uac2.h"
-static uac2_inst_t uac2_inst_voice;
-static uac2_inst_t uac2_inst_rts;
+static uac2_inst_t uac2_voice;
+static uac2_inst_t uac2_rts;
 #endif
 
 #include <string.h>
@@ -519,8 +519,8 @@ static void usb_configure_all_endpoints(void)
 	msc_configure_endpoints(&addr, &msc_inst);
 #endif
 #if WITHUAC2
-	uac2_configure_endpoints(&addr, &uac2_inst_voice);
-	//uac2_configure_endpoints(&addr, &uac2_inst_rts);
+	uac2_configure_endpoints(&addr, &uac2_voice);
+	uac2_configure_endpoints(&addr, &uac2_rts);
 #endif
 }
 static bool handle_setup_request(const usb_setup_t *setup)
@@ -641,8 +641,8 @@ static bool handle_setup_request(const usb_setup_t *setup)
 			}
 #endif
 #if WITHUAC2
-			uac2_set_interface(&uac2_inst_voice, (uint8_t)ifc, alt_settings[ifc]);
-			//uac2_set_interface(&uac2_inst_rts, (uint8_t)ifc, alt_settings[ifc]);
+			uac2_set_interface(&uac2_voice, (uint8_t)ifc, alt_settings[ifc]);
+			uac2_set_interface(&uac2_rts, (uint8_t)ifc, alt_settings[ifc]);
 #endif
 			return true;
 		}
@@ -673,13 +673,22 @@ static bool handle_setup_request(const usb_setup_t *setup)
 			return msc_handle_class_request(setup, &msc_inst);
 		}
 #endif
-#if WITHUAC2
-		if (uac2_handle_class_request(setup, &uac2_inst_voice)) {
+#if WITHUSBUAC && WITHUAC2
+		if (uac2_handle_class_request(setup, &uac2_voice)) {
 		    return true;
 		}
-//		if (uac2_handle_class_request(setup, &uac2_inst_rts)) {
-//		    return true;
-//		}
+		if (uac2_handle_class_request(setup, &uac2_rts)) {
+		    return true;
+		}
+
+#endif
+#if WITHUSBUAC && !WITHUAC2
+		if (uac1_topology_class_request(setup, &uac2_voice)) {
+		    return true;
+		}
+		if (uac1_topology_class_request(setup, &uac2_rts)) {
+		    return true;
+		}
 #endif
 		return false;
 	}
@@ -879,16 +888,14 @@ void musb_device_init(void)
 			USBD_EP_MSC_OUT);
 #endif
 #if WITHUAC2
-	uac2_init_instance(&uac2_inst_voice,
-					   INTERFACE_AUDIO_CONTROL_MIKE, INTERFACE_AUDIO_MIKE, INTERFACE_AUDIO_SPK,
-					   USBD_EP_AUDIO_IN, UACIN_AUDIO48_DATASIZE,
-					   USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE,
-					   48000);
-//	uac2_init_instance(&uac2_inst_rts,
-//						INTERFACE_AUDIO_CONTROL_RTS, INTERFACE_AUDIO_RTS, INTERFACE_AUDIO_RTS,
-//					   USBD_EP_AUDIO_IN, UACIN_RTS96_DATASIZE,
-//					   USBD_EP_AUDIO_OUT, UACIN_RTS96_DATASIZE,
-//					   48000);
+	uac2_init_instance(&uac2_voice,
+					INTERFACE_AUDIO_CONTROL_MIKE,
+	                   INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,
+	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC);
+	uac2_init_instance(&uac2_rts,
+					INTERFACE_AUDIO_CONTROL_RTS,
+	                   INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
+	                   UAC2_IFACE_NONE,    UAC2_EP_NONE,   0);
 #endif
 }
 void MUSB_IRQHandler(void)
