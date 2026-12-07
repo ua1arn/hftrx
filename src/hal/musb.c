@@ -142,6 +142,8 @@ static uint32_t make_fifo_cfg(uint32_t addr_bytes, uint32_t sz_code, uint32_t do
 
 static void usb_select_ep(uint8_t ep_num)
 {
+	MUSB_EPINDEX = ep_num;
+	return;
 	ASSERT(ep_num >= 0 && ep_num <= 15);
 	WITHUSBHW_DEVICE->USB_GCS = (WITHUSBHW_DEVICE->USB_GCS & ~ (UINT32_C(0x0F) << 16)) |
 			ep_num * (UINT32_C(1) << 16) | // EPIND
@@ -153,6 +155,7 @@ static void usb_select_ep(uint8_t ep_num)
 
 static uint8_t usb_get_ep(void)
 {
+	return MUSB_EPINDEX;
 	return (WITHUSBHW_DEVICE->USB_GCS >> 16) & 0x0F;
 }
 
