@@ -1125,12 +1125,8 @@
 	// Инициализация битов портов ввода-вывода для аппаратной реализации I2C
 	// присоединение выводов к периферийному устройству
 	#define	HARDWARE_S_TWI0_INITIALIZE() do { \
-		arm_hardware_piol_altfn2m(TARGET_S_TWI0_TWCK, GPIO_CFG_AF3);	/* PL0 - S_TWI0_SCK */ \
-		arm_hardware_piol_altfn2m(TARGET_S_TWI0_TWD, GPIO_CFG_AF3);		/* PL1 - S_TWI0_SDA */ \
-		arm_hardware_piol_updown(TARGET_S_TWI0_TWCK, TARGET_S_TWI0_TWCK, 0); \
-		arm_hardware_piol_updown(TARGET_S_TWI0_TWD, TARGET_S_TWI0_TWD, 0); \
-		gpioX_prog(GPIOL, 0*TARGET_S_TWI0_TWCK, GPIO_CFG_AF3, 0x03, 0x01);	/* PL0 - S_TWI0_SCK */ \
-		gpioX_prog(GPIOL, 0*TARGET_S_TWI0_TWD, GPIO_CFG_AF3, 0x03, 0x01);	/* PL1 - S_TWI0_SDA */ \
+		gpioX_prog(GPIOL, TARGET_S_TWI0_TWCK, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PL0 - S_TWI0_SCK */ \
+		gpioX_prog(GPIOL, TARGET_S_TWI0_TWD, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PL1 - S_TWI0_SDA */ \
 	} while (0)
 
 	#define	TWIHARD_S_PTR S_TWI0	/* 0 - TWI0, 1: TWI1... */
@@ -1148,12 +1144,8 @@
 	// Инициализация битов портов ввода-вывода для аппаратной реализации I2C
 	// присоединение выводов к периферийному устройству
 	#define	HARDWARE_TWI2_INITIALIZE() do { \
-			arm_hardware_pioh_altfn2m(TARGET_TWI_TWCK, GPIO_CFG_AF5);	/* PA0 - TWI0_SCL */ \
-			arm_hardware_pioh_altfn2m(TARGET_TWI_TWD, GPIO_CFG_AF5);		/* PA1 - TWI0_SDA */ \
-			arm_hardware_pioh_updown(TARGET_TWI_TWCK, TARGET_TWI_TWCK, 0); \
-			arm_hardware_pioh_updown(TARGET_TWI_TWD, TARGET_TWI_TWD, 0); \
-			gpioX_prog(GPIOH, 0*TARGET_TWI_TWCK, GPIO_CFG_AF5, 0x03, 0x01);	/* PA0 - TWI0_SCL */ \
-			gpioX_prog(GPIOH, 0*TARGET_TWI_TWD, GPIO_CFG_AF5, 0x03, 0x01);	/* PA1 - TWI0_SDA */ \
+			gpioX_prog(GPIOH, TARGET_TWI_TWCK, GPIO_CFG_AF5, GPIO_DRV_3, GPIO_PULL_UP);	/* PH2 - TWI2_SCL */ \
+			gpioX_prog(GPIOH, TARGET_TWI_TWD, GPIO_CFG_AF5, GPIO_DRV_3, GPIO_PULL_UP);	/*  PH3 - TWI2_SDA */ \
 		} while (0)
 
 	#define	TWIHARD_PTR TWI2	/* 0 - TWI0, 1: TWI1... */
