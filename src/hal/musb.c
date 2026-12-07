@@ -522,6 +522,12 @@ typedef enum {
     DFU_STATUS_ERR_STALLEDPKT   = 0x0F
 } dfu_status_t;
 
+/* Команды DfuSe (передаются при wBlockNum == 0 в первом байте пакета) */
+#define DFUSE_CMD_GET_COMMANDS      0x00U
+#define DFUSE_CMD_SET_ADDRESS       0x21U
+#define DFUSE_CMD_ERASE             0x41U
+#define DFUSE_CMD_READ_UNPROTECT    0x92U
+
 typedef struct __attribute__((packed)) {
     uint8_t bStatus;
     uint8_t bwPollTimeout[3]; // 24-битное время ожидания в мс до следующего DFU_GETSTATUS
@@ -599,15 +605,20 @@ static bool dfu_handle_class_request(const usb_setup_t *setup) {
             uint32_t poll_timeout_ms = 0;
 
             switch (dfu_state) {
-				case STATE_DFU_DNLOAD_SYNC:
-					if (dfu_write_pending || dfu_first_status_pending) {
-						dfu_first_status_pending = false;
-						dfu_state                = STATE_DFU_DNBUSY;
-						poll_timeout_ms          = 10;
-					} else {
-						dfu_state                = STATE_DFU_DNLOAD_IDLE;
-					}
-					break;
+            case STATE_DFU_DNLOAD_SYNC:
+                if (dfu_write_pending || dfu_first_status_pending) {
+                    dfu_first_status_pending = false;
+                    dfu_state                = STATE_DFU_DNBUSY;
+                    /* Для стирания (wBlockNum == 0, cmd 0x41) ждём 20 мс, для записи 256 байт — 1 мс */
+                    if (dfu_pending_block == 0 && dfu_pending_len >= 5 && dfu_xfer_buf[0] == DFUSE_CMD_ERASE) {
+                        poll_timeout_ms = 20;
+                    } else {
+                        poll_timeout_ms = 1;
+                    }
+                } else {
+                    dfu_state = STATE_DFU_DNLOAD_IDLE;
+                }
+                break;
 
                 case STATE_DFU_DNBUSY:
                     if (dfu_write_pending) {
@@ -667,12 +678,6 @@ static bool dfu_handle_class_request(const usb_setup_t *setup) {
             return false;
     }
 }
-
-/* Команды DfuSe (передаются при wBlockNum == 0 в первом байте пакета) */
-#define DFUSE_CMD_GET_COMMANDS      0x00U
-#define DFUSE_CMD_SET_ADDRESS       0x21U
-#define DFUSE_CMD_ERASE             0x41U
-#define DFUSE_CMD_READ_UNPROTECT    0x92U
 
 /* Диапазоны адресов из ваших строковых дескрипторов:
    Alt 0: "@SPI Flash APPLICATION: W25Q128JV/0x30040000/960*004Kg" (3840 КБ)
