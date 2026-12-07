@@ -583,7 +583,7 @@ static bool dfu_handle_class_request(const usb_setup_t *setup) {
             return ep0_start_rx(setup, dfu_xfer_buf, DFU_TRANSFER_SIZE, on_dfu_dnload_rx_done);
 
         case DFU_UPLOAD:
-            if (dfu_state != STATE_DFU_IDLE && dfu_state != STATE_DFU_UPLOAD_IDLE) {
+        	if (dfu_state != STATE_DFU_IDLE && dfu_state != STATE_DFU_UPLOAD_IDLE) {
                 dfu_state  = STATE_DFU_ERROR;
                 dfu_status = DFU_STATUS_ERR_STALLEDPKT;
                 return false;
@@ -672,7 +672,165 @@ static bool dfu_handle_class_request(const usb_setup_t *setup) {
     }
 }
 
-void dfu_poll_task(void) {
+/* Команды DfuSe (передаются при wBlockNum == 0 в первом байте пакета) */
+#define DFUSE_CMD_GET_COMMANDS      0x00U
+#define DFUSE_CMD_SET_ADDRESS       0x21U
+#define DFUSE_CMD_ERASE             0x41U
+#define DFUSE_CMD_READ_UNPROTECT    0x92U
+
+/* Диапазоны адресов из ваших строковых дескрипторов:
+   Alt 0: "@SPI Flash APPLICATION: W25Q128JV/0x30040000/960*004Kg" (3840 КБ)
+   Alt 1: "@SPI Flash BOOTLOADER: W25Q128JV/0x30000000/64*004Kg"   (256 КБ) */
+#define FLASH_APP_BASE_ADDR         0x30040000UL
+#define FLASH_APP_SIZE              (960UL * 4096UL)
+
+#define FLASH_BOOT_BASE_ADDR        0x30000000UL
+#define FLASH_BOOT_SIZE             (64UL * 4096UL)
+
+/* Текущий указатель адреса DfuSe (по умолчанию ставится на начало выбранного AltSetting) */
+static uint32_t dfuse_address_ptr = FLASH_APP_BASE_ADDR;
+
+/* Низкоуровневые функции работы с вашей W25Q128JV (реализуются в драйвере SPI Flash) */
+extern bool spi_flash_erase_sector_4k(uint32_t addr);
+extern bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len);
+extern bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
+static bool dfuse_check_range(uint8_t alt_setting, uint32_t addr, uint32_t len) {
+    uint32_t base = (alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+    uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE      : FLASH_APP_SIZE;
+
+    if (addr < base) {
+        return false;
+    }
+    if ((addr - base) + len > size) {
+        return false;
+    }
+    return true;
+}
+
+/* Вспомогательная сборка 32-битного адреса (Little-Endian) */
+static inline uint32_t read_u32_le(const uint8_t *p) {
+    return (uint32_t)p[0]
+         | ((uint32_t)p[1] << 8)
+         | ((uint32_t)p[2] << 16)
+         | ((uint32_t)p[3] << 24);
+}
+
+bool target_dfu_write_block(uint8_t alt_setting, uint16_t block_num, const uint8_t *data, uint16_t len) {
+    /* 1. Служебные команды DfuSe (wBlockNum == 0) */
+    if (block_num == 0) {
+        if (len == 0) {
+            return false;
+        }
+
+        uint8_t cmd = data[0];
+        switch (cmd) {
+            case DFUSE_CMD_SET_ADDRESS:
+                if (len < 5) {
+                    return false;
+                }
+                {
+                    uint32_t new_addr = read_u32_le(&data[1]);
+                    if (!dfuse_check_range(alt_setting, new_addr, 0)) {
+                        dfu_status = DFU_STATUS_ERR_ADDRESS;
+                        return false;
+                    }
+                    dfuse_address_ptr = new_addr;
+                    return true;
+                }
+
+            case DFUSE_CMD_ERASE:
+                /* Mass Erase (len == 1) или стирание сектора 4 КБ по адресу (len == 5) */
+                if (len == 5) {
+                    uint32_t erase_addr = read_u32_le(&data[1]);
+                    if (!dfuse_check_range(alt_setting, erase_addr, 4096)) {
+                        dfu_status = DFU_STATUS_ERR_ADDRESS;
+                        return false;
+                    }
+                    if (!spi_flash_erase_sector_4k(erase_addr)) {
+                        dfu_status = DFU_STATUS_ERR_ERASE;
+                        return false;
+                    }
+                    return true;
+                }
+                dfu_status = DFU_STATUS_ERR_TARGET;
+                return false;
+
+            case DFUSE_CMD_READ_UNPROTECT:
+                return true;
+
+            default:
+                dfu_status = DFU_STATUS_ERR_UNKNOWN;
+                return false;
+        }
+    }
+
+    /* 2. Блок данных прошивки DfuSe (wBlockNum >= 2) */
+    if (block_num >= 2) {
+        uint32_t target_addr = dfuse_address_ptr + (uint32_t)(block_num - 2) * DFU_TRANSFER_SIZE;
+
+        if (!dfuse_check_range(alt_setting, target_addr, len)) {
+            dfu_status = DFU_STATUS_ERR_ADDRESS;
+            return false;
+        }
+
+        if (!spi_flash_write_bytes(target_addr, data, len)) {
+            dfu_status = DFU_STATUS_ERR_PROG;
+            return false;
+        }
+        return true;
+    }
+
+    /* wBlockNum == 1 в стандарте DfuSe зарезервирован */
+    dfu_status = DFU_STATUS_ERR_ADDRESS;
+    return false;
+}
+
+uint16_t target_dfu_read_block(uint8_t alt_setting, uint16_t block_num, uint8_t *data, uint16_t max_len) {
+    /* 1. Запрос списка поддерживаемых команд DfuSe (wBlockNum == 0) */
+    if (block_num == 0) {
+        static const uint8_t supported_cmds[] = {
+            DFUSE_CMD_GET_COMMANDS,
+            DFUSE_CMD_SET_ADDRESS,
+            DFUSE_CMD_ERASE,
+            DFUSE_CMD_READ_UNPROTECT
+        };
+        uint16_t n = (max_len < sizeof(supported_cmds)) ? max_len : sizeof(supported_cmds);
+        memcpy(data, supported_cmds, n);
+        return n;
+    }
+
+    /* 2. Чтение области памяти (wBlockNum >= 2) */
+    if (block_num >= 2) {
+        uint32_t base = (alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+        uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE      : FLASH_APP_SIZE;
+
+        /* Если dfuse_address_ptr не был задан явно через 0x21 перед чтением, читаем с начала раздела */
+        uint32_t start_addr = dfuse_check_range(alt_setting, dfuse_address_ptr, 0) ? dfuse_address_ptr : base;
+        uint32_t read_addr  = start_addr + (uint32_t)(block_num - 2) * DFU_TRANSFER_SIZE;
+
+        if (read_addr >= base + size) {
+            return 0; // Достигнут конец раздела -> возвращаем ZLP (сигнал конца файла для dfu-util)
+        }
+
+        uint32_t avail = (base + size) - read_addr;
+        uint16_t to_read = (avail < max_len) ? (uint16_t)avail : max_len;
+
+        if (!spi_flash_read_bytes(read_addr, data, to_read)) {
+            return 0;
+        }
+        return to_read;
+    }
+
+    return 0;
+}
+
+bool target_dfu_manifest(uint8_t alt_setting) {
+    (void)alt_setting;
+    /* Сюда можно добавить проверку контрольной суммы записанного образа */
+    return true;
+}
+
+void dfu_poll_task(void * ctx) {
     if (dfu_write_pending) {
         if (!target_dfu_write_block(dfu_alt_setting, dfu_pending_block, dfu_xfer_buf, dfu_pending_len)) {
             dfu_status = DFU_STATUS_ERR_WRITE;
@@ -682,15 +840,15 @@ void dfu_poll_task(void) {
     }
 }
 
-extern bool target_dfu_write_block(uint8_t alt_setting, uint16_t block_num, const uint8_t *data, uint16_t len)
+bool spi_flash_erase_sector_4k(uint32_t addr)
 {
 	return true;
 }
-extern uint16_t target_dfu_read_block(uint8_t alt_setting, uint16_t block_num, uint8_t *data, uint16_t max_len)
+bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 {
 	return true;
 }
-extern bool target_dfu_manifest(uint8_t alt_setting)
+bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 {
 	return true;
 }
@@ -976,11 +1134,12 @@ static bool handle_setup_request(const usb_setup_t *setup) {
                 return ep0_start_tx(setup, ep0_ctrl_buf, 1);
 
             case 0x0B: /* SET_INTERFACE */
-                if ((setup->wIndex & 0xFF) == DFU_IFACE_NUM) {
-                    dfu_alt_setting = (uint8_t)(setup->wValue & 0xFF);
-                    dfu_state       = STATE_DFU_IDLE;
-                    dfu_status      = DFU_STATUS_OK;
-                }
+            	if ((setup->wIndex & 0xFF) == DFU_IFACE_NUM) {
+            	    dfu_alt_setting   = (uint8_t)(setup->wValue & 0xFF);
+            	    dfuse_address_ptr = (dfu_alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+            	    dfu_state         = STATE_DFU_IDLE;
+            	    dfu_status        = DFU_STATUS_OK;
+            	}
                 return true;
         }
     }
@@ -1206,6 +1365,12 @@ void musb_device_init(void) {
 
     WITHUSBHW_DEVICE->USB_EPINTF  = 0xFFFFFFFF;
     WITHUSBHW_DEVICE->USB_EPINTE  = (1U << 0); // Разрешаем прерывание только для EP0 (остальные после SET_CONFIGURATION)
+	{
+		static dpcobj_t dpcobj;	// DFU write support
+
+		dpcobj_initialize(& dpcobj, dfu_poll_task, NULL, "dfu_poll_task");
+		board_dpc_addentry(& dpcobj, board_dpc_coreid());
+	}
 }
 
 void usb_configure_endpoints(void) {
@@ -1261,7 +1426,7 @@ void MUSB_IRQHandler(void) {
         /* Примечание: здесь можно проверить (MUSB_POWER & POWER_HSMODE),
            чтобы узнать, согласовалась ли скорость High-Speed (480 Мбит/с) или Full-Speed (12 Мбит/с) */
         connect_hs = (POWER_HSMODE & MUSB_POWER);
-        PRINTF("Connect: %s\n", connect_hs ? "HS" : "FS");
+        //PRINTF("Connect: %s\n", connect_hs ? "HS" : "FS");
     }
 
     if (int_usb & INTUSB_SUSPEND) {
