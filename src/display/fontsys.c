@@ -172,7 +172,7 @@ const unifont_t unifont_big =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_DejaVuSansMono_Bold_ttf_24_raw,
+	.fontraster = & unifont_big_raw,
 	.fontdata = & unifont_big0,
 	.label = "unifont_big"
 };
@@ -186,7 +186,7 @@ const unifont_t unifont_half =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_DejaVuSansMono_Bold_ttf_24_raw,
+	.fontraster = & unifont_half_raw,
 	.fontdata = & unifont_half0,
 	.label = "unifont_half"
 };
@@ -200,7 +200,7 @@ const unifont_t unifont_big2 =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_DejaVuSansMono_Bold_ttf_14_raw,
+	.fontraster = & unifont_big2_raw,
 	.fontdata = & unifont_big20,
 	.label = "unifont_big2"
 };
@@ -214,7 +214,7 @@ const unifont_t unifont_half2 =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_DejaVuSansMono_Bold_ttf_14_raw,
+	.fontraster = & unifont_half2_raw,
 	.fontdata = & unifont_half20,
 	.label = "unifont_half2"
 };
