@@ -255,7 +255,7 @@ static void ep0_continue_tx(void) {
     }
 }
 
-#define MUSB_MAX_EPS 6 // EP0 + EP1..EP5
+#define MUSB_MAX_EPS 8 // EP0 + EP1..EP5
 
 typedef void (*usb_bulk_tx_cb_t)(uint8_t ep_num, uint32_t sent_len);
 typedef void (*usb_bulk_rx_cb_t)(uint8_t ep_num, uint8_t *buf, uint32_t recv_len);
@@ -281,6 +281,15 @@ typedef struct {
 
 static bulk_tx_state_t bulk_tx[MUSB_MAX_EPS];
 static bulk_rx_state_t bulk_rx[MUSB_MAX_EPS];
+
+#define USBD_EP_TYPE_CTRL                               0x00U
+#define USBD_EP_TYPE_ISOC                               0x01U
+#define USBD_EP_TYPE_BULK                               0x02U
+#define USBD_EP_TYPE_INTR                               0x03U
+
+/* Храним тип каждой открытой конечной точки */
+static uint8_t ep_tx_type[MUSB_MAX_EPS];
+static uint8_t ep_rx_type[MUSB_MAX_EPS];
 
 void on_usb_ep_in_complete(uint8_t ep_num) {
     if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) return;
@@ -346,12 +355,18 @@ void on_usb_ep_out_ready(uint8_t ep_num) {
         rx->received += to_read;
     }
 
+    bool is_iso = (ep_rx_type[ep_num] == USBD_EP_TYPE_ISOC);
+
+    /* Освобождаем FIFO для приёма следующего пакета */
+    csr &= ~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
     /* Освобождаем FIFO для приёма следующего пакета */
     csr &= ~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
     WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
 
+    /* Для Isochronous завершаем трансфер сразу после одного пакета (не ждём короткий пакет) */
     /* Завершаем трансфер, если принят короткий пакет (< MPS, включая ZLP) или буфер заполнен */
-    if (count < rx->mps || rx->received >= rx->max_len) {
+    if (is_iso || count < rx->mps || rx->received >= rx->max_len) {
         rx->busy = false;
         if (rx->done_cb != NULL) {
             rx->done_cb(ep_num, rx->buf, rx->received);
@@ -372,12 +387,15 @@ bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, usb_bulk_
     }
 
     bulk_tx_state_t *tx = &bulk_tx[ep_num];
+    bool is_iso = (ep_tx_type[ep_num] == USBD_EP_TYPE_ISOC);
+    uint16_t raw_mps = mps & 0x07FFU;
+
     tx->ptr       = (const uint8_t *)data;
     tx->rem_len   = len;
     tx->total_len = len;
-    tx->mps       = mps;
-    /* По стандарту USB Bulk: если длина > 0 и кратна MPS, в конце нужен ZLP */
-    tx->need_zlp  = (len > 0) && ((len % mps) == 0);
+    tx->mps       = raw_mps;
+    /* Для Isochronous ZLP при совпадении с MPS не отправляется! */
+    tx->need_zlp  = (!is_iso) && (len > 0) && ((len % raw_mps) == 0);
     tx->done_cb   = cb;
     tx->busy      = true;
 
@@ -1045,23 +1063,53 @@ USBD_StatusTypeDef USBD_LL_OpenEP(USBD_HandleTypeDef *pdev, uint8_t ep_addr, uin
     (void)pdev;
     uint8_t ep_num = ep_addr & 0x0F;
     bool    is_in  = (ep_addr & 0x80) != 0;
-    bool    is_iso = (ep_type == 0x01); // USBD_EP_TYPE_ISOC == 1
+    bool    is_iso = (ep_type == USBD_EP_TYPE_ISOC);
 
     if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) {
         return USBD_FAIL;
     }
 
-    uint8_t  sz_code   = mps_to_fifo_sz(ep_mps);
-    uint16_t alloc_len = (uint16_t)(1U << (sz_code + 3)); // Выравнивание по степени двойки
+    /* Маскируем биты множителя транзакций [12:11] из wMaxPacketSize для расчёта размера FIFO */
+    uint16_t raw_mps   = ep_mps & 0x07FFU;
+    uint8_t  sz_code   = mps_to_fifo_sz(raw_mps);
+    /* Для Isochronous включаем Double Buffering (2 банка по alloc_len), т.к. у T507-H есть 8192 байт SRAM */
+    bool     use_dpb   = is_iso;
+    uint16_t alloc_len = (uint16_t)(1U << (sz_code + 3)) * (use_dpb ? 2U : 1U);
 
-    if (is_in) {
-        usb_ep_in_open(ep_num, ep_mps, fifo_alloc_ptr, sz_code, is_iso);
-    } else {
-        usb_ep_out_open(ep_num, ep_mps, fifo_alloc_ptr, sz_code, is_iso);
+    if (fifo_alloc_ptr + alloc_len > 8192U) {
+        return USBD_FAIL; // Превышен объём 8 КБ FIFO SRAM
     }
-    fifo_alloc_ptr += alloc_len;
 
-    MUSB_EPINDEX = 0; // Возвращаем индекс на EP0
+    MUSB_EPINDEX = ep_num;
+    if (is_in) {
+        ep_tx_type[ep_num] = ep_type;
+        WITHUSBHW_DEVICE->USB_TXMAXP = ep_mps; // В MUSB формат TXMAXP совпадает с wMaxPacketSize (включая биты 12:11)
+        WITHUSBHW_DEVICE->USB_TXFIFO = MAKE_FIFO_CFG(fifo_alloc_ptr, sz_code, use_dpb);
+
+        uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO | (is_iso ? TXCSR_ISO : 0U);
+        WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+        WITHUSBHW_DEVICE->USB_TXCSRHI = csr; // Двойной сброс для Double Buffering
+
+        WITHUSBHW_DEVICE->USB_EPINTE |= (1U << ep_num);
+    } else {
+        ep_rx_type[ep_num] = ep_type;
+        WITHUSBHW_DEVICE->USB_RXMAXP = ep_mps;
+        WITHUSBHW_DEVICE->USB_RXFIFO = MAKE_FIFO_CFG(fifo_alloc_ptr, sz_code, use_dpb);
+
+        /* Если точка не используется как TX, сбрасываем MODE */
+        if (ep_tx_type[ep_num] == 0) {
+            WITHUSBHW_DEVICE->USB_TXCSRHI &= ~TXCSR_MODE;
+        }
+
+        uint16_t csr = RXCSR_CLRDATATOG | RXCSR_FLUSHFIFO | (is_iso ? RXCSR_ISO : 0U);
+        WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+        WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+
+        WITHUSBHW_DEVICE->USB_EPINTE |= (1U << (ep_num + 16));
+    }
+
+    fifo_alloc_ptr += alloc_len;
+    MUSB_EPINDEX = 0;
     return USBD_OK;
 }
 
