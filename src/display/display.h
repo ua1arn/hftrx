@@ -729,8 +729,8 @@ typedef struct
 } picRLE_t;
 
 COLORPIP_T convert_565_to_a888(uint16_t color);
-void graw_picture_RLE(const gxdrawb_t * db, int_fast32_t x, int_fast32_t y, const picRLE_t * picture, PACKEDCOLORPIP_T bg_color);
-void graw_picture_RLE_buf(const gxdrawb_t * db, int_fast32_t x, int_fast32_t y, const picRLE_t * picture, COLORPIP_T bg_color);
+void graw_picture_RLE(const gxdrawb_t * db, uint16_t x, uint16_t y, const picRLE_t * picture, PACKEDCOLORPIP_T bg_color);
+void graw_picture_RLE_buf(const gxdrawb_t * db, uint16_t x, uint16_t y, const picRLE_t * picture, COLORPIP_T bg_color);
 
 #endif /* WITHRLEDECOMPRESS */
 

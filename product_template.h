@@ -137,6 +137,10 @@
 	#include "boards/arm_allwh616_ctlstyle_orangepi_zero2.h"
 	#include "paramdepend.h"							/* проверка зависимостей параметров конфигурации */
 	#include "boards/arm_allwh616_cpustyle_orangepi_zero2.h"
+#elif (CPUSTYLE_T507) && CTLSTYLE_STORCH_V7 && 0
+	#include "boards/arm_allwt507_ctlstyle_ra4asn.h"
+	#include "paramdepend.h"							/* проверка зависимостей параметров конфигурации */
+	#include "boards/arm_allwt507_cpustyle_ra4asn.h"
 #elif (CPUSTYLE_T507) && CTLSTYLE_STORCH_V7 && 1
 	//#include "boards/arm_allwt507_ctlstyle_veloci_v0.h"			// Rrfboard_v3a.pcb
 	//#include "boards/arm_allwt507_ctlstyle_veloci_v0_UA1CEI.h"	// Rrfboard_v3a.pcb, old PA thermo sensor

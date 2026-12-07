@@ -7104,7 +7104,7 @@ void board_get_serialnr(uint_fast32_t * sn)
 #endif
 }
 
-#if WITHIQSHIFT && ! CPUSTYLE_XC7Z && ! WITHISBOOTLOADER
+#if WITHIQSHIFT && ! WITHISBOOTLOADER
 
 #define FPGA_DECODE_CIC_SHIFT	(10u)
 #define FPGA_DECODE_FIR_SHIFT	(11u)
@@ -7170,4 +7170,4 @@ void iq_cic_test(uint32_t val)
 	hamradio_set_gdactest(val);
 }
 
-#endif /* WITHIQSHIFT && ! CPUSTYLE_XC7Z && ! WITHISBOOTLOADER */
+#endif /* WITHIQSHIFT && ! WITHISBOOTLOADER */
