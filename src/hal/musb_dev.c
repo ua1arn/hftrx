@@ -693,28 +693,35 @@ static bool handle_setup_request(const usb_setup_t *setup)
 		case 0x0B: /* SET_INTERFACE */
 		{
 			const unsigned ifc = setup->wIndex & 0xFF;
+			const uint8_t alt_setting = (uint8_t) (setup->wValue & 0xFF);
 			if (ifc < INTERFACE_count)
 			{
-				alt_settings[ifc] = (uint8_t) (setup->wValue & 0xFF);
+				alt_settings[ifc] = alt_setting;
 			}
 #if WITHUSBDFU
 			if (ifc == dfu_inst.iface_num)
 			{
-				dfu_set_interface(&dfu_inst, alt_settings[ifc]);
+				dfu_set_interface(&dfu_inst, alt_setting);
 			}
 #endif
 #if WITHUSBUAC && WITHUAC2
-			uac2_set_interface(&uac2_voice, (uint8_t)ifc, alt_settings[ifc]);
+			uac2_set_interface(&uac2_voice, (uint8_t)ifc, alt_setting);
 #if WITHUSBUACIN2
-			uac2_set_interface(&uac2_rts, (uint8_t)ifc, alt_settings[ifc]);
+			uac2_set_interface(&uac2_rts, (uint8_t)ifc, alt_setting);
 #endif
 #endif
 #if WITHUSBUAC && !WITHUAC2
-			uac1_set_interface(&uac1_voice, (uint8_t)ifc, alt_settings[ifc]);
+			uac1_set_interface(&uac1_voice, (uint8_t)ifc, alt_setting);
 #if WITHUSBUACIN2
-			uac1_set_interface(&uac1_rts, (uint8_t)ifc, alt_settings[ifc]);
+			uac1_set_interface(&uac1_rts, (uint8_t)ifc, alt_setting);
 #endif
 #endif
+			switch (ifc)
+			{
+			case INTERFACE_AUDIO_RTS: buffers_set_uacinrtsalt(alt_setting, USBD_EP_RTS_IN & 0x0F); break;
+			case INTERFACE_AUDIO_MIKE: buffers_set_uacinalt(alt_setting, USBD_EP_AUDIO_IN & 0x0F); break;
+			case INTERFACE_AUDIO_SPK: buffers_set_uacoutalt(alt_setting, USBD_EP_AUDIO_OUT & 0x0F); break;
+			}
 			return true;
 		}
 		} /* switch */
