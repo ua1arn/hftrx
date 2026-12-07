@@ -228,7 +228,7 @@ static inline bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint
 //	if (data == NULL || len == 0)
 //		return false;
     ep0_tx_ptr   = (const uint8_t *)data;
-    ep0_xfer_len = MIN(setup->wLength, len);
+    ep0_xfer_len = ulmin16(setup->wLength, len);
     return true;
 }
 
@@ -1278,8 +1278,6 @@ void msc_configure_endpoints(uint16_t * addr) {
 #endif /* WITHUSBDMSC */
 /// MSC---
 ///
-/* Пользовательский обработчик SETUP-запросов (заглушка под ваши дескрипторы) */
-#define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
 /* Внешняя функция из прошлого шаблона, открывающая EP1 IN / EP1 OUT */
 extern void usb_configure_endpoints(void);
@@ -1445,8 +1443,6 @@ USBD_StatusTypeDef USBD_CtlPrepareRx(USBD_HandleTypeDef *pdev, uint8_t *pbuf, ui
     return USBD_OK;
 }
 #endif
-
-#define MIN(a, b) (((a) < (b)) ? (a) : (b))
 
 /* Внешняя функция из прошлого шаблона, открывающая EP1 IN / EP1 OUT */
 extern void usb_configure_endpoints(void);
