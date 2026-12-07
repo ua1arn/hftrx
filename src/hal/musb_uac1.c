@@ -147,9 +147,9 @@ void uac1_reset_state(uac1_inst_t *uac) {
 }
 
 void uac1_init_instance(uac1_inst_t *uac,
-                        uint8_t ac_iface,
-                        uint8_t as_in_iface,  uint8_t ep_in,  uint16_t ep_in_mps,
-                        uint8_t as_out_iface, uint8_t ep_out, uint16_t ep_out_mps) {
+        uint8_t ac_iface,
+        uint8_t as_in_iface,  uint8_t ep_in,  uint16_t ep_in_mps,  uac1_get_samplerate_cb_t get_in_sr,
+        uint8_t as_out_iface, uint8_t ep_out, uint16_t ep_out_mps, uac1_get_samplerate_cb_t get_out_sr) {
     memset(uac, 0, sizeof(*uac));
     uac->ac_iface     = ac_iface;
     uac->as_in_iface  = as_in_iface;
@@ -158,6 +158,8 @@ void uac1_init_instance(uac1_inst_t *uac,
     uac->ep_out       = ep_out & 0x0F;
     uac->ep_in_mps    = ep_in_mps;
     uac->ep_out_mps   = ep_out_mps;
+    uac->get_in_samplerate = get_in_sr;
+    uac->get_out_samplerate = get_out_sr;
 }
 
 void uac1_configure_endpoints(uint16_t *addr, void *ctx) {

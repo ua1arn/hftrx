@@ -8,6 +8,7 @@
 #include "formats.h"
 #include "buffers.h"
 #include "clocks.h"
+#include "audio.h"
 #include "usbd_def.h"
 
 #include "musb_dev.h"
@@ -945,17 +946,19 @@ void musb_device_init(void)
 	                   INTERFACE_AUDIO_CONTROL_SPK,
 	                   UAC1_IFACE_NONE,      UAC1_EP_NONE,      0,
 #endif
+					   dsp_get_samplerateuacin_audio48,
 #if WITHUSBUACOUT
-	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC
+	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC,
 #else
-	                   UAC1_IFACE_NONE,      UAC1_EP_NONE,      0
+	                   UAC1_IFACE_NONE,      UAC1_EP_NONE,      0,
 #endif
+					   dsp_get_samplerateuacin_audio48
 	                   );
 #if WITHUSBUACIN2
 	uac1_init_instance(&uac1_rts,
 	                   INTERFACE_AUDIO_CONTROL_RTS,
-	                   INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-	                   UAC1_IFACE_NONE,     UAC1_EP_NONE,   0);
+	                   INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC, dsp_get_samplerateuacin_RTS96,
+	                   UAC1_IFACE_NONE,     UAC1_EP_NONE,   0, NULL);
 #endif
 #endif
 }

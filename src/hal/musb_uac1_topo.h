@@ -1,6 +1,6 @@
 /*
  * musb_uac1_topo.h
- * Обработчики запросов топологии USB Audio Class 1.0 (UAC1) с контекстом uac1_inst_t
+ * Обработчики запросов топологии и управления частотой USB Audio Class 1.0 (UAC1)
  */
 
 #ifndef MUSB_UAC1_TOPO_H_
@@ -13,7 +13,6 @@
 extern "C" {
 #endif
 
-/* Главный диспетчер Class-запросов топологии UAC1 (вызывается из uac1_handle_class_request) */
 bool uac1_topology_class_request(uac1_inst_t *uac, const usb_setup_t *setup);
 
 #ifdef __cplusplus

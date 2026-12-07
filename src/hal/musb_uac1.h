@@ -30,38 +30,40 @@ typedef struct {
     void     (*on_stream_state)(struct uac1_inst *uac, bool is_in, bool active);
 } uac1_callbacks_t;
 
+/* Сигнатура коллбэка получения текущей частоты дискретизации (в Гц) */
+typedef int_fast32_t (*uac1_get_samplerate_cb_t)(void);
+
 /* Контекст одной аудиофункции UAC1 */
 typedef struct uac1_inst {
-    /* Номера интерфейсов (UAC1_IFACE_NONE = интерфейс отсутствует) */
-    uint8_t          ac_iface;      // Audio Control Interface
-    uint8_t          as_in_iface;   // Audio Streaming IN Interface (или UAC1_IFACE_NONE)
-    uint8_t          as_out_iface;  // Audio Streaming OUT Interface (или UAC1_IFACE_NONE)
+    uint8_t                 ac_iface;
+    uint8_t                 as_in_iface;
+    uint8_t                 as_out_iface;
 
-    /* Параметры конечных точек (UAC1_EP_NONE / mps = 0 = точка отсутствует) */
-    uint8_t          ep_in;         // Номер Isochronous IN EP (без бита 0x80)
-    uint8_t          ep_out;        // Номер Isochronous OUT EP (без бита 0x80)
-    uint16_t         ep_in_mps;     // wMaxPacketSize для IN
-    uint16_t         ep_out_mps;    // wMaxPacketSize для OUT
+    uint8_t                 ep_in;
+    uint8_t                 ep_out;
+    uint16_t                ep_in_mps;
+    uint16_t                ep_out_mps;
 
-    /* Состояние стриминга и буферы кадров */
-    bool             in_streaming;
-    bool             out_streaming;
-    uint8_t          in_pkt_buf[UAC1_MAX_PACKET_SIZE];
-    uint8_t          out_pkt_buf[UAC1_MAX_PACKET_SIZE];
+    /* Коллбэки получения sample rate для IN и OUT потоков данного экземпляра */
+    uac1_get_samplerate_cb_t get_in_samplerate;
+    uac1_get_samplerate_cb_t get_out_samplerate;
 
-    /* Контекст и буфер для обработки Class-запросов топологии и конечных точек на EP0 */
-    usb_setup_t      pending_out_setup;
-    uint8_t          ep0_buf[UAC1_EP0_BUF_SIZE];
+    bool                    in_streaming;
+    bool                    out_streaming;
+    uint8_t                 in_pkt_buf[UAC1_MAX_PACKET_SIZE];
+    uint8_t                 out_pkt_buf[UAC1_MAX_PACKET_SIZE];
 
-    /* Прикладные обработчики и пользовательский контекст */
-    uac1_callbacks_t cb;
-    void            *user_ctx;
+    usb_setup_t             pending_out_setup;
+    uint8_t                 ep0_buf[UAC1_EP0_BUF_SIZE];
+
+    uac1_callbacks_t        cb;
+    void                   *user_ctx;
 } uac1_inst_t;
 
 void uac1_init_instance(uac1_inst_t *uac,
                         uint8_t ac_iface,
-                        uint8_t as_in_iface,  uint8_t ep_in,  uint16_t ep_in_mps,
-                        uint8_t as_out_iface, uint8_t ep_out, uint16_t ep_out_mps);
+                        uint8_t as_in_iface,  uint8_t ep_in,  uint16_t ep_in_mps,  uac1_get_samplerate_cb_t get_in_sr,
+                        uint8_t as_out_iface, uint8_t ep_out, uint16_t ep_out_mps, uac1_get_samplerate_cb_t get_out_sr);
 
 void uac1_configure_endpoints(uint16_t *addr, void *ctx);
 void uac1_set_interface(uac1_inst_t *uac, uint8_t iface_num, uint8_t alt_setting);
