@@ -807,13 +807,16 @@ static void usb_ep0_irq_handler(void)
 				break;
 			}
 			usb_setup_t setup;
-			usb_fifo_read(0, &setup, 8);
-			if (!handle_setup_request(&setup))
-			{
-				MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY | CSR0_SENDSTALL;
-				ep0_state = EP0_STATE_IDLE;
-				break;
-			}
+            usb_fifo_read(0, &setup, 8);
+
+            bool handled = handle_setup_request(&setup);
+            usb_select_ep(0); // ОБЯЗАТЕЛЬНО: handle_setup_request мог переключить EPINDEX (например, в uac1_set_interface)!
+
+            if (!handled) {
+                MUSB_CSR0 = CSR0_SERVICED_RXPKTRDY | CSR0_SENDSTALL;
+                ep0_state = EP0_STATE_IDLE;
+                break;
+            }
 			if (setup.wLength == 0)
 			{
 				ep0_state = EP0_STATE_STATUS;
