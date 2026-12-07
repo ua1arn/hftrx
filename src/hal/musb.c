@@ -988,13 +988,29 @@ static bool handle_setup_request(const usb_setup_t *setup) {
     {
     	switch (setup->wIndex)
     	{
-    	case DFU_IFACE_NUM:
+    	case DFU_IFACE_NUM:	// INTERFACE_DFU_CONTROL
     		return dfu_handle_class_request(setup);
     	case CDC_CTRL_IFACE:
     		return cdc_handle_class_request(setup);
 
     	}
     	return false;
+    }
+    /* Vendor-запросы для ваших готовых таблиц Microsoft OS Descriptors */
+    if (req_type == 0x40 && MsftStringDescr[0].size >= 18) {
+        uint8_t vendor_code = MsftStringDescr[0].data[16];
+        if (setup->bRequest == vendor_code) {
+            if (setup->wIndex == 0x0004 && MsftCompFeatureDescr[0].size != 0) {
+                return ep0_start_tx(setup, MsftCompFeatureDescr[0].data, MsftCompFeatureDescr[0].size);
+            }
+            if (setup->wIndex == 0x0005 && ExtOsPropDescTbl[0].size != 0) {
+                return ep0_start_tx(setup, ExtOsPropDescTbl[0].data, ExtOsPropDescTbl[0].size);
+            }
+            /* Если используется MS OS 2.0 Descriptor Set (wIndex == 0x0007): */
+//            if (setup->wIndex == 0x0007 && MsftOS20Descr[0].size != 0) {
+//                return ep0_start_tx(setup, MsftOS20Descr[0].data, MsftOS20Descr[0].size);
+//            }
+        }
     }
 
     /* 3. Vendor-запросы (Microsoft OS Descriptors / WCID) */
