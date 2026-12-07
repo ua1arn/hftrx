@@ -194,6 +194,8 @@ static inline bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t ma
 
 /* Инициация передачи ответа на EP0 (с учетом запрошенного хостом setup->wLength) */
 static inline bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len) {
+	if (data == NULL || len == 0)
+		return false;
     ep0_tx_ptr   = (const uint8_t *)data;
     ep0_xfer_len = MIN(setup->wLength, len);
     return true;
@@ -994,11 +996,24 @@ static bool handle_setup_request(const usb_setup_t *setup) {
     	}
     	return false;
     }
-    /* 2. Здесь можно добавить обработку Class/Vendor запросов (например, CDC SET_LINE_CODING) */
-    if (req_type == 0x20 || req_type == 0x40) {
-        // Если запрос с DATA OUT (хост шлет параметры), задайте:
-        // ep0_rx_ptr = my_ctrl_rx_buffer;
-        // return true;
+
+    /* 3. Vendor-запросы (Microsoft OS Descriptors / WCID) */
+    if (req_type == 0x40 && setup->bRequest == 0x20) {
+        if (setup->wIndex == 0x0004) {
+            /* Extended Compat ID (bmRequestType = 0xC0: Device-to-Host, Vendor, Device) */
+            return ep0_start_tx(setup, MsftCompFeatureDescr [0].data, MsftCompFeatureDescr [0].size);
+        }
+        if (setup->wIndex == 0x0005) {
+			const uint_fast8_t ifc = setup->wValue & 0xFF;
+	           /* Extended Properties (bmRequestType = 0xC1 или 0xC0: Windows для композитного
+	               устройства может прислать запрос как к Interface, так и к Device) */
+			// Extended Properties OS Descriptor support
+			if (ifc < ARRAY_SIZE(ExtOsPropDescTbl) && ExtOsPropDescTbl[ifc].size != 0)
+			{
+				return ep0_start_tx(setup, ExtOsPropDescTbl [ifc].data, ExtOsPropDescTbl [ifc].size);
+			}
+		    return false; // Любой неподдерживаемый запрос завершаем STALL
+        }
     }
 
     return false; // Любой неподдерживаемый запрос завершаем STALL
