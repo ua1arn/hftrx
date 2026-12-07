@@ -71,6 +71,9 @@ bool     usb_bulk_rx_busy(uint8_t ep_num);
 bool     usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len);
 uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len);
 
+void usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso);
+void usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso);
+
 #ifdef __cplusplus
 }
 #endif

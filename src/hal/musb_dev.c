@@ -76,8 +76,10 @@ static uac1_inst_t uac1_rts;
 #define TXCSR_SENDSTALL     (1U << 4)
 #define TXCSR_SENTSTALL     (1U << 5)
 #define TXCSR_CLRDATATOG    (1U << 6)
+#define TXCSR_DMAREQENAB    (1U << 12)
 #define TXCSR_MODE          (1U << 13)
 #define TXCSR_ISO           (1U << 14)
+#define TXCSR_AUTOSET       (1U << 15)
 
 /* Биты RXCSR */
 #define RXCSR_RXPKTRDY      (1U << 0)
@@ -87,7 +89,9 @@ static uac1_inst_t uac1_rts;
 #define RXCSR_SENDSTALL     (1U << 5)
 #define RXCSR_SENTSTALL     (1U << 6)
 #define RXCSR_CLRDATATOG    (1U << 7)
+#define RXCSR_DMAREQENAB    (1U << 13)
 #define RXCSR_ISO           (1U << 14)
+#define RXCSR_AUTOCLEAR     (1U << 15)
 
 typedef enum
 {
@@ -513,6 +517,49 @@ uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len)
 	return read_len;
 }
 
+void usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
+    usb_select_ep(ep_num);
+
+    ep_tx_type[ep_num] = is_iso ? USBD_EP_TYPE_ISOC : USBD_EP_TYPE_BULK;
+    WITHUSBHW_DEVICE->USB_TXMAXP = max_pkt_size;
+    WITHUSBHW_DEVICE->USB_TXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
+
+    /* Маскируем прерывание EP — точку обслуживает внешний DMAC */
+    WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << ep_num);
+    WITHUSBHW_DEVICE->USB_EPINTF  =  (1U << ep_num);
+
+    volatile uint8_t *txcsrh = (volatile uint8_t *)((uintptr_t)&WITHUSBHW_DEVICE->USB_TXCSRHI + 1);
+    *txcsrh = 0x20U | (is_iso ? 0x40U : 0x00U); // MODE + ISO
+
+    uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO | (is_iso ? TXCSR_ISO : 0U);
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+
+    /* Включаем аппаратную генерацию запросов DRQ в DMAC и автоматическую установку TXPKTRDY */
+    csr = TXCSR_MODE | (is_iso ? TXCSR_ISO : 0U) | TXCSR_AUTOSET | TXCSR_DMAREQENAB;
+    WITHUSBHW_DEVICE->USB_TXCSRHI = csr;
+}
+
+void usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso) {
+    usb_select_ep(ep_num);
+
+    ep_rx_type[ep_num] = is_iso ? USBD_EP_TYPE_ISOC : USBD_EP_TYPE_BULK;
+    WITHUSBHW_DEVICE->USB_RXMAXP = max_pkt_size;
+    WITHUSBHW_DEVICE->USB_RXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
+
+    /* Маскируем прерывание EP — точку обслуживает внешний DMAC */
+    WITHUSBHW_DEVICE->USB_EPINTE &= ~(1U << (ep_num + 16));
+    WITHUSBHW_DEVICE->USB_EPINTF  =  (1U << (ep_num + 16));
+
+    uint16_t csr = RXCSR_CLRDATATOG | RXCSR_FLUSHFIFO | (is_iso ? RXCSR_ISO : 0U);
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+
+    /* Включаем аппаратную генерацию запросов DRQ в DMAC и автоочистку RXPKTRDY */
+    csr = (is_iso ? RXCSR_ISO : 0U) | RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB;
+    WITHUSBHW_DEVICE->USB_RXCSRHI = csr;
+}
+
 static void usb_configure_all_endpoints(void)
 {
 	uint16_t addr = 64;
@@ -889,6 +936,11 @@ static void usb_ep0_irq_handler(void)
 		break;
 	}
 }
+
+static uint32_t get_sr_audio48_in(void)  { return (uint32_t)dsp_get_samplerateuacin_audio48(); }
+static uint32_t get_sr_audio48_out(void) { return (uint32_t)dsp_get_samplerateuacout(); }
+static uint32_t get_sr_rts_in(void)      { return (uint32_t)dsp_get_samplerateuacin_rts(); }
+
 void musb_device_init(void)
 {
 	MUSB_VEND0 = 0x00;
@@ -919,50 +971,44 @@ void musb_device_init(void)
 #endif
 #if WITHUSBUAC && WITHUAC2
 	uac2_init_instance(&uac2_voice,
-#if WITHUSBUACIN
 	                   INTERFACE_AUDIO_CONTROL_MIKE,
-	                   INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,
-#else
-	                   INTERFACE_AUDIO_CONTROL_SPK,
-	                   UAC2_IFACE_NONE,      UAC2_EP_NONE,      0,
-#endif
-#if WITHUSBUACOUT
-	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC
-#else
-	                   UAC2_IFACE_NONE,      UAC2_EP_NONE,      0
-#endif
-	                   );
-#if WITHUSBUACIN2
+	                   INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,  get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
+	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
+
+	#if WITHUSBUACIN2
 	uac2_init_instance(&uac2_rts,
 	                   INTERFACE_AUDIO_CONTROL_RTS,
 	                   INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-	                   UAC2_IFACE_NONE,     UAC2_EP_NONE,   0);
-#endif
+	#if WITHRTS96
+	                   get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
+	#elif WITHRTS192
+	                   get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
+	#else
+	                   get_sr_rts_in, NULL,
+	#endif
+	                   UAC2_IFACE_NONE, UAC2_EP_NONE, 0, NULL, NULL);
+	#endif
 #endif
 
 #if WITHUSBUAC && !WITHUAC2
 	uac1_init_instance(&uac1_voice,
-#if WITHUSBUACIN
 	                   INTERFACE_AUDIO_CONTROL_MIKE,
-	                   INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,
-#else
-	                   INTERFACE_AUDIO_CONTROL_SPK,
-	                   UAC1_IFACE_NONE,      UAC1_EP_NONE,      0,
-#endif
-					   dsp_get_samplerateuacin_audio48,
-#if WITHUSBUACOUT
-	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC,
-#else
-	                   UAC1_IFACE_NONE,      UAC1_EP_NONE,      0,
-#endif
-					   dsp_get_samplerateuacin_audio48
-	                   );
-#if WITHUSBUACIN2
+	                   INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,  get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
+	                   INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
+
+	#if WITHUSBUACIN2
 	uac1_init_instance(&uac1_rts,
 	                   INTERFACE_AUDIO_CONTROL_RTS,
-	                   INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC, dsp_get_samplerateuacin_RTS96,
-	                   UAC1_IFACE_NONE,     UAC1_EP_NONE,   0, NULL);
-#endif
+	                   INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
+	#if WITHRTS96
+	                   get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
+	#elif WITHRTS192
+	                   get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
+	#else
+	                   get_sr_rts_in, NULL,
+	#endif
+	                   UAC1_IFACE_NONE, UAC1_EP_NONE, 0, NULL, NULL);
+	#endif
 #endif
 }
 void MUSB_IRQHandler(void)
