@@ -144,9 +144,9 @@
 
 	// Also need WITHUSESDCARD
 	#define WITHSDHCHW	1		/* Hardware SD HOST CONTROLLER */
-	//#define WITHSDHC0HW	1		/* TF CARD */
+	#define WITHSDHC0HW	1		/* TF CARD */
 	//#define WITHSDHC1HW	1		/* SDIO */
-	#define WITHSDHC2HW	1		/* EMMC */
+	//#define WITHSDHC2HW	1		/* EMMC */
 
 	#define WITHDCDCFREQCTL	1		// Имеется управление частотой преобразователей блока питания
 	#define WITHBLPWMCTL	1		// Имеется управление яркостью подсветки дисплея через PWM
@@ -292,10 +292,10 @@
 	#endif /* WITHLWIP && ! WITHETHHW */
 	//#define WITHUSBHID	1	/* HID использовать Human Interface Device на USB соединении */
 
-	#if WIHSPIDFHW || WIHSPIDFSW || (WITHSDHC2HW && WITHSDHCHW)
+	#if WIHSPIDFHW || WIHSPIDFSW || (WITHSDHC2HW && WITHSDHCHW)| (WITHSDHC0HW && WITHSDHCHW)
 		#define WITHUSBDFU	1	/* DFU USB Device Firmware Upgrade support */
 		#define WITHUSBWCID	1
-	#endif /*  WIHSPIDFHW || WIHSPIDFSW || (WITHSDHC2HW && WITHSDHCHW) */
+	#endif /* WIHSPIDFHW || WIHSPIDFSW || (WITHSDHC2HW && WITHSDHCHW)| (WITHSDHC0HW && WITHSDHCHW) */
 
 	//#define WITHUSBDMTP	1	/* MTP USB Device */
 	//#define WITHUSBDMSC	1	/* MSC USB device */

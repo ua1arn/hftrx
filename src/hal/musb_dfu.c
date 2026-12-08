@@ -4,10 +4,12 @@
  */
 
 #include "hardware.h"
+#include "formats.h"
 #if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #if WITHUSBDFU
 #include "musb_dfu.h"
 #include <string.h>
+#include <inttypes.h>
 
 
 #define DFU_DETACH                  0x00U
@@ -28,35 +30,146 @@
 #define FLASH_BOOT_BASE_ADDR        0x30000000UL
 #define FLASH_BOOT_SIZE             (64UL * 4096UL)
 
-extern bool spi_flash_erase_sector_4k(uint32_t addr);
-extern bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len);
-extern bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
+#include "src/fatfs/ff.h"
+#include "src/fatfs/diskio.h"
 
-bool spi_flash_erase_sector_4k(uint32_t addr)
+extern bool target_media_erase_sector_4k(uint32_t addr);
+extern bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len);
+extern bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
+
+static BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;
+
+uint32_t emmc_flash_init(void)
+{
+	PRINTF("emmc_flash_init: \n");
+#if WITHSDHCHW
+	hardware_sdhost_initialize();	/* если есть аппаратный контрлллер SD CARD */
+#endif /* WITHSDHCHW */
+	if (disk_initialize(targetDEV) != 0)
+	{
+		PRINTF("emmc_flash_init: No targed device\n");
+		return 1;
+	}
+	PRINTF("emmc_flash_init: okay\n");
+	return 0;
+}
+
+uint32_t emmc_flash_sector_size(void)
+{
+	return 512;
+}
+
+uint32_t emmc_flash_erase(uint64_t addr)
+{
+	//PRINTF("emmc_flash_erase: addr=0x%016" PRIX64 "\n", addr);
+	return 0;
+}
+uint32_t emmc_flash_read(uint64_t addr, uint64_t size, uint8_t * buff)
+{
+	//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 "\n", addr, size);
+	//memset(buff, 0x55, size);
+	if (RES_OK != disk_read(targetDEV, buff, addr / 512, size / 512)) {
+		//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " error\n", addr, size);
+		return 1;
+	}
+	//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " okay\n", addr, size);
+
+	return 0;
+}
+uint32_t emmc_flash_write(uint64_t addr, uint64_t size, const uint8_t * buff)
+{
+	//PRINTF("emmc_flash_write: addr=0x%016" PRIX64 " size=0x%016" PRIX64 "\n", addr, size);
+	//memset(buff, 0x55, size);
+	if (RES_OK != disk_write(targetDEV, buff, addr / 512, size / 512)) {
+		//PRINTF("emmc_flash_write: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " error\n", addr, size);
+		return 1;
+	}
+	//PRINTF("emmc_flash_write: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " okay\n", addr, size);
+
+	return 0;
+}
+
+uint64_t emmc_flash_size(void)
+{
+	return 8 * 1024 * 1024;	//8 MB
+}
+#define sBOOTLOADER_APPSIZE (emmc_flash_size() - BOOTLOADER_SELFSIZE)	// 2048 - 128
+
+bool target_media_erase_sector_4k(uint32_t addr)
 {
 #if WITHSDHCHW
+#if BOOTLOADER_SELFSIZE
+	if (addr >= BOOTLOADER_SELFBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
+	{
+		// физическое выполненеие записи
+		uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (emmc_flash_erase(base))
+			return false;
+	}
+#endif /* BOOTLOADER_SELFSIZE */
+#if defined(sBOOTLOADER_APPSIZE)
+	else if (addr >= BOOTLOADER_APPBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
+	{
+		// физическое выполненеие записи
+		uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (emmc_flash_erase(base))
+			return false;
+	}
+#endif /* BOOTLOADER_APPSIZE */
 #endif
 	(void)addr;
 	return true;
 }
 
-bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
+bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 {
 #if WITHSDHCHW
+#if BOOTLOADER_SELFSIZE
+	if (addr >= BOOTLOADER_SELFBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
+	{
+		// физическое выполненеие записи
+		uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (emmc_flash_write(base, len, data))
+			return false;
+	}
+#endif /* BOOTLOADER_SELFSIZE */
+#if defined(sBOOTLOADER_APPSIZE)
+	else if (addr >= BOOTLOADER_APPBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
+	{
+		// физическое выполненеие записи
+		uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (emmc_flash_write(base, len, data))
+			return false;
+	}
+#endif /* BOOTLOADER_APPSIZE */
 #endif
 	(void)addr;
-	(void)data;
-	(void)len;
 	return true;
 }
 
-bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
+bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 {
 #if WITHSDHCHW
+#if BOOTLOADER_SELFSIZE
+	if (addr >= BOOTLOADER_SELFBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
+	{
+		// физическое выполненеие записи
+		uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (emmc_flash_read(base, len, data))
+			return false;
+	}
+#endif /* BOOTLOADER_SELFSIZE */
+#if defined(sBOOTLOADER_APPSIZE)
+	else if (addr >= BOOTLOADER_APPBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
+	{
+		// физическое выполненеие записи
+		uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (emmc_flash_read(base, len, data))
+			return false;
+	}
+#endif /* BOOTLOADER_APPSIZE */
 #endif
 	(void)addr;
-	(void)data;
-	(void)len;
 	return true;
 }
 
@@ -116,7 +229,7 @@ static bool target_dfu_write_block(dfu_inst_t *dfu, uint8_t alt_setting,
 					dfu->status = DFU_STATUS_ERR_ADDRESS;
 					return false;
 				}
-				if (!spi_flash_erase_sector_4k(erase_addr))
+				if (!target_media_erase_sector_4k(erase_addr))
 				{
 					dfu->status = DFU_STATUS_ERR_ERASE;
 					return false;
@@ -144,7 +257,7 @@ static bool target_dfu_write_block(dfu_inst_t *dfu, uint8_t alt_setting,
 			dfu->status = DFU_STATUS_ERR_ADDRESS;
 			return false;
 		}
-		if (!spi_flash_write_bytes(target_addr, data, len))
+		if (!target_media_write_bytes(target_addr, data, len))
 		{
 			dfu->status = DFU_STATUS_ERR_PROG;
 			return false;
@@ -189,7 +302,7 @@ static uint16_t target_dfu_read_block(dfu_inst_t *dfu, uint8_t alt_setting,
 
 		const uint32_t avail   = (base + size) - read_addr;
 		const uint16_t to_read = (avail < max_len) ? (uint16_t)avail : max_len;
-		if (!spi_flash_read_bytes(read_addr, data, to_read))
+		if (!target_media_read_bytes(read_addr, data, to_read))
 		{
 			return 0;
 		}
@@ -415,6 +528,8 @@ void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 	dfu->address_ptr = FLASH_APP_BASE_ADDR;
 	dpcobj_initialize(&dfu->dpcobj, dfu_poll_task, dfu, "dfu_poll_task");
 	board_dpc_addentry(&dfu->dpcobj, board_dpc_coreid());
+
+	emmc_flash_init();
 }
 
 #endif /* WITHUSBDFU */

@@ -38,46 +38,47 @@
 
 //#include "PIO.h"
 
-enum {
-	SD_GCTL			= 0x00,
-	SD_CLKDIV			= 0x04,
-	SD_TMOR			= 0x08,
-	SD_BWDR			= 0x0c,
-	SD_BKSR			= 0x10,
-	SD_BYCR			= 0x14,
-	SD_CMDR			= 0x18,
-	SD_CAGR			= 0x1c,
-	SD_RESP0		= 0x20,
-	SD_RESP1		= 0x24,
-	SD_RESP2		= 0x28,
-	SD_RESP3		= 0x2c,
-	SD_IMKR			= 0x30,
-	SD_MISR			= 0x34,
-	SD_RISR			= 0x38,
-	SD_STAR			= 0x3c,
-	SD_FWLR			= 0x40,
-	SD_FUNS			= 0x44,
-	SD_A12A			= 0x58,
-	SD_NTSR			= 0x5c,
-	SD_SDBG			= 0x60,
-	SD_HWRST		= 0x78,
-	SD_DMAC			= 0x80,
-	SD_DLBA			= 0x84,
-	SD_IDST			= 0x88,
-	SD_IDIE			= 0x8c,
-	SD_THLDC		= 0x100,
-	SD_DSBD			= 0x10c,
-	SD_RES_CRC		= 0x110,
-	SD_DATA7_CRC	= 0x114,
-	SD_DATA6_CRC	= 0x118,
-	SD_DATA5_CRC	= 0x11c,
-	SD_DATA4_CRC	= 0x120,
-	SD_DATA3_CRC	= 0x124,
-	SD_DATA2_CRC	= 0x128,
-	SD_DATA1_CRC	= 0x12c,
-	SD_DATA0_CRC	= 0x130,
-	SD_CRC_STA		= 0x134,
-	SD_FIFO			= 0x200,
+enum
+{
+	SD_GCTL = 0x00,
+	SD_CLKDIV = 0x04,
+	SD_TMOR = 0x08,
+	SD_BWDR = 0x0c,
+	SD_BKSR = 0x10,
+	SD_BYCR = 0x14,
+	SD_CMDR = 0x18,
+	SD_CAGR = 0x1c,
+	SD_RESP0 = 0x20,
+	SD_RESP1 = 0x24,
+	SD_RESP2 = 0x28,
+	SD_RESP3 = 0x2c,
+	SD_IMKR = 0x30,
+	SD_MISR = 0x34,
+	SD_RISR = 0x38,
+	SD_STAR = 0x3c,
+	SD_FWLR = 0x40,
+	SD_FUNS = 0x44,
+	SD_A12A = 0x58,
+	SD_NTSR = 0x5c,
+	SD_SDBG = 0x60,
+	SD_HWRST = 0x78,
+	SD_DMAC = 0x80,
+	SD_DLBA = 0x84,
+	SD_IDST = 0x88,
+	SD_IDIE = 0x8c,
+	SD_THLDC = 0x100,
+	SD_DSBD = 0x10c,
+	SD_RES_CRC = 0x110,
+	SD_DATA7_CRC = 0x114,
+	SD_DATA6_CRC = 0x118,
+	SD_DATA5_CRC = 0x11c,
+	SD_DATA4_CRC = 0x120,
+	SD_DATA3_CRC = 0x124,
+	SD_DATA2_CRC = 0x128,
+	SD_DATA1_CRC = 0x12c,
+	SD_DATA0_CRC = 0x130,
+	SD_CRC_STA = 0x134,
+	SD_FIFO = 0x200,
 };
 
 /*
@@ -184,71 +185,76 @@ enum {
 #define SDXC_SEND_AUTO_STOPCCSD		(UINT32_C(1) << 9)
 #define SDXC_CEATA_DEV_IRQ_ENABLE	(UINT32_C(1) << 10)
 
-static void WaitAfterReset(struct sdhci_t * sdhci)
+static void WaitAfterReset(struct sdhci_t *sdhci)
 {
-/*
- uint32_t s;
- do
- {
-  s=read32(sdhci->base + SD_GCTL);
- }
- while((s&SDXC_FIFO_RESET)||(s&SDXC_SOFT_RESET)); //ждём пока оба бита FIFO_RST и SOFT_RST не сбросятся
-*/
+	/*
+	 uint32_t s;
+	 do
+	 {
+	 s=read32(sdhci->base + SD_GCTL);
+	 }
+	 while((s&SDXC_FIFO_RESET)||(s&SDXC_SOFT_RESET)); //ждём пока оба бита FIFO_RST и SOFT_RST не сбросятся
+	 */
 //	while (read32(sdhci->base + SD_GCTL) & (SDXC_FIFO_RESET | SDXC_SOFT_RESET))
 //		;
-	if (local_wait32mask(& sdhci->instance->SMHC_CTRL, (SDXC_FIFO_RESET | SDXC_SOFT_RESET), 0* (SDXC_FIFO_RESET | SDXC_SOFT_RESET), 250))
+	if (local_wait32mask(&sdhci->instance->SMHC_CTRL,
+			(SDXC_FIFO_RESET | SDXC_SOFT_RESET),
+			0 * (SDXC_FIFO_RESET | SDXC_SOFT_RESET), 250))
 	{
 		TP();
 	}
 	sdhci->instance->SMHC_RINTSTS = 0xffffffff;
 
 }
-
-static int t113_transfer_command(struct sdhci_t * sdhci, struct sdhci_cmd_t * cmd, struct sdhci_data_t * dat)
+// 1 - ok
+static int t113_wait_busy(struct sdhci_t *sdhci)
+{
+	if (local_wait32mask(&sdhci->instance->SMHC_STATUS, SDXC_CARD_DATA_BUSY,
+			0 * SDXC_CARD_DATA_BUSY, 250))
+	{
+		TP();
+		return 0;
+	}
+	return 1;	// OK
+}
+// 1 - ok
+static int t113_transfer_command(struct sdhci_t *sdhci, struct sdhci_cmd_t *cmd,
+		struct sdhci_data_t *dat)
 {
 	uint32_t cmdval = 0;
 	uint32_t status = 0;
 
 //	ktime_t timeout;
 
-	if(cmd->cmdidx == MMC_STOP_TRANSMISSION)
+	if (cmd->cmdidx == MMC_STOP_TRANSMISSION)
 	{
-//		timeout = ktime_add_ms(ktime_get(), 1);
+		if (!t113_wait_busy(sdhci))
+		{
 
-		do {
-			status = sdhci->instance->SMHC_STATUS;	// 0x3C sdhci->instance->SMHC_STATUS
-
-/*			if(ktime_after(ktime_get(), timeout))
-			{
-				write32(sdhci->base + SD_GCTL, SDXC_HARDWARE_RESET);
-				write32(sdhci->base + SD_RISR, 0xffffffff);
-                                WaitAfterReset(sdhci);
-
-				return 0;
-			}*/
-
-		} while( (status & SDXC_CARD_DATA_BUSY)  /* || (status & SDXC_DATA_FSM_BUSY) */ );
-		return 1;
+			TP();
+			return 0;
+		}
 	}
 
-	if(cmd->cmdidx == MMC_GO_IDLE_STATE)
+	if (cmd->cmdidx == MMC_GO_IDLE_STATE)
 		cmdval |= SDXC_SEND_INIT_SEQUENCE;
-	if(cmd->resptype & MMC_RSP_PRESENT)
+	if (cmd->resptype & MMC_RSP_PRESENT)
 	{
 		cmdval |= SDXC_RESP_EXPIRE;
-		if(cmd->resptype & MMC_RSP_136)
+		if (cmd->resptype & MMC_RSP_136)
 			cmdval |= SDXC_LONG_RESPONSE;
-		if(cmd->resptype & MMC_RSP_CRC)
+		if (cmd->resptype & MMC_RSP_CRC)
 			cmdval |= SDXC_CHECK_RESPONSE_CRC;
 	}
 
-	if(dat)
+	if (dat)
 		cmdval |= SDXC_DATA_EXPIRE | SDXC_WAIT_PRE_OVER;
 
-	if(dat && (dat->flag & MMC_DATA_WRITE))
+	if (dat && (dat->flag & MMC_DATA_WRITE))
 		cmdval |= SDXC_WRITE;
 
-	if(cmd->cmdidx == MMC_WRITE_MULTIPLE_BLOCK || cmd->cmdidx == MMC_READ_MULTIPLE_BLOCK)
+	if (cmd->cmdidx == MMC_WRITE_MULTIPLE_BLOCK
+			|| cmd->cmdidx == MMC_READ_MULTIPLE_BLOCK)
 		cmdval |= SDXC_SEND_AUTO_STOP;
 
 	write32(sdhci->base + SD_CAGR, cmd->cmdarg);
@@ -258,58 +264,35 @@ static int t113_transfer_command(struct sdhci_t * sdhci, struct sdhci_cmd_t * cm
 //	else
 //		sdhci->instance->SMHC_CTRL &= ~ (UINT32_C(1) << 31);
 
-	sdhci->instance->SMHC_CTRL |= (UINT32_C(1) << 31);	// NO DMA, всегда чтение процессором
+	sdhci->instance->SMHC_CTRL |= (UINT32_C(1) << 31);// NO DMA, всегда чтение процессором
 
 	sdhci->instance->SMHC_CMD = SDXC_START | cmdval | cmd->cmdidx;
 //	while (sdhci->instance->SMHC_CMD & SDXC_START)
 //		 ;
-	if (local_wait32mask(& sdhci->instance->SMHC_CMD, SDXC_START, 0* SDXC_START, 250))
+	if (local_wait32mask(&sdhci->instance->SMHC_CMD, SDXC_START, 0 * SDXC_START, 250))
 	{
 		TP();
 		return 0;
 	}
 
-//	timeout = ktime_add_ms(ktime_get(),1);
-//	do {
-//		status = read32(sdhci->base + SD_RISR);
-//
-///*		if(ktime_after(ktime_get(), timeout) || (status & SDXC_INTERRUPT_ERROR_BIT))
-//		{
-//			write32(sdhci->base + SD_GCTL, SDXC_HARDWARE_RESET);
-//			write32(sdhci->base + SD_RISR, 0xffffffff);
-//                        WaitAfterReset(sdhci);
-//
-//			return 0;
-//		}*/
-//
-//	} while(!(status & SDXC_COMMAND_DONE));
-
-	if (local_wait32mask(& sdhci->instance->SMHC_RINTSTS, SDXC_COMMAND_DONE, SDXC_COMMAND_DONE, 250))
+	if (local_wait32mask(&sdhci->instance->SMHC_RINTSTS, SDXC_COMMAND_DONE,
+			SDXC_COMMAND_DONE, 250))
 	{
 		TP();
 		return 0;
 	}
 
-	if(cmd->resptype & MMC_RSP_BUSY)
+	if (cmd->resptype & MMC_RSP_BUSY)
 	{
-//		timeout = ktime_add_ms(ktime_get(), 1);
+		if (!t113_wait_busy(sdhci))
+		{
 
-		do {
-			status = sdhci->instance->SMHC_STATUS;
-
-/*			if(ktime_after(ktime_get(), timeout))
-			{
-				write32(sdhci->base + SD_GCTL, SDXC_HARDWARE_RESET);
-				write32(sdhci->base + SD_RISR, 0xffffffff);
-                                WaitAfterReset(sdhci);
-
-				return 0;
-			}*/
-
-		} while( (status & SDXC_CARD_DATA_BUSY) /* || (status & SDXC_DATA_FSM_BUSY) */ );
+			TP();
+			return 0;
+		}
 	}
 
-	if(cmd->resptype & MMC_RSP_136)
+	if (cmd->resptype & MMC_RSP_136)
 	{
 		cmd->response[0] = read32(sdhci->base + SD_RESP3);
 		cmd->response[1] = read32(sdhci->base + SD_RESP2);
@@ -326,14 +309,15 @@ static int t113_transfer_command(struct sdhci_t * sdhci, struct sdhci_cmd_t * cm
 	return 1;
 }
 
-static int read_bytes(struct sdhci_t * sdhci, uint32_t * buf, uint32_t blkcount, uint32_t blksize)
+static int read_bytes(struct sdhci_t *sdhci, uint32_t *buf, uint32_t blkcount,
+		uint32_t blksize)
 {
 	uint64_t count = (uint64_t) blkcount * blksize;
-	uint32_t * tmp = buf;
+	uint32_t *tmp = buf;
 	uint32_t status, err, done;
 	ASSERT(count);
 	sdhci->instance->SMHC_RINTSTS = SDXC_INTERRUPT_ERROR_BIT;
-	while (count >= sizeof (uint32_t))
+	while (count >= sizeof(uint32_t))
 	{
 		if ((sdhci->instance->SMHC_STATUS & SDXC_FIFO_EMPTY) == 0)
 		{
@@ -354,40 +338,46 @@ static int read_bytes(struct sdhci_t * sdhci, uint32_t * buf, uint32_t blkcount,
 		read32(sdhci->base + SD_FIFO);
 	}
 
-	do {
+	do
+	{
 		status = sdhci->instance->SMHC_RINTSTS;
 		err = status & SDXC_INTERRUPT_ERROR_BIT;
-		if(blkcount > 1)
+		if (blkcount > 1)
 			done = status & SDXC_AUTO_COMMAND_DONE;
 		else
 			done = status & SDXC_DATA_OVER;
-	} while(!done && !err);
+	} while (!done && !err);
 
-	if(err & SDXC_INTERRUPT_ERROR_BIT)
-        {
-		PRINTF("2 rd err=%08X, done=%08X, count=%u (%08X)\n", (unsigned) err, (unsigned) done, (unsigned) count, (unsigned) sdhci->instance->SMHC_RINTSTS);
+	if (err & SDXC_INTERRUPT_ERROR_BIT)
+	{
+		PRINTF("2 rd err=%08X, done=%08X, count=%u (%08X)\n", (unsigned) err,
+				(unsigned) done, (unsigned) count,
+				(unsigned) sdhci->instance->SMHC_RINTSTS);
 		return 0;
-        }
+	}
 
-	if(count)
-        {
-		PRINTF("3 rd err=%08X, done=%08X, count=%u (%08X)\n", (unsigned) err, (unsigned) done, (unsigned) count, (unsigned) sdhci->instance->SMHC_RINTSTS);
+	if (count)
+	{
+		PRINTF("3 rd err=%08X, done=%08X, count=%u (%08X)\n", (unsigned) err,
+				(unsigned) done, (unsigned) count,
+				(unsigned) sdhci->instance->SMHC_RINTSTS);
 		return 0;
-        }
+	}
 	return 1;
 }
 
-static int write_bytes(struct sdhci_t * sdhci, uint32_t * buf, uint32_t blkcount, uint32_t blksize)
+static int write_bytes(struct sdhci_t *sdhci, uint32_t *buf, uint32_t blkcount,
+		uint32_t blksize)
 {
 	uint64_t count = (uint64_t) blkcount * blksize;
-	uint32_t * tmp = buf;
+	uint32_t *tmp = buf;
 	uint32_t status, err, done;
 
 	while (count >= sizeof(uint32_t))
 	{
-		if(!(sdhci->instance->SMHC_STATUS & SDXC_FIFO_FULL))
+		if (!(sdhci->instance->SMHC_STATUS & SDXC_FIFO_FULL))
 		{
-			write32(sdhci->base + SD_FIFO, * tmp);
+			write32(sdhci->base + SD_FIFO, *tmp);
 			tmp++;
 			count -= sizeof(uint32_t);
 		}
@@ -398,33 +388,38 @@ static int write_bytes(struct sdhci_t * sdhci, uint32_t * buf, uint32_t blkcount
 		}
 	}
 
-	do {
+	do
+	{
 		status = read32(sdhci->base + SD_RISR);
 		err = status & SDXC_INTERRUPT_ERROR_BIT;
-		if(blkcount > 1)
+		if (blkcount > 1)
 			done = status & SDXC_AUTO_COMMAND_DONE;
 		else
 			done = status & SDXC_DATA_OVER;
 		//PRINTF("4 wr err=%08X, done=%u (%08X), blksize=%u\n", (unsigned) err, (unsigned) done, (unsigned) read32(sdhci->base + SD_RISR), (unsigned) blksize);
-	} while(!done && !err);
+	} while (!done && !err);
 
-	if(err & SDXC_INTERRUPT_ERROR_BIT)
+	if (err & SDXC_INTERRUPT_ERROR_BIT)
 	{
-		PRINTF("2 wr err=%08X, done=%u (%08X)\n", (unsigned) err, (unsigned) done, (unsigned) read32(sdhci->base + SD_RISR));
+		PRINTF("2 wr err=%08X, done=%u (%08X)\n", (unsigned) err,
+				(unsigned) done, (unsigned) read32(sdhci->base + SD_RISR));
 		return 0;
 	}
 
-	if(count)
+	if (count)
 	{
-		PRINTF("3 wr err=%08X, count=%u (%08X)\n", (unsigned) err, (unsigned) count, (unsigned) read32(sdhci->base + SD_RISR));
+		PRINTF("3 wr err=%08X, count=%u (%08X)\n", (unsigned) err,
+				(unsigned) count, (unsigned) read32(sdhci->base + SD_RISR));
 		return 0;
 	}
 	return 1;
 }
 
-static int t113_transfer_data(struct sdhci_t * sdhci, struct sdhci_cmd_t * cmd, struct sdhci_data_t * dat)
+static int t113_transfer_data(struct sdhci_t *sdhci, struct sdhci_cmd_t *cmd,
+		struct sdhci_data_t *dat)
 {
-	write32(sdhci->base + SD_GCTL, read32(sdhci->base + SD_GCTL) | SDXC_FIFO_RESET);
+	write32(sdhci->base + SD_GCTL,
+			read32(sdhci->base + SD_GCTL) | SDXC_FIFO_RESET);
 	WaitAfterReset(sdhci);
 
 	write32(sdhci->base + SD_RISR, 0xffffffff);
@@ -434,23 +429,23 @@ static int t113_transfer_data(struct sdhci_t * sdhci, struct sdhci_cmd_t * cmd, 
 
 	write32(sdhci->base + SD_BKSR, dat->blksz);
 	write32(sdhci->base + SD_BYCR, dlen);
-	if(dat->flag & MMC_DATA_READ)
+	if (dat->flag & MMC_DATA_READ)
 	{
-		if(!t113_transfer_command(sdhci, cmd, dat))
+		if (!t113_transfer_command(sdhci, cmd, dat))
 		{
 			TP();
 			return 0;
 		}
-		ret = read_bytes(sdhci, (uint32_t *)dat->buf, dat->blkcnt, dat->blksz);
+		ret = read_bytes(sdhci, (uint32_t*) dat->buf, dat->blkcnt, dat->blksz);
 	}
-	else if(dat->flag & MMC_DATA_WRITE)
+	else if (dat->flag & MMC_DATA_WRITE)
 	{
-		if(!t113_transfer_command(sdhci, cmd, dat))
+		if (!t113_transfer_command(sdhci, cmd, dat))
 		{
 			TP();
 			return 0;
 		}
-		ret = write_bytes(sdhci, (uint32_t *)dat->buf, dat->blkcnt, dat->blksz);
+		ret = write_bytes(sdhci, (uint32_t*) dat->buf, dat->blkcnt, dat->blksz);
 	}
 	if (ret == 0)
 	{
@@ -460,12 +455,12 @@ static int t113_transfer_data(struct sdhci_t * sdhci, struct sdhci_cmd_t * cmd, 
 }
 
 // retuen 0: no disk
-int sdhci_t113_detect(struct sdhci_t * sdhci)
+int sdhci_t113_detect(struct sdhci_t *sdhci)
 {
 	return HARDWARE_SDIOSENSE_CD() != 0;
 }
 
-int sdhci_t113_reset(struct sdhci_t * sdhci)
+int sdhci_t113_reset(struct sdhci_t *sdhci)
 {
 	write32(sdhci->base + SD_GCTL, SDXC_HARDWARE_RESET);
 	WaitAfterReset(sdhci);
@@ -473,14 +468,14 @@ int sdhci_t113_reset(struct sdhci_t * sdhci)
 	return 1;
 }
 
-int sdhci_t113_setvoltage(struct sdhci_t * sdhci, uint32_t voltage)
+int sdhci_t113_setvoltage(struct sdhci_t *sdhci, uint32_t voltage)
 {
 	return 1;
 }
 
-int sdhci_t113_setwidth(struct sdhci_t * sdhci, uint32_t width)
+int sdhci_t113_setwidth(struct sdhci_t *sdhci, uint32_t width)
 {
-	switch(width)
+	switch (width)
 	{
 	case MMC_BUS_WIDTH_1:
 		write32(sdhci->base + SD_BWDR, SDXC_WIDTH1);
@@ -498,31 +493,35 @@ int sdhci_t113_setwidth(struct sdhci_t * sdhci, uint32_t width)
 	return 1;
 }
 
-int sdhci_t113_update_clk(struct sdhci_t * sdhci)
+int sdhci_t113_update_clk(struct sdhci_t *sdhci)
 {
-	const uint32_t cmd = (UINT32_C(1) << 21) | 1*(UINT32_C(1) << 13);	// PRG_CLK WAIT_PRE_OVER
+	const uint32_t cmd = (UINT32_C(1) << 21) | 1 * (UINT32_C(1) << 13);	// PRG_CLK WAIT_PRE_OVER
 	ASSERT((sdhci->instance->SMHC_CMD & SDXC_START) == 0);
 	//sdhci->instance->SMHC_CMD = cmd;
 	sdhci->instance->SMHC_CMD = cmd | SDXC_START;
-	PRINTF("sdhci_t113_update_clk: sdhci->instance->SMHC_CMD=%08X\n", (unsigned) sdhci->instance->SMHC_CMD);
-	PRINTF("sdhci_t113_update_clk: sdhci->instance->SMHC_RINTSTS=%08X\n", (unsigned) sdhci->instance->SMHC_RINTSTS);
-	if (local_wait32mask(& sdhci->instance->SMHC_CMD, SDXC_START, 0 * SDXC_START, 250))
+	local_delay_us(10);
+//	PRINTF("sdhci_t113_update_clk: sdhci->instance->SMHC_CMD=%08X\n",
+//			(unsigned) sdhci->instance->SMHC_CMD);
+//	PRINTF("sdhci_t113_update_clk: sdhci->instance->SMHC_RINTSTS=%08X\n",
+//			(unsigned) sdhci->instance->SMHC_RINTSTS);
+	if (local_wait32mask(&sdhci->instance->SMHC_CMD, SDXC_START, 0 * SDXC_START, 250))
 	{
 		TP();
 		PRINTF("sdhci_t113_update_clk: Timeout\n");
-		PRINTF("sdhci->instance->SMHC_CMD=%08X\n", (unsigned) sdhci->instance->SMHC_CMD);
+//		PRINTF("sdhci->instance->SMHC_CMD=%08X\n",
+//				(unsigned) sdhci->instance->SMHC_CMD);
 		sdhci->instance->SMHC_RINTSTS = sdhci->instance->SMHC_RINTSTS;
 		return 0;
 	}
-	TP();
+//	TP();
 
 	//write32(sdhci->base + SD_RISR, read32(sdhci->base + SD_RISR));	// 0x38
 	sdhci->instance->SMHC_RINTSTS = sdhci->instance->SMHC_RINTSTS;
-	TP();
+//	TP();
 	return 1;
 }
 
-int sdhci_t113_setclock(struct sdhci_t * sdhci, uint32_t clock)
+int sdhci_t113_setclock(struct sdhci_t *sdhci, uint32_t clock)
 {
 //	uint32_t ratio = udiv32( clk_get_rate(pdat->pclk) + 2 * clock - 1, (2 * clock));
 	uint32_t ratio;
@@ -535,49 +534,53 @@ int sdhci_t113_setclock(struct sdhci_t * sdhci, uint32_t clock)
 
 //	if (clock > 10000000)
 //		clock = 10000000;
-    ratio = calcdivround2(SMHCHARD_FREQ, (4 * clock));	// Измерения частоты сигнала CLK показали, что деление на 4 а не на 2
+	ratio = calcdivround2(SMHCHARD_FREQ, (4 * clock));// Измерения частоты сигнала CLK показали, что деление на 4 а не на 2
 
-
-    if (ratio == 0)
+	if (ratio == 0)
 		ratio = 1;
 	else if (ratio > 255)
 		ratio = 255;
 
 	//PRINTF("***************** sdhci_t113_setclock: sdhci_t113_update_clk: ratio=%u, SMHCHARD_FREQ=%u MHz SMHCHARD_CCU_CLK_REG=0x%08X\n", (unsigned) ratio, (unsigned) (SMHCHARD_FREQ / 1000 / 1000), (unsigned) SMHCHARD_CCU_CLK_REG);
-	if((ratio & 0xff) != ratio)
-        {
-		PRINTF("sdhci_t113_setclock: unreacheable ratio=%u (%u)\n", (unsigned) ratio, (unsigned) clock);
+	PRINTF("***************** sdhci_t113_setclock: sdhci_t113_update_clk: ratio=%u, SMHCHARD_FREQ=%u MHz\n", (unsigned) ratio, (unsigned) (SMHCHARD_FREQ / 1000 / 1000));
+	if ((ratio & 0xff) != ratio)
+	{
+		PRINTF("sdhci_t113_setclock: unreacheable ratio=%u (%u)\n",
+				(unsigned) ratio, (unsigned) clock);
 		//return 0;
 		ratio = 255;
-        }
+	}
 
-	write32(sdhci->base + SD_CLKDIV, read32(sdhci->base + SD_CLKDIV) & ~ (UINT32_C(1) << 16));	// card clock off CCLK_ENB=0
+	write32(sdhci->base + SD_CLKDIV,
+			read32(sdhci->base + SD_CLKDIV) & ~ (UINT32_C(1) << 16));// card clock off CCLK_ENB=0
 	write32(sdhci->base + SD_CLKDIV, ratio);
 
-	if(!sdhci_t113_update_clk(sdhci))
-        {
+	if (!sdhci_t113_update_clk(sdhci))
+	{
 		PRINTF("sdhci_t113_setclock: sdhci_t113_update_clk failure\n");
 		return 0;
-        }
+	}
 
-	write32(sdhci->base + SD_CLKDIV, read32(sdhci->base + SD_CLKDIV) | (UINT32_C(1) << 17) | (UINT32_C(1) << 16)); // CCLK_CTRL-1, CCLK_ENB=1
+	write32(sdhci->base + SD_CLKDIV,
+			read32(sdhci->base + SD_CLKDIV) | (UINT32_C(1) << 17) | (UINT32_C(1) << 16)); // CCLK_CTRL-1, CCLK_ENB=1
 
-	if(!sdhci_t113_update_clk(sdhci))
-        {
+	if (!sdhci_t113_update_clk(sdhci))
+	{
 		PRINTF("sdhci_t113_setclock: sdhci_t113_update_clk failure\n");
 		return 0;
-        }
+	}
 
 	return 1;
 }
 
-int sdhci_t113_transfer(struct sdhci_t * sdhci, struct sdhci_cmd_t * cmd, struct sdhci_data_t * dat)
+int sdhci_t113_transfer(struct sdhci_t *sdhci, struct sdhci_cmd_t *cmd,
+		struct sdhci_data_t *dat)
 {
 	if (dat)
 	{
 		//PRINTF("sdhci_t113_transfer: blkcnt=%u, blksz=%u\n", (unsigned) dat->blkcnt, (unsigned) dat->blksz);
 	}
-	if(!dat)
+	if (!dat)
 		return t113_transfer_command(sdhci, cmd, dat);
 
 	return t113_transfer_data(sdhci, cmd, dat);
@@ -601,8 +604,7 @@ void sdhci_t113_clock(void)
 #if ! defined CPUSTYLE_T113 && ! defined CPUSTYLE_F133
 		SMHCHARD_PTR->SMHC_FIFOTH = 0x300F00F0;
 		SMHCHARD_PTR->SMHC_THLD = 0x02000004;
-		SMHCHARD_PTR->SMHC_SFC =
-				(3u << 1) | // STOP_CLK_CTRL
+		SMHCHARD_PTR->SMHC_SFC = (3u << 1) | // STOP_CLK_CTRL
 				(1u << 0) |	// BYPASS_EN When set, sample FIFO will be
 				0;
 		SMHCHARD_PTR->SMHC_CSDC = 0x00000006;
@@ -621,26 +623,33 @@ void sdhci_t113_clock(void)
 		SMHCHARD_PTR->SMHC_SAMP_DL = 0xA0;
 		SMHCHARD_PTR->SMHC_SAMP_DL = 0;
 		SMHCHARD_PTR->SMHC_SAMP_DL |= (UINT32_C(1) << 15);
-		while ((SMHCHARD_PTR->SMHC_SAMP_DL & (UINT32_C(1) << 14)) == 0)
-			;
-		SMHCHARD_PTR->SMHC_SAMP_DL = (SMHCHARD_PTR->SMHC_SAMP_DL & ~ (UINT32_C(0x3F) << 0)) |
-			((SMHCHARD_PTR->SMHC_SAMP_DL >> 8) & 0x3F) |
-			0;
-		SMHCHARD_PTR->SMHC_SAMP_DL |= (UINT32_C(1) << 7);	// Sample Delay Software Enable
-		PRINTF("SMHC_SAMP_DL calibration result=0x%02X\n", (unsigned) (SMHCHARD_PTR->SMHC_SAMP_DL >> 8) & 0x3F);
+//		while ((SMHCHARD_PTR->SMHC_SAMP_DL & (UINT32_C(1) << 14)) == 0)
+//			;
+		if (local_wait32mask(& SMHCHARD_PTR->SMHC_SAMP_DL, (UINT32_C(1) << 14), 1 * (UINT32_C(1) << 14), 250)) {
+			TP();
+		} else {
+			SMHCHARD_PTR->SMHC_SAMP_DL = (SMHCHARD_PTR->SMHC_SAMP_DL & ~ (UINT32_C(0x3F) << 0)) |
+				((SMHCHARD_PTR->SMHC_SAMP_DL >> 8) & 0x3F) |
+				0;
+			SMHCHARD_PTR->SMHC_SAMP_DL |= (UINT32_C(1) << 7);// Sample Delay Software Enable
+			PRINTF("SMHC_SAMP_DL calibration result=0x%02X\n", (unsigned) (SMHCHARD_PTR->SMHC_SAMP_DL >> 8) & 0x3F);
+		}
 
 		/* Delay calibration */
 		SMHCHARD_PTR->SMHC_DS_DL = 0xA0;
 		SMHCHARD_PTR->SMHC_DS_DL = 0;
 		SMHCHARD_PTR->SMHC_DS_DL |= (UINT32_C(1) << 15);
-		while ((SMHCHARD_PTR->SMHC_DS_DL & (UINT32_C(1) << 14)) == 0)
-			;
+//		while ((SMHCHARD_PTR->SMHC_DS_DL & (UINT32_C(1) << 14)) == 0)
+//			;
+		if (local_wait32mask(& SMHCHARD_PTR->SMHC_DS_DL, (UINT32_C(1) << 14), 1 * (UINT32_C(1) << 14), 250)) {
+			TP();
+		} else {
 		SMHCHARD_PTR->SMHC_DS_DL = (SMHCHARD_PTR->SMHC_DS_DL & ~ (UINT32_C(0x3F) << 0)) |
-			((SMHCHARD_PTR->SMHC_DS_DL >> 8) & 0x3F) |
-			0;
-		SMHCHARD_PTR->SMHC_DS_DL |= (UINT32_C(1) << 7);	// Sample Delay Software Enable
-		PRINTF("SMHC_DS_DL calibration result=0x%02X\n", (unsigned) (SMHCHARD_PTR->SMHC_DS_DL >> 8) & 0x3F);
-
+				((SMHCHARD_PTR->SMHC_DS_DL >> 8) & 0x3F) |
+				0;
+			SMHCHARD_PTR->SMHC_DS_DL |= (UINT32_C(1) << 7);	// Sample Delay Software Enable
+			PRINTF("SMHC_DS_DL calibration result=0x%02X\n", (unsigned) (SMHCHARD_PTR->SMHC_DS_DL >> 8) & 0x3F);
+		}
 	}
 #endif
 }
@@ -648,32 +657,32 @@ void sdhci_t113_clock(void)
 struct sdhci_t HCI;
 struct sdcard_t CARD;
 
-int sdhci_t113_init(struct sdhci_t * sdhci)
+int sdhci_t113_init(struct sdhci_t *sdhci)
 {
 //	SMHCHARD_CCU_CLK_REG |= (UINT32_C(1) << 31);
 //	SMHCHARD_CCU_CLK_REG |= (UINT32_C(1) << 31);
 //	hardware_sdhost_initialize();
- //Порты настроены в PIO.c (без настройки портов - НЕ работает)
+	//Порты настроены в PIO.c (без настройки портов - НЕ работает)
 
 //	SMHCHARD_PTR->SMHC_HWRST &= ~ UINT32_C(1) << 0;
 //	local_delay_ms(10);
 //	SMHCHARD_PTR->SMHC_HWRST |= UINT32_C(1) << 0;
 //	local_delay_ms(10);
 
- memset(&HCI,0,sizeof(HCI));
- HCI.base = SMHCHARD_BASE;
- HCI.instance = SMHCHARD_PTR;
- memset(&CARD,0,sizeof(CARD));
+	memset(&HCI, 0, sizeof(HCI));
+	HCI.base = SMHCHARD_BASE;
+	HCI.instance = SMHCHARD_PTR;
+	memset(&CARD, 0, sizeof(CARD));
 
- if(!sdhci_t113_detect(sdhci)) //если слот без карты - неудачно!
-	 return 0;
+	if (!sdhci_t113_detect(sdhci)) //если слот без карты - неудачно!
+		return 0;
 
- sdhci_t113_clock();                        //клок, гейт, ресет
+	sdhci_t113_clock();                        //клок, гейт, ресет
 
 #if WITHSDHCHW1P8V
  sdhci->voltage   = MMC_VDD_165_195;
 #else /* WITHSDHCHW1P8V */
- sdhci->voltage   = MMC_VDD_27_36;
+	sdhci->voltage = MMC_VDD_27_36;
 #endif /* WITHSDHCHW1P8V */
 
 #if WITHSDHCHW8BIT
@@ -681,11 +690,11 @@ int sdhci_t113_init(struct sdhci_t * sdhci)
 #elif WITHSDHCHW4BIT
  sdhci->width     = MMC_BUS_WIDTH_4;
 #else
- sdhci->width     = MMC_BUS_WIDTH_1;
+	sdhci->width = MMC_BUS_WIDTH_1;
 #endif
- sdhci->clock     = SMHCHARD_FREQ; //HOSC_CLOCK
- sdhci->isspi     = 0;
+	sdhci->clock = SMHCHARD_FREQ; //HOSC_CLOCK
+	sdhci->isspi = 0;
 
- return 1;
+	return 1;
 }
 #endif /* CPUSTYLE_ALLWINNER && WITHSDHCHW */
