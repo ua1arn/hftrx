@@ -5,6 +5,7 @@
  */
 
 #include "hardware.h"
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #include "audio.h"
 #include "formats.h"
 #include "usbd_def.h"
@@ -353,3 +354,4 @@ bool uac2_topology_class_request(uac2_inst_t *uac, const usb_setup_t *setup)
 	}
 }
 #endif /* WITHUSBUAC && WITHUAC2 */
+#endif

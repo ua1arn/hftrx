@@ -130,6 +130,10 @@ bool uf2_process_block(UF2_State_t *state, const uint8_t *sector_512b) {
 #define FAT2_START          (FAT1_START + SECTORS_PER_FAT)      // LBA 33
 #define ROOT_DIR_START      (FAT2_START + SECTORS_PER_FAT)      // LBA 65
 #define DATA_START          (ROOT_DIR_START + ROOT_DIR_SECTORS) // LBA 97
+#ifndef WITHBRANDSTR
+	//#define WITHBRANDSTR "Falcon"
+	#define WITHBRANDSTR "Storch"
+#endif
 
 static const char info_txt_content[] =
 	WITHBRANDSTR " UF2 Bootloader v1.0\r\n"

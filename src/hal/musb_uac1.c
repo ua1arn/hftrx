@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #include "musb_uac1.h"
 #include "musb_uac1_topo.h"
 #include <string.h>
@@ -125,3 +126,4 @@ void uac1_configure_endpoints(uint16_t *addr, void *ctx) {
 }
 
 #endif /* WITHUSBUAC && !WITHUAC2 */
+#endif

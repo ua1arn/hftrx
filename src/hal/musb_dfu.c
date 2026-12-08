@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #include "musb_dfu.h"
 #include <string.h>
 
@@ -378,3 +379,4 @@ void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 	board_dpc_addentry(&dfu->dpcobj, board_dpc_coreid());
 }
 #endif /* WITHUSBDFU */
+#endif

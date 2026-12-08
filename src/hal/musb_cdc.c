@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #include "board.h"
 #include "formats.h"
 #include "usbd_def.h"
@@ -286,3 +287,4 @@ void usbd_cdc_tx(void *ctx, uint_fast8_t c) {
 }
 
 #endif /* WITHUSBCDCACM */
+#endif
