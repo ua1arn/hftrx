@@ -13,6 +13,7 @@ DSTATUS SD_Initialize (
 	BYTE drv				/* Physical drive nmuber (0..) */
 )
 {
+	sdcardhw_initialize();
 	//PRINTF(PSTR("SD_Initialize: drv=%d\n"), (int) drv);
 	if (1)
 	{
@@ -24,7 +25,7 @@ DSTATUS SD_Initialize (
 		}
 		//if (HARDWARE_SDIOSENSE_WP() != 0)
 		//	return STA_PROTECT;
-		const bool ok = sd_init(& sdhci0, SMHCHARD_PTR, SMHCHARD_FREQ / 1000 / 1000);
+		const bool ok = sd_init(& sdhci0, SMHCHARD_PTR, SMHCHARD_FREQ);
 		if (ok == false)
 			PRINTF(PSTR("SD_Initialize: sdcard_init failure\n"));
 		return (ok == false) ? 0 : STA_NOINIT;	// STA_NOINIT or STA_NODISK or STA_PROTECT

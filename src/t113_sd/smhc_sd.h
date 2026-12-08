@@ -1,6 +1,8 @@
 #pragma once
 #include <stdint.h>
 #include <stdbool.h>
+#include "hardware.h"
+
 
 /* SMHC_CTRL register bit definitions */
 #define SDXC_SOFT_RST               (1U << 0)
@@ -12,7 +14,7 @@
 
 /* SMHC_CLKDIV register bit definitions */
 #define SDXC_CCLK_ENB               (1U << 16)
-#define SDXC_CCLK_CTRL              (1U << 17) /* Gate clock when card is idle */
+#define SDXC_CCLK_CTRL              (1U << 17)
 #define SDXC_MASK_DATA0             (1U << 31)
 
 /* SMHC_CMD register bit definitions */
@@ -23,8 +25,9 @@
 #define SDXC_WRITE                  (1U << 10)
 #define SDXC_AUTO_STOP              (1U << 12)
 #define SDXC_WAIT_PRE_OVER          (1U << 13)
+#define SDXC_STOP_ABORT_CMD         (1U << 14)
 #define SDXC_SEND_INIT_SEQ          (1U << 15)
-#define SDXC_PRG_CLK                (1U << 21) /* Update clock divider only, no command transfer */
+#define SDXC_PRG_CLK                (1U << 21)
 #define SDXC_START                  (1U << 31)
 
 /* SMHC_RINTSTS register bit definitions */
@@ -40,6 +43,7 @@
 #define SDXC_INT_FIFO_RUN_ERR       (1U << 11)
 #define SDXC_INT_HARD_W_LOCK        (1U << 12)
 #define SDXC_INT_START_BIT_ERR      (1U << 13)
+#define SDXC_INT_AUTO_CMD_DONE      (1U << 14)
 #define SDXC_INT_END_BIT_ERR        (1U << 15)
 
 #define SDXC_INT_ERR_MASK (SDXC_INT_RESP_ERR | SDXC_INT_RESP_CRC_ERR | \
@@ -61,6 +65,7 @@
 #define SD_CMD8_SEND_IF_COND        8
 #define SD_CMD9_SEND_CSD            9
 #define SD_CMD12_STOP_TRANS         12
+#define SD_CMD13_SEND_STATUS        13
 #define SD_CMD16_SET_BLOCKLEN       16
 #define SD_CMD17_READ_SINGLE_BLOCK  17
 #define SD_CMD18_READ_MULTI_BLOCK   18
@@ -75,9 +80,9 @@ typedef struct {
     uint32_t rca;
     bool is_sdhc;
     uint32_t mod_clk_hz;
+    uint64_t capacity_bytes;
 } sdhci_t;
 
 bool sd_init(sdhci_t * const sdhci, SMHC_TypeDef * const instance, const uint32_t mod_clk_hz);
 bool sd_read_blocks(const sdhci_t * const sdhci, const uint32_t sector, const uint32_t count, void * const buf);
 bool sd_write_blocks(const sdhci_t * const sdhci, const uint32_t sector, const uint32_t count, const void * const buf);
-
