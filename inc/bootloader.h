@@ -120,8 +120,8 @@ void ctlboardt507_mainloop(void * ctx);
 
 	//#define BOOTLOADER_PAGESIZE (1024uL * 64)	// W25Q32FV with 64 KB pages
 
-	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "W25Q128JV"
+	#define USBD_DFU_FLASH_XFER_SIZE 512	// match to (Q)SPI FLASH MEMORY page size
+	#define USBD_DFU_FLASHNAME "SDCARD"
 
 #endif /* CPUSTYLE_ALLWINNER */
 

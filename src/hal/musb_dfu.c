@@ -42,9 +42,6 @@ static BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;
 uint32_t emmc_flash_init(void)
 {
 	PRINTF("emmc_flash_init: \n");
-#if WITHSDHCHW
-	hardware_sdhost_initialize();	/* если есть аппаратный контрлллер SD CARD */
-#endif /* WITHSDHCHW */
 	if (disk_initialize(targetDEV) != 0)
 	{
 		PRINTF("emmc_flash_init: No targed device\n");
@@ -66,10 +63,10 @@ uint32_t emmc_flash_erase(uint64_t addr)
 }
 uint32_t emmc_flash_read(uint64_t addr, uint64_t size, uint8_t * buff)
 {
-	//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 "\n", addr, size);
+	PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 "\n", addr, size);
 	//memset(buff, 0x55, size);
 	if (RES_OK != disk_read(targetDEV, buff, addr / 512, size / 512)) {
-		//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " error\n", addr, size);
+		PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " error\n", addr, size);
 		return 1;
 	}
 	//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " okay\n", addr, size);

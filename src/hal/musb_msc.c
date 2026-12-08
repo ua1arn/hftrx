@@ -121,16 +121,16 @@ static void msc_process_cbw(msc_inst_t *msc) {
             break;
         }
         case 0x28: /* READ (10) */
-            msc->scsi_lba     = ((uint32_t)msc->cbw.CB[2] << 24) | ((uint32_t)msc->cbw.CB[3] << 16)
+            msc->scsi_lba     = ((uint64_t)msc->cbw.CB[2] << 24) | ((uint64_t)msc->cbw.CB[3] << 16)
 
-                              | ((uint32_t)msc->cbw.CB[4] << 8)  | (uint32_t)msc->cbw.CB[5];
-            msc->scsi_blk_cnt = ((uint32_t)msc->cbw.CB[7] << 8)  | (uint32_t)msc->cbw.CB[8];
+                              | ((uint64_t)msc->cbw.CB[4] << 8)  | (uint64_t)msc->cbw.CB[5];
+            msc->scsi_blk_cnt = ((uint64_t)msc->cbw.CB[7] << 8)  | (uint64_t)msc->cbw.CB[8];
 
             if (msc->scsi_blk_cnt == 0) {
                 msc_send_csw(0, msc);
             } else {
-                const uint32_t blks  = (msc->scsi_blk_cnt > MSC_BUF_SECTORS) ? MSC_BUF_SECTORS : msc->scsi_blk_cnt;
-                const uint32_t bytes = blks * MSC_SECTOR_SIZE;
+                const uint64_t blks  = (msc->scsi_blk_cnt > MSC_BUF_SECTORS) ? MSC_BUF_SECTORS : msc->scsi_blk_cnt;
+                const uint64_t bytes = blks * MSC_SECTOR_SIZE;
                 handle_block_read(msc->scsi_lba, blks, msc->sector_buf);
                 msc->scsi_lba     += blks;
                 msc->scsi_blk_cnt -= blks;
@@ -141,15 +141,15 @@ static void msc_process_cbw(msc_inst_t *msc) {
             break;
 
         case 0x2A: /* WRITE (10) */
-            msc->scsi_lba     = ((uint32_t)msc->cbw.CB[2] << 24) | ((uint32_t)msc->cbw.CB[3] << 16)
+            msc->scsi_lba     = ((uint64_t)msc->cbw.CB[2] << 24) | ((uint64_t)msc->cbw.CB[3] << 16)
 
-                              | ((uint32_t)msc->cbw.CB[4] << 8)  | (uint32_t)msc->cbw.CB[5];
-            msc->scsi_blk_cnt = ((uint32_t)msc->cbw.CB[7] << 8)  | (uint32_t)msc->cbw.CB[8];
+                              | ((uint64_t)msc->cbw.CB[4] << 8)  | (uint64_t)msc->cbw.CB[5];
+            msc->scsi_blk_cnt = ((uint64_t)msc->cbw.CB[7] << 8)  | (uint64_t)msc->cbw.CB[8];
 
             if (msc->scsi_blk_cnt == 0) {
                 msc_send_csw(0, msc);
             } else {
-                const uint32_t blks = (msc->scsi_blk_cnt > MSC_BUF_SECTORS) ? MSC_BUF_SECTORS : msc->scsi_blk_cnt;
+                const uint64_t blks = (msc->scsi_blk_cnt > MSC_BUF_SECTORS) ? MSC_BUF_SECTORS : msc->scsi_blk_cnt;
                 msc->cur_xfer_blks = blks;
                 msc->state = BOT_STATE_DATA_OUT;
                 usb_bulk_receive(msc->ep_out, msc->sector_buf, blks * MSC_SECTOR_SIZE, msc_ep_out_cb, msc);
