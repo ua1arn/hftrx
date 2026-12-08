@@ -6200,6 +6200,7 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 		srcDRQ * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
 		0;
 
+	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	DMAC_clock_initialize(DMAC);
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACOUT;
@@ -6277,6 +6278,7 @@ void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 		DMAC_SrcReqDRAM * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
 		0;
 
+	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	DMAC_clock_initialize(DMAC);
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;
@@ -6351,6 +6353,7 @@ void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 		DMAC_SrcReqDRAM * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
 		0;
 
+	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	DMAC_clock_initialize(DMAC);
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;
@@ -6424,6 +6427,7 @@ void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 		DMAC_SrcReqDRAM * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
 		0;
 
+	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	DMAC_clock_initialize(DMAC);
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;

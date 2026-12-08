@@ -236,7 +236,7 @@
 
 			//#define WITHUAC2		1	/* UAC2 support */
 			#define UACOUT_AUDIO48_SAMPLEBYTES	2	/* должны быть 2, 3 или 4 */
-			#define UACIN_AUDIO48_SAMPLEBYTES	3	/* должны быть 2, 3 или 4 */
+			#define UACIN_AUDIO48_SAMPLEBYTES	2	/* должны быть 2, 3 или 4 */
 			#define UACIN_RTS96_SAMPLEBYTES		3	/* должны быть 2, 3 или 4 */
 			#define UACIN_RTS192_SAMPLEBYTES	3	/* должны быть 2, 3 или 4 */
 

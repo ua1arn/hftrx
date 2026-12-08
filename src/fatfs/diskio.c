@@ -118,14 +118,23 @@ const struct drvfunc RAMDISK_drvfunc =
 };
 
 // device-mode virtual disk access
-void handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
+bool handle_block_read(uint_fast64_t start,unsigned int nblock,void *pBuffer)
 {
-	RAMDISK_disk_read(0, pBuffer, start, nblock);
+    //PRINTF("handle_block_read: lba=%u, n=%u\n", (unsigned) start, nblock);
+	memcpy(pBuffer, ramdiskbuff [start], nblock * FF_MAX_SS);
+	return true;
 }
 // device-mode virtual disk access
-void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer)
+bool handle_block_write(uint_fast64_t start,unsigned int nblock,const void *pBuffer)
 {
-	RAMDISK_disk_write(0, pBuffer, start, nblock);
+    //PRINTF("handle_block_write: lba=%u, n=%u\n", (unsigned) start, nblock);
+	memcpy(ramdiskbuff [start], pBuffer, nblock * FF_MAX_SS);
+	return true;
+}
+
+uint_fast64_t handle_sectors_count(void)
+{
+	return (uint_fast64_t) WITHUSERAMDISKSIZEKB * 1024 / FF_MAX_SS;
 }
 
 #endif /* WITHUSERAMDISK */
@@ -236,23 +245,50 @@ const struct drvfunc U2FDISK_drvfunc =
 };
 
 // device-mode virtual disk access
-void handle_block_read(unsigned int start,unsigned int nblock,void *pBuffer)
+bool handle_block_read(uint_fast64_t start,unsigned int nblock,void *pBuffer)
 {
-	U2FDISK_disk_read(0, pBuffer, start, nblock);
+	uint8_t * buff = (uint8_t *) pBuffer;
+	while (nblock --)
+	{
+		ghost_fat_read_sector(start, buff);
+		buff += FF_MAX_SS;
+		start += 1;
+	}
+	return true;
 }
 // device-mode virtual disk access
-void handle_block_write(unsigned int start,unsigned int nblock,const void *pBuffer)
+bool handle_block_write(uint_fast64_t start,unsigned int nblock,const void *pBuffer)
 {
-	U2FDISK_disk_write(0, pBuffer, start, nblock);
+    //PRINTF("handle_block_write: lba=%u, n=%u\n", (unsigned) start, nblock);
+	uint8_t * buff = (uint8_t *) pBuffer;
+	while (nblock --)
+	{
+		uf2_process_block(& gUF2_State, buff);
+		buff += FF_MAX_SS;
+		start += 1;
+	}
+	return true;
+}
+
+uint_fast64_t handle_sectors_count(void)
+{
+	return FLASH_NUM_SECTORS;
+}
+
+void handle_u2f_init(void)
+{
+	uf2_init(& gUF2_State);
+
 }
 
 extern bool flash_erase_sector_4k(uint32_t sector_addr)
 {
-	return false;
+	return true;
 }
 extern bool flash_write(uint32_t addr, const uint8_t *data, uint32_t len)
 {
-	return false;
+	//printhex_titled(addr, data, len, "flash_write");
+	return true;
 }
 
 #endif /* WITHUSEUF2DISK */

@@ -5370,7 +5370,7 @@ static const struct paramdefdef xgbandset6m =
 };
 #endif /* TUNE_6MBAND */
 #if TUNE_4MBAND
-static uint_fast8_t bandset4m = 0;	/* используется ли диапазон 4 метров */
+static uint8_t bandset4m = 0;	/* используется ли диапазон 4 метров */
 static const struct paramdefdef xgbandset4m =
 {
 	QLABEL3("BAND 70", "Band 70", "BAND 70"), 0, RJ_ON,	ISTEP1,
@@ -12686,7 +12686,7 @@ static void board_setrtcstrobe(uint_fast8_t val)
 
 #endif /* defined (RTC1_TYPE) */
 
-
+#if WITHCAT
 static uint_fast8_t findcatbaudrate(uint_fast8_t old, uint_fast32_t baudrate)
 {
 	const uint_fast8_t v = baudrate / BRSCALE;
@@ -12709,6 +12709,7 @@ static uint_fast8_t findcattype(uint_fast8_t old, uint_fast8_t code)
 	}
 	return old;
 }
+#endif /* WITHCAT */
 
 static int_fast32_t
 
@@ -16961,7 +16962,7 @@ static void
 cat_answervariable(const char * p, uint_fast8_t len)
 {
 	//PRINTF(PSTR("cat_answervariable: '%*.*s'\n"), len, len, p);
-	printhex_titled(0, p, len, "cat_answervariable");
+	//printhex_titled(0, p, len, "cat_answervariable");
 
 #if WITHUSBHW && WITHUSBCDCACM && WITHCAT_MUX
 	switch (board_get_catmux())

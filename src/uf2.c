@@ -1,11 +1,14 @@
+#include "hardware.h"
+#include "formats.h"
+
 #include "uf2.h"
 #include <string.h>
 
 // Memory map boundaries (example for memory-mapped QSPI Flash at 0x90000000)
-#define FLASH_BASE_ADDR     0x90000000UL
-#define APP_START_ADDR      0x90000000UL
+#define FLASH_BASE_ADDR     0//0x90000000UL
+#define APP_START_ADDR      0//0x90000000UL
 #define APP_END_ADDR        (FLASH_BASE_ADDR + FLASH_TOTAL_SIZE)
-#define EXPECTED_FAMILY_ID  0x57755A57UL // Set to 0 to bypass Family ID check
+#define EXPECTED_FAMILY_ID  0x414C4C57 //0x57755A57UL // Set to 0 to bypass Family ID check
 
 // Hardware-specific Flash driver prototypes (must be implemented by user)
 extern bool flash_erase_sector_4k(uint32_t sector_addr);
@@ -30,6 +33,7 @@ void uf2_init(UF2_State_t *state) {
 bool uf2_process_block(UF2_State_t *state, const uint8_t *sector_512b) {
     const UF2_Block_t *block = (const UF2_Block_t *)sector_512b;
 
+	//printhex_titled(0, sector_512b, 512, "uf2_process_block");
     // 1. Validate UF2 magic numbers (ignore non-UF2 sectors like FAT/directory entries)
     if (block->magicStart0 != UF2_MAGIC_START0 ||
         block->magicStart1 != UF2_MAGIC_START1 ||
@@ -126,9 +130,13 @@ bool uf2_process_block(UF2_State_t *state, const uint8_t *sector_512b) {
 #define FAT2_START          (FAT1_START + SECTORS_PER_FAT)      // LBA 33
 #define ROOT_DIR_START      (FAT2_START + SECTORS_PER_FAT)      // LBA 65
 #define DATA_START          (ROOT_DIR_START + ROOT_DIR_SECTORS) // LBA 97
+#ifndef WITHBRANDSTR
+	//#define WITHBRANDSTR "Falcon"
+	#define WITHBRANDSTR "Storch"
+#endif
 
 static const char info_txt_content[] =
-    "UF2 Bootloader v1.0\r\n"
+	WITHBRANDSTR " UF2 Bootloader v1.0\r\n"
     "Drop .uf2 firmware file here.\r\n";
 
 // FAT16 Boot Sector / BIOS Parameter Block (BPB) for a 32 MB volume
@@ -173,7 +181,6 @@ typedef struct __attribute__((packed)) {
 
 void ghost_fat_read_sector(uint32_t lba, uint8_t *buffer) {
     memset(buffer, 0, SECTOR_SIZE);
-
     // 1. Boot Sector (LBA 0)
     if (lba == 0) {
         memcpy(buffer, boot_sector_header, sizeof(boot_sector_header));
@@ -219,18 +226,4 @@ void ghost_fat_read_sector(uint32_t lba, uint8_t *buffer) {
     }
 
     // Remaining sectors (LBA 98..65535) return zero-filled buffers
-}
-uint32_t uf2_disk_get_sector_count(void)
-{
-	return FLASH_NUM_SECTORS;
-}
-bool uf2_disk_read_sector(uint32_t lba, uint8_t *buf)
-{
-	ghost_fat_read_sector(lba, buf);
-	return true;
-}
-bool uf2_disk_write_sector(uint32_t lba, const uint8_t *buf)
-{
-	uf2_process_block(& gUF2_State, buf);
-	return true;
 }
