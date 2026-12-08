@@ -317,11 +317,13 @@ bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t max_len,
 	return true;
 }
 
-bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len)
-{
-	ep0_tx_ptr = (const uint8_t*) data;
-	ep0_xfer_len = ulmin16(setup->wLength, len);
-	return true;
+static bool ep0_need_zlp = false;
+
+bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len) {
+    ep0_tx_ptr   = (const uint8_t *)data;
+    ep0_xfer_len = ulmin16(setup->wLength, len);
+    ep0_need_zlp = (ep0_xfer_len < setup->wLength) && ((ep0_xfer_len % EP0_MAX_PACKET_SIZE) == 0);
+    return true;
 }
 
 bool ep0_send_u8(const usb_setup_t *setup, uint8_t val)
@@ -814,28 +816,26 @@ static bool handle_setup_request(const usb_setup_t *setup)
 	}
 	return false;
 }
-static uint16_t ep0_prepare_tx_csr(void)
-{
-	uint16_t chunk =
-			(ep0_xfer_len > EP0_MAX_PACKET_SIZE) ?
-					EP0_MAX_PACKET_SIZE : ep0_xfer_len;
-	if (chunk > 0)
-	{
-		usb_fifo_write(0, ep0_tx_ptr, chunk);
-		ep0_tx_ptr += chunk;
-		ep0_xfer_len -= chunk;
-	}
-	if (chunk < EP0_MAX_PACKET_SIZE)
-	{
-		ep0_state = EP0_STATE_IDLE;
-		return (CSR0_TXPKTRDY | CSR0_DATAEND);
-	}
-	else
-	{
-		ep0_state = EP0_STATE_TX;
-		return CSR0_TXPKTRDY;
-	}
+
+static uint16_t ep0_prepare_tx_csr(void) {
+    uint16_t chunk = (ep0_xfer_len > EP0_MAX_PACKET_SIZE) ? EP0_MAX_PACKET_SIZE : ep0_xfer_len;
+
+    if (chunk > 0) {
+        usb_fifo_write(0, ep0_tx_ptr, chunk);
+        ep0_tx_ptr   += chunk;
+        ep0_xfer_len -= chunk;
+    }
+
+    if (ep0_xfer_len == 0 && !ep0_need_zlp) {
+        /* Все запрошенные данные загружены, ZLP не требуется -> завершаем DATA IN сразу */
+        ep0_state = EP0_STATE_IDLE;
+        return (CSR0_TXPKTRDY | CSR0_DATAEND);
+    }
+
+    ep0_state = EP0_STATE_TX;
+    return CSR0_TXPKTRDY;
 }
+
 static void usb_ep0_irq_handler(void)
 {
 	usb_select_ep(0);
