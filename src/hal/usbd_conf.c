@@ -461,8 +461,7 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 
 	//USB20_OTG_PHYC->USB_CTRL = UINT32_C(0x4300CC01);	// младший бит не влияет... вообще ничего не влияет
 	//USBPHYC0->USB_CTRL =  UINT32_C(0x4300CC00);	// влияет!
-//	musb_device_init();
-//	arm_hardware_set_handler_system(USB20_OTG_DEVICE_IRQn, MUSB_IRQHandler);
+
 	arm_hardware_set_handler_system(USB20_OTG_DEVICE_IRQn, device_OTG_HS_IRQHandler);
 
 

@@ -607,7 +607,7 @@ static bool handle_setup_request(const usb_setup_t *setup)
 			{
 				uint8_t ep_num = setup->wIndex & 0x0F;
 				bool is_in = (setup->wIndex & 0x80) != 0;
-				if (ep_num > 0 && ep_num <= 5)
+				if (ep_num > 0 && ep_num <= 7)
 				{
 					usb_select_ep(ep_num);
 					if (is_in)
@@ -1021,7 +1021,8 @@ void musb_device_init(void)
 	#endif
 #endif
 }
-void MUSB_IRQHandler(void)
+
+void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 {
 	uint8_t saved_epindex = usb_get_ep();
 	uint32_t int_usb = WITHUSBHW_DEVICE->USB_INTUSB;
@@ -1064,7 +1065,7 @@ void MUSB_IRQHandler(void)
 	{
 		usb_ep0_irq_handler();
 	}
-	for (uint8_t ep = 1; ep <= 5; ep++)
+	for (uint8_t ep = 1; ep <= 7; ep++)
 	{
 		if (ep_intf & (1U << ep))
 		{
@@ -1080,7 +1081,7 @@ void MUSB_IRQHandler(void)
 			}
 		}
 	}
-	for (uint8_t ep = 1; ep <= 5; ep++)
+	for (uint8_t ep = 1; ep <= 7; ep++)
 	{
 		if (ep_intf & (1U << (ep + 16)))
 		{
@@ -1098,10 +1099,11 @@ void MUSB_IRQHandler(void)
 	}
 	usb_select_ep(saved_epindex);
 }
-#if 0
 void usbd_pipes_initialize(USBD_HandleTypeDef * pdev)
 {
 }
+
+#if 0
 HAL_StatusTypeDef HAL_PCD_Init(PCD_HandleTypeDef *hpcd)
 {
 	return HAL_OK;
@@ -1153,6 +1155,401 @@ HAL_StatusTypeDef HAL_PCD_EP_ClrStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 	return HAL_OK;
 }
 #endif
+
+
+
+#if 0//CPUSTYLE_A64 || CPUSTYLE_T507
+
+
+static uint32_t readl(uintptr_t addr)
+{
+	return * (volatile uint32_t *) addr;
+}
+
+static void writel(uint32_t value, uintptr_t addr)
+{
+	* (volatile uint32_t *) addr = value;
+}
+
+// https://github.com/bigtreetech/CB1-Kernel/blob/244c0fd1a2a8e7f2748b2a9ae3a84b8670465351/u-boot/drivers/usb/musb-new/sunxi.c#L178C1-L189C1
+
+static void USBC_ConfigFIFO_Base(void)
+{
+	uint32_t reg_value;
+
+    /* config usb fifo, 8kb mode */
+    reg_value = readl(SYS_CFG_BASE + 0x04);
+    reg_value &= ~(0x03 << 0);
+    reg_value |= 0x01;
+    writel(reg_value, SYS_CFG_BASE + 0x04);
+}
+
+#endif /* CPUSTYLE_A64 || CPUSTYLE_T507 */
+
+
+/**
+  * @brief  Set a STALL condition over an endpoint
+  * @param  hpcd PCD handle
+  * @param  ep_addr endpoint address
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_EP_SetStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
+{
+
+  return HAL_OK;
+}
+
+
+/**
+  * @brief  Clear a STALL condition over in an endpoint
+  * @param  hpcd PCD handle
+  * @param  ep_addr endpoint address
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_EP_ClrStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
+{
+  return HAL_OK;
+}
+
+
+/**
+  * @brief  Flush an endpoint
+  * @param  hpcd PCD handle
+  * @param  ep_addr endpoint address
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_EP_Flush(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
+{
+  return HAL_OK;
+}
+
+// https://github.com/abmwine/FreeBSD-src/blob/86cb59de6f4c60abd0ea3695ebe8fac26ff0af44/sys/dev/usb/controller/musb_otg_allwinner.c
+// https://github.com/abmwine/FreeBSD-src/blob/86cb59de6f4c60abd0ea3695ebe8fac26ff0af44/sys/dev/usb/controller/musb_otg.c
+
+
+/**
+  * @brief  USB_DevConnect : Connect the USB device by enabling Rpu
+  * @param  USBx  Selected device
+  * @retval HAL status
+  */
+HAL_StatusTypeDef  USB_DevConnect(USBOTG_TypeDef *USBx)
+{
+	//PRINTF("USB_DevConnect\n");
+
+    /* Enable pullup on D+ */
+	USBx->USB_GCS |= USB_GCS_SOFTC;
+
+    return HAL_OK;
+}
+
+/**
+  * @brief  USB_DevDisconnect : Disconnect the USB device by disabling Rpu
+  * @param  USBx  Selected device
+  * @retval HAL status
+  */
+HAL_StatusTypeDef  USB_DevDisconnect(USBOTG_TypeDef *USBx)
+{
+	//PRINTF("USB_DevDisconnect\n");
+
+	/* Disable pullup on D+ */
+	USBx->USB_GCS &= ~ USB_GCS_SOFTC;
+
+	return HAL_OK;
+}
+
+/**
+  * @brief  Initializes the PCD according to the specified
+  *         parameters in the PCD_InitTypeDef and create the associated handle.
+  * @param  hpcd: PCD handle
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_Init(PCD_HandleTypeDef *hpcd)
+{
+	//usb_struct * const pusb = & hpcd->awxx_usb;
+	  USBOTG_TypeDef *USBx;
+	  uint8_t i;
+
+	  /* Check the PCD handle allocation */
+	  if (hpcd == NULL)
+	  {
+	    return HAL_ERROR;
+	  }
+
+	  USBx = hpcd->Instance;
+
+	  if (hpcd->State == HAL_PCD_STATE_RESET)
+	  {
+	    /* Allocate lock resource and initialize it */
+	    hpcd->Lock = HAL_UNLOCKED;
+
+	#if (USE_HAL_PCD_REGISTER_CALLBACKS == 1U)
+	    hpcd->SOFCallback = HAL_PCD_SOFCallback;
+	    hpcd->SetupStageCallback = HAL_PCD_SetupStageCallback;
+	    hpcd->ResetCallback = HAL_PCD_ResetCallback;
+	    hpcd->SuspendCallback = HAL_PCD_SuspendCallback;
+	    hpcd->ResumeCallback = HAL_PCD_ResumeCallback;
+	    hpcd->ConnectCallback = HAL_PCD_ConnectCallback;
+	    hpcd->DisconnectCallback = HAL_PCD_DisconnectCallback;
+	    hpcd->DataOutStageCallback = HAL_PCD_DataOutStageCallback;
+	    hpcd->DataInStageCallback = HAL_PCD_DataInStageCallback;
+	    hpcd->ISOOUTIncompleteCallback = HAL_PCD_ISOOUTIncompleteCallback;
+	    hpcd->ISOINIncompleteCallback = HAL_PCD_ISOINIncompleteCallback;
+	    hpcd->LPMCallback = HAL_PCDEx_LPM_Callback;
+	    hpcd->BCDCallback = HAL_PCDEx_BCD_Callback;
+
+	    if (hpcd->MspInitCallback == NULL)
+	    {
+	      hpcd->MspInitCallback = HAL_PCD_MspInit;
+	    }
+
+	    /* Init the low level hardware */
+	    hpcd->MspInitCallback(hpcd);
+	#else
+	    /* Init the low level hardware : GPIO, CLOCK, NVIC... */
+	    HAL_PCD_MspInit(hpcd);
+	#endif /* (USE_HAL_PCD_REGISTER_CALLBACKS) */
+	  }
+	  musb_device_init();
+	  hpcd->State = HAL_PCD_STATE_BUSY;
+
+	  /* Disable DMA mode for FS instance */
+//	  if ((USBx->CID & (0x1U << 8)) == 0U)
+//	  {
+//	    hpcd->Init.dma_enable = 0U;
+//	  }
+
+	  /* Disable the Interrupts */
+	  __HAL_PCD_DISABLE(hpcd);
+
+	  /*Init the Core (common init.) */
+//	  if (USB_CoreInit(USBx, hpcd->Init) != HAL_OK)
+//	  {
+//	    hpcd->State = HAL_PCD_STATE_ERROR;
+//	    return HAL_ERROR;
+//	  }
+#if 0
+		if (1)
+		{
+			// Endpoints configuration test
+			usb_set_eprx_interrupt_enable(pusb, 0xFFFF);
+			usb_set_eptx_interrupt_enable(pusb, 0xFFFF);
+			const unsigned epn = aw_log2(usb_get_eptx_interrupt_enable(pusb));
+			pusb->lastepn = epn - 1;	// последний номер EP, который можно использовать
+			PRINTF("USB device: %u endpoints, IN/OUT EP%u..EP%u and EP0\n", epn, epn - 1, 1);
+			usb_clear_eprx_interrupt_enable(pusb, 0xFFFF);
+			usb_clear_eptx_interrupt_enable(pusb, 0xFFFF);
+		}
+		if (1)
+		{
+			// USB embeddded DMA configuration test
+			usb_set_dma_interrupt_enable(pusb, UINT32_C(0xFFFFFFFF));
+			WITHUSBHW_DEVICE->USB_DMA_INTE |= UINT32_C(0xFFFFFFFF);
+			const unsigned dman = aw_log2(WITHUSBHW_DEVICE->USB_DMA_INTE & 0xFFFF);
+			PRINTF("USB device DMA: %u channels (USB_DMA_INTE=%08X)\n", dman, (unsigned) WITHUSBHW_DEVICE->USB_DMA_INTE);
+			usb_clear_dma_interrupt_enable(pusb, UINT32_C(0xFFFFFFFF));
+			WITHUSBHW_DEVICE->USB_DMA_INTE = 0;
+//			memset32(WITHUSBHW_DEVICE->USB_DMA, ~0, sizeof WITHUSBHW_DEVICE->USB_DMA);
+//			printhex32(0, WITHUSBHW_DEVICE->USB_DMA, sizeof WITHUSBHW_DEVICE->USB_DMA);
+			ASSERT(dmapipes_count <= dman);
+		}
+#endif
+	  /* Force Device Mode*/
+//	  (void)USB_SetCurrentMode(USBx, USB_DEVICE_MODE);
+//
+//	  /* Init endpoints structures */
+//	  for (i = 0U; i < (pusb->lastepn + 1); ++ i)
+//	  {
+//	    /* Init ep structure */
+//	    hpcd->IN_ep[i].is_in = 1U;
+//	    hpcd->IN_ep[i].num = i;
+//	    //hpcd->IN_ep[i].tx_fifo_num = i;
+//	    /* Control until ep is activated */
+//	    hpcd->IN_ep[i].type = EP_TYPE_CTRL;
+//	    hpcd->IN_ep[i].maxpacket = 0U;
+//	    hpcd->IN_ep[i].xfer_buff = 0U;
+//	    hpcd->IN_ep[i].xfer_len = 0U;
+//	  }
+//
+//	  for (i = 0U; i < (pusb->lastepn + 1); ++ i)
+//	  {
+//	    hpcd->OUT_ep[i].is_in = 0U;
+//	    hpcd->OUT_ep[i].num = i;
+//	    /* Control until ep is activated */
+//	    hpcd->OUT_ep[i].type = EP_TYPE_CTRL;
+//	    hpcd->OUT_ep[i].maxpacket = 0U;
+//	    hpcd->OUT_ep[i].xfer_buff = 0U;
+//	    hpcd->OUT_ep[i].xfer_len = 0U;
+//	  }
+
+	  /* Init Device */
+//	  if (USB_DevInit(USBx, hpcd->Init) != HAL_OK)
+//	  {
+//	    hpcd->State = HAL_PCD_STATE_ERROR;
+//	    return HAL_ERROR;
+//	  }
+
+	  hpcd->USB_Address = 0U;
+	  hpcd->State = HAL_PCD_STATE_READY;
+
+	  /* Activate LPM */
+//	  if (hpcd->Init.lpm_enable == 1U)
+//	  {
+//	    (void)HAL_PCDEx_ActivateLPM(hpcd);
+//	  }
+
+	  (void)USB_DevDisconnect(USBx);
+
+	  return HAL_OK;
+}
+
+/**
+  * @brief  DeInitializes the PCD peripheral.
+  * @param  hpcd: PCD handle
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd)
+{
+	  return HAL_OK;
+}
+
+/**
+  * @}
+  */
+#define USB_SPEED_UNK        0
+#define USB_SPEED_HS        1
+#define USB_SPEED_FS        2
+#define USB_SPEED_LS        3
+
+#if WITHUSBDEV_HSDESC
+	#define USB0_SPEED 				USB_SPEED_HS
+#else /* WITHUSBDEV_HSDESC */
+	#define USB0_SPEED 				USB_SPEED_FS
+#endif /* WITHUSBDEV_HSDESC */
+
+
+static void usb_high_speed_enable(void)
+{
+	WITHUSBHW_DEVICE->USB_GCS |= (UINT32_C(1) << 5);	// HSEN;
+}
+
+static void usb_high_speed_disable(void)
+{
+	WITHUSBHW_DEVICE->USB_GCS &= ~ (UINT32_C(1) << 5);	// HSEN;
+}
+
+/**
+  * @brief  Start The USB OTG Device.
+  * @param  hpcd: PCD handle
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
+{
+//  __HAL_LOCK(hpcd);
+	//pusb_struct pusb = & hpcd->awxx_usb;
+
+	//usb_struct_init(pusb);
+
+	if (USB0_SPEED==USB_SPEED_FS)
+		usb_high_speed_disable();
+	else
+		usb_high_speed_enable();
+
+	USB_DevConnect (hpcd->Instance);
+//  __HAL_PCD_ENABLE(hpcd);
+//  __HAL_UNLOCK(hpcd);
+  return HAL_OK;
+}
+
+/**
+  * @brief  Stop The USB OTG Device.
+  * @param  hpcd: PCD handle
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_Stop(PCD_HandleTypeDef *hpcd)
+{
+////  __HAL_LOCK(hpcd);
+////  __HAL_PCD_DISABLE(hpcd);
+//  USB_StopDevice(hpcd->Instance);
+//  USB_DevDisconnect (hpcd->Instance);
+//	//musb2_stop(& hpcd->awxx_usb);
+////  __HAL_UNLOCK(hpcd);
+  return HAL_OK;
+}
+
+/**
+  * @brief  Open and configure an endpoint.
+  * @param  hpcd PCD handle
+  * @param  ep_addr endpoint address
+  * @param  ep_mps endpoint max packet size
+  * @param  ep_type endpoint type
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
+                                  uint16_t ep_mps, uint8_t ep_type)
+{
+	  return HAL_OK;
+}
+
+/**
+  * @brief  Deactivate an endpoint.
+  * @param  hpcd PCD handle
+  * @param  ep_addr endpoint address
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
+{
+  return HAL_OK;
+}
+
+
+/**
+  * @brief  Receive an amount of data.
+  * @param  hpcd PCD handle
+  * @param  ep_addr endpoint address
+  * @param  pBuf pointer to the reception buffer
+  * @param  len amount of data to be received
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_EP_Receive(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, uint8_t *pBuf, uint32_t len)
+{
+  return HAL_OK;
+}
+
+/**
+  * @brief  Send an amount of data
+  * @param  hpcd PCD handle
+  * @param  ep_addr endpoint address
+  * @param  pBuf pointer to the transmission buffer
+  * @param  len amount of data to be sent
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_EP_Transmit(PCD_HandleTypeDef *hpcd, uint8_t ep_addr, const uint8_t *pBuf, uint32_t len)
+{
+	  return HAL_OK;
+}
+
+uint32_t HAL_PCD_EP_GetRxCount(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
+{
+	return 0;//hpcd->OUT_ep [ep_addr & EP_ADDR_MSK].xfer_count;
+}
+
+
+/**
+  * @brief  Set the USB Device address.
+  * @param  hpcd PCD handle
+  * @param  address new device address
+  * @retval HAL status
+  */
+HAL_StatusTypeDef HAL_PCD_SetAddress(PCD_HandleTypeDef *hpcd, uint8_t address)
+{
+//  //__HAL_LOCK(hpcd);
+//  hpcd->USB_Address = address;
+//  //(void)USB_SetDevAddress(hpcd->Instance, address);
+//  usb_set_dev_addr(& hpcd->awxx_usb, address);
+//  //__HAL_UNLOCK(hpcd);
+//
+  return HAL_OK;
+}
 
 #endif
 
