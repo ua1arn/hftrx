@@ -97,14 +97,11 @@
 
 	//#define WITHLTDCHW		1	/* Наличие контроллера дисплея с framebuffer-ом */
 	//#define WITHGPUHW	1	/* Graphic processor unit - Mali G31 MP2 (Panfrost) */
-	//#define WITHUSBHW	1	/* Используется встроенная в процессор поддержка USB */
+	#define WITHUSBHW	1	/* Используется встроенная в процессор поддержка USB */
 
-	//#define WITHUSBHW_DEVICE	USB20_OTG_DEVICE	/* на этом устройстве поддерживается функциональность DEVICE	*/
-	#define WITHUSBDEV_VBUSSENSE	1		/* используется предопределенный вывод OTG_VBUS */
+	#define WITHUSBHW_DEVICE	USB20_OTG_DEVICE	/* на этом устройстве поддерживается функциональность DEVICE	*/
+	#define WITHUSBHW_OTG_IRQ	USB20_OTG_DEVICE_IRQn
 	//#define WITHUSBDEV_HSDESC	1			/* Требуется формировать дескрипторы как для HIGH SPEED */
-	//#define WITHUSBDEV_HIGHSPEEDULPI	1	// ULPI
-	#define WITHUSBDEV_HIGHSPEEDPHYC	1	// UTMI -> USB0_DP & USB0_DM
-	//#define WITHUSBDEV_DMAENABLE 1
 	
 	//#define WITHUSBHW_EHCI		USB20_HOST1_EHCI
 	//#define WITHUSBHW_OHCI		USB20_HOST1_OHCI
@@ -195,7 +192,7 @@
 
 	#define WITHUSBHW_DEVICE	USB20_OTG_DEVICE	/* на этом устройстве поддерживается функциональность DEVICE	*/
 	#define WITHUSBHW_OTG_IRQ	USB20_OTG_DEVICE_IRQn
-	#define WITHUSBDEV_VBUSSENSE	1		/* используется предопределенный вывод OTG_VBUS */
+	//#define WITHUSBDEV_VBUSSENSE	1		/* используется предопределенный вывод OTG_VBUS */
 #if WITHFUSBDFS
 	//#define WITHUSBDEV_HSDESC	1			/* Требуется формировать дескрипторы как для HIGH SPEED */
 #elif WITHFUSBDHS
@@ -1527,7 +1524,7 @@
 } while (0)
 
 /* запрос на вход в режим загрузчика */
-#define BOARD_IS_USERBOOT() (board_getadc_unfiltered_u8(KI5, 0, 15) == 0)	/* проверка нажатия кнопки дополнительного валкодера */
+#define BOARD_IS_USERBOOT() (board_getadc_unfiltered_u8(KI0, 0, 15) == 0)	/* проверка нажатия кнопки ATT/PRE */
 
 #if WITHETHHW
 	#define RTL8211F_PHY_ADDR           5  // Зависит от аппаратной схемы (обычно 1)

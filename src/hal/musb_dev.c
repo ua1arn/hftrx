@@ -1108,12 +1108,16 @@ static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 				buffers_set_uacinrtsalt(alt_setting, USBD_EP_RTS_IN & 0x0F);
 				break;
 #endif
+#if WITHUSBUACIN
 			case INTERFACE_AUDIO_MIKE:
 				buffers_set_uacinalt(alt_setting, USBD_EP_AUDIO_IN & 0x0F);
 				break;
+#endif
+#if WITHUSBUACOUT
 			case INTERFACE_AUDIO_SPK:
 				buffers_set_uacoutalt(alt_setting, USBD_EP_AUDIO_OUT & 0x0F);
 				break;
+#endif
 			}
 			return true;
 		}

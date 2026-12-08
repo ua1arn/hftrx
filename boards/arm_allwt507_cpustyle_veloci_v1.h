@@ -1523,7 +1523,7 @@
 } while (0)
 
 /* запрос на вход в режим загрузчика */
-#define BOARD_IS_USERBOOT() (board_getadc_unfiltered_u8(KI5, 0, 15) == 0)	/* проверка нажатия кнопки дополнительного валкодера */
+#define BOARD_IS_USERBOOT() (board_getadc_unfiltered_u8(KI0, 0, 15) == 0)	/* проверка нажатия кнопки ATT/PRE */
 
 #if WITHETHHW
 	#define RTL8211F_PHY_ADDR           5  // Зависит от аппаратной схемы (обычно 1)

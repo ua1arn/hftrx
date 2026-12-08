@@ -436,45 +436,45 @@ void bootloader_mainloop(void * ctx)
 	board_update();
 #endif /* WITHLCDBACKLIGHT */
 
-#if BOOTLOADER_RAMSIZE && defined (BOARD_IS_USERBOOT) && ! WITHISBOOTLOADERRAWDISK
-
-	if (BOARD_IS_USERBOOT() == 0)
+#if BOOTLOADER_RAMSIZE && ! WITHISBOOTLOADERRAWDISK
+	do
 	{
-		PRINTF("bootloader_mainloop: user boot button released\n");
+#if defined (BOARD_IS_USERBOOT)
+		if (BOARD_IS_USERBOOT())
+			break;		// к dfu
+#endif
 		/* Нет запроса на вход в режим загрузчика - грузим с QSPI FLASH */
-		do
+		PRINTF("bootloader_mainloop: user boot button released\n");
+		uintptr_t ip = 0xDEADBEEF;
+		uint_fast8_t x64bit;
+		if (bootloader_copyapp(BOOTLOADER_SELFSIZE, & ip, & x64bit) != 0)	/* копирование исполняемого образа (если есть) в требуемое место */
 		{
-			uintptr_t ip = 0xDEADBEEF;
-			uint_fast8_t x64bit;
-			if (bootloader_copyapp(BOOTLOADER_SELFSIZE, & ip, & x64bit) != 0)	/* копирование исполняемого образа (если есть) в требуемое место */
-			{
-				PRINTF("bootloader_mainloop: No application image at offset 0x%08X\n", (unsigned) BOOTLOADER_SELFSIZE);
-				break;
-			}
+			PRINTF("bootloader_mainloop: No application image at offset 0x%08X\n", (unsigned) BOOTLOADER_SELFSIZE);
+			break;
+		}
 #if WITHUSBHW
-			if (bootloader_withusb())
-				board_usb_deactivate();
-			if (bootloader_withusb())
-				board_usb_deinitialize();
+		if (bootloader_withusb())
+			board_usb_deactivate();
+		if (bootloader_withusb())
+			board_usb_deinitialize();
 #endif /* WITHUSBHW */
-			PRINTF("bootloader_mainloop: ip=%08X\n", (unsigned) ip);
-			bootloader_launch_app(ip, x64bit);
+		PRINTF("bootloader_mainloop: ip=%08X\n", (unsigned) ip);
+		bootloader_launch_app(ip, x64bit);
 
-		} while (0);
-	}
-	else
-	{
-		PRINTF("bootloader_mainloop: user boot button holded\n");
-	}
+	} while (0);
 #endif /* BOOTLOADER_RAMSIZE && defined (BOARD_IS_USERBOOT) */
 
 #if WITHISBOOTLOADERRAWDISK
 	// чтение application с предопределённого смещения на накопителе
 	// WITHISBOOTLOADERRAWDISK_DEV
-	PRINTF("bootloader_mainloop: boot from offset 0x%08X at disk %d\n", (unsigned) BOOTLOADER_SELFSIZE, (int) WITHISBOOTLOADERRAWDISK_DEV);
 
 	do
 	{
+#if defined (BOARD_IS_USERBOOT)
+		if (BOARD_IS_USERBOOT())
+			break;		// к dfu
+#endif
+		PRINTF("bootloader_mainloop: boot from offset 0x%08X at disk %d\n", (unsigned) BOOTLOADER_SELFSIZE, (int) WITHISBOOTLOADERRAWDISK_DEV);
 		uintptr_t drambase = DRAM_SPACE_BASE;
 		BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;
 		DRESULT dc;
@@ -527,6 +527,7 @@ void bootloader_mainloop(void * ctx)
 
 #endif /* WITHISBOOTLOADERRAWDISK */
 
+	PRINTF("bootloader_mainloop: user boot button holded or no app images\n");
 	/* Обеспечение работы USB DFU */
 	for (;;)
 	{
