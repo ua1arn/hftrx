@@ -345,7 +345,7 @@ void msc_configure_endpoints(uint16_t *addr, void *ctx)
 			musb_is_high_speed() ?
 					MSC_DATA_MAX_PACKET_SIZE_HS : MSC_DATA_MAX_PACKET_SIZE_FS;
 	const uint8_t sz = (mps == 512) ? FIFO_SZ_512 : FIFO_SZ_64;
-#if 0
+#if 1
 	if (msc->ep_in == msc->ep_out)
 	{
 		usb_ep_set_embedded_dma(msc->ep_in, 0, 1);
