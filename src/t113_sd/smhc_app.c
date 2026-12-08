@@ -5,90 +5,101 @@
 #include "sdcard.h"
 #include <string.h>
 
-
 static sdhci_t sdhci0;
 
 static
 DSTATUS SD_Initialize (
-	BYTE drv				/* Physical drive nmuber (0..) */
+	BYTE drv				/* Physical drive number (0..) */
 )
 {
 	sdcardhw_initialize();
-	//PRINTF(PSTR("SD_Initialize: drv=%d\n"), (int) drv);
-	if (1)
-	{
-#if WITHSDHCHW
-		if (HARDWARE_SDIOSENSE_CD() == 0)
-		{
-			PRINTF(PSTR("SD_Initialize: STA_NODISK\n"));
-			return STA_NOINIT;
-		}
-		//if (HARDWARE_SDIOSENSE_WP() != 0)
-		//	return STA_PROTECT;
-		const bool ok = sd_init(& sdhci0, SMHCHARD_PTR, SMHCHARD_FREQ);
-		if (ok == false)
-			PRINTF(PSTR("SD_Initialize: sdcard_init failure\n"));
-		return (ok == false) ? 0 : STA_NOINIT;	// STA_NOINIT or STA_NODISK or STA_PROTECT
-#endif /* WITHSDHCHW */
-	}
-	return STA_NOINIT;
-}
+	local_delay_ms(10); /* Allow card VDD power rail to stabilize */
 
+#if WITHSDHCHW
+	if (HARDWARE_SDIOSENSE_CD() == 0)
+	{
+		PRINTF(PSTR("SD_Initialize: STA_NODISK\n"));
+		return STA_NOINIT;
+	}
+	//if (HARDWARE_SDIOSENSE_WP() != 0)
+	//	return STA_PROTECT;
+	const bool ok = sd_init(&sdhci0, SMHCHARD_PTR, SMHCHARD_FREQ);
+	if (!ok)
+		PRINTF(PSTR("SD_Initialize: sdcard_init failure\n"));
+	return ok ? 0 : STA_NOINIT;	/* 0 = OK, STA_NOINIT = failure */
+#else
+	return STA_NOINIT;
+#endif /* WITHSDHCHW */
+}
 
 static
 DSTATUS SD_Status (
-	BYTE drv		/* Physical drive nmuber (0..) */
+	BYTE drv		/* Physical drive number (0..) */
 )
 {
-	//PRINTF(PSTR("SD_Status: drv=%d\n"), (int) drv);
-	if (1)
-	{
 #if WITHSDHCHW
-		if (HARDWARE_SDIOSENSE_CD() == 0)
-			return STA_NODISK;
-		if (HARDWARE_SDIOSENSE_WP() != 0)
-			return STA_PROTECT;
-		return 0;	// STA_NOINIT or STA_NODISK or STA_PROTECT
-#endif /* WITHSDHCHW */
-	}
+	if (HARDWARE_SDIOSENSE_CD() == 0)
+		return STA_NODISK;
+	if (HARDWARE_SDIOSENSE_WP() != 0)
+		return STA_PROTECT;
+	return 0;
+#else
 	return STA_NODISK;
+#endif /* WITHSDHCHW */
 }
 
-/* запись буферизированных данных на носитель */
+/* Flush buffered data to storage media */
 static
 DRESULT SD_Sync(BYTE drv)
 {
-//	struct sdhci_t *hci=&HCI;
-//	struct sdcard_t *card=&CARD;
-//	/* Waiting for the ready status */
-//	if (mmc_poll_for_busy(hci, card, 1000))
-//		return RES_ERROR;
 	return RES_OK;
 }
 
-
-// write a size Byte big block beginning at the address.
+/* Write contiguous sectors starting at LBA address */
 static
 DRESULT SD_disk_write(
-	BYTE drv,			/* Physical drive nmuber (0..) */
+	BYTE drv,			/* Physical drive number (0..) */
 	const BYTE *buff,	/* Data to be written */
 	LBA_t sector,		/* Sector address (LBA) */
 	UINT count			/* Number of sectors to write */
 	)
 {
-	return sd_write_blocks(& sdhci0, sector, count, buff) ? RES_OK : RES_ERROR;
+	return sd_write_blocks(&sdhci0, (uint32_t)sector, (uint32_t)count, buff) ? RES_OK : RES_ERROR;
+
+	ASSERT(count == 1);
+	static uint8_t b [512];
+	sector += USERFIRSTSBLOCK;
+	if (!sd_write_blocks(&sdhci0, (uint32_t)sector, (uint32_t)1, buff))
+	{
+		TP();
+		return RES_ERROR;
+	}
+	if (!sd_read_blocks(&sdhci0, (uint32_t)sector, (uint32_t)1, b))
+	{
+		TP();
+		return RES_ERROR;
+	}
+	if (!memcmp(b, buff, 512))
+	{
+		return RES_OK;
+	}
+	printhex_titled(0, buff, 512, "To write");
+	printhex_titled(0, b, 512, "After read");
+	TP();
+	return RES_ERROR;
 }
 
-// read a size Byte big block beginning at the address.
+/* Read contiguous sectors starting at LBA address */
 static
 DRESULT SD_disk_read(
-	BYTE drv,			/* Physical drive nmuber (0..) */
-	BYTE *buff,		/* Data buffer to store read data */
-	LBA_t sector,	/* Sector address (LBA) */
-	UINT count		/* Number of sectors to read */
+	BYTE drv,			/* Physical drive number (0..) */
+	BYTE *buff,			/* Data buffer to store read data */
+	LBA_t sector,		/* Sector address (LBA) */
+	UINT count			/* Number of sectors to read */
 	)
 {
-	return sd_read_blocks(& sdhci0, sector, count, buff) ? RES_OK : RES_ERROR;
+	sector += USERFIRSTSBLOCK;
+	return sd_read_blocks(&sdhci0, (uint32_t)sector, (uint32_t)count, buff) ? RES_OK : RES_ERROR;
 }
 
 static int multisectorWriteProblems(UINT count)
@@ -113,10 +124,10 @@ static int multisectorReadProblems(UINT count)
 	return 0;
 }
 
-// write a size Byte big block beginning at the address.
+/* Handle unaligned or cache-line-unsafe write buffers */
 static
 DRESULT SD_disk_writeMisalign(
-	BYTE drv,			/* Physical drive nmuber (0..) */
+	BYTE drv,			/* Physical drive number (0..) */
 	const BYTE *buff,	/* Data to be written */
 	LBA_t sector,		/* Sector address (LBA) */
 	UINT count			/* Number of sectors to write */
@@ -126,7 +137,7 @@ DRESULT SD_disk_writeMisalign(
 	{
 		while (count --)
 		{
-			static FATFSALIGN_BEGIN BYTE tmpbuf[FF_MAX_SS] FATFSALIGN_END;
+			static __NO_INIT FATFSALIGN_BEGIN BYTE tmpbuf[FF_MAX_SS] FATFSALIGN_END;
 			const BYTE *abuff = buff;
 			if (((uintptr_t) buff % DCACHEROWSIZE) != 0)
 			{
@@ -134,7 +145,7 @@ DRESULT SD_disk_writeMisalign(
 				abuff = tmpbuf;
 			}
 
-			DRESULT ec = SD_disk_write(drv, abuff, sector, 1);
+			const DRESULT ec = SD_disk_write(drv, abuff, sector, 1);
 			if (ec != RES_OK)
 				return ec;
 			buff += FF_MAX_SS;
@@ -145,27 +156,27 @@ DRESULT SD_disk_writeMisalign(
 	return SD_disk_write(drv, buff, sector, count);
 }
 
-// read a size Byte big block beginning at the address.
+/* Handle unaligned or cache-line-unsafe read buffers */
 static
 DRESULT SD_disk_readMisalign(
-	BYTE drv,			/* Physical drive nmuber (0..) */
-	BYTE *buff,		/* Data buffer to store read data */
-	LBA_t sector,	/* Sector address (LBA) */
-	UINT count		/* Number of sectors to read */
+	BYTE drv,			/* Physical drive number (0..) */
+	BYTE *buff,			/* Data buffer to store read data */
+	LBA_t sector,		/* Sector address (LBA) */
+	UINT count			/* Number of sectors to read */
 	)
 {
 	if (multisectorReadProblems(count) || ((uintptr_t) buff % DCACHEROWSIZE) != 0)
 	{
 		while (count --)
 		{
-			static FATFSALIGN_BEGIN BYTE tmpbuf[FF_MAX_SS] FATFSALIGN_END;
+			static FATFSALIGN_BEGIN BYTE __NO_INIT tmpbuf[FF_MAX_SS] FATFSALIGN_END;
 			BYTE *abuff = buff;
 			if (((uintptr_t) buff % DCACHEROWSIZE) != 0)
 			{
 				abuff = tmpbuf;
 			}
 
-			DRESULT ec = SD_disk_read(drv, abuff, sector, 1);
+			const DRESULT ec = SD_disk_read(drv, abuff, sector, 1);
 			if (ec != RES_OK)
 				return ec;
 			if (((uintptr_t) buff % DCACHEROWSIZE) != 0)
@@ -180,30 +191,29 @@ DRESULT SD_disk_readMisalign(
 	return SD_disk_read(drv, buff, sector, count);
 }
 
-// for _USE_MKFS
+/* Erase block size for _USE_MKFS */
 static
 DRESULT SD_Get_Block_Size (
-	BYTE drv,		/* Physical drive nmuber (0..) */
-	DWORD  *buff	/* Data buffer to store read data */
+	BYTE drv,		/* Physical drive number (0..) */
+	DWORD *buff		/* Data buffer to store read data */
 	)
 {
-	* buff = 4;
+	*buff = 64; /* 32 KB erase block in 512-byte sectors */
 	return RES_OK;
 }
 
-// for _USE_MKFS
+/* Total user sector count for _USE_MKFS */
 static
 DRESULT SD_Get_Sector_Count (
-	BYTE drv,		/* Physical drive nmuber (0..) */
-	LBA_t  *buff	/* Data buffer to store read data */
+	BYTE drv,		/* Physical drive number (0..) */
+	LBA_t *buff		/* Data buffer to store read data */
 	)
 {
-	LBA_t val = 16000000 / FF_MAX_SS;
+	const LBA_t val = (LBA_t)sdhci0.sector_count;
 	if (val > USERFIRSTSBLOCK)
 	{
-		//PRINTF(PSTR("SD_Get_Sector_Count: drv=%d\n"), (int) drv);
-		* buff = val - USERFIRSTSBLOCK;
-		return RES_OK;
+	    *buff = val - USERFIRSTSBLOCK;
+	    return RES_OK;
 	}
 	return RES_ERROR;
 }
@@ -219,15 +229,8 @@ const struct drvfunc SD_drvfunc =
 	SD_Get_Block_Size,
 };
 
-
 void sdcardhw_initialize(void)
 {
-	//PRINTF(PSTR("sdcardhw_initialize\n"));
 	HARDWARE_SDIOSENSE_INITIALIZE();
 	HARDWARE_SDIOPOWER_INITIALIZE();
-	//sd_power_cycle();
-
-	//PRINTF(PSTR("sdcardhw_initialize: done.\n"));
-	return;
 }
-

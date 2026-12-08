@@ -64,6 +64,7 @@ typedef struct {
     dfu_status_resp_t status_resp;
     volatile bool     write_pending;
     volatile bool     read_pending;
+    volatile bool     manifest_pending;
     volatile bool     first_status_pending;
     volatile uint16_t pending_block;
     volatile uint16_t pending_len;

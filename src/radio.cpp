@@ -22274,7 +22274,7 @@ applowinitialize(void)
 	seq_initialize();
 	vox_initialize();		/* подготовка работы задержек переключения приём-передача */
 #if WITHSDHCHW
-	hardware_sdhost_initialize();	/* если есть аппаратный контрлллер SD CARD */
+	//hardware_sdhost_initialize();	/* если есть аппаратный контрлллер SD CARD */
 #endif /* WITHSDHCHW */
 
 #if WITHDEBUG
@@ -25182,7 +25182,7 @@ application_initialize(void)
 	board_init_chips();	// программирование всех микросхем на плате - синтезатора, кодеков
 
 #if WITHUSESDCARD
-	sdcardhw_initialize();
+	//sdcardhw_initialize();
 #endif /* WITHUSESDCARD */
 #if WITHCAT
 	cat_initialize();

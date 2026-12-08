@@ -3,7 +3,6 @@
 #include <stdbool.h>
 #include "hardware.h"
 
-
 /* SMHC_CTRL register bit definitions */
 #define SDXC_SOFT_RST               (1U << 0)
 #define SDXC_FIFO_RST               (1U << 1)
@@ -61,6 +60,7 @@
 #define SD_CMD0_GO_IDLE_STATE       0
 #define SD_CMD2_ALL_SEND_CID        2
 #define SD_CMD3_SEND_REL_ADDR       3
+#define SD_CMD6_SWITCH_FUNC         6
 #define SD_CMD7_SEL_DESEL_CARD      7
 #define SD_CMD8_SEND_IF_COND        8
 #define SD_CMD9_SEND_CSD            9
@@ -80,7 +80,12 @@ typedef struct {
     uint32_t rca;
     bool is_sdhc;
     uint32_t mod_clk_hz;
+    uint32_t bus_clk_hz;
+    uint32_t tran_speed_hz;
+    uint32_t cid[4];
+    uint32_t csd[4];
     uint64_t capacity_bytes;
+    uint64_t sector_count;
 } sdhci_t;
 
 bool sd_init(sdhci_t * const sdhci, SMHC_TypeDef * const instance, const uint32_t mod_clk_hz);

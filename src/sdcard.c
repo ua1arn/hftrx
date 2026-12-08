@@ -5291,8 +5291,8 @@ void hardware_sdhost_initialize(void)
 
 	//PRINTF("SMHCHARD_FREQ=%u MHz\n", (unsigned) (SMHCHARD_FREQ / 1000 / 1000));
 
-	hardware_sdhost_setbuswidth(1);
-	hardware_sdhost_setspeed(400000uL);
+//	hardware_sdhost_setbuswidth(1);
+//	hardware_sdhost_setspeed(400000uL);
 
 	HARDWARE_SDIOSENSE_INITIALIZE();
 	HARDWARE_SDIO_INITIALIZE();
