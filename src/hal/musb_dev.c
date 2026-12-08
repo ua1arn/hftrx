@@ -213,8 +213,15 @@ static uint32_t make_fifo_cfg(uint32_t addr_bytes, uint32_t sz_code,
 static void usb_select_ep(musb_dev_t *dev, uint8_t ep_num)
 {
 	MUSB_EPINDEX(dev->regs) = ep_num;
+	const hwtimcountfast_t t0 = timestamp_get_delta(0);
+	const hwtimcountfast_t dt = timestamp_get_ms(1);
 	while (MUSB_EPINDEX(dev->regs) != ep_num)
-		;
+	{
+		if (timestamp_get_delta(t0) >= dt)
+		{
+			break;
+		}
+	}
 }
 
 void usb_ep_set_embedded_dma(uint8_t ep_num, uint8_t tx_dma_ch, uint8_t rx_dma_ch)
