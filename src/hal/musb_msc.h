@@ -14,6 +14,8 @@ extern "C" {
 #endif
 
 #define MSC_SECTOR_SIZE     512U
+#define MSC_BUF_SECTORS     32U
+#define MSC_BUF_SIZE        (MSC_BUF_SECTORS * MSC_SECTOR_SIZE)
 
 typedef struct __attribute__((packed)) {
     uint32_t dSignature;
@@ -42,13 +44,14 @@ typedef enum {
 typedef struct {
     __ALIGNED(DCACHEROWSIZE) msc_cbw_t cbw;
     __ALIGNED(DCACHEROWSIZE) msc_csw_t csw;
-    __ALIGNED(DCACHEROWSIZE) uint8_t   sector_buf[MSC_SECTOR_SIZE];
+    __ALIGNED(DCACHEROWSIZE) uint8_t   sector_buf[MSC_BUF_SIZE];
     uint8_t       iface_num;
     uint8_t       ep_in;
     uint8_t       ep_out;
     bot_state_t   state;
     uint32_t      scsi_lba;
     uint32_t      scsi_blk_cnt;
+    uint32_t      cur_xfer_blks;
     uint32_t      transferred;
     volatile bool write_pending;
     dpcobj_t      dpcobj;

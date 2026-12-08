@@ -43,6 +43,7 @@ typedef struct __attribute__((packed)) {
 typedef void (*ep0_rx_done_cb_t)(uint8_t *buf, uint16_t len, void *ctx);
 typedef void (*usb_bulk_tx_cb_t)(uint8_t ep_num, uint32_t sent_len, void *ctx);
 typedef void (*usb_bulk_rx_cb_t)(uint8_t ep_num, uint8_t *buf, uint32_t recv_len, void *ctx);
+typedef void (*usb_ep_unstall_cb_t)(uint8_t ep_num, void *ctx);
 
 /* Предварительное объявление контекста контроллера MUSB */
 typedef struct musb_dev musb_dev_t;
@@ -70,9 +71,8 @@ void     usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fif
 
 #define MUSB_USB_DMA_NONE   0xFFU
 
-/* Назначить канал встроенного USB DMA (0..7) для TX и/или RX выбранной Bulk EP.
-   Передача MUSB_USB_DMA_NONE возвращает точку в обычный PIO-режим. */
 void usb_ep_set_embedded_dma(uint8_t ep_num, uint8_t tx_dma_ch, uint8_t rx_dma_ch);
+void usb_ep_in_halt(uint8_t ep_num, usb_ep_unstall_cb_t cb, void *ctx);
 
 /* Передача и приём данных (Bulk / Interrupt / Isochronous) */
 bool     usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, bool auto_zlp, usb_bulk_tx_cb_t cb, void *ctx);

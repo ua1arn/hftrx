@@ -70,6 +70,7 @@
 
 /* Биты TXCSR */
 #define TXCSR_TXPKTRDY      (1U << 0)
+#define TXCSR_FIFONOTEMP    (1U << 1)
 #define TXCSR_UNDERRUN      (1U << 2)
 #define TXCSR_FLUSHFIFO     (1U << 3)
 #define TXCSR_SENDSTALL     (1U << 4)
@@ -109,6 +110,8 @@ typedef struct
 	volatile bool busy;
 	usb_bulk_tx_cb_t done_cb;
 	void *done_ctx;
+	usb_ep_unstall_cb_t unstall_cb;
+	void *unstall_ctx;
 } bulk_tx_state_t;
 
 typedef struct
@@ -198,7 +201,7 @@ bool musb_is_high_speed(void)
 
 uint8_t musb_get_alt_setting(uint8_t iface_num)
 {
-	musb_dev_t *dev = g_active_dev;
+	musb_dev_t *const dev = g_active_dev;
 	return (iface_num < INTERFACE_count) ? dev->alt_settings[iface_num] : 0;
 }
 
@@ -213,24 +216,31 @@ static uint32_t make_fifo_cfg(uint32_t addr_bytes, uint32_t sz_code,
 static void usb_select_ep(musb_dev_t *dev, uint8_t ep_num)
 {
 	MUSB_EPINDEX(dev->regs) = ep_num;
+	if (MUSB_EPINDEX(dev->regs) == ep_num)
+	{
+		return;
+	}
+
 	const hwtimcountfast_t t0 = timestamp_get_delta(0);
 	const hwtimcountfast_t dt = timestamp_get_ms(1);
-	while (MUSB_EPINDEX(dev->regs) != ep_num)
+	do
 	{
-		if (timestamp_get_delta(t0) >= dt)
+		if (MUSB_EPINDEX(dev->regs) == ep_num)
 		{
 			break;
 		}
-	}
+	} while (timestamp_get_delta(t0) < dt);
 }
 
-void usb_ep_set_embedded_dma(uint8_t ep_num, uint8_t tx_dma_ch, uint8_t rx_dma_ch)
+void usb_ep_set_embedded_dma(uint8_t ep_num, uint8_t tx_dma_ch,
+		uint8_t rx_dma_ch)
 {
-    musb_dev_t *dev = g_active_dev;
-    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) return;
+	musb_dev_t *const dev = g_active_dev;
+	if (ep_num == 0 || ep_num >= MUSB_MAX_EPS)
+		return;
 
-    dev->ep_tx_dma_ch[ep_num] = tx_dma_ch;
-    dev->ep_rx_dma_ch[ep_num] = rx_dma_ch;
+	dev->ep_tx_dma_ch[ep_num] = tx_dma_ch;
+	dev->ep_rx_dma_ch[ep_num] = rx_dma_ch;
 }
 
 static uint8_t usb_get_ep(musb_dev_t *dev)
@@ -263,8 +273,8 @@ void usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size,
 		uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso,
 		bool is_dpb)
 {
-	musb_dev_t *dev = g_active_dev;
-	USBOTG_TypeDef *regs = dev->regs;
+	musb_dev_t *const dev = g_active_dev;
+	USBOTG_TypeDef *const regs = dev->regs;
 
 	usb_select_ep(dev, ep_num);
 
@@ -276,7 +286,7 @@ void usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size,
 	regs->USB_EPINTE &= ~(1U << ep_num);
 	regs->USB_EPINTF = (1U << ep_num);
 
-	volatile uint8_t *txcsrh =
+	volatile uint8_t *const txcsrh =
 			(volatile uint8_t*) ((uintptr_t) &regs->USB_TXCSRHI + 1);
 	*txcsrh = 0x20U | (is_iso ? 0x40U : 0x00U);
 
@@ -294,8 +304,8 @@ void usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size,
 		uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso,
 		bool is_dpb)
 {
-	musb_dev_t *dev = g_active_dev;
-	USBOTG_TypeDef *regs = dev->regs;
+	musb_dev_t *const dev = g_active_dev;
+	USBOTG_TypeDef *const regs = dev->regs;
 
 	usb_select_ep(dev, ep_num);
 
@@ -319,8 +329,8 @@ void usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size,
 void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size,
 		uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso)
 {
-	musb_dev_t *dev = g_active_dev;
-	USBOTG_TypeDef *regs = dev->regs;
+	musb_dev_t *const dev = g_active_dev;
+	USBOTG_TypeDef *const regs = dev->regs;
 
 	usb_select_ep(dev, ep_num);
 
@@ -328,11 +338,11 @@ void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size,
 	regs->USB_TXMAXP = max_pkt_size;
 	regs->USB_TXFIFO = make_fifo_cfg(fifo_addr_bytes, fifo_sz_code, false);
 
-	volatile uint8_t *txcsrh =
+	volatile uint8_t *const txcsrh =
 			(volatile uint8_t*) ((uintptr_t) &regs->USB_TXCSRHI + 1);
 	*txcsrh = 0x20U | (is_iso ? 0x40U : 0x00U);
 
-	uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO
+	const uint16_t csr = TXCSR_MODE | TXCSR_CLRDATATOG | TXCSR_FLUSHFIFO
 			| (is_iso ? TXCSR_ISO : 0U);
 	regs->USB_TXCSRHI = csr;
 	regs->USB_TXCSRHI = csr;
@@ -344,8 +354,8 @@ void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size,
 void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size,
 		uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso)
 {
-	musb_dev_t *dev = g_active_dev;
-	USBOTG_TypeDef *regs = dev->regs;
+	musb_dev_t *const dev = g_active_dev;
+	USBOTG_TypeDef *const regs = dev->regs;
 
 	usb_select_ep(dev, ep_num);
 
@@ -368,7 +378,7 @@ void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size,
 bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t max_len,
 		ep0_rx_done_cb_t cb, void *ctx)
 {
-	musb_dev_t *dev = g_active_dev;
+	musb_dev_t *const dev = g_active_dev;
 	if (setup->wLength > max_len)
 	{
 		return false;
@@ -380,43 +390,39 @@ bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t max_len,
 	dev->ep0_rx_done_ctx = ctx;
 	return true;
 }
-
 bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len)
 {
-	musb_dev_t *dev = g_active_dev;
+	musb_dev_t *const dev = g_active_dev;
 	dev->ep0_tx_ptr = (const uint8_t*) data;
 	dev->ep0_xfer_len = ulmin16(setup->wLength, len);
 	dev->ep0_need_zlp = (dev->ep0_xfer_len < setup->wLength)
 			&& ((dev->ep0_xfer_len % EP0_MAX_PACKET_SIZE) == 0);
 	return true;
 }
-
 bool ep0_send_u8(const usb_setup_t *setup, uint8_t val)
 {
-	musb_dev_t *dev = g_active_dev;
+	musb_dev_t *const dev = g_active_dev;
 	dev->ep0_ctrl_buf[0] = val;
 	return ep0_start_tx(setup, dev->ep0_ctrl_buf, 1);
 }
-
-static void usb_fifo_read(musb_dev_t *dev, uint8_t ep_num, void *buf, uint16_t len)
+static void usb_fifo_read(musb_dev_t *dev, uint8_t ep_num, void *buf,
+		uint16_t len)
 {
-	uint32_t saved_gcs = dev->regs->USB_GCS;
+	const uint32_t saved_gcs = dev->regs->USB_GCS;
 	if (saved_gcs & (1U << 24))
 	{
 		dev->regs->USB_GCS = saved_gcs & ~(1U << 24);
 	}
-
-	uint8_t *dst = (uint8_t *)buf;
-	volatile uint32_t *const fifo  = &dev->regs->USB_EPFIFO[ep_num];
-	volatile uint8_t  *const fifo8 = (volatile uint8_t *)fifo;
-
+	uint8_t *dst = (uint8_t*) buf;
+	volatile uint32_t *const fifo = &dev->regs->USB_EPFIFO[ep_num];
+	volatile uint8_t *const fifo8 = (volatile uint8_t*) fifo;
 	while (len >= 4)
 	{
-		uint32_t word = *fifo;
-		dst[0] = (uint8_t)(word >> 0);
-		dst[1] = (uint8_t)(word >> 8);
-		dst[2] = (uint8_t)(word >> 16);
-		dst[3] = (uint8_t)(word >> 24);
+		const uint32_t word = *fifo;
+		dst[0] = (uint8_t) (word >> 0);
+		dst[1] = (uint8_t) (word >> 8);
+		dst[2] = (uint8_t) (word >> 16);
+		dst[3] = (uint8_t) (word >> 24);
 		dst += 4;
 		len -= 4;
 	}
@@ -425,30 +431,26 @@ static void usb_fifo_read(musb_dev_t *dev, uint8_t ep_num, void *buf, uint16_t l
 		*dst++ = *fifo8;
 		--len;
 	}
-
 	if (saved_gcs & (1U << 24))
 	{
 		dev->regs->USB_GCS |= (1U << 24);
 	}
 }
-
-static void usb_fifo_write(musb_dev_t *dev, uint8_t ep_num, const void *buf, uint16_t len)
+static void usb_fifo_write(musb_dev_t *dev, uint8_t ep_num, const void *buf,
+		uint16_t len)
 {
-	uint32_t saved_gcs = dev->regs->USB_GCS;
+	const uint32_t saved_gcs = dev->regs->USB_GCS;
 	if (saved_gcs & (1U << 24))
 	{
 		dev->regs->USB_GCS = saved_gcs & ~(1U << 24);
 	}
-
-	const uint8_t *src = (const uint8_t *)buf;
-	volatile uint32_t *const fifo  = &dev->regs->USB_EPFIFO[ep_num];
-	volatile uint8_t  *const fifo8 = (volatile uint8_t *)fifo;
-
+	const uint8_t *src = (const uint8_t*) buf;
+	volatile uint32_t *const fifo = &dev->regs->USB_EPFIFO[ep_num];
+	volatile uint8_t *const fifo8 = (volatile uint8_t*) fifo;
 	while (len >= 4)
 	{
-		*fifo = (uint32_t)src[0] | ((uint32_t)src[1] << 8)
-
-		      | ((uint32_t)src[2] << 16) | ((uint32_t)src[3] << 24);
+		*fifo = (uint32_t) src[0] | ((uint32_t) src[1] << 8)
+				| ((uint32_t) src[2] << 16) | ((uint32_t) src[3] << 24);
 		src += 4;
 		len -= 4;
 	}
@@ -457,28 +459,55 @@ static void usb_fifo_write(musb_dev_t *dev, uint8_t ep_num, const void *buf, uin
 		*fifo8 = *src++;
 		--len;
 	}
-
 	if (saved_gcs & (1U << 24))
 	{
 		dev->regs->USB_GCS |= (1U << 24);
 	}
+}
+void usb_ep_in_halt(uint8_t ep_num, usb_ep_unstall_cb_t cb, void *ctx)
+{
+	musb_dev_t *const dev = g_active_dev;
+	if (ep_num == 0 || ep_num >= MUSB_MAX_EPS)
+	{
+		return;
+	}
+
+	USBOTG_TypeDef *const regs = dev->regs;
+	const uint8_t saved_ep = usb_get_ep(dev);
+
+	bulk_tx_state_t *const tx = &dev->bulk_tx[ep_num];
+	tx->busy = false;
+	tx->rem_len = 0;
+	tx->need_zlp = false;
+	tx->unstall_cb = cb;
+	tx->unstall_ctx = ctx;
+
+	usb_select_ep(dev, ep_num);
+	regs->USB_TXCSRHI |= TXCSR_SENDSTALL;
+
+	usb_select_ep(dev, saved_ep);
 }
 
 static void on_usb_ep_in_complete(musb_dev_t *dev, uint8_t ep_num)
 {
 	if (ep_num == 0 || ep_num >= MUSB_MAX_EPS)
 		return;
-	bulk_tx_state_t *tx = &dev->bulk_tx[ep_num];
+	bulk_tx_state_t *const tx = &dev->bulk_tx[ep_num];
 
 	if (!tx->busy)
 		return;
 
-	USBOTG_TypeDef *regs = dev->regs;
+	USBOTG_TypeDef *const regs = dev->regs;
 	usb_select_ep(dev, ep_num);
+
+	if (regs->USB_TXCSRHI & TXCSR_TXPKTRDY)
+	{
+		return;
+	}
 
 	if (tx->rem_len > 0)
 	{
-		uint16_t chunk =
+		const uint16_t chunk =
 				(tx->rem_len > tx->mps) ? tx->mps : (uint16_t) tx->rem_len;
 		usb_fifo_write(dev, ep_num, tx->ptr, chunk);
 		tx->ptr += chunk;
@@ -486,7 +515,7 @@ static void on_usb_ep_in_complete(musb_dev_t *dev, uint8_t ep_num)
 
 		uint16_t csr = regs->USB_TXCSRHI;
 		csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
-		csr |= TXCSR_TXPKTRDY;
+		csr |= TXCSR_MODE | TXCSR_TXPKTRDY;
 		regs->USB_TXCSRHI = csr;
 		return;
 	}
@@ -496,7 +525,7 @@ static void on_usb_ep_in_complete(musb_dev_t *dev, uint8_t ep_num)
 		tx->need_zlp = false;
 		uint16_t csr = regs->USB_TXCSRHI;
 		csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
-		csr |= TXCSR_TXPKTRDY;
+		csr |= TXCSR_MODE | TXCSR_TXPKTRDY;
 		regs->USB_TXCSRHI = csr;
 		return;
 	}
@@ -510,81 +539,84 @@ static void on_usb_ep_in_complete(musb_dev_t *dev, uint8_t ep_num)
 
 static void on_usb_ep_out_ready(musb_dev_t *dev, uint8_t ep_num)
 {
-    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS)
-        return;
-    bulk_rx_state_t *rx = &dev->bulk_rx[ep_num];
+	if (ep_num == 0 || ep_num >= MUSB_MAX_EPS)
+		return;
+	bulk_rx_state_t *const rx = &dev->bulk_rx[ep_num];
 
-    if (!rx->busy || rx->buf == NULL)
-    {
-        return;
-    }
+	if (!rx->busy || rx->buf == NULL)
+	{
+		return;
+	}
 
-    USBOTG_TypeDef *regs = dev->regs;
-    usb_select_ep(dev, ep_num);
-    uint16_t csr = regs->USB_RXCSRHI;
-    if ((csr & RXCSR_RXPKTRDY) == 0)
-    {
-        return;
-    }
+	USBOTG_TypeDef *const regs = dev->regs;
+	usb_select_ep(dev, ep_num);
+	uint16_t csr = regs->USB_RXCSRHI;
+	if ((csr & RXCSR_RXPKTRDY) == 0)
+	{
+		return;
+	}
 
-    /* --- СПЕЦИАЛЬНАЯ ВЕТКА ДЛЯ ВСТРОЕННОГО USB DMA ПРИ КОРОТКОМ ПАКЕТЕ (< MPS) --- */
-    uint8_t dma_ch = dev->ep_rx_dma_ch[ep_num];
-    if (dma_ch != MUSB_USB_DMA_NONE && (regs->USB_DMA[dma_ch].CHAN_CFG & (1U << 31)))
-    {
-        /* Сюда попадаем ТОЛЬКО если пришёл короткий пакет (< 512 байт) */
-        const hwtimcountfast_t t0 = timestamp_get_delta(0);
-        const hwtimcountfast_t dt = timestamp_get_ms(1);
-        while (regs->USB_DMA[dma_ch].CHAN_CFG & (1U << 31))
-        {
-            if ((regs->USB_RXCOUNT & 0x1FFFU) == 0)
-            {
-                break;
-            }
-            if (timestamp_get_delta(t0) >= dt)
-            {
-                break;
-            }
-        }
+	const uint8_t dma_ch = dev->ep_rx_dma_ch[ep_num];
+	if (dma_ch != MUSB_USB_DMA_NONE
+			&& (regs->USB_DMA[dma_ch].CHAN_CFG & (1U << 31)))
+	{
+		const uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFFU);
+		if (count >= rx->mps)
+		{
+			return;
+		}
 
-        /* 2. Останавливаем канал DMA и отключаем DMA-режим на конечной точке */
-        regs->USB_DMA[dma_ch].CHAN_CFG = 0;
-        regs->USB_DMA_INTE &= ~(1U << dma_ch);
-        regs->USB_DMA_INTS  =  (1U << dma_ch);
+		const hwtimcountfast_t t0 = timestamp_get_delta(0);
+		const hwtimcountfast_t dt = timestamp_get_ms(1);
+		do
+		{
+			if (!(regs->USB_DMA[dma_ch].CHAN_CFG & (1U << 31)))
+			{
+				break;
+			}
+			if ((regs->USB_RXCOUNT & 0x1FFFU) == 0)
+			{
+				break;
+			}
+		} while (timestamp_get_delta(t0) < dt);
 
-        /* 3. Вычисляем реальное число принятых байт по остатку счётчика DMA */
-        uint32_t rem = regs->USB_DMA[dma_ch].RESIDUAL_BC & 0x3FFFFU;
-        rx->received = (rem <= rx->max_len) ? (rx->max_len - rem) : 0;
+		regs->USB_DMA[dma_ch].CHAN_CFG = 0;
+		regs->USB_DMA_INTE &= ~(1U << dma_ch);
+		regs->USB_DMA_INTS = (1U << dma_ch);
 
-        /* 4. Вручную сбрасываем RXPKTRDY (т.к. для короткого пакета AUTOCLEAR не сработал) */
-        csr &= ~(RXCSR_RXPKTRDY | RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
-        regs->USB_RXCSRHI = csr;
+		const uint32_t rem = regs->USB_DMA[dma_ch].RESIDUAL_BC & 0x3FFFFU;
+		rx->received = (rem <= rx->max_len) ? (rx->max_len - rem) : 0;
 
-        /* 5. Инвалидируем D-Cache перед чтением буфера процессором и вызываем коллбэк */
-        if (rx->received > 0)
-        {
-            dcache_invalidate((uintptr_t)rx->buf, rx->received);
-        }
-        rx->busy = false;
-        if (rx->done_cb != NULL)
-        {
-            rx->done_cb(ep_num, rx->buf, rx->received, rx->done_ctx);
-        }
-        return;
-    }
-    /* --- КОНЕЦ ВЕТКИ USB DMA, ДАЛЬШЕ ИДЁТ СТАНДАРТНЫЙ PIO --- */
+		csr &= ~(RXCSR_RXPKTRDY | RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB
+				| RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
+		regs->USB_RXCSRHI = csr;
 
-	uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFF);
-	uint32_t space = rx->max_len - rx->received;
-	uint16_t to_read = (count > space) ? (uint16_t) space : count;
+		if (rx->received > 0)
+		{
+			dcache_invalidate((uintptr_t) rx->buf, rx->received);
+		}
+		rx->busy = false;
+		if (rx->done_cb != NULL)
+		{
+			rx->done_cb(ep_num, rx->buf, rx->received, rx->done_ctx);
+		}
+		return;
+	}
+
+	const uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFFU);
+	const uint32_t space = rx->max_len - rx->received;
+	const uint16_t to_read = (count > space) ? (uint16_t) space : count;
 	if (to_read > 0)
 	{
 		usb_fifo_read(dev, ep_num, rx->buf + rx->received, to_read);
 		rx->received += to_read;
 	}
-	bool is_iso = (dev->ep_rx_type[ep_num] == USBD_EP_TYPE_ISOC);
+
+	const bool is_iso = (dev->ep_rx_type[ep_num] == USBD_EP_TYPE_ISOC);
 	csr &=
 			~(RXCSR_RXPKTRDY | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
 	regs->USB_RXCSRHI = csr;
+
 	if (is_iso || count < rx->mps || rx->received >= rx->max_len)
 	{
 		rx->busy = false;
@@ -596,64 +628,57 @@ static void on_usb_ep_out_ready(musb_dev_t *dev, uint8_t ep_num)
 }
 
 bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len,
-		bool auto_zlp, usb_bulk_tx_cb_t cb, void *ctx)
+bool auto_zlp, usb_bulk_tx_cb_t cb, void *ctx)
 {
-	musb_dev_t *dev = g_active_dev;
+	musb_dev_t *const dev = g_active_dev;
 	if (ep_num == 0 || ep_num >= MUSB_MAX_EPS || dev->bulk_tx[ep_num].busy)
 	{
 		return false;
 	}
 
-	USBOTG_TypeDef *regs = dev->regs;
-	uint8_t saved_ep = usb_get_ep(dev);
+	USBOTG_TypeDef *const regs = dev->regs;
+	const uint8_t saved_ep = usb_get_ep(dev);
 
 	usb_select_ep(dev, ep_num);
-	uint16_t mps = regs->USB_TXMAXP;
+	const uint16_t mps = regs->USB_TXMAXP;
 	if (mps == 0)
 	{
 		usb_select_ep(dev, saved_ep);
 		return false;
 	}
 
-	bulk_tx_state_t *tx = &dev->bulk_tx[ep_num];
-	uint16_t raw_mps = mps & 0x07FFU;
+	bulk_tx_state_t *const tx = &dev->bulk_tx[ep_num];
+	const uint16_t raw_mps = mps & 0x07FFU;
 
-	tx->ptr       = (const uint8_t *)data;
-	tx->rem_len   = len;
+	tx->ptr = (const uint8_t*) data;
+	tx->rem_len = len;
 	tx->total_len = len;
-	tx->mps       = raw_mps;
-	tx->need_zlp  = auto_zlp && (len > 0) && ((len % raw_mps) == 0);
-	tx->done_cb   = cb;
-	tx->done_ctx  = ctx;
-	tx->busy      = true;
+	tx->mps = raw_mps;
+	tx->need_zlp = auto_zlp && (len > 0) && ((len % raw_mps) == 0);
+	tx->done_cb = cb;
+	tx->done_ctx = ctx;
+	tx->busy = true;
 
-	/* Встроенный USB DMA используем только для выровненных блоков >= 64 байт */
-	uint8_t dma_ch = dev->ep_tx_dma_ch[ep_num];
+	const uint8_t dma_ch = dev->ep_tx_dma_ch[ep_num];
 	if (dma_ch != MUSB_USB_DMA_NONE && len >= 64U && (len % 4U) == 0)
 	{
-		dcache_clean((uintptr_t)data, len);
+		dcache_clean((uintptr_t) data, len);
 
-		/* Маскируем прерывание EP на время перекачки SDRAM -> FIFO;
-		   оно будет восстановлено в обработчике USB_DMA_INTS */
 		regs->USB_EPINTE &= ~(1U << ep_num);
-		regs->USB_EPINTF  =  (1U << ep_num);
+		regs->USB_EPINTF = (1U << ep_num);
+		regs->USB_GCS = (regs->USB_GCS & ~(0x1FU << 24)) | (1U << 24);
 
-		regs->USB_GCS = (regs->USB_GCS & ~(0x1FU << 24)) | (1U << 24); /* FIFO_BUS_SEL = 1 */
+		const uint16_t burst = 4U;
+		regs->USB_DMA[dma_ch].CHAN_CFG = 0;
+		regs->USB_DMA[dma_ch].BC = len;
+		regs->USB_DMA[dma_ch].SDRAM_ADD = (uint32_t) (uintptr_t) data;
+		regs->USB_DMA_INTS = (1U << dma_ch);
+		regs->USB_DMA_INTE |= (1U << dma_ch);
 
-		/* 1. Сначала настраиваем и запускаем канал DMA, чтобы он был готов принять первый DRQ */
-		uint16_t burst = 4U;
-		regs->USB_DMA[dma_ch].CHAN_CFG  = 0;
-		regs->USB_DMA[dma_ch].BC        = len;
-		regs->USB_DMA[dma_ch].SDRAM_ADD = (uint32_t)(uintptr_t)data;
-		regs->USB_DMA_INTS              = (1U << dma_ch);
-		regs->USB_DMA_INTE             |= (1U << dma_ch);
-
-		regs->USB_DMA[dma_ch].CHAN_CFG  = ((uint32_t)(burst & 0x07FFU) << 16)
-		                                | (0U << 4) /* 0: SDRAM -> USB FIFO */
-		                                | ((uint32_t)(ep_num & 0x0FU) << 0);
+		regs->USB_DMA[dma_ch].CHAN_CFG = ((uint32_t)(burst & 0x07FFU) << 16)
+				| (0U << 4) | ((uint32_t)(ep_num & 0x0FU) << 0);
 		regs->USB_DMA[dma_ch].CHAN_CFG |= (1U << 31);
 
-		/* 2. Теперь включаем AUTOSET + DMAREQENAB + DMAREQMODE на конечной точке */
 		uint16_t csr = regs->USB_TXCSRHI;
 		csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL | TXCSR_ISO);
 		csr |= TXCSR_MODE | TXCSR_AUTOSET | TXCSR_DMAREQENAB | TXCSR_DMAREQMODE;
@@ -663,20 +688,20 @@ bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len,
 		return true;
 	}
 
-	/* Ветка PIO (короткие пакеты CBW/CSW/INQUIRY или ZLP): гарантируем разрешение прерывания EP */
 	regs->USB_EPINTE |= (1U << ep_num);
 
-	uint16_t chunk = (len > raw_mps) ? raw_mps : (uint16_t)len;
+	const uint16_t chunk = (len > raw_mps) ? raw_mps : (uint16_t) len;
 	if (chunk > 0)
 	{
 		usb_fifo_write(dev, ep_num, tx->ptr, chunk);
-		tx->ptr     += chunk;
+		tx->ptr += chunk;
 		tx->rem_len -= chunk;
 	}
 
 	uint16_t csr = regs->USB_TXCSRHI;
-	csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL | TXCSR_AUTOSET | TXCSR_DMAREQENAB | TXCSR_DMAREQMODE);
-	csr |= TXCSR_TXPKTRDY;
+	csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL | TXCSR_AUTOSET | TXCSR_DMAREQENAB
+			| TXCSR_DMAREQMODE);
+	csr |= TXCSR_MODE | TXCSR_TXPKTRDY;
 	regs->USB_TXCSRHI = csr;
 
 	usb_select_ep(dev, saved_ep);
@@ -686,40 +711,37 @@ bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len,
 bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len,
 		usb_bulk_rx_cb_t cb, void *ctx)
 {
-	musb_dev_t *dev = g_active_dev;
+	musb_dev_t *const dev = g_active_dev;
 	if (ep_num == 0 || ep_num >= MUSB_MAX_EPS || dev->bulk_rx[ep_num].busy)
 	{
 		return false;
 	}
 
-	USBOTG_TypeDef *regs = dev->regs;
-	uint8_t saved_ep = usb_get_ep(dev);
+	USBOTG_TypeDef *const regs = dev->regs;
+	const uint8_t saved_ep = usb_get_ep(dev);
 
 	usb_select_ep(dev, ep_num);
-	uint16_t mps = regs->USB_RXMAXP;
+	const uint16_t mps = regs->USB_RXMAXP;
 	if (mps == 0)
 	{
 		usb_select_ep(dev, saved_ep);
 		return false;
 	}
 
-	bulk_rx_state_t *rx = &dev->bulk_rx[ep_num];
-	rx->buf      = (uint8_t *)buf;
-	rx->max_len  = max_len;
+	bulk_rx_state_t *const rx = &dev->bulk_rx[ep_num];
+	rx->buf = (uint8_t*) buf;
+	rx->max_len = max_len;
 	rx->received = 0;
-	rx->mps      = mps & 0x07FFU;
-	rx->done_cb  = cb;
+	rx->mps = mps & 0x07FFU;
+	rx->done_cb = cb;
 	rx->done_ctx = ctx;
-	rx->busy     = true;
+	rx->busy = true;
 
-	/* Всегда держим RX-прерывание разрешённым, чтобы ловить короткие пакеты (< MPS) и PIO */
 	regs->USB_EPINTE |= (1U << (ep_num + 16));
 
-	/* Встроенный USB DMA используем только для выровненных блоков >= 64 байт */
-	uint8_t dma_ch = dev->ep_rx_dma_ch[ep_num];
+	const uint8_t dma_ch = dev->ep_rx_dma_ch[ep_num];
 	if (dma_ch != MUSB_USB_DMA_NONE && max_len >= 64U && (max_len % 4U) == 0)
 	{
-		/* Если пакет уже лежит в FIFO до запуска DMA — вычитываем его по PIO без потери фронта DRQ */
 		if (regs->USB_RXCSRHI & RXCSR_RXPKTRDY)
 		{
 			on_usb_ep_out_ready(dev, ep_num);
@@ -727,33 +749,30 @@ bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len,
 			return true;
 		}
 
-		dcache_clean_invalidate((uintptr_t)buf, max_len);
-		regs->USB_GCS = (regs->USB_GCS & ~(0x1FU << 24)) | (1U << 24); /* FIFO_BUS_SEL = 1 */
+		dcache_clean_invalidate((uintptr_t) buf, max_len);
+		regs->USB_GCS = (regs->USB_GCS & ~(0x1FU << 24)) | (1U << 24);
 
-		/* 1. Сначала настраиваем и запускаем канал DMA */
-		uint16_t burst = 4U;
-		regs->USB_DMA[dma_ch].CHAN_CFG  = 0;
-		regs->USB_DMA[dma_ch].BC        = max_len;
-		regs->USB_DMA[dma_ch].SDRAM_ADD = (uint32_t)(uintptr_t)buf;
-		regs->USB_DMA_INTS              = (1U << dma_ch);
-		regs->USB_DMA_INTE             |= (1U << dma_ch);
+		const uint16_t burst = (max_len <= 512U) ? (uint16_t) max_len : 4U;
+		regs->USB_DMA[dma_ch].CHAN_CFG = 0;
+		regs->USB_DMA[dma_ch].BC = max_len;
+		regs->USB_DMA[dma_ch].SDRAM_ADD = (uint32_t) (uintptr_t) buf;
+		regs->USB_DMA_INTS = (1U << dma_ch);
+		regs->USB_DMA_INTE |= (1U << dma_ch);
 
-		regs->USB_DMA[dma_ch].CHAN_CFG  = ((uint32_t)(burst & 0x07FFU) << 16)
-		                                | (1U << 4) /* 1: USB FIFO -> SDRAM */
-		                                | ((uint32_t)(ep_num & 0x0FU) << 0);
+		regs->USB_DMA[dma_ch].CHAN_CFG = ((uint32_t)(burst & 0x07FFU) << 16)
+				| (1U << 4) | ((uint32_t)(ep_num & 0x0FU) << 0);
 		regs->USB_DMA[dma_ch].CHAN_CFG |= (1U << 31);
 
-		/* 2. Теперь включаем DMAREQENAB (AUTOCLEAR = 0, DMAREQMODE = 0) на конечной точке */
 		uint16_t csr = regs->USB_RXCSRHI;
-		csr &= ~(RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL | RXCSR_ISO | RXCSR_AUTOCLEAR | RXCSR_DMAREQMODE);
-		csr |= RXCSR_DMAREQENAB;
+		csr &= ~(RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL | RXCSR_ISO
+				| RXCSR_DMAREQMODE);
+		csr |= RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB;
 		regs->USB_RXCSRHI = csr;
 
 		usb_select_ep(dev, saved_ep);
 		return true;
 	}
 
-	/* Ветка PIO (31-байтный CBW и любые пакеты < 64 байт) */
 	if (regs->USB_RXCSRHI & RXCSR_RXPKTRDY)
 	{
 		on_usb_ep_out_ready(dev, ep_num);
@@ -775,9 +794,9 @@ bool usb_bulk_rx_busy(uint8_t ep_num)
 
 bool usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len)
 {
-	musb_dev_t *dev = g_active_dev;
-	USBOTG_TypeDef *regs = dev->regs;
-	uint8_t saved_ep = usb_get_ep(dev);
+	musb_dev_t *const dev = g_active_dev;
+	USBOTG_TypeDef *const regs = dev->regs;
+	const uint8_t saved_ep = usb_get_ep(dev);
 
 	usb_select_ep(dev, ep_num);
 	if (regs->USB_TXCSRHI & TXCSR_TXPKTRDY)
@@ -800,9 +819,9 @@ bool usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len)
 
 uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len)
 {
-	musb_dev_t *dev = g_active_dev;
-	USBOTG_TypeDef *regs = dev->regs;
-	uint8_t saved_ep = usb_get_ep(dev);
+	musb_dev_t *const dev = g_active_dev;
+	USBOTG_TypeDef *const regs = dev->regs;
+	const uint8_t saved_ep = usb_get_ep(dev);
 
 	usb_select_ep(dev, ep_num);
 	uint16_t csr = regs->USB_RXCSRHI;
@@ -811,8 +830,8 @@ uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len)
 		usb_select_ep(dev, saved_ep);
 		return 0;
 	}
-	uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFF);
-	uint16_t read_len = (count > max_len) ? max_len : count;
+	const uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFFU);
+	const uint16_t read_len = (count > max_len) ? max_len : count;
 	if (read_len > 0 && buf != NULL)
 	{
 		usb_fifo_read(dev, ep_num, buf, read_len);
@@ -840,22 +859,21 @@ static void usb_configure_all_endpoints(musb_dev_t *dev)
 #if WITHUSBUAC && WITHUAC2
 	uac2_configure_endpoints(&addr, &dev->uac2_voice);
 #if WITHUSBUACIN2
-	uac2_configure_endpoints(&addr, &dev->uac2_rts);
-#endif
+		uac2_configure_endpoints(&addr, &dev->uac2_rts);
+		#endif
 #endif
 #if WITHUSBUAC && !WITHUAC2
-	uac1_configure_endpoints(&addr, &dev->uac1_voice);
-#if WITHUSBUACIN2
-	uac1_configure_endpoints(&addr, &dev->uac1_rts);
-#endif
-#endif
+		uac1_configure_endpoints(&addr, &dev->uac1_voice);
+		#if WITHUSBUACIN2
+		uac1_configure_endpoints(&addr, &dev->uac1_rts);
+		#endif
+		#endif
 }
-
 static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 {
-	USBOTG_TypeDef *regs = dev->regs;
-	uint8_t req_type = setup->bmRequestType & 0x60;
-	uint8_t recipient = setup->bmRequestType & 0x1F;
+	USBOTG_TypeDef *const regs = dev->regs;
+	const uint8_t req_type = setup->bmRequestType & 0x60;
+	const uint8_t recipient = setup->bmRequestType & 0x1F;
 	if (req_type == 0x00)
 	{
 		switch (setup->bRequest)
@@ -864,32 +882,58 @@ static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 			dev->ep0_ctrl_buf[0] = 0x00;
 			dev->ep0_ctrl_buf[1] = 0x00;
 			return ep0_start_tx(setup, dev->ep0_ctrl_buf, 2);
+
 		case 0x01: /* CLEAR_FEATURE */
-		case 0x03: /* SET_FEATURE */
 			if (recipient == 2 && setup->wValue == 0)
 			{
-				uint8_t ep_num = setup->wIndex & 0x0F;
-				bool is_in = (setup->wIndex & 0x80) != 0;
-				if (ep_num > 0 && ep_num <= 7)
+				const uint8_t ep_num = setup->wIndex & 0x0F;
+				const bool is_in = (setup->wIndex & 0x80) != 0;
+				if (ep_num > 0 && ep_num < MUSB_MAX_EPS)
 				{
 					usb_select_ep(dev, ep_num);
 					if (is_in)
 					{
-						regs->USB_TXCSRHI &= ~TXCSR_SENDSTALL;
-						regs->USB_TXCSRHI |= TXCSR_CLRDATATOG;
+						bulk_tx_state_t *const tx = &dev->bulk_tx[ep_num];
+						tx->busy = false;
+						tx->rem_len = 0;
+						tx->need_zlp = false;
+
+						uint16_t csr = regs->USB_TXCSRHI;
+						csr &= ~(TXCSR_SENDSTALL | TXCSR_SENTSTALL
+								| TXCSR_UNDERRUN);
+						csr |= TXCSR_MODE | TXCSR_CLRDATATOG;
+						regs->USB_TXCSRHI = csr;
+
+						usb_ep_unstall_cb_t const cb = tx->unstall_cb;
+						void *const ctx = tx->unstall_ctx;
+						tx->unstall_cb = NULL;
+						tx->unstall_ctx = NULL;
+
+						if (cb != NULL)
+						{
+							cb(ep_num, ctx);
+						}
 					}
 					else
 					{
-						regs->USB_RXCSRHI &= ~RXCSR_SENDSTALL;
-						regs->USB_RXCSRHI |= RXCSR_CLRDATATOG;
+						uint16_t csr = regs->USB_RXCSRHI;
+						csr &= ~(RXCSR_SENDSTALL | RXCSR_SENTSTALL
+								| RXCSR_OVERRUN);
+						csr |= RXCSR_CLRDATATOG;
+						regs->USB_RXCSRHI = csr;
 					}
 					usb_select_ep(dev, 0);
 				}
 			}
 			return true;
+
+		case 0x03: /* SET_FEATURE */
+			return true;
+
 		case 0x05: /* SET_ADDRESS */
 			dev->pending_dev_addr = (uint8_t) (setup->wValue & 0x7F);
 			return true;
+
 		case 0x06: /* GET_DESCRIPTOR */
 		{
 			const uint8_t desc_type = (uint8_t) (setup->wValue >> 8);
@@ -933,14 +977,17 @@ static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 				return false;
 			}
 		}
+
 		case 0x08: /* GET_CONFIGURATION */
 			return ep0_send_u8(setup, dev->current_config);
+
 		case 0x09: /* SET_CONFIGURATION */
 			dev->current_config = (uint8_t) (setup->wValue & 0xFF);
 			regs->USB_EPINTE = (1U << 0);
 			for (uint8_t i = 1; i < MUSB_MAX_EPS; i++)
 			{
 				dev->bulk_tx[i].busy = false;
+				dev->bulk_tx[i].unstall_cb = NULL;
 				dev->bulk_rx[i].busy = false;
 			}
 			if (dev->current_config == 1)
@@ -950,12 +997,14 @@ static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 			usb_select_ep(dev, 0);
 			alt_settings_reset(dev);
 			return true;
+
 		case 0x0A: /* GET_INTERFACE */
 		{
 			const unsigned ifc = setup->wIndex & 0xFF;
 			return ep0_send_u8(setup,
 					(ifc < INTERFACE_count) ? dev->alt_settings[ifc] : 0);
 		}
+
 		case 0x0B: /* SET_INTERFACE */
 		{
 			const unsigned ifc = setup->wIndex & 0xFF;
@@ -973,22 +1022,22 @@ static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 #if WITHUSBUAC && WITHUAC2
 			uac2_set_interface(&dev->uac2_voice, (uint8_t) ifc, alt_setting);
 #if WITHUSBUACIN2
-			uac2_set_interface(&dev->uac2_rts, (uint8_t) ifc, alt_setting);
-#endif
+					uac2_set_interface(&dev->uac2_rts, (uint8_t)ifc, alt_setting);
+		#endif
 #endif
 #if WITHUSBUAC && !WITHUAC2
-uac1_set_interface(&dev->uac1_voice, (uint8_t)ifc, alt_setting);
-#if WITHUSBUACIN2
-uac1_set_interface(&dev->uac1_rts, (uint8_t)ifc, alt_setting);
-#endif
-#endif
+					uac1_set_interface(&dev->uac1_voice, (uint8_t)ifc, alt_setting);
+		#if WITHUSBUACIN2
+					uac1_set_interface(&dev->uac1_rts, (uint8_t)ifc, alt_setting);
+		#endif
+		#endif
 			switch (ifc)
 			{
 #if (WITHRTS96 || WITHRTS192) && WITHUSBUACIN2
-			case INTERFACE_AUDIO_RTS:
-				buffers_set_uacinrtsalt(alt_setting, USBD_EP_RTS_IN & 0x0F);
-				break;
-#endif
+					case INTERFACE_AUDIO_RTS:
+						buffers_set_uacinrtsalt(alt_setting, USBD_EP_RTS_IN & 0x0F);
+						break;
+		#endif
 			case INTERFACE_AUDIO_MIKE:
 				buffers_set_uacinalt(alt_setting, USBD_EP_AUDIO_IN & 0x0F);
 				break;
@@ -1000,6 +1049,7 @@ uac1_set_interface(&dev->uac1_rts, (uint8_t)ifc, alt_setting);
 		}
 		} /* switch */
 	}
+
 	if (req_type == 0x20)
 	{
 		const uint8_t ifc = (uint8_t) (setup->wIndex & 0xFF);
@@ -1021,10 +1071,10 @@ uac1_set_interface(&dev->uac1_rts, (uint8_t)ifc, alt_setting);
 		}
 #endif
 #if WITHUSBDMSC
-if (ifc == dev->msc_inst.iface_num)
-{
-return msc_handle_class_request(setup, &dev->msc_inst);
-}
+		if (ifc == dev->msc_inst.iface_num)
+		{
+			return msc_handle_class_request(setup, &dev->msc_inst);
+		}
 #endif
 #if WITHUSBUAC && WITHUAC2
 		if (uac2_handle_class_request(setup, &dev->uac2_voice))
@@ -1032,27 +1082,30 @@ return msc_handle_class_request(setup, &dev->msc_inst);
 			return true;
 		}
 #if WITHUSBUACIN2
-		if (uac2_handle_class_request(setup, &dev->uac2_rts))
-		{
-			return true;
-		}
-#endif
+				if (uac2_handle_class_request(setup, &dev->uac2_rts))
+				{
+					return true;
+				}
+		#endif
 #endif
 #if WITHUSBUAC && !WITHUAC2
-if (uac1_handle_class_request(setup, &dev->uac1_voice)) {
-return true;
-}
-#if WITHUSBUACIN2
-if (uac1_handle_class_request(setup, &dev->uac1_rts)) {
-return true;
-}
-#endif
-#endif
+				if (uac1_handle_class_request(setup, &dev->uac1_voice))
+				{
+					return true;
+				}
+		#if WITHUSBUACIN2
+				if (uac1_handle_class_request(setup, &dev->uac1_rts))
+				{
+					return true;
+				}
+		#endif
+		#endif
 		return false;
 	}
+
 	if (req_type == 0x40 && MsftStringDescr[0].size >= 18)
 	{
-		uint8_t vendor_code = MsftStringDescr[0].data[16];
+		const uint8_t vendor_code = MsftStringDescr[0].data[16];
 		if (setup->bRequest == vendor_code)
 		{
 			if (setup->wIndex == 0x0004 && MsftCompFeatureDescr[0].size != 0)
@@ -1067,6 +1120,7 @@ return true;
 			}
 		}
 	}
+
 	if (req_type == 0x40 && setup->bRequest == 0x20)
 	{
 		if (setup->wIndex == 0x0004)
@@ -1088,9 +1142,10 @@ return true;
 	}
 	return false;
 }
+
 static uint16_t ep0_prepare_tx_csr(musb_dev_t *dev)
 {
-	uint16_t chunk =
+	const uint16_t chunk =
 			(dev->ep0_xfer_len > EP0_MAX_PACKET_SIZE) ?
 					EP0_MAX_PACKET_SIZE : dev->ep0_xfer_len;
 	if (chunk > 0)
@@ -1107,9 +1162,10 @@ static uint16_t ep0_prepare_tx_csr(musb_dev_t *dev)
 	dev->ep0_state = EP0_STATE_TX;
 	return CSR0_TXPKTRDY;
 }
+
 static void usb_ep0_irq_handler(musb_dev_t *dev)
 {
-	USBOTG_TypeDef *regs = dev->regs;
+	USBOTG_TypeDef *const regs = dev->regs;
 	usb_select_ep(dev, 0);
 	uint16_t csr0 = MUSB_CSR0(regs);
 	if (csr0 & CSR0_SENTSTALL)
@@ -1129,7 +1185,7 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 	case EP0_STATE_IDLE:
 		if (csr0 & CSR0_RXPKTRDY)
 		{
-			uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFF);
+			const uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFF);
 			if (count != 8)
 			{
 				MUSB_CSR0(regs) = CSR0_SERVICED_RXPKTRDY | CSR0_SENDSTALL;
@@ -1137,7 +1193,7 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 			}
 			usb_setup_t setup;
 			usb_fifo_read(dev, 0, &setup, 8);
-			bool handled = handle_setup_request(dev, &setup);
+			const bool handled = handle_setup_request(dev, &setup);
 			usb_select_ep(dev, 0);
 			if (!handled)
 			{
@@ -1154,7 +1210,7 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 			{
 				MUSB_CSR0(regs) = CSR0_SERVICED_RXPKTRDY;
 				__DSB();
-				uint16_t tx_flags = ep0_prepare_tx_csr(dev);
+				const uint16_t tx_flags = ep0_prepare_tx_csr(dev);
 				MUSB_CSR0(regs) = tx_flags;
 			}
 			else
@@ -1164,12 +1220,14 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 			}
 		}
 		break;
+
 	case EP0_STATE_TX:
 		if ((csr0 & CSR0_TXPKTRDY) == 0)
 		{
 			MUSB_CSR0(regs) = ep0_prepare_tx_csr(dev);
 		}
 		break;
+
 	case EP0_STATE_RX:
 		if (csr0 & CSR0_RXPKTRDY)
 		{
@@ -1202,6 +1260,7 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 			}
 		}
 		break;
+
 	case EP0_STATE_STATUS:
 		if (dev->pending_dev_addr != 0)
 		{
@@ -1250,7 +1309,6 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 	memset(dev->ep_rx_dma_ch, MUSB_USB_DMA_NONE, sizeof(dev->ep_rx_dma_ch));
 	regs->USB_DMA_INTE = 0;
 	regs->USB_DMA_INTS = 0xFFFFFFFF;
-
 #if WITHUSBDFU
 	dfu_init_instance(&dev->dfu_inst, INTERFACE_DFU_CONTROL);
 #endif
@@ -1261,8 +1319,8 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 	}
 #endif
 #if WITHUSBDMSC
-msc_init_instance(&dev->msc_inst, INTERFACE_MSC_CONTROL, USBD_EP_MSC_IN,
-USBD_EP_MSC_OUT);
+	msc_init_instance(&dev->msc_inst, INTERFACE_MSC_CONTROL, USBD_EP_MSC_IN,
+			USBD_EP_MSC_OUT);
 #endif
 #if WITHUSBUAC && WITHUAC2
 	uac2_init_instance(&dev->uac2_voice, INTERFACE_AUDIO_CONTROL_MIKE,
@@ -1271,38 +1329,38 @@ USBD_EP_MSC_OUT);
 			INTERFACE_AUDIO_SPK, USBD_EP_AUDIO_OUT,
 			UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out,
 			DMAC_USB_RX_initialize_UACOUT48);
-	#if WITHUSBUACIN2
-		uac2_init_instance(&dev->uac2_rts, INTERFACE_AUDIO_CONTROL_RTS,
-				INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-	#if WITHRTS96
-				get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
-	#elif WITHRTS192
-				get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
-	#else
-				get_sr_rts_in, NULL,
-	#endif
-				UAC2_IFACE_NONE, UAC2_EP_NONE, 0, NULL, NULL);
-	#endif
+#if WITHUSBUACIN2
+					uac2_init_instance(&dev->uac2_rts, INTERFACE_AUDIO_CONTROL_RTS,
+					INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
+					#if WITHRTS96
+					get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
+					#elif WITHRTS192
+					get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
+					#else
+					get_sr_rts_in, NULL,
+					#endif
+					UAC2_IFACE_NONE, UAC2_EP_NONE, 0, NULL, NULL);
+					#endif
 #endif
 #if WITHUSBUAC && !WITHUAC2
-	uac1_init_instance(&dev->uac1_voice,
-	INTERFACE_AUDIO_CONTROL_MIKE,
-	INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,  get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
-	INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
-	#if WITHUSBUACIN2
-		uac1_init_instance(&dev->uac1_rts,
-		INTERFACE_AUDIO_CONTROL_RTS,
-		INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-		#if WITHRTS96
-			get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
-		#elif WITHRTS192
-			get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
-		#else
-			get_sr_rts_in, NULL,
-		#endif
-		UAC1_IFACE_NONE, UAC1_EP_NONE, 0, NULL, NULL);
-	#endif
-#endif
+					uac1_init_instance(&dev->uac1_voice,
+					INTERFACE_AUDIO_CONTROL_MIKE,
+					INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,  get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
+					INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
+					#if WITHUSBUACIN2
+					uac1_init_instance(&dev->uac1_rts,
+					INTERFACE_AUDIO_CONTROL_RTS,
+					INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
+					#if WITHRTS96
+					get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
+					#elif WITHRTS192
+					get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
+					#else
+					get_sr_rts_in, NULL,
+					#endif
+					UAC1_IFACE_NONE, UAC1_EP_NONE, 0, NULL, NULL);
+					#endif
+					#endif
 }
 void musb_device_init(void)
 {
@@ -1310,14 +1368,14 @@ void musb_device_init(void)
 }
 void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 {
-	musb_dev_t *dev =
+	musb_dev_t *const dev =
 			(hpcd != NULL && hpcd->pData != NULL) ?
 					(musb_dev_t*) hpcd->pData : g_active_dev;
 	g_active_dev = dev;
-	USBOTG_TypeDef *regs = dev->regs;
-	uint8_t saved_epindex = usb_get_ep(dev);
-	uint32_t int_usb = regs->USB_INTUSB;
-	uint32_t ep_intf = regs->USB_EPINTF;
+	USBOTG_TypeDef *const regs = dev->regs;
+	const uint8_t saved_epindex = usb_get_ep(dev);
+	const uint32_t int_usb = regs->USB_INTUSB;
+	const uint32_t ep_intf = regs->USB_EPINTF;
 	regs->USB_INTUSB = int_usb;
 	regs->USB_EPINTF = ep_intf;
 	if (int_usb & INTUSB_RESET)
@@ -1335,6 +1393,7 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 		for (uint8_t i = 0; i < MUSB_MAX_EPS; i++)
 		{
 			dev->bulk_tx[i].busy = false;
+			dev->bulk_tx[i].unstall_cb = NULL;
 			dev->bulk_rx[i].busy = false;
 		}
 		memset(dev->ep_tx_dma_ch, MUSB_USB_DMA_NONE, sizeof(dev->ep_tx_dma_ch));
@@ -1345,24 +1404,23 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 		{
 			regs->USB_DMA[ch].CHAN_CFG = 0;
 		}
-
 		alt_settings_reset(dev);
 		dev->connect_hs = (POWER_HSMODE & MUSB_POWER(regs));
 #if WITHUSBUAC && WITHUAC2
 		uac2_reset_state(&dev->uac2_voice);
 #if WITHUSBUACIN2
-		uac2_reset_state(&dev->uac2_rts);
-#endif
+					uac2_reset_state(&dev->uac2_rts);
+					#endif
 #endif
 #if WITHUSBUAC && !WITHUAC2
-uac1_reset_state(&dev->uac1_voice);
-#if WITHUSBUACIN2
-uac1_reset_state(&dev->uac1_rts);
-#endif
-#endif
+					uac1_reset_state(&dev->uac1_voice);
+					#if WITHUSBUACIN2
+					uac1_reset_state(&dev->uac1_rts);
+					#endif
+					#endif
 	}
-	/* 2a. Обработка прерываний встроенного USB DMA (0x504) */
-	uint32_t dma_ints = regs->USB_DMA_INTS & regs->USB_DMA_INTE;
+	/* Обработка прерываний встроенного USB DMA (0x504) */
+	const uint32_t dma_ints = regs->USB_DMA_INTS & regs->USB_DMA_INTE;
 	if (dma_ints != 0)
 	{
 		regs->USB_DMA_INTS = dma_ints;
@@ -1370,59 +1428,62 @@ uac1_reset_state(&dev->uac1_rts);
 		{
 			if (dma_ints & (1U << ch))
 			{
-				uint32_t cfg    = regs->USB_DMA[ch].CHAN_CFG;
-				uint8_t  ep_num = (uint8_t)(cfg & 0x0FU);
-				bool     is_rx  = ((cfg >> 4) & 0x01U) != 0;
-
+				const uint32_t cfg = regs->USB_DMA[ch].CHAN_CFG;
+				const uint8_t ep_num = (uint8_t) (cfg & 0x0FU);
+				const bool is_rx = ((cfg >> 4) & 0x01U) != 0;
 				regs->USB_DMA_INTE &= ~(1U << ch);
 				regs->USB_DMA[ch].CHAN_CFG = 0;
-
 				if (ep_num > 0 && ep_num < MUSB_MAX_EPS)
 				{
 					usb_select_ep(dev, ep_num);
 					if (is_rx)
 					{
 						uint16_t csr = regs->USB_RXCSRHI;
-						csr &= ~(RXCSR_RXPKTRDY | RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB);
+						csr &= ~(RXCSR_RXPKTRDY | RXCSR_AUTOCLEAR
+								| RXCSR_DMAREQENAB);
 						regs->USB_RXCSRHI = csr;
 						regs->USB_EPINTE |= (1U << (ep_num + 16));
-
-						bulk_rx_state_t *rx = &dev->bulk_rx[ep_num];
+						bulk_rx_state_t *const rx = &dev->bulk_rx[ep_num];
 						if (rx->busy)
 						{
-							uint32_t rem = regs->USB_DMA[ch].RESIDUAL_BC & 0x3FFFFU;
-							rx->received = (rem <= rx->max_len) ? (rx->max_len - rem) : 0;
+							const uint32_t rem = regs->USB_DMA[ch].RESIDUAL_BC
+									& 0x3FFFFU;
+							rx->received =
+									(rem <= rx->max_len) ?
+											(rx->max_len - rem) : 0;
 							rx->busy = false;
 							if (rx->received > 0)
 							{
-								dcache_invalidate((uintptr_t)rx->buf, rx->received);
+								dcache_invalidate((uintptr_t) rx->buf,
+										rx->received);
 							}
 							if (rx->done_cb != NULL)
 							{
-								rx->done_cb(ep_num, rx->buf, rx->received, rx->done_ctx);
+								rx->done_cb(ep_num, rx->buf, rx->received,
+										rx->done_ctx);
 							}
 						}
 					}
 					else
 					{
 						uint16_t csr = regs->USB_TXCSRHI;
-						csr &= ~(TXCSR_AUTOSET | TXCSR_DMAREQENAB | TXCSR_DMAREQMODE | TXCSR_UNDERRUN | TXCSR_SENTSTALL);
+						csr &= ~(TXCSR_AUTOSET | TXCSR_DMAREQENAB
+								| TXCSR_DMAREQMODE | TXCSR_UNDERRUN
+								| TXCSR_SENTSTALL);
 						regs->USB_TXCSRHI = csr;
-
-						/* Восстанавливаем разрешение прерывания EP IN для отслеживания конца пакета и ZLP */
-						regs->USB_EPINTF  =  (1U << ep_num);
-						regs->USB_EPINTE |=  (1U << ep_num);
-
-						bulk_tx_state_t *tx = &dev->bulk_tx[ep_num];
+						bulk_tx_state_t *const tx = &dev->bulk_tx[ep_num];
 						if (tx->busy)
 						{
 							tx->rem_len = 0;
-							if ((tx->total_len % tx->mps) != 0)
+							const uint16_t cur_csr = regs->USB_TXCSRHI;
+							if ((cur_csr & TXCSR_FIFONOTEMP) != 0
+									&& (cur_csr & TXCSR_TXPKTRDY) == 0)
 							{
-								/* Короткий или некратный MPS пакет (например, 13-байтный CSW) */
-								regs->USB_TXCSRHI |= TXCSR_TXPKTRDY;
+								regs->USB_TXCSRHI = cur_csr | TXCSR_TXPKTRDY;
 							}
-							else if ((regs->USB_TXCSRHI & TXCSR_TXPKTRDY) == 0)
+							regs->USB_EPINTE |= (1U << ep_num);
+							if ((regs->USB_TXCSRHI & TXCSR_TXPKTRDY) == 0
+									&& !(regs->USB_EPINTF & (1U << ep_num)))
 							{
 								on_usb_ep_in_complete(dev, ep_num);
 							}
@@ -1441,7 +1502,7 @@ uac1_reset_state(&dev->uac1_rts);
 		if (ep_intf & (1U << ep))
 		{
 			usb_select_ep(dev, ep);
-			uint16_t txcsr = regs->USB_TXCSRHI;
+			const uint16_t txcsr = regs->USB_TXCSRHI;
 			if (txcsr & TXCSR_SENTSTALL)
 			{
 				regs->USB_TXCSRHI = txcsr & ~TXCSR_SENTSTALL;
@@ -1457,7 +1518,7 @@ uac1_reset_state(&dev->uac1_rts);
 		if (ep_intf & (1U << (ep + 16)))
 		{
 			usb_select_ep(dev, ep);
-			uint16_t rxcsr = regs->USB_RXCSRHI;
+			const uint16_t rxcsr = regs->USB_RXCSRHI;
 			if (rxcsr & RXCSR_SENTSTALL)
 			{
 				regs->USB_RXCSRHI = rxcsr & ~RXCSR_SENTSTALL;
@@ -1499,33 +1560,32 @@ HAL_StatusTypeDef USB_DevConnect(USBOTG_TypeDef *USBx)
 }
 HAL_StatusTypeDef USB_DevDisconnect(USBOTG_TypeDef *USBx)
 {
-	USBx->USB_GCS &= ~ USB_GCS_SOFTC;
+	USBx->USB_GCS &= ~USB_GCS_SOFTC;
 	return HAL_OK;
 }
 HAL_StatusTypeDef HAL_PCD_Init(PCD_HandleTypeDef *hpcd)
 {
-	USBOTG_TypeDef *USBx;
 	if (hpcd == NULL)
 	{
 		return HAL_ERROR;
 	}
-	USBx = hpcd->Instance;
+	USBOTG_TypeDef *const USBx = hpcd->Instance;
 	if (hpcd->State == HAL_PCD_STATE_RESET)
 	{
 		hpcd->Lock = HAL_UNLOCKED;
 #if (USE_HAL_PCD_REGISTER_CALLBACKS == 1U)
-if (hpcd->MspInitCallback == NULL)
-{
-hpcd->MspInitCallback = HAL_PCD_MspInit;
-}
-hpcd->MspInitCallback(hpcd);
-#else
+					if (hpcd->MspInitCallback == NULL)
+					{
+					hpcd->MspInitCallback = HAL_PCD_MspInit;
+					}
+					hpcd->MspInitCallback(hpcd);
+					#else
 		HAL_PCD_MspInit(hpcd);
 #endif
 	}
-	/* Привязываем экземпляр musb_dev_t к PCD handle */
 	hpcd->pData = &g_musb_dev0;
-	musb_device_init_instance(&g_musb_dev0,  (USBx != NULL) ? USBx : WITHUSBHW_DEVICE);
+	musb_device_init_instance(&g_musb_dev0,
+			(USBx != NULL) ? USBx : WITHUSBHW_DEVICE);
 	hpcd->State = HAL_PCD_STATE_BUSY;
 	__HAL_PCD_DISABLE(hpcd);
 	hpcd->USB_Address = 0U;
@@ -1538,7 +1598,6 @@ HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd)
 	(void) hpcd;
 	return HAL_OK;
 }
-
 static void usb_high_speed_enable(USBOTG_TypeDef *USBx)
 {
 	USBx->USB_GCS |= (UINT32_C(1) << 5);
@@ -1549,15 +1608,15 @@ static void usb_high_speed_disable(USBOTG_TypeDef *USBx)
 }
 HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
 {
-	musb_dev_t *dev =
+	musb_dev_t *const dev =
 			(hpcd != NULL && hpcd->pData != NULL) ?
 					(musb_dev_t*) hpcd->pData : g_active_dev;
-	USBOTG_TypeDef *USBx = dev->regs;
+	USBOTG_TypeDef *const USBx = dev->regs;
 #if WITHUSBDEV_HSDESC
 	usb_high_speed_enable(USBx);
 #else
-	usb_high_speed_disable(USBx);
-#endif
+					usb_high_speed_disable(USBx);
+					#endif
 	USB_DevConnect(USBx);
 	return HAL_OK;
 }
