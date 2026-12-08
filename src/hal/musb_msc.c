@@ -248,15 +248,16 @@ void msc_configure_endpoints(uint16_t *addr, void *ctx) {
     const uint16_t mps = musb_is_high_speed() ? MSC_DATA_MAX_PACKET_SIZE_HS : MSC_DATA_MAX_PACKET_SIZE_FS;
     const uint8_t  sz  = (mps == 512) ? FIFO_SZ_512 : FIFO_SZ_64;
 
-
+#if 0
+    if (msc->ep_in == msc->ep_out) {
+        usb_ep_set_embedded_dma(msc->ep_in, 0, 1);
+    } else {
+        usb_ep_set_embedded_dma(msc->ep_in,  0, MUSB_USB_DMA_NONE);
+        usb_ep_set_embedded_dma(msc->ep_out, MUSB_USB_DMA_NONE, 1);
+    }
+#endif
     usb_ep_in_open(msc->ep_in,   mps, *addr, sz, false); *addr = musb_fifo_alloc_next(*addr, mps, false);
     usb_ep_out_open(msc->ep_out, mps, *addr, sz, false); *addr = musb_fifo_alloc_next(*addr, mps, false);
-//    if (msc->ep_in == msc->ep_out) {
-//        usb_ep_set_embedded_dma(msc->ep_in, 0, 1);
-//    } else {
-//        usb_ep_set_embedded_dma(msc->ep_in,  0, MUSB_USB_DMA_NONE);
-//        usb_ep_set_embedded_dma(msc->ep_out, MUSB_USB_DMA_NONE, 1);
-//    }
 
     msc->state         = BOT_STATE_IDLE;
     msc->write_pending = false;
