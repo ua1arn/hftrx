@@ -597,7 +597,7 @@ bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len,
 
 	/* Ветка 1: передача через встроенный USB DMA (если канал привязан и есть данные) */
 	uint8_t dma_ch = dev->ep_tx_dma_ch[ep_num];
-	if (dma_ch != MUSB_USB_DMA_NONE && len > 0)
+	if (dma_ch != MUSB_USB_DMA_NONE && len >= 64U && (len % 4U) == 0)
 	{
 		dcache_clean((uintptr_t)data, len);
 
@@ -675,7 +675,7 @@ bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len,
 
 	/* Ветка 1: приём через встроенный USB DMA */
 	uint8_t dma_ch = dev->ep_rx_dma_ch[ep_num];
-	if (dma_ch != MUSB_USB_DMA_NONE && max_len > 0)
+	if (dma_ch != MUSB_USB_DMA_NONE && max_len >= 64U && (max_len % 4U) == 0)
 	{
 		dcache_clean_invalidate((uintptr_t)buf, max_len);
 
