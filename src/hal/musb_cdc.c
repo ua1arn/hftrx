@@ -4,6 +4,8 @@
  */
 
 #include "hardware.h"
+
+#if WITHUSBCDCACM
 #include "board.h"
 #include "formats.h"
 #include "usbd_def.h"
@@ -11,8 +13,6 @@
 #include "src/usb/usbch9.h"
 #include "musb_cdc.h"
 #include <string.h>
-
-#if WITHUSBCDCACM
 
 #define CDC_SET_LINE_CODING         0x20U
 #define CDC_GET_LINE_CODING         0x21U

@@ -4,11 +4,11 @@
  */
 
 #include "hardware.h"
+
+#if WITHUSBUAC && WITHUAC2
 #include "musb_uac2.h"
 #include "musb_uac2_topo.h"
 #include <string.h>
-
-#if WITHUSBUAC && WITHUAC2
 
 static uint8_t uac2_mps_to_fifo_sz(uint16_t mps) {
     const uint16_t raw = mps & 0x07FFU;

@@ -5,10 +5,10 @@
 
 #include "hardware.h"
 #if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
+#if WITHUSBDFU
 #include "musb_dfu.h"
 #include <string.h>
 
-#if WITHUSBDFU
 
 #define DFU_DETACH                  0x00U
 #define DFU_DNLOAD                  0x01U

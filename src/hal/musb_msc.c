@@ -5,13 +5,13 @@
 
 #include "hardware.h"
 #if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
+#if WITHUSBDMSC
 #include "usbd_def.h"
 #include "musb_msc.h"
 #include "buffers.h"
 #include "src/usb/usbch9.h"
 #include <string.h>
 
-#if WITHUSBDMSC
 
 #include "src/uf2.h"
 
