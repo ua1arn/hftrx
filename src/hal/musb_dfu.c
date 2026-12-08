@@ -34,12 +34,16 @@ extern bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
 
 bool spi_flash_erase_sector_4k(uint32_t addr)
 {
+#if WITHSDHCHW
+#endif
 	(void)addr;
 	return true;
 }
 
 bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 {
+#if WITHSDHCHW
+#endif
 	(void)addr;
 	(void)data;
 	(void)len;
@@ -48,6 +52,8 @@ bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 
 bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 {
+#if WITHSDHCHW
+#endif
 	(void)addr;
 	(void)data;
 	(void)len;
@@ -72,6 +78,7 @@ static bool dfuse_check_range(uint8_t alt_setting, uint32_t addr, uint32_t len)
 	return true;
 }
 
+// called in dpc function (user level)
 static bool target_dfu_write_block(dfu_inst_t *dfu, uint8_t alt_setting,
 		uint16_t block_num, const uint8_t *data, uint16_t len)
 {
@@ -217,19 +224,34 @@ static void on_dfu_dnload_rx_done(uint8_t *buf, uint16_t len, void *ctx)
 static void dfu_poll_task(void *ctx)
 {
 	dfu_inst_t * const dfu = (dfu_inst_t *)ctx;
-	if (dfu == NULL || !dfu->write_pending)
+	if (dfu == NULL)
 	{
 		return;
 	}
 
-	const uint8_t alt = musb_get_alt_setting(dfu->iface_num);
-	if (!target_dfu_write_block(dfu, alt, dfu->pending_block, dfu->xfer_buf,
-			dfu->pending_len))
+	if (dfu->write_pending)
 	{
-		dfu->status = DFU_STATUS_ERR_WRITE;
-		dfu->state  = STATE_DFU_ERROR;
+		const uint8_t alt = musb_get_alt_setting(dfu->iface_num);
+		if (!target_dfu_write_block(dfu, alt, dfu->pending_block, dfu->xfer_buf,
+				dfu->pending_len))
+		{
+			dfu->status = DFU_STATUS_ERR_WRITE;
+			dfu->state  = STATE_DFU_ERROR;
+		}
+		dfu->write_pending = false;
 	}
-	dfu->write_pending = false;
+
+	if (dfu->read_pending)
+	{
+		const uint8_t  alt      = musb_get_alt_setting(dfu->iface_num);
+		const uint16_t req_len  = dfu->pending_len;
+		const uint16_t read_len = target_dfu_read_block(dfu, alt, dfu->pending_block,
+				dfu->xfer_buf, req_len);
+
+		dfu->read_pending = false;
+		dfu->state        = (read_len < req_len) ? STATE_DFU_IDLE : STATE_DFU_UPLOAD_IDLE;
+		ep0_complete_deferred_tx(dfu->xfer_buf, read_len);
+	}
 }
 
 void dfu_set_interface(dfu_inst_t *dfu, uint8_t alt)
@@ -278,12 +300,21 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 			return false;
 		}
 		{
-			const uint8_t  alt      = musb_get_alt_setting(dfu->iface_num);
 			const uint16_t max_read = (setup->wLength > DFU_TRANSFER_SIZE) ? DFU_TRANSFER_SIZE : setup->wLength;
-			const uint16_t read_len = target_dfu_read_block(dfu, alt, setup->wValue,
-					dfu->xfer_buf, max_read);
-			dfu->state = (read_len < max_read) ? STATE_DFU_IDLE : STATE_DFU_UPLOAD_IDLE;
-			return ep0_start_tx(setup, dfu->xfer_buf, read_len);
+			if (setup->wValue == 0)
+			{
+				/* Get Commands: fast RAM response inside IRQ */
+				const uint8_t  alt      = musb_get_alt_setting(dfu->iface_num);
+				const uint16_t read_len = target_dfu_read_block(dfu, alt, 0, dfu->xfer_buf, max_read);
+				dfu->state = (read_len < max_read) ? STATE_DFU_IDLE : STATE_DFU_UPLOAD_IDLE;
+				return ep0_start_tx(setup, dfu->xfer_buf, read_len);
+			}
+
+			/* Flash read: defer to user-level DPC task */
+			dfu->pending_block = setup->wValue;
+			dfu->pending_len   = max_read;
+			dfu->read_pending  = true;
+			return ep0_start_tx_deferred(setup);
 		}
 
 	case DFU_GETSTATUS:

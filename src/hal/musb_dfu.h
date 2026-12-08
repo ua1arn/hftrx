@@ -8,12 +8,12 @@
 
 #include "musb_dev.h"
 #include "hardware.h"
-
+#include "bootloader.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define DFU_TRANSFER_SIZE   256U
+#define DFU_TRANSFER_SIZE   USBD_DFU_FLASH_XFER_SIZE
 
 typedef enum {
     STATE_APP_IDLE                = 0,
@@ -63,6 +63,7 @@ typedef struct {
     uint8_t           xfer_buf[DFU_TRANSFER_SIZE];
     dfu_status_resp_t status_resp;
     volatile bool     write_pending;
+    volatile bool     read_pending;
     volatile bool     first_status_pending;
     volatile uint16_t pending_block;
     volatile uint16_t pending_len;

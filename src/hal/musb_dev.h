@@ -59,6 +59,8 @@ uint8_t musb_get_alt_setting(uint8_t iface_num);
 
 /* EP0 (Control) management */
 bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len);
+bool ep0_start_tx_deferred(const usb_setup_t *setup);
+void ep0_complete_deferred_tx(const void *data, uint16_t len);
 bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t max_len, ep0_rx_done_cb_t cb, void *ctx);
 bool ep0_send_u8(const usb_setup_t *setup, uint8_t val);
 

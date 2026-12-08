@@ -97,7 +97,7 @@
 
 typedef enum
 {
-	EP0_STATE_IDLE = 0, EP0_STATE_TX, EP0_STATE_RX, EP0_STATE_STATUS
+	EP0_STATE_IDLE = 0, EP0_STATE_TX, EP0_STATE_TX_DEFERRED, EP0_STATE_RX, EP0_STATE_STATUS
 } ep0_state_t;
 
 typedef struct
@@ -154,6 +154,8 @@ struct musb_dev
 
 	uint8_t ep_tx_dma_ch[MUSB_MAX_EPS]; /* 0..7 = USB_DMA channel, 0xFF = PIO */
 	uint8_t ep_rx_dma_ch[MUSB_MAX_EPS]; /* 0..7 = USB_DMA channel, 0xFF = PIO */
+
+	uint16_t ep0_deferred_wlength;
 
 	/* Class instances */
 #if WITHUSBDFU
@@ -241,6 +243,72 @@ void usb_ep_set_embedded_dma(uint8_t ep_num, uint8_t tx_dma_ch, uint8_t rx_dma_c
 
 	dev->ep_tx_dma_ch[ep_num] = tx_dma_ch;
 	dev->ep_rx_dma_ch[ep_num] = rx_dma_ch;
+}
+
+static void usb_fifo_read(musb_dev_t *dev, uint8_t ep_num, void *buf, uint16_t len)
+{
+	const uint32_t saved_gcs = dev->regs->USB_GCS;
+	if (saved_gcs & (1U << 24))
+	{
+		dev->regs->USB_GCS = saved_gcs & ~(1U << 24);
+	}
+
+	uint8_t *dst = (uint8_t *)buf;
+	volatile uint32_t * const fifo  = &dev->regs->USB_EPFIFO[ep_num];
+	volatile uint8_t  * const fifo8 = (volatile uint8_t *)fifo;
+
+	while (len >= 4)
+	{
+		const uint32_t word = *fifo;
+		dst[0] = (uint8_t)(word >> 0);
+		dst[1] = (uint8_t)(word >> 8);
+		dst[2] = (uint8_t)(word >> 16);
+		dst[3] = (uint8_t)(word >> 24);
+		dst += 4;
+		len -= 4;
+	}
+	while (len > 0)
+	{
+		*dst++ = *fifo8;
+		--len;
+	}
+
+	if (saved_gcs & (1U << 24))
+	{
+		dev->regs->USB_GCS |= (1U << 24);
+	}
+}
+
+static void usb_fifo_write(musb_dev_t *dev, uint8_t ep_num, const void *buf, uint16_t len)
+{
+	const uint32_t saved_gcs = dev->regs->USB_GCS;
+	if (saved_gcs & (1U << 24))
+	{
+		dev->regs->USB_GCS = saved_gcs & ~(1U << 24);
+	}
+
+	const uint8_t *src = (const uint8_t *)buf;
+	volatile uint32_t * const fifo  = &dev->regs->USB_EPFIFO[ep_num];
+	volatile uint8_t  * const fifo8 = (volatile uint8_t *)fifo;
+
+	while (len >= 4)
+	{
+		*fifo = (uint32_t)src[0] | ((uint32_t)src[1] << 8)
+
+		      | ((uint32_t)src[2] << 16) | ((uint32_t)src[3] << 24);
+		src += 4;
+		len -= 4;
+	}
+	while (len > 0)
+	{
+		*fifo8 = *src++;
+		--len;
+	}
+
+	if (saved_gcs & (1U << 24))
+	{
+		dev->regs->USB_GCS |= (1U << 24);
+	}
 }
 
 static uint8_t usb_get_ep(musb_dev_t *dev)
@@ -401,77 +469,71 @@ bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len)
 	return true;
 }
 
+bool ep0_start_tx_deferred(const usb_setup_t *setup)
+{
+	musb_dev_t * const dev = g_active_dev;
+	dev->ep0_deferred_wlength = setup->wLength;
+	dev->ep0_state            = EP0_STATE_TX_DEFERRED;
+	return true;
+}
+
+static uint16_t ep0_prepare_tx_csr(musb_dev_t *dev)
+{
+	const uint16_t chunk = (dev->ep0_xfer_len > EP0_MAX_PACKET_SIZE)
+	                     ? EP0_MAX_PACKET_SIZE
+	                     : dev->ep0_xfer_len;
+	if (chunk > 0)
+	{
+		usb_fifo_write(dev, 0, dev->ep0_tx_ptr, chunk);
+		dev->ep0_tx_ptr   += chunk;
+		dev->ep0_xfer_len -= chunk;
+	}
+	if (dev->ep0_xfer_len == 0 && !dev->ep0_need_zlp)
+	{
+		dev->ep0_state = EP0_STATE_IDLE;
+		return (CSR0_TXPKTRDY | CSR0_DATAEND);
+	}
+	dev->ep0_state = EP0_STATE_TX;
+	return CSR0_TXPKTRDY;
+}
+
+static LCLSPINLOCK_t ep0_lock = IRQLSPINLOCK_INIT;
+
+void ep0_complete_deferred_tx(const void *data, uint16_t len)
+{
+	musb_dev_t * const dev = g_active_dev;
+	if (dev == NULL)
+	{
+		return;
+	}
+
+	/* Protect EP0 registers against concurrent USB IRQ */
+    IRQL_t oldIrql;
+    IRQLSPIN_LOCK_YIELD(&ep0_lock, &oldIrql, CATSYS_IRQL);
+	if (dev->ep0_state == EP0_STATE_TX_DEFERRED)
+	{
+		USBOTG_TypeDef * const regs = dev->regs;
+		const uint8_t saved_ep = usb_get_ep(dev);
+
+		dev->ep0_tx_ptr   = (const uint8_t *)data;
+		dev->ep0_xfer_len = ulmin16(dev->ep0_deferred_wlength, len);
+		dev->ep0_need_zlp = (dev->ep0_xfer_len < dev->ep0_deferred_wlength)
+		                    && ((dev->ep0_xfer_len % EP0_MAX_PACKET_SIZE) == 0);
+
+		usb_select_ep(dev, 0);
+		const uint16_t tx_flags = ep0_prepare_tx_csr(dev);
+		MUSB_CSR0(regs) = tx_flags;
+
+		usb_select_ep(dev, saved_ep);
+	}
+    IRQLSPIN_UNLOCK(&ep0_lock, oldIrql);
+}
+
 bool ep0_send_u8(const usb_setup_t *setup, uint8_t val)
 {
 	musb_dev_t * const dev = g_active_dev;
 	dev->ep0_ctrl_buf[0] = val;
 	return ep0_start_tx(setup, dev->ep0_ctrl_buf, 1);
-}
-
-static void usb_fifo_read(musb_dev_t *dev, uint8_t ep_num, void *buf, uint16_t len)
-{
-	const uint32_t saved_gcs = dev->regs->USB_GCS;
-	if (saved_gcs & (1U << 24))
-	{
-		dev->regs->USB_GCS = saved_gcs & ~(1U << 24);
-	}
-
-	uint8_t *dst = (uint8_t *)buf;
-	volatile uint32_t * const fifo  = &dev->regs->USB_EPFIFO[ep_num];
-	volatile uint8_t  * const fifo8 = (volatile uint8_t *)fifo;
-
-	while (len >= 4)
-	{
-		const uint32_t word = *fifo;
-		dst[0] = (uint8_t)(word >> 0);
-		dst[1] = (uint8_t)(word >> 8);
-		dst[2] = (uint8_t)(word >> 16);
-		dst[3] = (uint8_t)(word >> 24);
-		dst += 4;
-		len -= 4;
-	}
-	while (len > 0)
-	{
-		*dst++ = *fifo8;
-		--len;
-	}
-
-	if (saved_gcs & (1U << 24))
-	{
-		dev->regs->USB_GCS |= (1U << 24);
-	}
-}
-
-static void usb_fifo_write(musb_dev_t *dev, uint8_t ep_num, const void *buf, uint16_t len)
-{
-	const uint32_t saved_gcs = dev->regs->USB_GCS;
-	if (saved_gcs & (1U << 24))
-	{
-		dev->regs->USB_GCS = saved_gcs & ~(1U << 24);
-	}
-
-	const uint8_t *src = (const uint8_t *)buf;
-	volatile uint32_t * const fifo  = &dev->regs->USB_EPFIFO[ep_num];
-	volatile uint8_t  * const fifo8 = (volatile uint8_t *)fifo;
-
-	while (len >= 4)
-	{
-		*fifo = (uint32_t)src[0] | ((uint32_t)src[1] << 8)
-
-		      | ((uint32_t)src[2] << 16) | ((uint32_t)src[3] << 24);
-		src += 4;
-		len -= 4;
-	}
-	while (len > 0)
-	{
-		*fifo8 = *src++;
-		--len;
-	}
-
-	if (saved_gcs & (1U << 24))
-	{
-		dev->regs->USB_GCS |= (1U << 24);
-	}
 }
 
 void usb_ep_in_halt(uint8_t ep_num, usb_ep_unstall_cb_t cb, void *ctx)
@@ -1150,26 +1212,6 @@ static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 	return false;
 }
 
-static uint16_t ep0_prepare_tx_csr(musb_dev_t *dev)
-{
-	const uint16_t chunk = (dev->ep0_xfer_len > EP0_MAX_PACKET_SIZE)
-	                     ? EP0_MAX_PACKET_SIZE
-	                     : dev->ep0_xfer_len;
-	if (chunk > 0)
-	{
-		usb_fifo_write(dev, 0, dev->ep0_tx_ptr, chunk);
-		dev->ep0_tx_ptr   += chunk;
-		dev->ep0_xfer_len -= chunk;
-	}
-	if (dev->ep0_xfer_len == 0 && !dev->ep0_need_zlp)
-	{
-		dev->ep0_state = EP0_STATE_IDLE;
-		return (CSR0_TXPKTRDY | CSR0_DATAEND);
-	}
-	dev->ep0_state = EP0_STATE_TX;
-	return CSR0_TXPKTRDY;
-}
-
 static void usb_ep0_irq_handler(musb_dev_t *dev)
 {
 	USBOTG_TypeDef * const regs = dev->regs;
@@ -1217,8 +1259,11 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 			{
 				MUSB_CSR0(regs) = CSR0_SERVICED_RXPKTRDY;
 				__DSB();
-				const uint16_t tx_flags = ep0_prepare_tx_csr(dev);
-				MUSB_CSR0(regs) = tx_flags;
+				if (dev->ep0_state != EP0_STATE_TX_DEFERRED)
+				{
+					const uint16_t tx_flags = ep0_prepare_tx_csr(dev);
+					MUSB_CSR0(regs) = tx_flags;
+				}
 			}
 			else
 			{
@@ -1227,7 +1272,8 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 			}
 		}
 		break;
-
+	case EP0_STATE_TX_DEFERRED:
+		break;
 	case EP0_STATE_TX:
 		if ((csr0 & CSR0_TXPKTRDY) == 0)
 		{
