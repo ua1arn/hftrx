@@ -1,6 +1,6 @@
 /*
  * musb_dev.h
- * Ядро драйвера Allwinner MUSB Device (EP0, FIFO, Bulk/Isochronous API)
+ * Ядро драйвера Allwinner MUSB Device (контекстная архитектура musb_dev_t)
  */
 
 #ifndef MUSB_DEV_H_
@@ -44,9 +44,12 @@ typedef void (*ep0_rx_done_cb_t)(uint8_t *buf, uint16_t len, void *ctx);
 typedef void (*usb_bulk_tx_cb_t)(uint8_t ep_num, uint32_t sent_len, void *ctx);
 typedef void (*usb_bulk_rx_cb_t)(uint8_t ep_num, uint8_t *buf, uint32_t recv_len, void *ctx);
 
-/* Инициализация и обработчик прерываний ядра */
-void musb_device_init(void);
-void MUSB_IRQHandler(void);
+/* Предварительное объявление контекста контроллера MUSB */
+typedef struct musb_dev musb_dev_t;
+
+/* Инициализация и управление контекстом */
+void        musb_device_init(void);
+musb_dev_t *musb_get_default_dev(void);
 
 /* Состояние подключения */
 uint8_t musb_get_current_config(void);
@@ -58,7 +61,7 @@ bool ep0_start_tx(const usb_setup_t *setup, const void *data, uint16_t len);
 bool ep0_start_rx(const usb_setup_t *setup, void *buf, uint16_t max_len, ep0_rx_done_cb_t cb, void *ctx);
 bool ep0_send_u8(const usb_setup_t *setup, uint8_t val);
 
-/* Управление конечными точками EP1..EP5 и распределением FIFO */
+/* Управление конечными точками EP1..EP7 и распределением FIFO */
 uint16_t musb_fifo_alloc_next(uint16_t current_addr, uint16_t max_pkt_size, bool is_dpb);
 void     usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso);
 void     usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso);
@@ -72,7 +75,6 @@ bool     usb_bulk_tx_busy(uint8_t ep_num);
 bool     usb_bulk_rx_busy(uint8_t ep_num);
 bool     usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len);
 uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len);
-
 
 #ifdef __cplusplus
 }
