@@ -49,8 +49,8 @@ typedef struct {
     uint8_t       ep_in;
     uint8_t       ep_out;
     bot_state_t   state;
-    uint32_t      scsi_lba;
-    uint32_t      scsi_blk_cnt;
+    uint64_t      scsi_lba;
+    uint64_t      scsi_blk_cnt;
     uint32_t      cur_xfer_blks;
     uint32_t      transferred;
     volatile bool write_pending;
