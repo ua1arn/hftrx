@@ -1,6 +1,6 @@
 /*
  * musb_dfu.h
- * Модуль USB DFU 1.1 / DfuSe для MUSB
+ * USB DFU 1.1 / DfuSe module for MUSB
  */
 
 #ifndef MUSB_DFU_H_

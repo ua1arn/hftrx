@@ -1,11 +1,10 @@
 /*
  * musb_uac2_topo.c
- * Обработчики запросов к узлам топологии USB Audio Class 2.0 (UAC2):
- * Clock Source, Clock Multiplier, Feature Unit (без глобальных буферов).
+ * Handlers for USB Audio Class 2.0 (UAC2) topology nodes:
+ * Clock Source, Clock Multiplier, Feature Unit (no global buffers)
  */
 
 #include "hardware.h"
-#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #include "audio.h"
 #include "formats.h"
 #include "usbd_def.h"
@@ -66,8 +65,8 @@ static unsigned USBD_fill_range_lay3pb(uint8_t *b, uint_fast32_t vmin,
 static unsigned USBD_UAC2_FeatureUnit_req(uac2_inst_t *uac,
 		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
-	(void) uac;
-	(void) count;
+	(void)uac;
+	(void)count;
 	const uint_fast8_t controlID = HI_BYTE(req->wValue);
 
 	if (req->bmRequestType & USB_REQ_TYPE_DIR)
@@ -111,11 +110,11 @@ static unsigned USBD_UAC2_FeatureUnit_req(uac2_inst_t *uac,
 static unsigned USBD_UAC2_CloclMultiplier_req_48k(uac2_inst_t *uac,
 		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
-	(void) uac;
-	(void) count;
-	const uint_fast8_t controlID = HI_BYTE(req->wValue);
+	(void)uac;
+	(void)count;
+	const uint_fast8_t  controlID   = HI_BYTE(req->wValue);
 	const uint_fast32_t denominator = 1;
-	const uint_fast32_t numerator = 1;
+	const uint_fast32_t numerator   = 1;
 
 	if (req->bmRequestType & USB_REQ_TYPE_DIR)
 	{
@@ -144,11 +143,11 @@ static unsigned USBD_UAC2_CloclMultiplier_req_48k(uac2_inst_t *uac,
 static unsigned USBD_UAC2_CloclMultiplier_req_96k(uac2_inst_t *uac,
 		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
-	(void) uac;
-	(void) count;
-	const uint_fast8_t controlID = HI_BYTE(req->wValue);
+	(void)uac;
+	(void)count;
+	const uint_fast8_t  controlID   = HI_BYTE(req->wValue);
 	const uint_fast32_t denominator = 1;
-	const uint_fast32_t numerator = 1;
+	const uint_fast32_t numerator   = 1;
 
 	if (req->bmRequestType & USB_REQ_TYPE_DIR)
 	{
@@ -177,9 +176,9 @@ static unsigned USBD_UAC2_CloclMultiplier_req_96k(uac2_inst_t *uac,
 static unsigned USBD_UAC2_ClockSource_req_48k(uac2_inst_t *uac,
 		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
-	(void) uac;
-	const uint_fast8_t controlID = HI_BYTE(req->wValue);
-	const uint_fast32_t freq = dsp_get_samplerateuacin_audio48();
+	(void)uac;
+	const uint_fast8_t  controlID = HI_BYTE(req->wValue);
+	const uint_fast32_t freq      = dsp_get_samplerateuacin_audio48();
 
 	if (req->bmRequestType & USB_REQ_TYPE_DIR)
 	{
@@ -221,9 +220,9 @@ static unsigned USBD_UAC2_ClockSource_req_48k(uac2_inst_t *uac,
 static unsigned USBD_UAC2_ClockSource_req_rts(uac2_inst_t *uac,
 		const usb_setup_t *req, uint8_t *buff, uint32_t count)
 {
-	(void) uac;
-	const uint_fast8_t controlID = HI_BYTE(req->wValue);
-	const uint_fast32_t freq = dsp_get_samplerateuacin_rts();
+	(void)uac;
+	const uint_fast8_t  controlID = HI_BYTE(req->wValue);
+	const uint_fast32_t freq      = dsp_get_samplerateuacin_rts();
 
 	if (req->bmRequestType & USB_REQ_TYPE_DIR)
 	{
@@ -261,7 +260,7 @@ static unsigned USBD_UAC2_ClockSource_req_rts(uac2_inst_t *uac,
 	return 0;
 }
 
-/* Внутренняя маршрутизация по terminalID с передачей контекста uac */
+/* Internal routing by terminalID with uac instance context */
 static unsigned uac2_dispatch_terminal(uac2_inst_t *uac, const usb_setup_t *req,
 		uint8_t *buff, uint32_t count)
 {
@@ -310,10 +309,10 @@ static unsigned uac2_dispatch_terminal(uac2_inst_t *uac, const usb_setup_t *req,
 	}
 }
 
-/* Коллбэк завершения приёма данных EP0 DATA OUT для конкретного экземпляра uac */
+/* Completion callback for EP0 DATA OUT stage for specific uac instance */
 static void uac2_ep0_out_done_cb(uint8_t *buf, uint16_t len, void *ctx)
 {
-	uac2_inst_t *uac = (uac2_inst_t*) ctx;
+	uac2_inst_t * const uac = (uac2_inst_t *)ctx;
 	if (uac == NULL)
 	{
 		return;
@@ -331,14 +330,14 @@ bool uac2_topology_class_request(uac2_inst_t *uac, const usb_setup_t *setup)
 	if (setup->bmRequestType & USB_REQ_TYPE_DIR)
 	{
 		/* Device-to-Host (GET_CUR / GET_RANGE) */
-		unsigned len = uac2_dispatch_terminal(uac, setup, uac->ep0_buf,
+		const unsigned len = uac2_dispatch_terminal(uac, setup, uac->ep0_buf,
 				sizeof(uac->ep0_buf));
 		if (len == 0 || setup->wLength == 0)
 		{
 			return false;
 		}
 		return ep0_start_tx(setup, uac->ep0_buf,
-				ulmin16((uint16_t) len, setup->wLength));
+				ulmin16((uint16_t)len, setup->wLength));
 	}
 	else
 	{
@@ -354,4 +353,3 @@ bool uac2_topology_class_request(uac2_inst_t *uac, const usb_setup_t *setup)
 	}
 }
 #endif /* WITHUSBUAC && WITHUAC2 */
-#endif

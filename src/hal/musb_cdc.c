@@ -1,10 +1,9 @@
 /*
  * musb_cdc.c
- * Реализация USB CDC-ACM с контекстом cdc_acm_inst_t и интеграцией в CAT / UART
+ * USB CDC-ACM implementation with cdc_acm_inst_t context and CAT / UART integration
  */
 
 #include "hardware.h"
-#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #include "board.h"
 #include "formats.h"
 #include "usbd_def.h"
@@ -32,14 +31,14 @@ static LCLSPINLOCK_t catlock = IRQLSPINLOCK_INIT;
 static cdc_acm_inst_t *cdc_inst_table[WITHUSBCDCACM_N];
 
 static void on_cdc_line_coding_received(uint8_t *buf, uint16_t len, void *ctx) {
-    cdc_acm_inst_t *cdc = (cdc_acm_inst_t *)ctx;
+    cdc_acm_inst_t * const cdc = (cdc_acm_inst_t *)ctx;
     if (cdc != NULL && len == sizeof(cdc_line_coding_t)) {
         memcpy(&cdc->line_coding, buf, sizeof(cdc_line_coding_t));
     }
 }
 
 bool cdc_handle_class_request(const usb_setup_t *setup, void *ctx) {
-    cdc_acm_inst_t *cdc = (cdc_acm_inst_t *)ctx;
+    cdc_acm_inst_t * const cdc = (cdc_acm_inst_t *)ctx;
     if (cdc == NULL) return false;
 
     const uint8_t ifc = (uint8_t)(setup->wIndex & 0xFF);
@@ -72,10 +71,10 @@ bool cdc_handle_class_request(const usb_setup_t *setup, void *ctx) {
     }
 }
 
-/* Коллбэк завершения приёма пакета от хоста по Bulk OUT -> передача байтов в CAT-систему */
+/* Bulk OUT packet reception complete callback -> forward bytes to CAT system */
 static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len, void *ctx) {
     (void)ep_num;
-    cdc_acm_inst_t *cdc = (cdc_acm_inst_t *)ctx;
+    cdc_acm_inst_t * const cdc = (cdc_acm_inst_t *)ctx;
     if (cdc == NULL) return;
 
     for (uint32_t i = 0; cdc->rx_enabled && i < recv_len; ++i) {
@@ -85,11 +84,11 @@ static void cdc_ep_out_cb(uint8_t ep_num, uint8_t *buf, uint32_t recv_len, void 
     usb_bulk_receive(cdc->ep_out, cdc->rx_pkt_buf, sizeof(cdc->rx_pkt_buf), cdc_ep_out_cb, cdc);
 }
 
-/* Коллбэк завершения отправки пакета по Bulk IN -> подкачка следующих символов из HARDWARE_CDC_ONTXCHAR */
+/* Bulk IN transmission complete callback -> fetch next characters from HARDWARE_CDC_ONTXCHAR */
 static void cdc_ep_in_tx_done_cb(uint8_t ep_num, uint32_t sent_len, void *ctx) {
     (void)ep_num;
     (void)sent_len;
-    cdc_acm_inst_t *cdc = (cdc_acm_inst_t *)ctx;
+    cdc_acm_inst_t * const cdc = (cdc_acm_inst_t *)ctx;
     if (cdc == NULL) return;
 
     IRQL_t oldIrql;
@@ -100,7 +99,7 @@ static void cdc_ep_in_tx_done_cb(uint8_t ep_num, uint32_t sent_len, void *ctx) {
         IRQLSPIN_LOCK_YIELD(&catlock, &oldIrql, CATSYS_IRQL);
     }
     if (cdc->tx_level > 0 && musb_get_current_config() != 0 && !usb_bulk_tx_busy(cdc->ep_in)) {
-        uint16_t len = cdc->tx_level;
+        const uint16_t len = cdc->tx_level;
         cdc->tx_level = 0;
         IRQLSPIN_UNLOCK(&catlock, oldIrql);
         usb_bulk_transmit(cdc->ep_in, cdc->tx_pkt_buf, len, true, cdc_ep_in_tx_done_cb, cdc);
@@ -108,7 +107,6 @@ static void cdc_ep_in_tx_done_cb(uint8_t ep_num, uint32_t sent_len, void *ctx) {
     }
     IRQLSPIN_UNLOCK(&catlock, oldIrql);
 }
-
 void cdc_init_instance(cdc_acm_inst_t *cdc, unsigned offset) {
     memset(cdc, 0, sizeof(*cdc));
     cdc->offset     = offset;
@@ -136,7 +134,7 @@ void cdc_init_instance(cdc_acm_inst_t *cdc, unsigned offset) {
 }
 
 void cdc_configure_endpoints(uint16_t *addr, void *ctx) {
-    cdc_acm_inst_t *cdc = (cdc_acm_inst_t *)ctx;
+    cdc_acm_inst_t * const cdc = (cdc_acm_inst_t *)ctx;
     if (cdc == NULL) return;
 
     const uint8_t data_sz = (cdc->data_mps == 512) ? FIFO_SZ_512 : FIFO_SZ_64;
@@ -155,7 +153,7 @@ void cdc_configure_endpoints(uint16_t *addr, void *ctx) {
 }
 
 bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb, void *ctx) {
-    cdc_acm_inst_t *cdc = (ctx != NULL) ? (cdc_acm_inst_t *)ctx : cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = (ctx != NULL) ? (cdc_acm_inst_t *)ctx : cdc_inst_table[MAIN_CDC_OFFSET];
     if (musb_get_current_config() == 0 || cdc == NULL) {
         return false;
     }
@@ -163,7 +161,7 @@ bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb, void *ct
 }
 
 bool cdc_send_serial_state(uint16_t serial_state_bitmap, void *ctx) {
-    cdc_acm_inst_t *cdc = (ctx != NULL) ? (cdc_acm_inst_t *)ctx : cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = (ctx != NULL) ? (cdc_acm_inst_t *)ctx : cdc_inst_table[MAIN_CDC_OFFSET];
     if (musb_get_current_config() == 0 || cdc == NULL) {
         return false;
     }
@@ -173,11 +171,11 @@ bool cdc_send_serial_state(uint16_t serial_state_bitmap, void *ctx) {
 }
 
 /* ============================================================================
- * Прикладной интерфейс проекта (CAT / виртуальные COM-порты)
+ * Project application interface (CAT / virtual COM ports)
  * ============================================================================ */
 
 uint_fast8_t usbd_cdc1_getrts(void) {
-    cdc_acm_inst_t *cdc = cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = cdc_inst_table[MAIN_CDC_OFFSET];
     if (cdc == NULL) return 0;
 
     IRQL_t oldIrql;
@@ -188,7 +186,7 @@ uint_fast8_t usbd_cdc1_getrts(void) {
 }
 
 uint_fast8_t usbd_cdc1_getdtr(void) {
-    cdc_acm_inst_t *cdc = cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = cdc_inst_table[MAIN_CDC_OFFSET];
     if (cdc == NULL) return 0;
 
     IRQL_t oldIrql;
@@ -200,7 +198,7 @@ uint_fast8_t usbd_cdc1_getdtr(void) {
 
 uint_fast8_t usbd_cdc2_getrts(void) {
 #if WITHUSBCDCACM_N > 1
-    cdc_acm_inst_t *cdc = cdc_inst_table[SECOND_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = cdc_inst_table[SECOND_CDC_OFFSET];
     if (cdc == NULL) return 0;
 
     IRQL_t oldIrql;
@@ -215,7 +213,7 @@ uint_fast8_t usbd_cdc2_getrts(void) {
 
 uint_fast8_t usbd_cdc2_getdtr(void) {
 #if WITHUSBCDCACM_N > 1
-    cdc_acm_inst_t *cdc = cdc_inst_table[SECOND_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = cdc_inst_table[SECOND_CDC_OFFSET];
     if (cdc == NULL) return 0;
 
     IRQL_t oldIrql;
@@ -229,7 +227,7 @@ uint_fast8_t usbd_cdc2_getdtr(void) {
 }
 
 void usbd_cdc_send(const void *buff, size_t length) {
-    cdc_acm_inst_t *cdc = cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = cdc_inst_table[MAIN_CDC_OFFSET];
     if (length == 0 || cdc == NULL || musb_get_current_config() == 0) {
         return;
     }
@@ -244,7 +242,7 @@ void usbd_cdc_send(const void *buff, size_t length) {
 }
 
 uint_fast8_t usbd_cdc_ready(void) {
-    cdc_acm_inst_t *cdc = cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = cdc_inst_table[MAIN_CDC_OFFSET];
     if (cdc == NULL || musb_get_current_config() == 0) {
         return 0;
     }
@@ -252,7 +250,7 @@ uint_fast8_t usbd_cdc_ready(void) {
 }
 
 void usbd_cdc_enabletx(uint_fast8_t state) {
-    cdc_acm_inst_t *cdc = cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = cdc_inst_table[MAIN_CDC_OFFSET];
     if (cdc == NULL) return;
 
     IRQL_t oldIrql;
@@ -266,7 +264,7 @@ void usbd_cdc_enabletx(uint_fast8_t state) {
 }
 
 void usbd_cdc_enablerx(uint_fast8_t state) {
-    cdc_acm_inst_t *cdc = cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = cdc_inst_table[MAIN_CDC_OFFSET];
     if (cdc == NULL) return;
 
     IRQL_t oldIrql;
@@ -276,7 +274,7 @@ void usbd_cdc_enablerx(uint_fast8_t state) {
 }
 
 void usbd_cdc_tx(void *ctx, uint_fast8_t c) {
-    cdc_acm_inst_t *cdc = (ctx != NULL) ? (cdc_acm_inst_t *)ctx : cdc_inst_table[MAIN_CDC_OFFSET];
+    cdc_acm_inst_t * const cdc = (ctx != NULL) ? (cdc_acm_inst_t *)ctx : cdc_inst_table[MAIN_CDC_OFFSET];
     if (cdc == NULL) return;
 
     IRQL_t oldIrql;
@@ -287,4 +285,3 @@ void usbd_cdc_tx(void *ctx, uint_fast8_t c) {
 }
 
 #endif /* WITHUSBCDCACM */
-#endif

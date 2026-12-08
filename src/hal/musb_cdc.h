@@ -1,6 +1,6 @@
 /*
  * musb_cdc.h
- * Модуль USB CDC-ACM для MUSB и интерфейсные функции CAT / UART
+ * USB CDC-ACM module for MUSB and CAT / UART interface functions
  */
 
 #ifndef MUSB_CDC_H_
@@ -33,11 +33,11 @@ typedef struct {
 
     cdc_line_coding_t line_coding;
     cdc_line_coding_t rx_line_coding_tmp;
-    volatile uint8_t  ctrl_line_state;     // Bit 0: DTR, Bit 1: RTS
+    volatile uint8_t  ctrl_line_state;     /* Bit 0: DTR, Bit 1: RTS */
     volatile bool     port_open;
 
-    volatile uint8_t  rx_enabled;          // Разрешение приёма символов (HARDWARE_CDC_ONRXCHAR)
-    volatile uint8_t  tx_enabled;          // Разрешение передачи символов (HARDWARE_CDC_ONTXCHAR)
+    volatile uint8_t  rx_enabled;          /* RX interrupt enable flag (HARDWARE_CDC_ONRXCHAR) */
+    volatile uint8_t  tx_enabled;          /* TX interrupt enable flag (HARDWARE_CDC_ONTXCHAR) */
 
     uint8_t           rx_pkt_buf[VIRTUAL_COM_PORT_OUT_DATA_SIZE];
     uint8_t           tx_pkt_buf[VIRTUAL_COM_PORT_IN_DATA_SIZE];
@@ -46,16 +46,16 @@ typedef struct {
     uint8_t           serial_state_notif[10];
 } cdc_acm_inst_t;
 
-/* API для ядра musb_dev.c */
+/* Core API for musb_dev.c */
 void cdc_init_instance(cdc_acm_inst_t *cdc, unsigned offset);
 void cdc_configure_endpoints(uint16_t *addr, void *ctx);
 bool cdc_handle_class_request(const usb_setup_t *setup, void *ctx);
 
-/* Низкоуровневая отправка по экземпляру */
+/* Low-level instance transfer helpers */
 bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb, void *ctx);
 bool cdc_send_serial_state(uint16_t serial_state_bitmap, void *ctx);
 
-/* Прикладной интерфейс проекта (CAT / виртуальные COM-порты) */
+/* Project application interface (CAT / virtual COM ports) */
 uint_fast8_t usbd_cdc1_getrts(void);
 uint_fast8_t usbd_cdc1_getdtr(void);
 uint_fast8_t usbd_cdc2_getrts(void);

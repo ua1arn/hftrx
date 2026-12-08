@@ -1,6 +1,6 @@
 /*
  * musb_uac1_topo.h
- * Обработчики запросов топологии и управления частотой USB Audio Class 1.0 (UAC1)
+ * USB Audio Class 1.0 (UAC1) topology and sampling frequency request handlers
  */
 
 #ifndef MUSB_UAC1_TOPO_H_

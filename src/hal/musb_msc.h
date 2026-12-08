@@ -1,6 +1,6 @@
 /*
  * musb_msc.h
- * Модуль USB Mass Storage (BOT) / UF2 для MUSB
+ * USB Mass Storage (BOT) / UF2 module for MUSB
  */
 
 #ifndef MUSB_MSC_H_

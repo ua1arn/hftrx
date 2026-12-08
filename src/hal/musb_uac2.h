@@ -1,6 +1,6 @@
 /*
  * musb_uac2.h
- * Модуль USB Audio Class 2.0 (UAC2) для MUSB с передачей аудиопотока через внешний DMAC
+ * USB Audio Class 2.0 (UAC2) module for MUSB with external DMAC streaming
  */
 
 #ifndef MUSB_UAC2_H_
@@ -20,28 +20,28 @@ typedef uint32_t (*uac2_get_samplerate_cb_t)(void);
 typedef void     (*uac2_dma_ctrl_cb_t)(uint_fast8_t ep_no, int start);
 
 typedef struct uac2_inst {
-    /* Номера интерфейсов */
+    /* Interface numbers */
     uint8_t                  ac_iface;
     uint8_t                  as_in_iface;
     uint8_t                  as_out_iface;
 
-    /* Параметры конечных точек */
+    /* Endpoint parameters */
     uint8_t                  ep_in;
     uint8_t                  ep_out;
     uint16_t                 ep_in_mps;
     uint16_t                 ep_out_mps;
 
-    /* Коллбэки частоты дискретизации и управления каналами DMAC */
+    /* Sample rate and DMAC channel control callbacks */
     uac2_get_samplerate_cb_t get_in_samplerate;
     uac2_get_samplerate_cb_t get_out_samplerate;
     uac2_dma_ctrl_cb_t       dma_in_ctrl;
     uac2_dma_ctrl_cb_t       dma_out_ctrl;
 
-    /* Состояние потоков */
+    /* Streaming states */
     bool                     in_streaming;
     bool                     out_streaming;
 
-    /* Контекст и буфер для Class-запросов топологии на EP0 */
+    /* Context and buffer for EP0 topology class requests */
     usb_setup_t              pending_out_setup;
     uint8_t                  ep0_buf[UAC2_EP0_BUF_SIZE];
 } uac2_inst_t;

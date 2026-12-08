@@ -1,11 +1,10 @@
 /*
  * musb_uac1_topo.c
- * Обработчики запросов к узлам топологии (Feature Unit, Selector Unit)
- * и управления частотой конечных точек (SAMPLING_FREQ_CONTROL) для UAC 1.0.
+ * Handlers for UAC 1.0 topology nodes (Feature Unit, Selector Unit)
+ * and endpoint sampling frequency control (SAMPLING_FREQ_CONTROL)
  */
 
 #include "hardware.h"
-#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #include "audio.h"
 #include "formats.h"
 #include "usbd_def.h"
@@ -28,7 +27,7 @@ enum {
     VolCurr      = VOLMAX
 };
 
-/* UAC1: Запросы к Feature Unit (Mute / Volume) */
+/* UAC1: Feature Unit requests (Mute / Volume) */
 static unsigned USBD_UAC1_FeatureUnit_req(uac1_inst_t *uac, const usb_setup_t *req, uint8_t *buff, uint32_t count) {
     (void)uac;
     (void)count;
@@ -38,7 +37,7 @@ static unsigned USBD_UAC1_FeatureUnit_req(uac1_inst_t *uac, const usb_setup_t *r
         if (req->bRequest == AUDIO_REQUEST_GET_CUR) {
             return ulmin16(USBD_poke_u8(buff, 0), req->wLength);
         }
-        /* AUDIO_REQUEST_SET_CUR: принимаем значение Mute */
+        /* AUDIO_REQUEST_SET_CUR: accept Mute value */
         return 0;
     }
 
@@ -67,7 +66,7 @@ static unsigned USBD_UAC1_FeatureUnit_req(uac1_inst_t *uac, const usb_setup_t *r
     return 0;
 }
 
-/* UAC1: Запросы к Selector Unit */
+/* UAC1: Selector Unit requests */
 static unsigned USBD_UAC1_Selector_req(uac1_inst_t *uac, const usb_setup_t *req, uint8_t *buff, uint32_t count) {
     (void)uac;
     (void)count;
@@ -88,7 +87,7 @@ static unsigned USBD_UAC1_Selector_req(uac1_inst_t *uac, const usb_setup_t *req,
     }
 }
 
-/* UAC1: Запросы к конечной точке (SAMPLING_FREQ_CONTROL, 3 байта) */
+/* UAC1: Endpoint requests (SAMPLING_FREQ_CONTROL, 3 bytes) */
 static unsigned USBD_UAC1_Endpoint_req(uac1_inst_t *uac, const usb_setup_t *req, uint8_t *buff, uint32_t count) {
     (void)count;
     const uint_fast8_t cs    = HI_BYTE(req->wValue);
@@ -99,24 +98,24 @@ static unsigned USBD_UAC1_Endpoint_req(uac1_inst_t *uac, const usb_setup_t *req,
     }
 
     if (req->bmRequestType & USB_REQ_TYPE_DIR) {
-        uac1_get_samplerate_cb_t sr_cb = is_in ? uac->get_in_samplerate : uac->get_out_samplerate;
-        uint32_t freq = (sr_cb != NULL) ? sr_cb() : 48000U;
+        const uac1_get_samplerate_cb_t sr_cb = is_in ? uac->get_in_samplerate : uac->get_out_samplerate;
+        const uint32_t freq = (sr_cb != NULL) ? sr_cb() : 48000U;
         return ulmin16(USBD_poke_u24(buff, freq), req->wLength);
     }
 
     return 0;
 }
 
-/* Маршрутизация запросов UAC1 по получателю (Interface / Endpoint) и terminalID */
+/* Route UAC1 requests by recipient (Interface / Endpoint) and terminalID */
 static unsigned uac1_dispatch_request(uac1_inst_t *uac, const usb_setup_t *req, uint8_t *buff, uint32_t count) {
     const uint8_t recipient = req->bmRequestType & 0x1F;
 
-    /* 1. Запрос к конечной точке (bmRequestType = 0x22 / 0xA2) */
+    /* 1. Endpoint request (bmRequestType = 0x22 / 0xA2) */
     if (recipient == 2) {
         return USBD_UAC1_Endpoint_req(uac, req, buff, count);
     }
 
-    /* 2. Запрос к узлу топологии внутри Audio Control Interface (recipient == 1) */
+    /* 2. Topology node request inside Audio Control Interface (recipient == 1) */
     const uint_fast8_t terminalID = HI_BYTE(req->wIndex);
 
     switch (terminalID) {
@@ -143,7 +142,7 @@ static unsigned uac1_dispatch_request(uac1_inst_t *uac, const usb_setup_t *req, 
 }
 
 static void uac1_ep0_out_done_cb(uint8_t *buf, uint16_t len, void *ctx) {
-    uac1_inst_t *uac = (uac1_inst_t *)ctx;
+    uac1_inst_t * const uac = (uac1_inst_t *)ctx;
     if (uac == NULL) {
         return;
     }
@@ -157,7 +156,7 @@ bool uac1_topology_class_request(uac1_inst_t *uac, const usb_setup_t *setup) {
 
     if (setup->bmRequestType & USB_REQ_TYPE_DIR) {
         /* Device-to-Host (GET_CUR / GET_MIN / GET_MAX / GET_RES) */
-        unsigned len = uac1_dispatch_request(uac, setup, uac->ep0_buf, sizeof(uac->ep0_buf));
+        const unsigned len = uac1_dispatch_request(uac, setup, uac->ep0_buf, sizeof(uac->ep0_buf));
         if (len == 0 || setup->wLength == 0) {
             return false;
         }
@@ -174,4 +173,3 @@ bool uac1_topology_class_request(uac1_inst_t *uac, const usb_setup_t *setup) {
 }
 
 #endif /* WITHUSBUAC && !WITHUAC2 */
-#endif

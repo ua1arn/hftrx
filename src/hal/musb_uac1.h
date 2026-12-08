@@ -1,6 +1,6 @@
 /*
  * musb_uac1.h
- * Модуль USB Audio Class 1.0 (UAC1) для MUSB с передачей аудиопотока через внешний DMAC
+ * USB Audio Class 1.0 (UAC1) module for MUSB with external DMAC streaming
  */
 
 #ifndef MUSB_UAC1_H_
@@ -20,28 +20,28 @@ typedef uint32_t (*uac1_get_samplerate_cb_t)(void);
 typedef void     (*uac1_dma_ctrl_cb_t)(uint_fast8_t ep_no, int start);
 
 typedef struct uac1_inst {
-    /* Номера интерфейсов */
+    /* Interface numbers */
     uint8_t                  ac_iface;
     uint8_t                  as_in_iface;
     uint8_t                  as_out_iface;
 
-    /* Параметры конечных точек */
+    /* Endpoint parameters */
     uint8_t                  ep_in;
     uint8_t                  ep_out;
     uint16_t                 ep_in_mps;
     uint16_t                 ep_out_mps;
 
-    /* Коллбэки частоты дискретизации и управления каналами DMAC */
+    /* Sample rate and DMAC channel control callbacks */
     uac1_get_samplerate_cb_t get_in_samplerate;
     uac1_get_samplerate_cb_t get_out_samplerate;
     uac1_dma_ctrl_cb_t       dma_in_ctrl;
     uac1_dma_ctrl_cb_t       dma_out_ctrl;
 
-    /* Состояние потоков */
+    /* Streaming states */
     bool                     in_streaming;
     bool                     out_streaming;
 
-    /* Буфер для Class-запросов топологии и частоты на EP0 */
+    /* Context and buffer for EP0 topology and sampling frequency requests */
     usb_setup_t              pending_out_setup;
     uint8_t                  ep0_buf[UAC1_EP0_BUF_SIZE];
 } uac1_inst_t;

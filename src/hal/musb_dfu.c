@@ -1,6 +1,6 @@
 /*
  * musb_dfu.c
- * Реализация USB DFU 1.1 / DfuSe с контекстом dfu_inst_t
+ * USB DFU 1.1 / DfuSe implementation with dfu_inst_t context
  */
 
 #include "hardware.h"
@@ -29,41 +29,41 @@
 #define FLASH_BOOT_SIZE             (64UL * 4096UL)
 
 extern bool spi_flash_erase_sector_4k(uint32_t addr);
-extern bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data,
-		uint32_t len);
+extern bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len);
 extern bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
 
 bool spi_flash_erase_sector_4k(uint32_t addr)
 {
-	(void) addr;
+	(void)addr;
 	return true;
 }
+
 bool spi_flash_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 {
-	(void) addr;
-	(void) data;
-	(void) len;
+	(void)addr;
+	(void)data;
+	(void)len;
 	return true;
 }
+
 bool spi_flash_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 {
-	(void) addr;
-	(void) data;
-	(void) len;
+	(void)addr;
+	(void)data;
+	(void)len;
 	return true;
 }
 
 static inline uint32_t read_u32_le(const uint8_t *p)
 {
-	return (uint32_t) p[0] | ((uint32_t) p[1] << 8) | ((uint32_t) p[2] << 16)
-			| ((uint32_t) p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16)
+			| ((uint32_t)p[3] << 24);
 }
 
 static bool dfuse_check_range(uint8_t alt_setting, uint32_t addr, uint32_t len)
 {
-	uint32_t base =
-			(alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
-	uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
+	const uint32_t base = (alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+	const uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
 
 	if (addr < base || (addr - base) + len > size)
 	{
@@ -78,15 +78,19 @@ static bool target_dfu_write_block(dfu_inst_t *dfu, uint8_t alt_setting,
 	if (block_num == 0)
 	{
 		if (len == 0)
+		{
 			return false;
+		}
 
 		switch (data[0])
 		{
 		case DFUSE_CMD_SET_ADDRESS:
 			if (len < 5)
-				return false;
 			{
-				uint32_t new_addr = read_u32_le(&data[1]);
+				return false;
+			}
+			{
+				const uint32_t new_addr = read_u32_le(&data[1]);
 				if (!dfuse_check_range(alt_setting, new_addr, 0))
 				{
 					dfu->status = DFU_STATUS_ERR_ADDRESS;
@@ -99,7 +103,7 @@ static bool target_dfu_write_block(dfu_inst_t *dfu, uint8_t alt_setting,
 		case DFUSE_CMD_ERASE:
 			if (len == 5)
 			{
-				uint32_t erase_addr = read_u32_le(&data[1]);
+				const uint32_t erase_addr = read_u32_le(&data[1]);
 				if (!dfuse_check_range(alt_setting, erase_addr, 4096))
 				{
 					dfu->status = DFU_STATUS_ERR_ADDRESS;
@@ -126,8 +130,8 @@ static bool target_dfu_write_block(dfu_inst_t *dfu, uint8_t alt_setting,
 
 	if (block_num >= 2)
 	{
-		uint32_t target_addr = dfu->address_ptr
-				+ (uint32_t) (block_num - 2) * DFU_TRANSFER_SIZE;
+		const uint32_t target_addr = dfu->address_ptr
+				+ (uint32_t)(block_num - 2) * DFU_TRANSFER_SIZE;
 		if (!dfuse_check_range(alt_setting, target_addr, len))
 		{
 			dfu->status = DFU_STATUS_ERR_ADDRESS;
@@ -152,35 +156,32 @@ static uint16_t target_dfu_read_block(dfu_inst_t *dfu, uint8_t alt_setting,
 	{
 		static const uint8_t supported_cmds[] =
 		{
-		DFUSE_CMD_GET_COMMANDS,
-		DFUSE_CMD_SET_ADDRESS,
-		DFUSE_CMD_ERASE,
-		DFUSE_CMD_READ_UNPROTECT };
-		uint16_t n =
-				(max_len < sizeof(supported_cmds)) ?
-						max_len : sizeof(supported_cmds);
+			DFUSE_CMD_GET_COMMANDS,
+			DFUSE_CMD_SET_ADDRESS,
+			DFUSE_CMD_ERASE,
+			DFUSE_CMD_READ_UNPROTECT
+		};
+		const uint16_t n = (max_len < sizeof(supported_cmds)) ? max_len : sizeof(supported_cmds);
 		memcpy(data, supported_cmds, n);
 		return n;
 	}
 
 	if (block_num >= 2)
 	{
-		uint32_t base =
-				(alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
-		uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
-		uint32_t start_addr =
-				dfuse_check_range(alt_setting, dfu->address_ptr, 0) ?
-						dfu->address_ptr : base;
-		uint32_t read_addr = start_addr
-				+ (uint32_t) (block_num - 2) * DFU_TRANSFER_SIZE;
+		const uint32_t base = (alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+		const uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
+		const uint32_t start_addr = dfuse_check_range(alt_setting, dfu->address_ptr, 0)
+				? dfu->address_ptr : base;
+		const uint32_t read_addr = start_addr
+				+ (uint32_t)(block_num - 2) * DFU_TRANSFER_SIZE;
 
 		if (read_addr >= base + size)
 		{
 			return 0;
 		}
 
-		uint32_t avail = (base + size) - read_addr;
-		uint16_t to_read = (avail < max_len) ? (uint16_t) avail : max_len;
+		const uint32_t avail   = (base + size) - read_addr;
+		const uint16_t to_read = (avail < max_len) ? (uint16_t)avail : max_len;
 		if (!spi_flash_read_bytes(read_addr, data, to_read))
 		{
 			return 0;
@@ -193,36 +194,40 @@ static uint16_t target_dfu_read_block(dfu_inst_t *dfu, uint8_t alt_setting,
 
 static bool target_dfu_manifest(dfu_inst_t *dfu, uint8_t alt_setting)
 {
-	(void) dfu;
-	(void) alt_setting;
+	(void)dfu;
+	(void)alt_setting;
 	return true;
 }
 
 static void on_dfu_dnload_rx_done(uint8_t *buf, uint16_t len, void *ctx)
 {
-	(void) buf;
-	dfu_inst_t *dfu = (dfu_inst_t*) ctx;
+	(void)buf;
+	dfu_inst_t * const dfu = (dfu_inst_t *)ctx;
 	if (dfu == NULL)
+	{
 		return;
+	}
 
-	dfu->pending_len = len;
-	dfu->write_pending = true;
+	dfu->pending_len          = len;
+	dfu->write_pending        = true;
 	dfu->first_status_pending = true;
-	dfu->state = STATE_DFU_DNLOAD_SYNC;
+	dfu->state                = STATE_DFU_DNLOAD_SYNC;
 }
 
 static void dfu_poll_task(void *ctx)
 {
-	dfu_inst_t *dfu = (dfu_inst_t*) ctx;
+	dfu_inst_t * const dfu = (dfu_inst_t *)ctx;
 	if (dfu == NULL || !dfu->write_pending)
+	{
 		return;
+	}
 
-	uint8_t alt = musb_get_alt_setting(dfu->iface_num);
+	const uint8_t alt = musb_get_alt_setting(dfu->iface_num);
 	if (!target_dfu_write_block(dfu, alt, dfu->pending_block, dfu->xfer_buf,
 			dfu->pending_len))
 	{
 		dfu->status = DFU_STATUS_ERR_WRITE;
-		dfu->state = STATE_DFU_ERROR;
+		dfu->state  = STATE_DFU_ERROR;
 	}
 	dfu->write_pending = false;
 }
@@ -230,16 +235,18 @@ static void dfu_poll_task(void *ctx)
 void dfu_set_interface(dfu_inst_t *dfu, uint8_t alt)
 {
 	if (dfu == NULL)
+	{
 		return;
-	dfu->address_ptr = (alt == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
-	dfu->state = STATE_DFU_IDLE;
-	dfu->status = DFU_STATUS_OK;
+	}
+	dfu->address_ptr   = (alt == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+	dfu->state         = STATE_DFU_IDLE;
+	dfu->status        = DFU_STATUS_OK;
 	dfu->write_pending = false;
 }
 
 bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 {
-	dfu_inst_t *dfu = (dfu_inst_t*) ctx;
+	dfu_inst_t * const dfu = (dfu_inst_t *)ctx;
 	if (dfu == NULL || (setup->wIndex & 0xFF) != dfu->iface_num)
 	{
 		return false;
@@ -250,7 +257,7 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 	case DFU_DNLOAD:
 		if (dfu->state != STATE_DFU_IDLE && dfu->state != STATE_DFU_DNLOAD_IDLE)
 		{
-			dfu->state = STATE_DFU_ERROR;
+			dfu->state  = STATE_DFU_ERROR;
 			dfu->status = DFU_STATUS_ERR_STALLEDPKT;
 			return false;
 		}
@@ -266,17 +273,16 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 	case DFU_UPLOAD:
 		if (dfu->state != STATE_DFU_IDLE && dfu->state != STATE_DFU_UPLOAD_IDLE)
 		{
-			dfu->state = STATE_DFU_ERROR;
+			dfu->state  = STATE_DFU_ERROR;
 			dfu->status = DFU_STATUS_ERR_STALLEDPKT;
 			return false;
 		}
 		{
-			uint8_t alt = musb_get_alt_setting(dfu->iface_num);
-			uint16_t read_len = target_dfu_read_block(dfu, alt, setup->wValue,
-					dfu->xfer_buf, setup->wLength);
-			dfu->state =
-					(read_len < setup->wLength) ?
-							STATE_DFU_IDLE : STATE_DFU_UPLOAD_IDLE;
+			const uint8_t  alt      = musb_get_alt_setting(dfu->iface_num);
+			const uint16_t max_read = (setup->wLength > DFU_TRANSFER_SIZE) ? DFU_TRANSFER_SIZE : setup->wLength;
+			const uint16_t read_len = target_dfu_read_block(dfu, alt, setup->wValue,
+					dfu->xfer_buf, max_read);
+			dfu->state = (read_len < max_read) ? STATE_DFU_IDLE : STATE_DFU_UPLOAD_IDLE;
 			return ep0_start_tx(setup, dfu->xfer_buf, read_len);
 		}
 
@@ -291,8 +297,7 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 			{
 				dfu->first_status_pending = false;
 				dfu->state = STATE_DFU_DNBUSY;
-				if (dfu->pending_block
-						== 0&& dfu->pending_len >= 5 && dfu->xfer_buf[0] == DFUSE_CMD_ERASE)
+				if (dfu->pending_block == 0 && dfu->pending_len >= 5 && dfu->xfer_buf[0] == DFUSE_CMD_ERASE)
 				{
 					poll_timeout_ms = 20;
 				}
@@ -325,7 +330,7 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 			}
 			else
 			{
-				dfu->state = STATE_DFU_ERROR;
+				dfu->state  = STATE_DFU_ERROR;
 				dfu->status = DFU_STATUS_ERR_FIRMWARE;
 			}
 			break;
@@ -334,14 +339,12 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 			break;
 		}
 
-		dfu->status_resp.bStatus = (uint8_t) dfu->status;
-		dfu->status_resp.bwPollTimeout[0] = (uint8_t) (poll_timeout_ms & 0xFF);
-		dfu->status_resp.bwPollTimeout[1] = (uint8_t) ((poll_timeout_ms >> 8)
-				& 0xFF);
-		dfu->status_resp.bwPollTimeout[2] = (uint8_t) ((poll_timeout_ms >> 16)
-				& 0xFF);
-		dfu->status_resp.bState = (uint8_t) dfu->state;
-		dfu->status_resp.iString = 0;
+		dfu->status_resp.bStatus          = (uint8_t)dfu->status;
+		dfu->status_resp.bwPollTimeout[0] = (uint8_t)(poll_timeout_ms & 0xFF);
+		dfu->status_resp.bwPollTimeout[1] = (uint8_t)((poll_timeout_ms >> 8) & 0xFF);
+		dfu->status_resp.bwPollTimeout[2] = (uint8_t)((poll_timeout_ms >> 16) & 0xFF);
+		dfu->status_resp.bState           = (uint8_t)dfu->state;
+		dfu->status_resp.iString          = 0;
 
 		return ep0_start_tx(setup, &dfu->status_resp, sizeof(dfu->status_resp));
 	}
@@ -349,34 +352,39 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 	case DFU_CLRSTATUS:
 		if (dfu->state == STATE_DFU_ERROR)
 		{
-			dfu->state = STATE_DFU_IDLE;
-
+			dfu->state  = STATE_DFU_IDLE;
 			dfu->status = DFU_STATUS_OK;
 			return true;
 		}
 		return false;
+
 	case DFU_GETSTATE:
-		return ep0_send_u8(setup, (uint8_t) dfu->state);
+		return ep0_send_u8(setup, (uint8_t)dfu->state);
+
 	case DFU_ABORT:
 		dfu->write_pending = false;
-		dfu->state = STATE_DFU_IDLE;
-		dfu->status = DFU_STATUS_OK;
+		dfu->state         = STATE_DFU_IDLE;
+		dfu->status        = DFU_STATUS_OK;
 		return true;
+
 	case DFU_DETACH:
 		return true;
+
 	default:
 		return false;
 	}
 }
+
 void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 {
 	memset(dfu, 0, sizeof(*dfu));
-	dfu->iface_num = iface_num;
-	dfu->state = STATE_DFU_IDLE;
-	dfu->status = DFU_STATUS_OK;
+	dfu->iface_num   = iface_num;
+	dfu->state       = STATE_DFU_IDLE;
+	dfu->status      = DFU_STATUS_OK;
 	dfu->address_ptr = FLASH_APP_BASE_ADDR;
 	dpcobj_initialize(&dfu->dpcobj, dfu_poll_task, dfu, "dfu_poll_task");
 	board_dpc_addentry(&dfu->dpcobj, board_dpc_coreid());
 }
+
 #endif /* WITHUSBDFU */
 #endif
