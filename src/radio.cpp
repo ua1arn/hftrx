@@ -25228,7 +25228,25 @@ application_initialize(void)
 		}
 		else
 		{
+			static FATFS ramdisk_fs;
 			PRINTF(PSTR("ramdisk: f_mkfs okay\n"));
+			rc = f_mount(&ramdisk_fs, "1:", 1);
+			if (rc != FR_OK)
+			{
+				PRINTF(PSTR("ramdisk: f_mount failure, rc=%d\n"), (int) rc);
+			}
+			else
+			{
+				rc = f_setlabel("1:STORCH");
+				if (rc != FR_OK)
+				{
+					PRINTF(PSTR("ramdisk: f_setlabel failure, rc=%d\n"), (int) rc);
+				}
+				else
+				{
+					PRINTF(PSTR("ramdisk: f_setlabel okay\n"));
+				}
+			}
 		}
 	}
 #endif /* WITHUSERAMDISK */
