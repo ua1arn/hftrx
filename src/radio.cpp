@@ -16962,7 +16962,7 @@ static void
 cat_answervariable(const char * p, uint_fast8_t len)
 {
 	//PRINTF(PSTR("cat_answervariable: '%*.*s'\n"), len, len, p);
-	printhex_titled(0, p, len, "cat_answervariable");
+	//printhex_titled(0, p, len, "cat_answervariable");
 
 #if WITHUSBHW && WITHUSBCDCACM && WITHCAT_MUX
 	switch (board_get_catmux())
