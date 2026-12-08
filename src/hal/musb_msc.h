@@ -40,13 +40,13 @@ typedef enum {
 } bot_state_t;
 
 typedef struct {
+    __ALIGNED(DCACHEROWSIZE) msc_cbw_t cbw;
+    __ALIGNED(DCACHEROWSIZE) msc_csw_t csw;
+    __ALIGNED(DCACHEROWSIZE) uint8_t   sector_buf[MSC_SECTOR_SIZE];
     uint8_t       iface_num;
     uint8_t       ep_in;
     uint8_t       ep_out;
     bot_state_t   state;
-    msc_cbw_t     cbw;
-    msc_csw_t     csw;
-    uint8_t       sector_buf[MSC_SECTOR_SIZE];
     uint32_t      scsi_lba;
     uint32_t      scsi_blk_cnt;
     uint32_t      transferred;

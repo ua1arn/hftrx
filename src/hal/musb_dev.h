@@ -68,6 +68,12 @@ void     usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_ad
 void     usb_ep_in_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso, bool is_dpb);
 void     usb_ep_out_open_dma(uint8_t ep_num, uint16_t max_pkt_size, uint16_t fifo_addr_bytes, uint8_t fifo_sz_code, bool is_iso, bool is_dpb);
 
+#define MUSB_USB_DMA_NONE   0xFFU
+
+/* Назначить канал встроенного USB DMA (0..7) для TX и/или RX выбранной Bulk EP.
+   Передача MUSB_USB_DMA_NONE возвращает точку в обычный PIO-режим. */
+void usb_ep_set_embedded_dma(uint8_t ep_num, uint8_t tx_dma_ch, uint8_t rx_dma_ch);
+
 /* Передача и приём данных (Bulk / Interrupt / Isochronous) */
 bool     usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len, bool auto_zlp, usb_bulk_tx_cb_t cb, void *ctx);
 bool     usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len, usb_bulk_rx_cb_t cb, void *ctx);

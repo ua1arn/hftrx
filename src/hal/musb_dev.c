@@ -75,6 +75,7 @@
 #define TXCSR_SENDSTALL     (1U << 4)
 #define TXCSR_SENTSTALL     (1U << 5)
 #define TXCSR_CLRDATATOG    (1U << 6)
+#define TXCSR_DMAREQMODE    (1U << 10)
 #define TXCSR_DMAREQENAB    (1U << 12)
 #define TXCSR_MODE          (1U << 13)
 #define TXCSR_ISO           (1U << 14)
@@ -88,6 +89,7 @@
 #define RXCSR_SENDSTALL     (1U << 5)
 #define RXCSR_SENTSTALL     (1U << 6)
 #define RXCSR_CLRDATATOG    (1U << 7)
+#define RXCSR_DMAREQMODE    (1U << 11)
 #define RXCSR_DMAREQENAB    (1U << 13)
 #define RXCSR_ISO           (1U << 14)
 #define RXCSR_AUTOCLEAR     (1U << 15)
@@ -146,6 +148,9 @@ struct musb_dev
 	bulk_rx_state_t bulk_rx[MUSB_MAX_EPS];
 	uint8_t ep_tx_type[MUSB_MAX_EPS];
 	uint8_t ep_rx_type[MUSB_MAX_EPS];
+
+	uint8_t ep_tx_dma_ch[MUSB_MAX_EPS]; // 0..7 = номер канала USB_DMA, 0xFF = PIO
+	uint8_t ep_rx_dma_ch[MUSB_MAX_EPS]; // 0..7 = номер канала USB_DMA, 0xFF = PIO
 
 	/* Экземпляры классов */
 #if WITHUSBDFU
@@ -210,6 +215,15 @@ static void usb_select_ep(musb_dev_t *dev, uint8_t ep_num)
 	MUSB_EPINDEX(dev->regs) = ep_num;
 	while (MUSB_EPINDEX(dev->regs) != ep_num)
 		;
+}
+
+void usb_ep_set_embedded_dma(uint8_t ep_num, uint8_t tx_dma_ch, uint8_t rx_dma_ch)
+{
+    musb_dev_t *dev = g_active_dev;
+    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS) return;
+
+    dev->ep_tx_dma_ch[ep_num] = tx_dma_ch;
+    dev->ep_rx_dma_ch[ep_num] = rx_dma_ch;
 }
 
 static uint8_t usb_get_ep(musb_dev_t *dev)
@@ -468,22 +482,64 @@ static void on_usb_ep_in_complete(musb_dev_t *dev, uint8_t ep_num)
 
 static void on_usb_ep_out_ready(musb_dev_t *dev, uint8_t ep_num)
 {
-	if (ep_num == 0 || ep_num >= MUSB_MAX_EPS)
-		return;
-	bulk_rx_state_t *rx = &dev->bulk_rx[ep_num];
+    if (ep_num == 0 || ep_num >= MUSB_MAX_EPS)
+        return;
+    bulk_rx_state_t *rx = &dev->bulk_rx[ep_num];
 
-	if (!rx->busy || rx->buf == NULL)
-	{
-		return;
-	}
+    if (!rx->busy || rx->buf == NULL)
+    {
+        return;
+    }
 
-	USBOTG_TypeDef *regs = dev->regs;
-	usb_select_ep(dev, ep_num);
-	uint16_t csr = regs->USB_RXCSRHI;
-	if ((csr & RXCSR_RXPKTRDY) == 0)
-	{
-		return;
-	}
+    USBOTG_TypeDef *regs = dev->regs;
+    usb_select_ep(dev, ep_num);
+    uint16_t csr = regs->USB_RXCSRHI;
+    if ((csr & RXCSR_RXPKTRDY) == 0)
+    {
+        return;
+    }
+
+    /* --- СПЕЦИАЛЬНАЯ ВЕТКА ДЛЯ ВСТРОЕННОГО USB DMA ПРИ КОРОТКОМ ПАКЕТЕ (< MPS) --- */
+    uint8_t dma_ch = dev->ep_rx_dma_ch[ep_num];
+    if (dma_ch != MUSB_USB_DMA_NONE)
+    {
+        /* 1. Ждём завершения перекачки текущего короткого пакета из FIFO в SDRAM по DMA */
+        while (regs->USB_DMA[dma_ch].CHAN_CFG & (1U << 31))
+        {
+            /* В Allwinner MUSB при коротком пакете DMA дочитывает остаток из FIFO и сам сбрасывает bit 31
+               либо останавливается, когда FIFO опустел (RXCOUNT == 0 / RESIDUAL_BC стабилизировался) */
+            if ((regs->USB_RXCOUNT & 0x1FFFU) == 0)
+            {
+                break;
+            }
+        }
+
+        /* 2. Останавливаем канал DMA и отключаем DMA-режим на конечной точке */
+        regs->USB_DMA[dma_ch].CHAN_CFG = 0;
+        regs->USB_DMA_INTE &= ~(1U << dma_ch);
+        regs->USB_DMA_INTS  =  (1U << dma_ch);
+
+        /* 3. Вычисляем реальное число принятых байт по остатку счётчика DMA */
+        uint32_t rem = regs->USB_DMA[dma_ch].RESIDUAL_BC & 0x3FFFFU;
+        rx->received = (rem <= rx->max_len) ? (rx->max_len - rem) : 0;
+
+        /* 4. Вручную сбрасываем RXPKTRDY (т.к. для короткого пакета AUTOCLEAR не сработал) */
+        csr &= ~(RXCSR_RXPKTRDY | RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB | RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL);
+        regs->USB_RXCSRHI = csr;
+
+        /* 5. Инвалидируем D-Cache перед чтением буфера процессором и вызываем коллбэк */
+        if (rx->received > 0)
+        {
+            dcache_invalidate((uintptr_t)rx->buf, rx->received);
+        }
+        rx->busy = false;
+        if (rx->done_cb != NULL)
+        {
+            rx->done_cb(ep_num, rx->buf, rx->received, rx->done_ctx);
+        }
+        return;
+    }
+    /* --- КОНЕЦ ВЕТКИ USB DMA, ДАЛЬШЕ ИДЁТ СТАНДАРТНЫЙ PIO --- */
 
 	uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFF);
 	uint32_t space = rx->max_len - rx->received;
@@ -508,13 +564,14 @@ static void on_usb_ep_out_ready(musb_dev_t *dev, uint8_t ep_num)
 }
 
 bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len,
-bool auto_zlp, usb_bulk_tx_cb_t cb, void *ctx)
+		bool auto_zlp, usb_bulk_tx_cb_t cb, void *ctx)
 {
 	musb_dev_t *dev = g_active_dev;
 	if (ep_num == 0 || ep_num >= MUSB_MAX_EPS || dev->bulk_tx[ep_num].busy)
 	{
 		return false;
 	}
+
 	USBOTG_TypeDef *regs = dev->regs;
 	uint8_t saved_ep = usb_get_ep(dev);
 
@@ -525,23 +582,59 @@ bool auto_zlp, usb_bulk_tx_cb_t cb, void *ctx)
 		usb_select_ep(dev, saved_ep);
 		return false;
 	}
+
 	bulk_tx_state_t *tx = &dev->bulk_tx[ep_num];
 	uint16_t raw_mps = mps & 0x07FFU;
-	tx->ptr = (const uint8_t*) data;
-	tx->rem_len = len;
+
+	tx->ptr       = (const uint8_t *)data;
+	tx->rem_len   = len;
 	tx->total_len = len;
-	tx->mps = raw_mps;
-	tx->need_zlp = auto_zlp && (len > 0) && ((len % raw_mps) == 0);
-	tx->done_cb = cb;
-	tx->done_ctx = ctx;
-	tx->busy = true;
-	uint16_t chunk = (len > raw_mps) ? raw_mps : (uint16_t) len;
+	tx->mps       = raw_mps;
+	tx->need_zlp  = auto_zlp && (len > 0) && ((len % raw_mps) == 0);
+	tx->done_cb   = cb;
+	tx->done_ctx  = ctx;
+	tx->busy      = true;
+
+	/* Ветка 1: передача через встроенный USB DMA (если канал привязан и есть данные) */
+	uint8_t dma_ch = dev->ep_tx_dma_ch[ep_num];
+	if (dma_ch != MUSB_USB_DMA_NONE && len > 0)
+	{
+		dcache_clean((uintptr_t)data, len);
+
+		/* Маскируем прерывание EP на время работы DMA (ждём прерывание USB_DMA_INTS) */
+		regs->USB_EPINTE &= ~(1U << ep_num);
+
+		/* Включаем AUTOSET + DMAREQENAB + DMAREQMODE (Mode 1 для пакетной передачи Bulk) */
+		uint16_t csr = regs->USB_TXCSRHI;
+		csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
+		csr |= TXCSR_AUTOSET | TXCSR_DMAREQENAB | TXCSR_DMAREQMODE;
+		regs->USB_TXCSRHI = csr;
+
+		uint16_t burst = (len >= 4 && (len % 4) == 0) ? 4U : 1U;
+		regs->USB_DMA[dma_ch].CHAN_CFG  = 0;
+		regs->USB_DMA[dma_ch].SDRAM_ADD = (uint32_t)(uintptr_t)data;
+		regs->USB_DMA[dma_ch].BC        = len;
+		regs->USB_DMA_INTS              = (1U << dma_ch);
+		regs->USB_DMA_INTE             |= (1U << dma_ch);
+
+		regs->USB_DMA[dma_ch].CHAN_CFG  = ((uint32_t)(burst & 0x07FFU) << 16)
+		                                | (0U << 4) /* 0: SDRAM -> USB FIFO */
+		                                | ((uint32_t)(ep_num & 0x0FU) << 0)
+		                                | (1U << 31); /* DMA Enable */
+
+		usb_select_ep(dev, saved_ep);
+		return true;
+	}
+
+	/* Ветка 2: классическая загрузка первого пакета (или ZLP) по PIO */
+	uint16_t chunk = (len > raw_mps) ? raw_mps : (uint16_t)len;
 	if (chunk > 0)
 	{
 		usb_fifo_write(dev, ep_num, tx->ptr, chunk);
-		tx->ptr += chunk;
+		tx->ptr     += chunk;
 		tx->rem_len -= chunk;
 	}
+
 	uint16_t csr = regs->USB_TXCSRHI;
 	csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL);
 	csr |= TXCSR_TXPKTRDY;
@@ -559,6 +652,7 @@ bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len,
 	{
 		return false;
 	}
+
 	USBOTG_TypeDef *regs = dev->regs;
 	uint8_t saved_ep = usb_get_ep(dev);
 
@@ -569,14 +663,48 @@ bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len,
 		usb_select_ep(dev, saved_ep);
 		return false;
 	}
+
 	bulk_rx_state_t *rx = &dev->bulk_rx[ep_num];
-	rx->buf = (uint8_t*) buf;
-	rx->max_len = max_len;
+	rx->buf      = (uint8_t *)buf;
+	rx->max_len  = max_len;
 	rx->received = 0;
-	rx->mps = mps;
-	rx->done_cb = cb;
+	rx->mps      = mps & 0x07FFU;
+	rx->done_cb  = cb;
 	rx->done_ctx = ctx;
-	rx->busy = true;
+	rx->busy     = true;
+
+	/* Ветка 1: приём через встроенный USB DMA */
+	uint8_t dma_ch = dev->ep_rx_dma_ch[ep_num];
+	if (dma_ch != MUSB_USB_DMA_NONE && max_len > 0)
+	{
+		dcache_clean_invalidate((uintptr_t)buf, max_len);
+
+		/* Включаем AUTOCLEAR + DMAREQENAB (Mode 0, чтобы короткий пакет < MPS вызвал RX-прерывание EP) */
+		uint16_t csr = regs->USB_RXCSRHI;
+		csr &= ~(RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL | RXCSR_DMAREQMODE);
+		csr |= RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB;
+		regs->USB_RXCSRHI = csr;
+
+		/* Оставляем прерывание RX EP разрешённым для перехвата короткого пакета (< MPS) */
+		regs->USB_EPINTE |= (1U << (ep_num + 16));
+
+		uint16_t burst = (max_len >= 4 && (max_len % 4) == 0) ? 4U : 1U;
+		regs->USB_DMA[dma_ch].CHAN_CFG  = 0;
+		regs->USB_DMA[dma_ch].SDRAM_ADD = (uint32_t)(uintptr_t)buf;
+		regs->USB_DMA[dma_ch].BC        = max_len;
+		regs->USB_DMA_INTS              = (1U << dma_ch);
+		regs->USB_DMA_INTE             |= (1U << dma_ch);
+
+		regs->USB_DMA[dma_ch].CHAN_CFG  = ((uint32_t)(burst & 0x07FFU) << 16)
+		                                | (1U << 4) /* 1: USB FIFO -> SDRAM */
+		                                | ((uint32_t)(ep_num & 0x0FU) << 0)
+		                                | (1U << 31); /* DMA Enable */
+
+		usb_select_ep(dev, saved_ep);
+		return true;
+	}
+
+	/* Ветка 2: классический PIO-приём (если в FIFO уже лежит пакет — вычитываем сразу) */
 	if (regs->USB_RXCSRHI & RXCSR_RXPKTRDY)
 	{
 		on_usb_ep_out_ready(dev, ep_num);
@@ -807,9 +935,11 @@ uac1_set_interface(&dev->uac1_rts, (uint8_t)ifc, alt_setting);
 #endif
 			switch (ifc)
 			{
+#if (WITHRTS96 || WITHRTS192) && WITHUSBUACIN2
 			case INTERFACE_AUDIO_RTS:
 				buffers_set_uacinrtsalt(alt_setting, USBD_EP_RTS_IN & 0x0F);
 				break;
+#endif
 			case INTERFACE_AUDIO_MIKE:
 				buffers_set_uacinalt(alt_setting, USBD_EP_AUDIO_IN & 0x0F);
 				break;
@@ -1067,6 +1197,11 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 	regs->USB_INTUSBE = INTUSB_RESET | INTUSB_SUSPEND | INTUSB_RESUME;
 	regs->USB_EPINTF = 0xFFFFFFFF;
 	regs->USB_EPINTE = (1U << 0);
+	memset(dev->ep_tx_dma_ch, MUSB_USB_DMA_NONE, sizeof(dev->ep_tx_dma_ch));
+	memset(dev->ep_rx_dma_ch, MUSB_USB_DMA_NONE, sizeof(dev->ep_rx_dma_ch));
+	regs->USB_DMA_INTE = 0;
+	regs->USB_DMA_INTS = 0xFFFFFFFF;
+
 #if WITHUSBDFU
 	dfu_init_instance(&dev->dfu_inst, INTERFACE_DFU_CONTROL);
 #endif
@@ -1153,6 +1288,15 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 			dev->bulk_tx[i].busy = false;
 			dev->bulk_rx[i].busy = false;
 		}
+		memset(dev->ep_tx_dma_ch, MUSB_USB_DMA_NONE, sizeof(dev->ep_tx_dma_ch));
+		memset(dev->ep_rx_dma_ch, MUSB_USB_DMA_NONE, sizeof(dev->ep_rx_dma_ch));
+		regs->USB_DMA_INTE = 0;
+		regs->USB_DMA_INTS = 0xFFFFFFFF;
+		for (uint8_t ch = 0; ch < 8; ch++)
+		{
+			regs->USB_DMA[ch].CHAN_CFG = 0;
+		}
+
 		alt_settings_reset(dev);
 		dev->connect_hs = (POWER_HSMODE & MUSB_POWER(regs));
 #if WITHUSBUAC && WITHUAC2
@@ -1167,6 +1311,77 @@ uac1_reset_state(&dev->uac1_voice);
 uac1_reset_state(&dev->uac1_rts);
 #endif
 #endif
+	}
+	/* 2a. Обработка прерываний встроенного USB DMA (0x504) */
+	uint32_t dma_ints = regs->USB_DMA_INTS & regs->USB_DMA_INTE;
+	if (dma_ints != 0)
+	{
+		regs->USB_DMA_INTS = dma_ints;
+		for (uint8_t ch = 0; ch < 8; ch++)
+		{
+			if (dma_ints & (1U << ch))
+			{
+				uint32_t cfg    = regs->USB_DMA[ch].CHAN_CFG;
+				uint8_t  ep_num = (uint8_t)(cfg & 0x0FU);
+				bool     is_rx  = ((cfg >> 4) & 0x01U) != 0;
+
+				regs->USB_DMA_INTE &= ~(1U << ch);
+				regs->USB_DMA[ch].CHAN_CFG = 0;
+
+				if (ep_num > 0 && ep_num < MUSB_MAX_EPS)
+				{
+					usb_select_ep(dev, ep_num);
+					if (is_rx)
+					{
+						/* Завершение полного DMA RX (принято ровно max_len байт) */
+						regs->USB_RXCSRHI &= ~(RXCSR_AUTOCLEAR | RXCSR_DMAREQENAB);
+						bulk_rx_state_t *rx = &dev->bulk_rx[ep_num];
+						if (rx->busy)
+						{
+							uint32_t rem = regs->USB_DMA[ch].RESIDUAL_BC & 0x3FFFFU;
+							rx->received = (rem <= rx->max_len) ? (rx->max_len - rem) : 0;
+							rx->busy = false;
+							if (rx->received > 0)
+							{
+								dcache_invalidate((uintptr_t)rx->buf, rx->received);
+							}
+							if (rx->done_cb != NULL)
+							{
+								rx->done_cb(ep_num, rx->buf, rx->received, rx->done_ctx);
+							}
+						}
+					}
+					else
+					{
+						/* Завершение перекачки из SDRAM в TX FIFO -> переходим к завершению/ZLP по EP IN IRQ */
+						uint16_t csr = regs->USB_TXCSRHI;
+						csr &= ~(TXCSR_AUTOSET | TXCSR_DMAREQENAB | TXCSR_DMAREQMODE | TXCSR_UNDERRUN | TXCSR_SENTSTALL);
+						regs->USB_TXCSRHI = csr;
+
+						/* Сбрасываем возможный старый флаг EPINTF перед разрешением прерывания */
+						regs->USB_EPINTF  =  (1U << ep_num);
+						regs->USB_EPINTE |=  (1U << ep_num);
+
+						bulk_tx_state_t *tx = &dev->bulk_tx[ep_num];
+						if (tx->busy)
+						{
+							tx->rem_len = 0;
+							if ((tx->total_len % tx->mps) != 0)
+							{
+								/* Последний пакет неполный (< MPS): AUTOSET не сработал, запускаем отправку вручную */
+								regs->USB_TXCSRHI |= TXCSR_TXPKTRDY;
+							}
+							else if ((regs->USB_TXCSRHI & TXCSR_TXPKTRDY) == 0)
+							{
+								/* Последний полный пакет уже успел уйти в шину до включения EPINTE ->
+								   сразу отрабатываем ZLP или done_cb без ожидания пропущенного прерывания */
+								on_usb_ep_in_complete(dev, ep_num);
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 	if (ep_intf & (1U << 0))
 	{
