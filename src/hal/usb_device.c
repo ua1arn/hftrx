@@ -54,7 +54,8 @@ void Error_Handler(void);
 #if WITHTINYUSB
 
 #elif WITHCHERRYUSB
-
+#elif CPUSTYLE_ALLWINNER
+#include "src/ehci/usbh_core.h"
 #else
 	// ST
 	#include "usbh_core.h"
@@ -211,7 +212,7 @@ void MX_USB_DEVICE_DeInit(void)
 #if WITHTINYUSB
 
 #elif WITHCHERRYUSB
-
+#elif CPUSTYLE_ALLWINNER
 #else
 // ST
 
@@ -357,12 +358,19 @@ void USBH_HID_EventCallback(USBH_HandleTypeDef *phost)
 #endif
 #endif /* defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) */
 
-#if defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
 
+#if defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
+#if CPUSTYLE_ALLWINNER
+#include "src/ehci/usbh_core.h"
+usbh_host_t g_usbh_host0;
+#endif
 /* User-mode function */
 void MX_USB_HOST_Init(void)
 {
-#if WITHTINYUSB && CFG_TUH_ENABLED
+#if CPUSTYLE_ALLWINNER
+	ohciehci_clk_init();
+	usbh_host_init(&g_usbh_host0, (USBEHCI_TypeDef *)WITHUSBHW_EHCI, WITHUSBHW_EHCI_IX);
+#elif WITHTINYUSB && CFG_TUH_ENABLED
 	board_set_usbhostvbuson(1);
 	local_delay_ms(100);
 	ohciehci_clk_init();
@@ -397,7 +405,7 @@ void MX_USB_HOST_DeInit(void)
 //	tuh_deinit(BOARD_TUH_RHPORT);
 //	ohciehci_clk_deinit();
 #elif WITHCHERRYUSB
-
+#elif CPUSTYLE_ALLWINNER
 #else /* WITHTINYUSB */
 	// ST
 	USBH_DeInit(& hUsbHostHS);
@@ -413,6 +421,8 @@ void MX_USB_HOST_Process(void)
 #if WITHTINYUSB && CFG_TUH_ENABLED
 	tuh_task();
 #elif WITHCHERRYUSB
+#elif CPUSTYLE_ALLWINNER
+	usbh_poll_task(&g_usbh_host0);	// 50 ms need
 #else
 	// ST
 	USBH_Process(& hUsbHostHS);
@@ -505,6 +515,7 @@ void board_usb_initialize(void)
 #if defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI)
 	MX_USB_HOST_Init();
 #endif /* defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) */
+	// 50 ms need
 	dpcobj_initialize(& usb_dpc_entry, board_usb_dpc, NULL, "board_usb_dpc");
 	board_dpc_addentry(& usb_dpc_entry, board_dpc_coreid());
 	//PRINTF("board_usb_initialize done\n");
@@ -557,6 +568,7 @@ void board_usb_activate(void)
 #if (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI))
 #if WITHTINYUSB
 #elif WITHCHERRYUSB
+#elif CPUSTYLE_ALLWINNER
 #else
 	// ST
 	if (USBH_Start(& hUsbHostHS) != USBH_OK)
@@ -573,6 +585,7 @@ void board_usb_deactivate(void)
 {
 #if WITHTINYUSB
 #elif WITHCHERRYUSB
+#elif CPUSTYLE_ALLWINNER
 #else /* WITHTINYUSB */
 	// ST
 #if WITHUSBHW

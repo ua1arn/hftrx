@@ -1,0 +1,493 @@
+/*
+ * usbh_msc.c
+ * USB Mass Storage Class (Bulk-Only Transport) Host Implementation
+ */
+
+#include "hardware.h"
+#include "clocks.h"
+#include "usbh_msc.h"
+#include "formats.h"
+#include <string.h>
+
+#define USB_CLASS_MSC               0x08U
+#define MSC_SUBCLASS_SCSI           0x06U
+#define MSC_PROTO_BOT               0x50U
+
+#define MSC_REQ_GET_MAX_LUN         0xFEU
+#define MSC_REQ_BOT_RESET           0xFFU
+
+#define CBW_SIGNATURE               0x43425355UL
+#define CSW_SIGNATURE               0x53425355UL
+
+typedef enum
+{
+	BOT_PHASE_IDLE = 0, BOT_PHASE_CBW, BOT_PHASE_DATA, BOT_PHASE_CSW
+} msc_bot_phase_t;
+
+typedef enum
+{
+	MSC_INIT_GET_MAX_LUN = 0,
+	MSC_INIT_INQUIRY,
+	MSC_INIT_TEST_UNIT_READY,
+	MSC_INIT_REQUEST_SENSE,
+	MSC_INIT_READ_CAPACITY,
+	MSC_INIT_TEST_READ_LBA0,
+	MSC_INIT_READY
+} msc_init_step_t;
+
+static usbh_msc_inst_t g_msc_pool[USBH_MSC_MAX_INSTANCES];
+
+static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
+		usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
+static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok);
+
+static bool msc_submit_scsi(usbh_msc_inst_t *msc, const uint8_t *cdb,
+		uint8_t cdb_len,
+		bool dir_in, void *data, uint32_t data_len)
+{
+	if (msc == NULL || msc->dev == NULL || !msc->dev->connected
+			|| msc->bot_phase != BOT_PHASE_IDLE)
+	{
+		return false;
+	}
+
+	memset(&msc->cbw, 0, sizeof(msc->cbw));
+	msc->cbw.dSignature = CBW_SIGNATURE;
+	msc->cbw.dTag = ++msc->cbw_tag;
+	msc->cbw.dDataTransferLength = data_len;
+	msc->cbw.bmFlags = dir_in ? 0x80U : 0x00U;
+	msc->cbw.bLUN = 0U;
+	msc->cbw.bCBLength = cdb_len;
+	memcpy(msc->cbw.CB, cdb, cdb_len);
+
+	msc->active_data_buf = data;
+	msc->active_data_len = data_len;
+	msc->active_dir_in = dir_in;
+	msc->bot_phase = BOT_PHASE_CBW;
+
+	return usbh_bulk_xfer(msc->dev, msc->ep_out, &msc->cbw, sizeof(msc->cbw),
+			msc_bot_step_cb, msc);
+}
+
+static void msc_bot_finish(usbh_msc_inst_t *msc, bool ok)
+{
+	msc->bot_phase = BOT_PHASE_IDLE;
+
+	if (!msc->ready)
+	{
+		msc_init_fsm_next(msc, ok);
+		return;
+	}
+
+	if (msc->user_cb != NULL)
+	{
+		const usbh_msc_io_cb_t cb = msc->user_cb;
+		void *const ctx = msc->user_ctx;
+		msc->user_cb = NULL;
+		msc->user_ctx = NULL;
+		cb(msc->dev, ok, ctx);
+	}
+}
+
+static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
+		usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
+{
+	(void) ep_addr;
+	(void) actual_len;
+	usbh_msc_inst_t *const msc = (usbh_msc_inst_t*) ctx;
+	if (msc == NULL || !msc->in_use || dev == NULL || !dev->connected)
+	{
+		return;
+	}
+
+	if (status != USBH_XFER_OK)
+	{
+		PRINTF("USBH MSC: BOT error at phase %u (status=%u)\n",
+				(unsigned) msc->bot_phase, (unsigned) status);
+		msc_bot_finish(msc, false);
+		return;
+	}
+
+	if (msc->bot_phase == BOT_PHASE_CBW)
+	{
+		if (msc->active_data_len > 0 && msc->active_data_buf != NULL)
+		{
+			msc->bot_phase = BOT_PHASE_DATA;
+			const uint8_t ep = msc->active_dir_in ? msc->ep_in : msc->ep_out;
+			usbh_bulk_xfer(dev, ep, msc->active_data_buf, msc->active_data_len,
+					msc_bot_step_cb, msc);
+		}
+		else
+		{
+			msc->bot_phase = BOT_PHASE_CSW;
+			usbh_bulk_xfer(dev, msc->ep_in, &msc->csw, sizeof(msc->csw),
+					msc_bot_step_cb, msc);
+		}
+	}
+	else if (msc->bot_phase == BOT_PHASE_DATA)
+	{
+		msc->bot_phase = BOT_PHASE_CSW;
+		usbh_bulk_xfer(dev, msc->ep_in, &msc->csw, sizeof(msc->csw),
+				msc_bot_step_cb, msc);
+	}
+	else if (msc->bot_phase == BOT_PHASE_CSW)
+	{
+		const bool csw_ok = (msc->csw.dSignature == CSW_SIGNATURE)
+				&& (msc->csw.dTag == msc->cbw.dTag) && (msc->csw.bStatus == 0U);
+		if (!csw_ok)
+		{
+			PRINTF("USBH MSC: CSW status=%u (sig=%08lX)\n",
+					(unsigned) msc->csw.bStatus,
+					(unsigned long) msc->csw.dSignature);
+		}
+		msc_bot_finish(msc, csw_ok);
+	}
+}
+static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
+{
+	uint8_t cdb[16];
+	memset(cdb, 0, sizeof(cdb));
+
+	switch (msc->init_step)
+	{
+	case MSC_INIT_GET_MAX_LUN:
+		PRINTF("USBH MSC: Max LUN = %u, sending INQUIRY...\n",
+				(unsigned) msc->max_lun);
+		msc->init_step = MSC_INIT_INQUIRY;
+		cdb[0] = 0x12U; /* INQUIRY */
+		cdb[4] = 36U;
+		msc_submit_scsi(msc, cdb, 6U, true, msc->scratch, 36U);
+		break;
+
+	case MSC_INIT_INQUIRY:
+		if (!prev_ok)
+		{
+			PRINTF("USBH MSC: INQUIRY failed\n");
+			return;
+		}
+		memcpy(msc->vendor, &msc->scratch[8], 8U);
+		msc->vendor[8] = '\0';
+		memcpy(msc->product, &msc->scratch[16], 16U);
+		msc->product[16] = '\0';
+		PRINTF("USBH MSC: Vendor='%.8s' Product='%.16s'\n", msc->vendor,
+				msc->product);
+
+		msc->retry_cnt = 0;
+		msc->init_step = MSC_INIT_TEST_UNIT_READY;
+		cdb[0] = 0x00U; /* TEST UNIT READY */
+		msc_submit_scsi(msc, cdb, 6U, false, NULL, 0U);
+		break;
+
+	case MSC_INIT_TEST_UNIT_READY:
+		if (!prev_ok)
+		{
+			/* Unit may need REQUEST SENSE to clear Unit Attention after power-on */
+			msc->init_step = MSC_INIT_REQUEST_SENSE;
+			cdb[0] = 0x03U; /* REQUEST SENSE */
+			cdb[4] = 18U;
+			msc_submit_scsi(msc, cdb, 6U, true, msc->scratch, 18U);
+			return;
+		}
+		msc->init_step = MSC_INIT_READ_CAPACITY;
+		cdb[0] = 0x25U; /* READ CAPACITY (10) */
+		msc_submit_scsi(msc, cdb, 10U, true, msc->scratch, 8U);
+		break;
+
+	case MSC_INIT_REQUEST_SENSE:
+		if (prev_ok)
+		{
+			PRINTF("USBH MSC: Sense Key=0x%02X ASC=0x%02X ASCQ=0x%02X\n",
+					(unsigned) (msc->scratch[2] & 0x0FU),
+					(unsigned) msc->scratch[12], (unsigned) msc->scratch[13]);
+		}
+		if (++msc->retry_cnt < 10U)
+		{
+			msc->init_step = MSC_INIT_TEST_UNIT_READY;
+			cdb[0] = 0x00U; /* Retry TEST UNIT READY */
+			msc_submit_scsi(msc, cdb, 6U, false, NULL, 0U);
+		}
+		else
+		{
+			PRINTF("USBH MSC: Unit not ready after 10 retries\n");
+		}
+		break;
+
+	case MSC_INIT_READ_CAPACITY:
+		if (!prev_ok)
+		{
+			PRINTF("USBH MSC: READ CAPACITY (10) failed\n");
+			return;
+		}
+		{
+			const uint32_t last_lba = ((uint32_t) msc->scratch[0] << 24)
+					| ((uint32_t) msc->scratch[1] << 16)
+					| ((uint32_t) msc->scratch[2] << 8)
+					| (uint32_t) msc->scratch[3];
+			msc->block_size = ((uint32_t) msc->scratch[4] << 24)
+					| ((uint32_t) msc->scratch[5] << 16)
+					| ((uint32_t) msc->scratch[6] << 8)
+					| (uint32_t) msc->scratch[7];
+			msc->block_count = last_lba + 1U;
+
+			const uint32_t size_mb = (uint32_t)(
+					((uint64_t) msc->block_count * msc->block_size)
+							/ (1024ULL * 1024ULL));
+			PRINTF("USBH MSC: Capacity = %lu blocks x %lu bytes (%lu MB)\n",
+					(unsigned long) msc->block_count,
+					(unsigned long) msc->block_size, (unsigned long) size_mb);
+		}
+
+		/* Diagnostic read of LBA 0 (MBR / Boot Sector) */
+		msc->init_step = MSC_INIT_TEST_READ_LBA0;
+		cdb[0] = 0x28U; /* READ (10) */
+		cdb[8] = 1U; /* 1 sector */
+		msc_submit_scsi(msc, cdb, 10U, true, msc->scratch,
+				USBH_MSC_SECTOR_SIZE);
+		break;
+
+	case MSC_INIT_TEST_READ_LBA0:
+		if (prev_ok)
+		{
+			const uint16_t sig = (uint16_t) msc->scratch[510]
+					| ((uint16_t) msc->scratch[511] << 8);
+			PRINTF(
+					"USBH MSC: LBA 0 read OK! BootSig=0x%04X, Bytes[0..3]=%02X %02X %02X %02X\n",
+					(unsigned) sig, (unsigned) msc->scratch[0],
+					(unsigned) msc->scratch[1], (unsigned) msc->scratch[2],
+					(unsigned) msc->scratch[3]);
+		}
+		else
+		{
+			PRINTF("USBH MSC: LBA 0 test read failed\n");
+		}
+		msc->init_step = MSC_INIT_READY;
+		msc->ready = true;
+		PRINTF("USBH MSC: Device READY\n");
+		break;
+
+	default:
+		break;
+	}
+}
+
+static void msc_get_max_lun_cb(usbh_dev_t *dev, uint8_t ep_addr,
+		usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
+{
+	(void) ep_addr;
+	usbh_msc_inst_t *const msc = (usbh_msc_inst_t*) ctx;
+	if (msc == NULL || !msc->in_use || dev == NULL || !dev->connected)
+	{
+		return;
+	}
+
+	/* Single-LUN flash drives may STALL GET_MAX_LUN -> default to 0 */
+	if (status == USBH_XFER_OK && actual_len >= 1U)
+	{
+		msc->max_lun = msc->scratch[0];
+	}
+	else
+	{
+		msc->max_lun = 0U;
+	}
+
+	msc_init_fsm_next(msc, true);
+}
+
+bool usbh_msc_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
+{
+	if (dev == NULL || cfg_desc == NULL)
+	{
+		return false;
+	}
+
+	bool in_msc_ifc = false;
+	uint8_t iface_num = 0;
+	uint8_t ep_in = 0;
+	uint8_t ep_out = 0;
+
+	uint16_t pos = 0;
+	while (pos + 2U <= cfg_len)
+	{
+		const uint8_t bLength = cfg_desc[pos];
+		const uint8_t bType = cfg_desc[pos + 1U];
+		if (bLength < 2U || (pos + bLength) > cfg_len)
+		{
+			break;
+		}
+
+		if (bType == 0x04U && bLength >= 9U) /* Interface Descriptor */
+		{
+			const uint8_t bIfcNum = cfg_desc[pos + 2U];
+			const uint8_t bAltSet = cfg_desc[pos + 3U];
+			const uint8_t bIfcClass = cfg_desc[pos + 5U];
+			const uint8_t bIfcSub = cfg_desc[pos + 6U];
+			const uint8_t bIfcProto = cfg_desc[pos + 7U];
+
+			in_msc_ifc = (bAltSet == 0 && bIfcClass == USB_CLASS_MSC
+					&& bIfcSub == MSC_SUBCLASS_SCSI
+					&& bIfcProto == MSC_PROTO_BOT);
+			if (in_msc_ifc)
+			{
+				iface_num = bIfcNum;
+				ep_in = 0;
+				ep_out = 0;
+			}
+		}
+		else if (in_msc_ifc && bType == 0x05U && bLength >= 7U) /* Endpoint Descriptor */
+		{
+			const uint8_t ep_addr = cfg_desc[pos + 2U];
+			const uint8_t bm_attr = cfg_desc[pos + 3U] & 0x03U;
+
+			if (bm_attr == 0x02U) /* Bulk */
+			{
+				if (ep_addr & 0x80U)
+					ep_in = ep_addr;
+				else
+					ep_out = ep_addr;
+
+				if (ep_in != 0 && ep_out != 0)
+				{
+					break;
+				}
+			}
+		}
+
+		pos = (uint16_t) (pos + bLength);
+	}
+
+	if (ep_in == 0 || ep_out == 0)
+	{
+		return false;
+	}
+
+	usbh_msc_inst_t *msc = NULL;
+	for (uint32_t i = 0; i < USBH_MSC_MAX_INSTANCES; i++)
+	{
+		if (!g_msc_pool[i].in_use)
+		{
+			msc = &g_msc_pool[i];
+			break;
+		}
+	}
+	if (msc == NULL)
+	{
+		return false;
+	}
+
+	memset(msc, 0, sizeof(*msc));
+	msc->in_use = true;
+	msc->dev = dev;
+	msc->iface_num = iface_num;
+	msc->ep_in = ep_in;
+	msc->ep_out = ep_out;
+	msc->init_step = MSC_INIT_GET_MAX_LUN;
+	dev->msc_ctx = msc;
+
+	PRINTF("USBH MSC: Probed addr=%u ifc=%u ep_in=0x%02X ep_out=0x%02X\n",
+			(unsigned) dev->dev_addr, (unsigned) iface_num, (unsigned) ep_in,
+			(unsigned) ep_out);
+
+	msc->setup_pkt.bmRequestType = 0xA1U; /* Device-to-Host, Class, Interface */
+	msc->setup_pkt.bRequest = MSC_REQ_GET_MAX_LUN;
+	msc->setup_pkt.wValue = 0x0000U;
+	msc->setup_pkt.wIndex = iface_num;
+	msc->setup_pkt.wLength = 1U;
+
+	usbh_control_xfer(dev, &msc->setup_pkt, msc->scratch, 1U,
+			msc_get_max_lun_cb, msc);
+	return true;
+}
+
+void usbh_msc_disconnect(usbh_dev_t *dev)
+{
+	if (dev == NULL || dev->msc_ctx == NULL)
+	{
+		return;
+	}
+
+	usbh_msc_inst_t *const msc = (usbh_msc_inst_t*) dev->msc_ctx;
+	PRINTF("USBH MSC: Disconnected addr=%u\n", (unsigned) dev->dev_addr);
+
+	msc->ready = false;
+	msc->in_use = false;
+	msc->dev = NULL;
+	dev->msc_ctx = NULL;
+}
+
+/* ============================================================================
+ * Public Block I/O & Query API
+ * ============================================================================ */
+
+bool usbh_msc_is_ready(uint8_t lun_idx)
+{
+	return (lun_idx < USBH_MSC_MAX_INSTANCES) && g_msc_pool[lun_idx].in_use
+			&& g_msc_pool[lun_idx].ready;
+}
+
+uint32_t usbh_msc_get_sector_count(uint8_t lun_idx)
+{
+	return usbh_msc_is_ready(lun_idx) ? g_msc_pool[lun_idx].block_count : 0U;
+}
+
+uint32_t usbh_msc_get_sector_size(uint8_t lun_idx)
+{
+	return usbh_msc_is_ready(lun_idx) ?
+			g_msc_pool[lun_idx].block_size : USBH_MSC_SECTOR_SIZE;
+}
+
+bool usbh_msc_read_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
+		void *buf, usbh_msc_io_cb_t cb, void *ctx)
+{
+	if (!usbh_msc_is_ready(lun_idx) || buf == NULL || count == 0)
+	{
+		return false;
+	}
+
+	usbh_msc_inst_t *const msc = &g_msc_pool[lun_idx];
+	if (msc->bot_phase != BOT_PHASE_IDLE)
+	{
+		return false;
+	}
+
+	uint8_t cdb[16];
+	memset(cdb, 0, sizeof(cdb));
+	cdb[0] = 0x28U; /* READ (10) */
+	cdb[2] = (uint8_t) (lba >> 24);
+	cdb[3] = (uint8_t) (lba >> 16);
+	cdb[4] = (uint8_t) (lba >> 8);
+	cdb[5] = (uint8_t) (lba);
+	cdb[7] = (uint8_t) (count >> 8);
+	cdb[8] = (uint8_t) (count);
+
+	msc->user_cb = cb;
+	msc->user_ctx = ctx;
+
+	return msc_submit_scsi(msc, cdb, 10U, true, buf,
+			(uint32_t) count * msc->block_size);
+}
+bool usbh_msc_write_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
+		const void *buf, usbh_msc_io_cb_t cb, void *ctx)
+{
+	if (!usbh_msc_is_ready(lun_idx) || buf == NULL || count == 0)
+	{
+		return false;
+	}
+	usbh_msc_inst_t *const msc = &g_msc_pool[lun_idx];
+	if (msc->bot_phase != BOT_PHASE_IDLE)
+	{
+		return false;
+	}
+	uint8_t cdb[16];
+	memset(cdb, 0, sizeof(cdb));
+	cdb[0] = 0x2AU; /* WRITE (10) */
+	cdb[2] = (uint8_t) (lba >> 24);
+	cdb[3] = (uint8_t) (lba >> 16);
+	cdb[4] = (uint8_t) (lba >> 8);
+	cdb[5] = (uint8_t) (lba);
+	cdb[7] = (uint8_t) (count >> 8);
+	cdb[8] = (uint8_t) (count);
+	msc->user_cb = cb;
+	msc->user_ctx = ctx;
+	return msc_submit_scsi(msc, cdb, 10U, false, (void*) buf,
+			(uint32_t) count * msc->block_size);
+}

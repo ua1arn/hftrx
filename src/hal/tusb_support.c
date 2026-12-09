@@ -1685,6 +1685,21 @@ void USBH_POSTRESET_INIT(void)
 #endif /* CPUSTYLE_XC7Z */
 }
 
+#if CPUSTYLE_ALLWINNER
+#include "src/ehci/usbh_core.h"
+
+extern usbh_host_t g_usbh_host0;
+
+static void USBH_OHCI_IRQHandler(void)
+{
+	usbh_ohci_irq_handler(&g_usbh_host0);
+}
+
+static void USBH_EHCI_IRQHandler(void)
+{
+	usbh_ehci_irq_handler(&g_usbh_host0);
+}
+#else
 static void USBH_OHCI_IRQHandler(void)
 {
 #if TUP_USBIP_OHCI && defined (WITHUSBHW_OHCI)
@@ -1698,6 +1713,7 @@ static void USBH_EHCI_IRQHandler(void)
 	hcd_int_handler(BOARD_TUH_RHPORT, 1);
 #endif
 }
+#endif
 
 // Host clocks intialize
 void ohciehci_clk_init(void)
@@ -1734,19 +1750,15 @@ void ohciehci_clk_init(void)
 
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 24);	// USBOTG_RST
 
-#if TUP_USBIP_EHCI
+#if 1//defined WITHUSBHW_EHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (4 + ix));	// USBEHCI0_GATING
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (20 + ix));	// USBEHCI0_RST
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (20 + ix));	// USBEHCI0_RST
-#endif
-#if defined WITHUSBHW_OHCI
+
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (0 + ix));	// USBOHCI0_GATING
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (16 + ix));	// USBOHCI0_RST
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (16 + ix));	// USBOHCI0_RST
 		CCU->USB0_CLK_REG |= (UINT32_C(1) << 31);	// SCLK_GATING_OHCI0
-#else
-		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (16 + ix));	// USBOHCI0_RST
-		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (0 + ix));	// USBOHCI0_GATING
 #endif
 
 		CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY0_RST
@@ -1756,10 +1768,8 @@ void ohciehci_clk_init(void)
 
 		SetupHostUsbPhyc(USBPHYC0);
 
-	#if WITHEHCIHWSOFTSPOLL == 0
 		arm_hardware_set_handler_system(USB20_HOST0_OHCI_IRQn, USBH_OHCI_IRQHandler);
 		arm_hardware_set_handler_system(USB20_HOST0_EHCI_IRQn, USBH_EHCI_IRQHandler);
-	#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 	}
 	else if (WITHUSBHW_EHCI == USB20_HOST1_EHCI)
 	{
@@ -1768,7 +1778,7 @@ void ohciehci_clk_init(void)
 		arm_hardware_disable_handler(USB20_HOST1_OHCI_IRQn);
 		arm_hardware_disable_handler(USB20_HOST1_EHCI_IRQn);
 
-#if TUP_USBIP_EHCI
+#if defined WITHUSBHW_EHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (4 + ix));	// USBEHCI1_GATING
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (20 + ix));	// USBEHCI1_RST
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (20 + ix));	// USBEHCI1_RST
@@ -1778,9 +1788,6 @@ void ohciehci_clk_init(void)
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (16 + ix));	// USBOHCI1_RST
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (16 + ix));	// USBOHCI1_RST
 		CCU->USB1_CLK_REG |= (UINT32_C(1) << 31);	// SCLK_GATING_OHCI1
-#else
-		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (16 + ix));	// USBOHCI1_RST
-		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (0 + ix));	// USBOHCI1_GATING
 #endif
 
 		CCU->USB1_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY1_RST
@@ -1802,7 +1809,7 @@ void ohciehci_clk_init(void)
 		arm_hardware_disable_handler(USB20_HOST2_OHCI_IRQn);
 		arm_hardware_disable_handler(USB20_HOST2_EHCI_IRQn);
 
-#if TUP_USBIP_EHCI
+#if defined WITHUSBHW_EHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (4 + ix));	// USBEHCI2_GATING
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (20 + ix));	// USBEHCI2_RST
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (20 + ix));	// USBEHCI2_RST
@@ -1812,9 +1819,6 @@ void ohciehci_clk_init(void)
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (16 + ix));	// USBOHCI2_RST
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (16 + ix));	// USBOHCI2_RST
 		CCU->USB2_CLK_REG |= (UINT32_C(1) << 31);	// SCLK_GATING_OHCI2
-#else
-		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (16 + ix));	// USBOHCI2_RST
-		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (0 + ix));	// USBOHCI2_GATING
 #endif
 
 		//CCU->USB2_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY2_RST
@@ -1836,7 +1840,7 @@ void ohciehci_clk_init(void)
 		arm_hardware_disable_handler(USB20_HOST3_OHCI_IRQn);
 		arm_hardware_disable_handler(USB20_HOST3_EHCI_IRQn);
 
-#if TUP_USBIP_EHCI
+#if defined WITHUSBHW_EHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (4 + ix));	// USBEHCI3_GATING
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (20 + ix));	// USBEHCI3_RST
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (20 + ix));	// USBEHCI3_RST
@@ -1846,9 +1850,6 @@ void ohciehci_clk_init(void)
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (16 + ix));	// USBOHCI3_RST
 		CCU->USB_BGR_REG |= (UINT32_C(1) << (16 + ix));	// USBOHCI3_RST
 		CCU->USB3_CLK_REG |= (UINT32_C(1) << 31);	// SCLK_GATING_OHCI3
-#else
-		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (16 + ix));	// USBOHCI3_RST
-		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << (0 + ix));	// USBOHCI3_GATING
 #endif
 
 		CCU->USB3_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY3_RST
