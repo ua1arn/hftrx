@@ -280,7 +280,7 @@ static void ehci_setup_qh_hw(ehci_qh_t *qh, usbh_dev_t *dev, uint8_t ep_addr, ui
 {
     const uint8_t  ep_num = ep_addr & 0x0FU;
     const uint32_t eps    = (dev->speed == USBH_SPEED_HIGH) ? 2U : ((dev->speed == USBH_SPEED_FULL) ? 0U : 1U);
-    const uint32_t dtc    = is_ctrl ? (1U << 14) : 0U;
+    const uint32_t dtc    = (1U << 14); /* Always take Data Toggle from qTD */
     const uint32_t c_bit  = (is_ctrl && dev->speed != USBH_SPEED_HIGH) ? (1U << 27) : 0U;
 
     qh->ep_char = (uint32_t)dev->dev_addr
@@ -677,8 +677,14 @@ static void ehci_process_completed_qhs(usbh_host_t *host, ehci_priv_t *priv)
         {
             const uint8_t ep_num  = qh->ep_addr & 0x0FU;
             const uint8_t tog_bit = (qh->ep_addr & 0x80U) ? 2U : 1U;
-            if (last_token & QTD_TOGGLE) qh->dev->ep_toggle[ep_num] |= tog_bit;
-            else                         qh->dev->ep_toggle[ep_num] &= ~tog_bit;
+            if (qh_token & QTD_TOGGLE)
+            {
+                qh->dev->ep_toggle[ep_num] |= tog_bit;
+            }
+            else
+            {
+                qh->dev->ep_toggle[ep_num] &= ~tog_bit;
+            }
         }
 
         usbh_dev_t * const   dev     = qh->dev;
@@ -827,10 +833,10 @@ void usbh_ehci_poll(usbh_host_t *host)
     local_delay_ms(20);
 
     portsc = op->PORTSC[0];
-    PRINTF("EHCI reset done: PORTSC=0x%08lX (CCS=%u PE=%u)\n",
-           (unsigned long)portsc,
-           (unsigned)((portsc & EHCI_PORTSC_CCS) != 0),
-           (unsigned)((portsc & EHCI_PORTSC_PE) != 0));
+//    PRINTF("EHCI reset done: PORTSC=0x%08lX (CCS=%u PE=%u)\n",
+//           (unsigned long)portsc,
+//           (unsigned)((portsc & EHCI_PORTSC_CCS) != 0),
+//           (unsigned)((portsc & EHCI_PORTSC_PE) != 0));
 
     if (!(portsc & EHCI_PORTSC_CCS))
     {
