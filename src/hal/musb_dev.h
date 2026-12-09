@@ -49,7 +49,6 @@ typedef void (*usb_ep_unstall_cb_t)(uint8_t ep_num, void *ctx);
 typedef struct musb_dev musb_dev_t;
 
 /* Initialization and context management */
-void        musb_device_init(void);
 musb_dev_t *musb_get_default_dev(void);
 
 /* Connection state */

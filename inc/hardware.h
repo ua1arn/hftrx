@@ -580,8 +580,6 @@ void TIM5_IRQHandler(void);
 void GPU_IRQHandler(void);	// STM32MP1 specific
 
 void r7s721_intc_initialize(void);
-void MUSB_IRQHandler(void);
-void musb_device_init(void);
 
 
 void uncommon_trap_handler_1(void * frame);

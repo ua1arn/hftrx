@@ -1425,11 +1425,6 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 #endif
 }
 
-void musb_device_init(void)
-{
-	musb_device_init_instance(&g_musb_dev0, WITHUSBHW_DEVICE);
-}
-
 void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 {
 	musb_dev_t * const dev =
