@@ -467,7 +467,7 @@ void bootloader_mainloop(void * ctx)
 		VERIFY(thread_create_user(blinktest2, NULL, blinktaskram, sizeof blinktaskram, TASK_AFFINITY_ALL, "blinktest2"));
 	}
 #else	/* WITHRTOS */
-	if (0)
+	if (1)
 	{
 	#if WITHISBOOTLOADER
 		const unsigned thalf = 100;	// Toggle every 100 ms
