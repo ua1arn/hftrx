@@ -41,249 +41,262 @@
 #define HUB_PORT_CHG_OVER_CURRENT       (1U << 19)
 #define HUB_PORT_CHG_RESET              (1U << 20)
 
-typedef enum
-{
-	HUB_STEP_GET_DESC = 0,
-	HUB_STEP_POWER_PORTS,
-	HUB_STEP_IDLE_POLL,
-	HUB_STEP_GET_PORT_STATUS,
-	HUB_STEP_CLEAR_CONN_CHG,
-	HUB_STEP_RESET_PORT,
-	HUB_STEP_WAIT_RESET_STATUS,
-	HUB_STEP_CLEAR_RESET_CHG
+typedef enum {
+    HUB_STEP_GET_DESC = 0,
+    HUB_STEP_POWER_PORTS,
+    HUB_STEP_IDLE_POLL,
+    HUB_STEP_GET_PORT_STATUS,
+    HUB_STEP_CLEAR_CONN_CHG,
+    HUB_STEP_RESET_PORT,
+    HUB_STEP_WAIT_RESET_STATUS,
+    HUB_STEP_CLEAR_RESET_CHG
 } hub_fsm_step_t;
 
 static usbh_hub_inst_t g_hub_pool[USBH_MAX_HUBS];
 
-static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr,
-		usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
-static void hub_intr_cb(usbh_dev_t *dev, uint8_t ep_addr,
-		usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
+static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
+static void hub_intr_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
 
 static void hub_start_intr_poll(usbh_hub_inst_t *hub)
 {
-	if (hub == NULL || hub->dev == NULL || !hub->dev->connected)
-	{
-		return;
-	}
-	hub->step = HUB_STEP_IDLE_POLL;
-	usbh_intr_xfer(hub->dev, hub->intr_ep, hub->intr_mps, hub->intr_interval,
-			hub->intr_buf, (uint16_t) sizeof(hub->intr_buf), hub_intr_cb, hub);
+    if (hub == NULL || hub->dev == NULL || !hub->dev->connected)
+    {
+        return;
+    }
+    hub->step = HUB_STEP_IDLE_POLL;
+    usbh_intr_xfer(hub->dev, hub->intr_ep, hub->intr_mps, hub->intr_interval,
+                   hub->intr_buf, hub->intr_mps, hub_intr_cb, hub);
 }
 
-static void hub_send_port_req(usbh_hub_inst_t *hub, uint8_t bmReqType,
-		uint8_t bReq, uint16_t wVal, uint16_t wIdx, void *buf, uint16_t len,
-		uint8_t next_step)
+static void hub_send_port_req(usbh_hub_inst_t *hub, uint8_t bmReqType, uint8_t bReq, uint16_t wVal, uint16_t wIdx, void *buf, uint16_t len, uint8_t next_step)
 {
-	hub->step = next_step;
-	hub->setup_pkt.bmRequestType = bmReqType;
-	hub->setup_pkt.bRequest = bReq;
-	hub->setup_pkt.wValue = wVal;
-	hub->setup_pkt.wIndex = wIdx;
-	hub->setup_pkt.wLength = len;
-	usbh_control_xfer(hub->dev, &hub->setup_pkt, buf, len, hub_ctrl_cb, hub);
+    hub->step                    = next_step;
+    hub->setup_pkt.bmRequestType = bmReqType;
+    hub->setup_pkt.bRequest      = bReq;
+    hub->setup_pkt.wValue        = wVal;
+    hub->setup_pkt.wIndex        = wIdx;
+    hub->setup_pkt.wLength       = len;
+    usbh_control_xfer(hub->dev, &hub->setup_pkt, buf, len, hub_ctrl_cb, hub);
 }
 
-static void hub_intr_cb(usbh_dev_t *dev, uint8_t ep_addr,
-		usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
+static void hub_intr_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
-	(void) dev;
-	(void) ep_addr;
-	usbh_hub_inst_t *const hub = (usbh_hub_inst_t*) ctx;
-	if (hub == NULL || !hub->in_use || hub->dev == NULL || !hub->dev->connected)
-	{
-		return;
-	}
+    (void)dev;
+    (void)ep_addr;
+    usbh_hub_inst_t * const hub = (usbh_hub_inst_t *)ctx;
+    if (hub == NULL || !hub->in_use || hub->dev == NULL || !hub->dev->connected)
+    {
+        return;
+    }
 
-	if (status == USBH_XFER_OK && actual_len > 0)
-	{
-		/* Bit 1..num_ports in status bitmap indicates which port changed */
-		const uint8_t bitmap = hub->intr_buf[0];
-		for (uint8_t p = 1U; p <= hub->num_ports; p++)
-		{
-			if (bitmap & (1U << p))
-			{
-				hub->active_port = p;
-				hub_send_port_req(hub, 0xA3U, 0x00U /* GET_STATUS */, 0U, p,
-						hub->ctrl_buf, 4U, HUB_STEP_GET_PORT_STATUS);
-				return;
-			}
-		}
-	}
+    if (status == USBH_XFER_OK && actual_len > 0)
+    {
+        const uint8_t bitmap = hub->intr_buf[0];
+        PRINTF("USBH Hub (addr=%u): intr bitmap=0x%02X\n", (unsigned)hub->dev->dev_addr, (unsigned)bitmap);
+        for (uint8_t p = 1U; p <= hub->num_ports; p++)
+        {
+            if (bitmap & (1U << p))
+            {
+                hub->active_port = p;
+                hub_send_port_req(hub, 0xA3U, 0x00U /* GET_STATUS */, 0U, p,
+                                  hub->ctrl_buf, 4U, HUB_STEP_GET_PORT_STATUS);
+                return;
+            }
+        }
+    }
+    else if (status != USBH_XFER_OK)
+    {
+        PRINTF("USBH Hub (addr=%u): intr err status=%u\n", (unsigned)hub->dev->dev_addr, (unsigned)status);
+    }
 
-	/* Continue interrupt polling */
-	hub_start_intr_poll(hub);
+    /* Continue interrupt polling */
+    hub_start_intr_poll(hub);
 }
 
-static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr,
-		usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
+static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
-	(void) ep_addr;
-	usbh_hub_inst_t *const hub = (usbh_hub_inst_t*) ctx;
-	if (hub == NULL || !hub->in_use || dev == NULL || !dev->connected)
-	{
-		return;
-	}
+    (void)ep_addr;
+    usbh_hub_inst_t * const hub = (usbh_hub_inst_t *)ctx;
+    if (hub == NULL || !hub->in_use || dev == NULL || !dev->connected)
+    {
+        return;
+    }
 
-	if (status != USBH_XFER_OK)
-	{
-		hub_start_intr_poll(hub);
-		return;
-	}
+    if (status != USBH_XFER_OK)
+    {
+        PRINTF("USBH Hub (addr=%u): ctrl err at step %u (status=%u)\n",
+               (unsigned)dev->dev_addr, (unsigned)hub->step, (unsigned)status);
+        hub_start_intr_poll(hub);
+        return;
+    }
 
-	switch (hub->step)
-	{
-	case HUB_STEP_GET_DESC:
-		if (actual_len >= 7U)
-		{
-			const uint8_t ports = hub->ctrl_buf[2];
-			hub->num_ports =
-					(ports > USBH_HUB_MAX_PORTS) ? USBH_HUB_MAX_PORTS : ports;
-			hub->pwr_on_2_pwr_good_ms = (uint8_t) (hub->ctrl_buf[5] * 2U);
-			PRINTF("USBH Hub (addr=%u): %u ports, PwrOn2PwrGood=%u ms\n",
-					(unsigned) dev->dev_addr, (unsigned) hub->num_ports,
-					(unsigned) hub->pwr_on_2_pwr_good_ms);
-		}
-		hub->cur_init_port = 1U;
-		if (hub->num_ports > 0)
-		{
-			hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */,
-					HUB_FEAT_PORT_POWER, hub->cur_init_port,
-					NULL, 0U, HUB_STEP_POWER_PORTS);
-		}
-		break;
+    switch (hub->step)
+    {
+        case HUB_STEP_GET_DESC:
+            if (actual_len >= 7U)
+            {
+                const uint8_t ports = hub->ctrl_buf[2];
+                hub->num_ports            = (ports > USBH_HUB_MAX_PORTS) ? USBH_HUB_MAX_PORTS : ports;
+                hub->pwr_on_2_pwr_good_ms = (uint8_t)(hub->ctrl_buf[5] * 2U);
+                PRINTF("USBH Hub (addr=%u): %u ports, PwrOn2PwrGood=%u ms\n",
+                       (unsigned)dev->dev_addr, (unsigned)hub->num_ports, (unsigned)hub->pwr_on_2_pwr_good_ms);
+            }
+            hub->cur_init_port = 1U;
+            if (hub->num_ports > 0)
+            {
+                hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */, HUB_FEAT_PORT_POWER, hub->cur_init_port,
+                                  NULL, 0U, HUB_STEP_POWER_PORTS);
+            }
+            break;
 
-	case HUB_STEP_POWER_PORTS:
-		if (hub->cur_init_port < hub->num_ports)
-		{
-			hub->cur_init_port++;
-			hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */,
-					HUB_FEAT_PORT_POWER, hub->cur_init_port,
-					NULL, 0U, HUB_STEP_POWER_PORTS);
-		}
-		else
-		{
-			/* All ports powered -> start interrupt polling for port connect events */
-			hub_start_intr_poll(hub);
-		}
-		break;
+        case HUB_STEP_POWER_PORTS:
+            if (hub->cur_init_port < hub->num_ports)
+            {
+                hub->cur_init_port++;
+                hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */, HUB_FEAT_PORT_POWER, hub->cur_init_port,
+                                  NULL, 0U, HUB_STEP_POWER_PORTS);
+            }
+            else
+            {
+                /* All ports powered -> start interrupt polling for port connect events */
+                hub_start_intr_poll(hub);
+            }
+            break;
 
-	case HUB_STEP_GET_PORT_STATUS:
-		if (actual_len >= 4U)
-		{
-			const uint32_t psts = (uint32_t) hub->ctrl_buf[0]
-					| ((uint32_t) hub->ctrl_buf[1] << 8)
-					| ((uint32_t) hub->ctrl_buf[2] << 16)
-					| ((uint32_t) hub->ctrl_buf[3] << 24);
-			hub->port_status_buf = psts;
+        case HUB_STEP_GET_PORT_STATUS:
+            if (actual_len >= 4U)
+            {
+                const uint32_t psts = (uint32_t)hub->ctrl_buf[0]
+                                    | ((uint32_t)hub->ctrl_buf[1] << 8)
+                                    | ((uint32_t)hub->ctrl_buf[2] << 16)
+                                    | ((uint32_t)hub->ctrl_buf[3] << 24);
+                hub->port_status_buf = psts;
+                PRINTF("USBH Hub (addr=%u): port %u status=0x%08lX\n",
+                       (unsigned)dev->dev_addr, (unsigned)hub->active_port, (unsigned long)psts);
 
-			if (psts & HUB_PORT_CHG_CONNECTION)
-			{
-				hub_send_port_req(hub, 0x23U, 0x01U /* CLEAR_FEATURE */,
-						HUB_FEAT_C_PORT_CONNECTION, hub->active_port,
-						NULL, 0U, HUB_STEP_CLEAR_CONN_CHG);
-				return;
-			}
-		}
-		hub_start_intr_poll(hub);
-		break;
+                if (psts & HUB_PORT_CHG_CONNECTION)
+                {
+                    hub_send_port_req(hub, 0x23U, 0x01U /* CLEAR_FEATURE */, HUB_FEAT_C_PORT_CONNECTION, hub->active_port,
+                                      NULL, 0U, HUB_STEP_CLEAR_CONN_CHG);
+                    return;
+                }
+                if (psts & HUB_PORT_CHG_RESET)
+                {
+                    hub_send_port_req(hub, 0x23U, 0x01U /* CLEAR_FEATURE */, HUB_FEAT_C_PORT_RESET, hub->active_port,
+                                      NULL, 0U, HUB_STEP_CLEAR_RESET_CHG);
+                    return;
+                }
+                if (psts & HUB_PORT_CHG_ENABLE)
+                {
+                    hub_send_port_req(hub, 0x23U, 0x01U /* CLEAR_FEATURE */, HUB_FEAT_C_PORT_ENABLE, hub->active_port,
+                                      NULL, 0U, HUB_STEP_GET_PORT_STATUS);
+                    return;
+                }
+                if (psts & HUB_PORT_CHG_OVER_CURRENT)
+                {
+                    hub_send_port_req(hub, 0x23U, 0x01U /* CLEAR_FEATURE */, HUB_FEAT_C_PORT_OVER_CURRENT, hub->active_port,
+                                      NULL, 0U, HUB_STEP_GET_PORT_STATUS);
+                    return;
+                }
+                if (psts & HUB_PORT_CHG_SUSPEND)
+                {
+                    hub_send_port_req(hub, 0x23U, 0x01U /* CLEAR_FEATURE */, HUB_FEAT_C_PORT_SUSPEND, hub->active_port,
+                                      NULL, 0U, HUB_STEP_GET_PORT_STATUS);
+                    return;
+                }
+            }
+            hub_start_intr_poll(hub);
+            break;
 
-	case HUB_STEP_CLEAR_CONN_CHG:
-	{
-		const uint8_t p = hub->active_port;
-		if (hub->port_status_buf & HUB_PORT_STAT_CONNECTION)
-		{
-			/* Device attached to hub port -> issue PORT_RESET */
-			hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */,
-					HUB_FEAT_PORT_RESET, p,
-					NULL, 0U, HUB_STEP_RESET_PORT);
-		}
-		else
-		{
-			/* Device detached from hub port -> free downstream device */
-			if (p
-					>= 1U&& p <= USBH_HUB_MAX_PORTS && hub->child_dev[p - 1U] != NULL)
-			{
-				usbh_free_device(hub->child_dev[p - 1U]);
-				hub->child_dev[p - 1U] = NULL;
-			}
-			hub_start_intr_poll(hub);
-		}
-		break;
-	}
+        case HUB_STEP_CLEAR_CONN_CHG:
+        {
+            const uint8_t p = hub->active_port;
+            if (hub->port_status_buf & HUB_PORT_STAT_CONNECTION)
+            {
+                /* Device attached to hub port -> issue PORT_RESET */
+                hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */, HUB_FEAT_PORT_RESET, p,
+                                  NULL, 0U, HUB_STEP_RESET_PORT);
+            }
+            else
+            {
+                /* Device detached from hub port -> free downstream device */
+                if (p >= 1U && p <= USBH_HUB_MAX_PORTS && hub->child_dev[p - 1U] != NULL)
+                {
+                    usbh_free_device(hub->child_dev[p - 1U]);
+                    hub->child_dev[p - 1U] = NULL;
+                }
+                hub_start_intr_poll(hub);
+            }
+            break;
+        }
 
-	case HUB_STEP_RESET_PORT:
-		/* Read port status after reset to detect speed (HS / FS / LS) */
-		hub_send_port_req(hub, 0xA3U, 0x00U /* GET_STATUS */, 0U,
-				hub->active_port, hub->ctrl_buf, 4U,
-				HUB_STEP_WAIT_RESET_STATUS);
-		break;
+        case HUB_STEP_RESET_PORT:
+            /* Read port status after reset to detect speed (HS / FS / LS) */
+            hub_send_port_req(hub, 0xA3U, 0x00U /* GET_STATUS */, 0U, hub->active_port,
+                              hub->ctrl_buf, 4U, HUB_STEP_WAIT_RESET_STATUS);
+            break;
 
-	case HUB_STEP_WAIT_RESET_STATUS:
-		if (actual_len >= 4U)
-		{
-			const uint32_t psts = (uint32_t) hub->ctrl_buf[0]
-					| ((uint32_t) hub->ctrl_buf[1] << 8)
-					| ((uint32_t) hub->ctrl_buf[2] << 16)
-					| ((uint32_t) hub->ctrl_buf[3] << 24);
-			hub->port_status_buf = psts;
+        case HUB_STEP_WAIT_RESET_STATUS:
+            if (actual_len >= 4U)
+            {
+                const uint32_t psts = (uint32_t)hub->ctrl_buf[0]
+                                    | ((uint32_t)hub->ctrl_buf[1] << 8)
+                                    | ((uint32_t)hub->ctrl_buf[2] << 16)
+                                    | ((uint32_t)hub->ctrl_buf[3] << 24);
+                hub->port_status_buf = psts;
 
-			if (psts & HUB_PORT_STAT_RESET)
-			{
-				/* Reset still in progress -> re-poll status */
-				hub_send_port_req(hub, 0xA3U, 0x00U, 0U, hub->active_port,
-						hub->ctrl_buf, 4U, HUB_STEP_WAIT_RESET_STATUS);
-				return;
-			}
+                if (psts & HUB_PORT_STAT_RESET)
+                {
+                    /* Reset still in progress -> re-poll status */
+                    hub_send_port_req(hub, 0xA3U, 0x00U, 0U, hub->active_port,
+                                      hub->ctrl_buf, 4U, HUB_STEP_WAIT_RESET_STATUS);
+                    return;
+                }
 
-			if (psts & HUB_PORT_CHG_RESET)
-			{
-				hub_send_port_req(hub, 0x23U, 0x01U /* CLEAR_FEATURE */,
-						HUB_FEAT_C_PORT_RESET, hub->active_port,
-						NULL, 0U, HUB_STEP_CLEAR_RESET_CHG);
-				return;
-			}
-		}
-		hub_start_intr_poll(hub);
-		break;
+                if (psts & HUB_PORT_CHG_RESET)
+                {
+                    hub_send_port_req(hub, 0x23U, 0x01U /* CLEAR_FEATURE */, HUB_FEAT_C_PORT_RESET, hub->active_port,
+                                      NULL, 0U, HUB_STEP_CLEAR_RESET_CHG);
+                    return;
+                }
+            }
+            hub_start_intr_poll(hub);
+            break;
 
-	case HUB_STEP_CLEAR_RESET_CHG:
-	{
-		const uint8_t p = hub->active_port;
-		const uint32_t psts = hub->port_status_buf;
+        case HUB_STEP_CLEAR_RESET_CHG:
+        {
+            const uint8_t  p    = hub->active_port;
+            const uint32_t psts = hub->port_status_buf;
 
-		if ((psts & HUB_PORT_STAT_CONNECTION) && (psts & HUB_PORT_STAT_ENABLE)
-				&& p >= 1U&& p <= USBH_HUB_MAX_PORTS)
-		{
-			usbh_speed_t spd = USBH_SPEED_FULL;
-			if (psts & HUB_PORT_STAT_HIGH_SPEED)
-			{
-				spd = USBH_SPEED_HIGH;
-			}
-			else if (psts & HUB_PORT_STAT_LOW_SPEED)
-			{
-				spd = USBH_SPEED_LOW;
-			}
+            if ((psts & HUB_PORT_STAT_CONNECTION) && (psts & HUB_PORT_STAT_ENABLE) && p >= 1U && p <= USBH_HUB_MAX_PORTS)
+            {
+                usbh_speed_t spd = USBH_SPEED_FULL;
+                if (psts & HUB_PORT_STAT_HIGH_SPEED)
+                {
+                    spd = USBH_SPEED_HIGH;
+                }
+                else if (psts & HUB_PORT_STAT_LOW_SPEED)
+                {
+                    spd = USBH_SPEED_LOW;
+                }
 
-			usbh_dev_t *const child = usbh_alloc_device(dev->host, spd,
-					dev->dev_addr, p);
-			if (child != NULL)
-			{
-				hub->child_dev[p - 1U] = child;
-				PRINTF(
-						"USBH Hub (addr=%u): Port %u device attached (speed=%u)\n",
-						(unsigned) dev->dev_addr, (unsigned) p, (unsigned) spd);
-				usbh_core_on_device_attached(child);
-			}
-		}
-		hub_start_intr_poll(hub);
-		break;
-	}
+                usbh_dev_t * const child = usbh_alloc_device(dev->host, spd, dev->dev_addr, p);
+                if (child != NULL)
+                {
+                    hub->child_dev[p - 1U] = child;
+                    PRINTF("USBH Hub (addr=%u): Port %u device attached (speed=%u)\n",
+                           (unsigned)dev->dev_addr, (unsigned)p, (unsigned)spd);
+                    usbh_core_on_device_attached(child);
+                }
+            }
+            hub_start_intr_poll(hub);
+            break;
+        }
 
-	default:
-		hub_start_intr_poll(hub);
-		break;
-	}
+        default:
+            hub_start_intr_poll(hub);
+            break;
+    }
 }
 
 bool usbh_hub_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)

@@ -70,7 +70,7 @@ usbh_dev_t *usbh_alloc_device(usbh_host_t *host, usbh_speed_t speed, uint8_t hub
             dev->speed     = speed;
             dev->hub_addr  = hub_addr;
             dev->hub_port  = hub_port;
-            dev->ep0_mps   = (speed == USBH_SPEED_LOW) ? 8U : 64U;
+            dev->ep0_mps   = (speed == USBH_SPEED_HIGH) ? 64U : 8U;
 
             /* Devices behind a High-Speed Hub always stay on EHCI (via Split Transactions) */
             if (hub_addr != 0)

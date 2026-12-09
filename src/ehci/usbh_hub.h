@@ -1,3 +1,8 @@
+/*
+ * usbh_hub.h
+ * USB 2.0 Hub Class Driver (0x09) for EHCI/OHCI Host Stack
+ */
+
 #ifndef USBH_HUB_H_
 #define USBH_HUB_H_
 
