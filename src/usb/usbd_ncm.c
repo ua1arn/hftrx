@@ -12,7 +12,7 @@
 
 #include "hardware.h"
 
-#if WITHUSBHW && WITHUSBCDCNCM
+#if WITHUSBHW && WITHUSBCDCNCM && ! CPUSTYLE_ALLWINNER
 
 #include "buffers.h"
 #include "formats.h"
@@ -46,6 +46,7 @@
 typedef void (*cdcncm_rxproc_t)(const uint8_t *data, int size);
 
 static cdcncm_rxproc_t nic_rxproc = NULL;
+extern void nic_on_packet(const uint8_t *data, int size);
 
 typedef enum
 {

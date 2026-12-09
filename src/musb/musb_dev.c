@@ -31,6 +31,9 @@
 #if WITHUSBUAC && !WITHUAC2
 #include "musb_uac1.h"
 #endif
+#if WITHUSBCDCNCM
+#include "musb_ncm.h"
+#endif
 
 #include <string.h>
 
@@ -185,6 +188,9 @@ struct musb_dev
 #if WITHUSBUAC && !WITHUAC2
 	uac1_inst_t uac1_voice;
 	uac1_inst_t uac1_rts;
+#endif
+#if WITHUSBCDCNCM
+    ncm_inst_t ncm_inst;
 #endif
 };
 
@@ -950,6 +956,9 @@ static void usb_configure_all_endpoints(musb_dev_t *dev)
 	uac1_configure_endpoints(&addr, &dev->uac1_rts);
 #endif
 #endif
+#if WITHUSBCDCNCM
+    ncm_configure_endpoints(&addr, &dev->ncm_inst);
+#endif
 }
 
 static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
@@ -1112,6 +1121,9 @@ static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 			uac1_set_interface(&dev->uac1_rts, (uint8_t)ifc, alt_setting);
 #endif
 #endif
+#if WITHUSBCDCNCM
+			ncm_set_interface(&dev->ncm_inst, (uint8_t)ifc, alt_setting);
+#endif
 			switch (ifc)
 			{
 #if (WITHRTS96 || WITHRTS192) && WITHUSBUACIN2
@@ -1183,6 +1195,11 @@ static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 			return true;
 		}
 #endif
+#endif
+#if WITHUSBCDCNCM
+		if (ncm_handle_class_request(setup, &dev->ncm_inst)) {
+			return true;
+		}
 #endif
 		return false;
 	}
@@ -1434,6 +1451,10 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 				UAC1_IFACE_NONE, UAC1_EP_NONE, 0, NULL, NULL);
 	#endif
 #endif
+#if WITHUSBCDCNCM
+    ncm_init_instance(&dev->ncm_inst, INTERFACE_CDCNCM_CONTROL, INTERFACE_CDCNCM_DATA,
+                      USBD_EP_CDCNCM_IN, USBD_EP_CDCNCM_OUT, USBD_EP_CDCNCM_NOTIFY);
+#endif
 }
 
 void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
@@ -1489,6 +1510,9 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 #if WITHUSBUACIN2
 		uac1_reset_state(&dev->uac1_rts);
 #endif
+#endif
+#if WITHUSBCDCNCM
+		ncm_reset_state(&dev->ncm_inst);
 #endif
 	}
 

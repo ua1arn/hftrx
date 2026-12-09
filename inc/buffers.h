@@ -1009,6 +1009,7 @@ messagetypes_t takemsgready(uint8_t * * dest);	// Буферы с приняты
 void releasemsgbuffer(uint8_t * dest);	// Освобождение обработанного буфера сообщения
 size_t takemsgbufferfree(uint8_t * * dest);	// Буфер для формирования сообщения
 void placesemsgbuffer(messagetypes_t type, uint8_t * dest);	// поместить сообщение в очередь к исполнению
+#define NIC_MTU 1536  // MTU value
 
 #ifdef __cplusplus
 }

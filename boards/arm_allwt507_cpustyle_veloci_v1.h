@@ -257,7 +257,12 @@
 //	#define WITHMODEM_CDC	1
 
 	#if WITHINTEGRATEDDSP
-		#if WITHUSBDEV_HSDESC
+		#if WITHLWIP && ! WITHETHHW
+			//#define WITHUSBCDCEEM	1	/* EEM использовать Ethernet Emulation Model на USB соединении */
+			//#define WITHUSBCDCECM	1	/* ECM использовать Ethernet Control Model на USB соединении */
+			//#define WITHUSBRNDIS	1	/* RNDIS использовать Remote NDIS на USB соединении */
+			#define WITHUSBCDCNCM	1	/* Network Control Model - NCM */
+		#elif WITHUSBDEV_HSDESC
 
 			#define WITHUAC2		1	/* UAC2 support */
 			#define UACOUT_AUDIO48_SAMPLEBYTES	3	/* должны быть 2, 3 или 4 */
