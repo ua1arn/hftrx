@@ -36,7 +36,7 @@ static void emmc_parse_csd(emmc_t * const emmc)
     }
 }
 
-/* Calibrate SMHC2 sample delay and data strobe delay chains for T507 */
+/* Calibrate SMHC2 sample and data strobe delay chains for T507 */
 static void emmc_calibrate_delay(SMHC_TypeDef * const regs)
 {
     /* Set 180-degree drive phase shift for CMD and DAT lines */
@@ -123,7 +123,6 @@ static bool emmc_set_clock(emmc_t * const emmc, const uint32_t target_hz)
     emmc->bus_clk_hz = emmc->mod_clk_hz / (pre_div * div);
     return true;
 }
-
 /* Issue a standard command and optionally capture response registers */
 static bool emmc_send_cmd(const emmc_t * const emmc, const uint32_t cmd_idx,
         const uint32_t arg, const uint32_t flags, uint32_t * const resp)
@@ -186,7 +185,7 @@ static bool emmc_wait_tran(const emmc_t * const emmc, const uint32_t timeout_ms)
         {
             const uint32_t state = (r1 >> 9) & 0x0FU;
             const bool ready_for_data = (r1 & (1U << 8)) != 0;
-            if (ready_for_data && (state == 4U)) /* 4 = TRAN state */
+            if (ready_for_data && (state == 4U))
             {
                 return true;
             }
@@ -206,13 +205,6 @@ static bool emmc_switch(const emmc_t * const emmc, const uint8_t index, const ui
 
     if (!emmc_send_cmd(emmc, MMC_CMD6_SWITCH, arg,
                        EMMC_RESP_EXPIRE | EMMC_CHK_RESP_CRC, &r1))
-    {
-        TP();
-        return false;
-    }
-
-    /* Wait for DAT0 busy release and verify SWITCH_ERROR (bit 7) is not set */
-    if (local_wait32mask(&emmc->instance->SMHC_STATUS, EMMC_STATUS_CARD_BUSY, 0 * EMMC_STATUS_CARD_BUSY, 1000) != 0)
     {
         TP();
         return false;
@@ -297,8 +289,14 @@ static bool emmc_read_ext_csd(emmc_t * const emmc)
 /* Initialize SMHC2 host controller and execute JEDEC eMMC 8-bit 1.8V initialization */
 bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_t mod_clk_hz)
 {
+    if ((emmc == NULL) || (instance == NULL))
+    {
+        TP();
+        return false;
+    }
+
     emmc->instance = instance;
-    emmc->rca = 1U; /* Host assigns RCA > 0 to eMMC device */
+    emmc->rca = 1U;
     emmc->is_sector_mode = false;
     emmc->ext_csd_rev = 0;
     emmc->mod_clk_hz = mod_clk_hz;
@@ -318,6 +316,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     instance->SMHC_CTRL = rst_mask;
     if (local_wait32mask(&instance->SMHC_CTRL, rst_mask, 0 * rst_mask, 250) != 0)
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -338,12 +337,10 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
         instance->SMHC_CSDC = 0x00000006;
     }
 
-    /* Calibrate delay chains on initial module clock */
-    emmc_calibrate_delay(instance);
-
     /* Set identification clock frequency to 400 kHz */
-    if (!emmc_set_clock(emmc, 400000))
+    if (!emmc_set_clock(emmc, 400000U))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -352,6 +349,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     /* CMD0: Reset eMMC device to Idle state */
     if (!emmc_send_cmd(emmc, MMC_CMD0_GO_IDLE_STATE, 0, EMMC_SEND_INIT_SEQ, NULL))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -361,10 +359,11 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     const uint32_t ocr_arg = 0x40FF8080U;
     uint32_t ocr = 0;
     bool card_ready = false;
-    for (uint32_t i = 0; i < 100; i++)
+    for (uint32_t i = 0; i < 100U; i++)
     {
         if (!emmc_send_cmd(emmc, MMC_CMD1_SEND_OP_COND, ocr_arg, EMMC_RESP_EXPIRE, &ocr))
         {
+            emmc->instance = NULL;
             TP();
             return false;
         }
@@ -378,6 +377,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     }
     if (!card_ready)
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -386,6 +386,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     if (!emmc_send_cmd(emmc, MMC_CMD2_ALL_SEND_CID, 0,
                        EMMC_RESP_EXPIRE | EMMC_LONG_RESPONSE | EMMC_CHK_RESP_CRC, emmc->cid))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -395,6 +396,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     if (!emmc_send_cmd(emmc, MMC_CMD3_SET_RELATIVE_ADDR, emmc->rca << 16,
                        EMMC_RESP_EXPIRE | EMMC_CHK_RESP_CRC, &r1))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -403,6 +405,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     if (!emmc_send_cmd(emmc, MMC_CMD9_SEND_CSD, emmc->rca << 16,
                        EMMC_RESP_EXPIRE | EMMC_LONG_RESPONSE | EMMC_CHK_RESP_CRC, emmc->csd))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -412,12 +415,14 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     if (!emmc_send_cmd(emmc, MMC_CMD7_SELECT_CARD, emmc->rca << 16,
                        EMMC_RESP_EXPIRE | EMMC_CHK_RESP_CRC, &r1))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
 
-    if (!emmc_wait_tran(emmc, 500))
+    if (!emmc_wait_tran(emmc, 500U))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -425,6 +430,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     /* CMD8: Read 512-byte EXT_CSD register for exact sector count and revision */
     if (!emmc_read_ext_csd(emmc))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -432,6 +438,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     /* CMD6: Switch eMMC EXT_CSD[183] (BUS_WIDTH) to 8-bit SDR mode (value = 2) */
     if (!emmc_switch(emmc, 183U, 2U))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
@@ -440,29 +447,37 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     /* CMD16: Enforce 512-byte block length for byte-addressed devices */
     if (!emmc->is_sector_mode)
     {
-        if (!emmc_send_cmd(emmc, MMC_CMD16_SET_BLOCKLEN, 512,
+        if (!emmc_send_cmd(emmc, MMC_CMD16_SET_BLOCKLEN, 512U,
                            EMMC_RESP_EXPIRE | EMMC_CHK_RESP_CRC, &r1))
         {
+            emmc->instance = NULL;
             TP();
             return false;
         }
     }
 
-    /* Switch bus clock to 25 MHz */
+    /* Single final clock switch to 25 MHz operating frequency */
     if (!emmc_set_clock(emmc, 25000000U))
     {
+        emmc->instance = NULL;
         TP();
         return false;
     }
 
-    /* Re-calibrate sample and data strobe delay chains at 25 MHz */
+    /* Calibrate sample and data strobe delay chains at 25 MHz */
     emmc_calibrate_delay(instance);
     return true;
 }
+
 /* Read contiguous 512-byte sectors from eMMC into 32-bit aligned buffer via CPU FIFO */
 bool emmc_read_blocks(const emmc_t * const emmc, const uint32_t sector,
         const uint32_t count, void * const buf)
 {
+    if ((emmc == NULL) || (emmc->instance == NULL) || (buf == NULL))
+    {
+        TP();
+        return false;
+    }
     if (count == 0)
     {
         return true;
@@ -470,8 +485,8 @@ bool emmc_read_blocks(const emmc_t * const emmc, const uint32_t sector,
 
     SMHC_TypeDef * const regs = emmc->instance;
     uint32_t * const dst = (uint32_t *)buf;
-    const uint32_t total_words = (count * 512) / 4;
-    const uint32_t addr = emmc->is_sector_mode ? sector : (sector * 512);
+    const uint32_t total_words = (count * 512U) / 4U;
+    const uint32_t addr = emmc->is_sector_mode ? sector : (sector * 512U);
 
     /* Flush FIFO pointers before initiating transfer */
     regs->SMHC_CTRL |= EMMC_FIFO_RST;
@@ -482,11 +497,11 @@ bool emmc_read_blocks(const emmc_t * const emmc, const uint32_t sector,
     }
 
     regs->SMHC_BLKSIZ = 512;
-    regs->SMHC_BYTCNT = count * 512;
+    regs->SMHC_BYTCNT = count * 512U;
 
-    const uint32_t cmd = (count == 1) ? MMC_CMD17_READ_SINGLE_BLOCK : MMC_CMD18_READ_MULTI_BLOCK;
+    const uint32_t cmd = (count == 1U) ? MMC_CMD17_READ_SINGLE_BLOCK : MMC_CMD18_READ_MULTI_BLOCK;
     const uint32_t flags = EMMC_RESP_EXPIRE | EMMC_CHK_RESP_CRC |
-                           EMMC_DATA_EXPIRE | ((count > 1) ? EMMC_AUTO_STOP : 0);
+                           EMMC_DATA_EXPIRE | ((count > 1U) ? EMMC_AUTO_STOP : 0U);
 
     uint32_t resp;
     if (!emmc_send_cmd(emmc, cmd, addr, flags, &resp))
@@ -520,7 +535,7 @@ bool emmc_read_blocks(const emmc_t * const emmc, const uint32_t sector,
     }
 
     /* Wait for data transfer completion (and hardware auto-CMD12 if multi-block) */
-    const uint32_t done_bit = (count > 1) ? EMMC_INT_AUTO_CMD_DONE : EMMC_INT_DATA_OVER;
+    const uint32_t done_bit = (count > 1U) ? EMMC_INT_AUTO_CMD_DONE : EMMC_INT_DATA_OVER;
     const uint32_t data_mask = done_bit | EMMC_INT_ERR_MASK;
     const int res = local_wait32mask(&regs->SMHC_RINTSTS, data_mask, done_bit, 500);
     regs->SMHC_RINTSTS = 0xFFFFFFFF;
@@ -532,11 +547,15 @@ bool emmc_read_blocks(const emmc_t * const emmc, const uint32_t sector,
     return true;
 }
 
-
 /* Write contiguous 512-byte sectors to eMMC from 32-bit aligned buffer via CPU FIFO */
 bool emmc_write_blocks(const emmc_t * const emmc, const uint32_t sector,
         const uint32_t count, const void * const buf)
 {
+    if ((emmc == NULL) || (emmc->instance == NULL) || (buf == NULL))
+    {
+        TP();
+        return false;
+    }
     if (count == 0)
     {
         return true;
@@ -544,11 +563,11 @@ bool emmc_write_blocks(const emmc_t * const emmc, const uint32_t sector,
 
     SMHC_TypeDef * const regs = emmc->instance;
     const uint32_t * const src = (const uint32_t *)buf;
-    const uint32_t total_words = (count * 512) / 4;
-    const uint32_t addr = emmc->is_sector_mode ? sector : (sector * 512);
+    const uint32_t total_words = (count * 512U) / 4U;
+    const uint32_t addr = emmc->is_sector_mode ? sector : (sector * 512U);
 
     /* Ensure eMMC has returned to TRAN state before starting transfer */
-    if (!emmc_wait_tran(emmc, 1000))
+    if (!emmc_wait_tran(emmc, 1000U))
     {
         TP();
         return false;
@@ -563,11 +582,11 @@ bool emmc_write_blocks(const emmc_t * const emmc, const uint32_t sector,
     }
 
     regs->SMHC_BLKSIZ = 512;
-    regs->SMHC_BYTCNT = count * 512;
+    regs->SMHC_BYTCNT = count * 512U;
 
-    const uint32_t cmd = (count == 1) ? MMC_CMD24_WRITE_SINGLE_BLOCK : MMC_CMD25_WRITE_MULTI_BLOCK;
+    const uint32_t cmd = (count == 1U) ? MMC_CMD24_WRITE_SINGLE_BLOCK : MMC_CMD25_WRITE_MULTI_BLOCK;
     const uint32_t flags = EMMC_RESP_EXPIRE | EMMC_CHK_RESP_CRC |
-                           EMMC_DATA_EXPIRE | EMMC_WRITE | ((count > 1) ? EMMC_AUTO_STOP : 0);
+                           EMMC_DATA_EXPIRE | EMMC_WRITE | ((count > 1U) ? EMMC_AUTO_STOP : 0U);
 
     uint32_t resp;
     if (!emmc_send_cmd(emmc, cmd, addr, flags, &resp))
@@ -601,7 +620,7 @@ bool emmc_write_blocks(const emmc_t * const emmc, const uint32_t sector,
     }
 
     /* Wait for bus transfer completion and CRC status token */
-    const uint32_t done_bit = (count > 1) ? EMMC_INT_AUTO_CMD_DONE : EMMC_INT_DATA_OVER;
+    const uint32_t done_bit = (count > 1U) ? EMMC_INT_AUTO_CMD_DONE : EMMC_INT_DATA_OVER;
     const uint32_t data_mask = done_bit | EMMC_INT_ERR_MASK;
     const int res = local_wait32mask(&regs->SMHC_RINTSTS, data_mask, done_bit, 1000);
     regs->SMHC_RINTSTS = 0xFFFFFFFF;
@@ -612,5 +631,5 @@ bool emmc_write_blocks(const emmc_t * const emmc, const uint32_t sector,
     }
 
     /* Poll CMD13 until eMMC internal flash programming finishes and state returns to TRAN */
-    return emmc_wait_tran(emmc, 1000);
+    return emmc_wait_tran(emmc, 1000U);
 }
