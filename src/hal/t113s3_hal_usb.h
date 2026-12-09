@@ -16,30 +16,6 @@
 extern "C" {
 #endif
 
-//#define USB_MAX_EP_NO		15	// T113: 5 (EP1..EP5), T507: 4 (EP1..EP4) - количество endpoints, не считая ep0
-//
-//typedef enum {
-//	USB_RETVAL_NOTCOMP = 0,
-//	USB_RETVAL_COMPOK,
-//	USB_RETVAL_COMPERR
-//	} USB_RETVAL;
-
-
-//#define REQUEST_TYPE_INVALID  (0xFFu)
-//
-////VBUS Level
-//#define USB_VBUS_SESSEND		0
-//#define USB_VUBS_SESSVLD		1
-//#define USB_VBUS_ABVALID		2
-//#define USB_VBUS_VBUSVLD		3
-//
-//
-
-
-//////////////////////////////////////////////////////////////////////////
-//#define   USB2DRAM_PARAMS    	0x0f000f0f
-//#define   DRAM2USB_PARAMS    	0x0f0f0f00
-
 #define __HAL_PCD_ENABLE(__HANDLE__)            //           (void)USB_EnableGlobalInt ((__HANDLE__)->Instance)
 #define __HAL_PCD_DISABLE(__HANDLE__)           //           (void)USB_DisableGlobalInt ((__HANDLE__)->Instance)
 
@@ -144,27 +120,6 @@ typedef struct
   void (* MspDeInitCallback)(struct __PCD_HandleTypeDef *hpcd);                        /*!< USB OTG PCD Msp DeInit callback         */
 #endif /* USE_HAL_PCD_REGISTER_CALLBACKS */
 } PCD_HandleTypeDef;
-
-/**
-  * @}
-  */
-
-/** @addtogroup STM32H7xx_HAL_Driver
-  * @{
-  */
-
-/** @addtogroup HCD HCD
-  * @{
-  */
-
-/* Exported types ------------------------------------------------------------*/
-/** @defgroup HCD_Exported_Types HCD Exported Types
-  * @{
-  */
-
-/** @defgroup HCD_Exported_Types_Group1 HCD State Structure definition
-  * @{
-  */
 //typedef enum
 //{
 //  HAL_HCD_STATE_RESET    = 0x00,
@@ -179,14 +134,6 @@ typedef USB_OTG_CfgTypeDef      HCD_InitTypeDef;
 typedef USB_OTG_HCTypeDef       RZ_HCD_HCTypeDef;
 typedef USB_OTG_URBStateTypeDef HCD_URBStateTypeDef;
 typedef USB_OTG_HCStateTypeDef  HCD_HCStateTypeDef;
-/**
-  * @}
-  */
-
-
-/**
-  * @}
-  */
 
 
 /* Initialization/de-initialization functions  ********************************/
@@ -357,17 +304,6 @@ void HAL_PCD_AdressedCallback(PCD_HandleTypeDef *hpcd);	// RENESAS specific
   * @}
   */
 /* I/O operation functions  ***************************************************/
-
-// USB_GCS bits
-//#define	MUSB2_REG_POWER 0x0001		/* power register */
-#define	USB_GCS_SUSPM_ENA 	(UINT32_C(1) << 0)	// 0 SuspendMEn
-#define	USB_GCS_SUSPMODE 	(UINT32_C(1) << 1)	// 1 SuspendM
-#define	USB_GCS_RESUME 		(UINT32_C(1) << 2)	// 2 Resume
-#define	USB_GCS_RESET 		(UINT32_C(1) << 3)	// 3 Reset
-#define	USB_GCS_HSMODE 		(UINT32_C(1) << 4)	// 4 HSFLAG
-#define	USB_GCS_HSENAB 		(UINT32_C(1) << 5)	// 5 HSEN
-#define	USB_GCS_SOFTC 		(UINT32_C(1) << 6)	// 6 SoftConn
-#define	USB_GCS_ISOUPD 		(UINT32_C(1) << 7)	// 7 IsoUpdateEn
 
 
 #ifdef __cplusplus

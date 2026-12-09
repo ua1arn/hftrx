@@ -62,6 +62,17 @@
 #define POWER_SOFTCONN      (1U << 6)
 #define POWER_ISOUPDATE     (1U << 7)
 
+// USB_GCS bits
+//#define	MUSB2_REG_POWER 0x0001		/* power register */
+#define	USB_GCS_SUSPM_ENA 	(UINT32_C(1) << 0)	// 0 SuspendMEn
+#define	USB_GCS_SUSPMODE 	(UINT32_C(1) << 1)	// 1 SuspendM
+#define	USB_GCS_RESUME 		(UINT32_C(1) << 2)	// 2 Resume
+#define	USB_GCS_RESET 		(UINT32_C(1) << 3)	// 3 Reset
+#define	USB_GCS_HSMODE 		(UINT32_C(1) << 4)	// 4 HSFLAG
+#define	USB_GCS_HSENAB 		(UINT32_C(1) << 5)	// 5 HSEN
+#define	USB_GCS_SOFTC 		(UINT32_C(1) << 6)	// 6 SoftConn
+#define	USB_GCS_ISOUPD 		(UINT32_C(1) << 7)	// 7 IsoUpdateEn
+
 /* USB_INTUSB / USB_INTUSBE bits */
 #define INTUSB_SUSPEND      (1U << 0)
 #define INTUSB_RESUME       (1U << 1)
@@ -1666,16 +1677,6 @@ HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd)
 	return HAL_OK;
 }
 
-static void usb_high_speed_enable(USBOTG_TypeDef *USBx)
-{
-	USBx->USB_GCS |= (UINT32_C(1) << 5);
-}
-
-static void usb_high_speed_disable(USBOTG_TypeDef *USBx)
-{
-	USBx->USB_GCS &= ~(UINT32_C(1) << 5);
-}
-
 HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
 {
 	musb_dev_t * const dev =
@@ -1683,9 +1684,9 @@ HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
 					(musb_dev_t *)hpcd->pData : g_active_dev;
 	USBOTG_TypeDef * const USBx = dev->regs;
 #if WITHUSBDEV_HSDESC
-	usb_high_speed_enable(USBx);
+	USBx->USB_GCS |= POWER_HSENAB;
 #else
-	usb_high_speed_disable(USBx);
+	USBx->USB_GCS &= ~ POWER_HSENAB;
 #endif
 	USB_DevConnect(USBx);
 	return HAL_OK;
