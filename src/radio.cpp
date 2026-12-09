@@ -7188,6 +7188,9 @@ enum
 			if (param_setvalue(& xgmikeequalizer, state))
 				updateboard();
 		}
+#else
+		uint_fast8_t hamradio_get_ft8cn(void) { return 0; }
+
 #endif /* WITHIF4DSP */
 
 
