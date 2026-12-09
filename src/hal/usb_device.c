@@ -369,7 +369,10 @@ void MX_USB_HOST_Init(void)
 {
 #if CPUSTYLE_ALLWINNER
 	ohciehci_clk_init();
-	usbh_host_init(&g_usbh_host0, (USBEHCI_TypeDef *)WITHUSBHW_EHCI, WITHUSBHW_EHCI_IX);
+	const uintptr_t ehci_base = (uintptr_t)WITHUSBHW_EHCI;
+	const uintptr_t ehci_op_base = ehci_base + 0x10;
+	const uintptr_t ohci_base = (uintptr_t)WITHUSBHW_OHCI;
+	usbh_host_init(&g_usbh_host0, ehci_base, 0, ohci_base, WITHEHCIHW_EHCIPORT);
 #elif WITHTINYUSB && CFG_TUH_ENABLED
 	board_set_usbhostvbuson(1);
 	local_delay_ms(100);

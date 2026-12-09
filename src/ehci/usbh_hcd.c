@@ -18,15 +18,23 @@ __attribute__((weak)) void usbh_core_on_device_detached(usbh_dev_t *dev)
     (void)dev;
 }
 
-void usbh_host_init(usbh_host_t *host, USBEHCI_TypeDef *regs, uint8_t port_idx)
+void usbh_host_init(usbh_host_t *host,
+                    uintptr_t ehci_cap_base,
+                    uintptr_t ehci_op_base,
+                    uintptr_t ohci_base,
+                    uint8_t port_idx)
 {
-    if (host == NULL || regs == NULL)
+    if (host == NULL || ehci_cap_base == 0)
     {
         return;
     }
 
+	PRINTF("usbh_host_init: ehci_cap_base=%p, ehci_op_base=%p, ohci_base=%p, port_idx=%u\n", (void *) ehci_cap_base, (void *) ehci_op_base, (void *) ohci_base, (unsigned) port_idx);
     memset(host, 0, sizeof(*host));
-    host->regs       = regs;
+    host->ehci_cap   = (USB_EHCI_Capability_TypeDef *)ehci_cap_base;
+    const uint8_t cap_len = (uint8_t)(host->ehci_cap->HCCAPBASE & 0xFFU);
+    host->ehci_op    = (usbh_ehci_op_regs_t *)((ehci_op_base != 0) ? ehci_op_base : (ehci_cap_base + cap_len));
+    host->ohci_regs  = (USB_OHCI_Capability_TypeDef *)ohci_base;
     host->port_idx   = port_idx;
     host->root_owner = USBH_HCD_EHCI;
 
@@ -35,8 +43,10 @@ void usbh_host_init(usbh_host_t *host, USBEHCI_TypeDef *regs, uint8_t port_idx)
         host->devices[i].host = host;
     }
 
-    /* Initialize both Companion OHCI and EHCI controllers */
-    usbh_ohci_init(host);
+    if (host->ohci_regs != NULL)
+    {
+        usbh_ohci_init(host);
+    }
     usbh_ehci_init(host);
     usbh_ehci_port_power(host, true);
 }

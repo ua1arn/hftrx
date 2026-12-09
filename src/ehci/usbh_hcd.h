@@ -89,9 +89,25 @@ struct usbh_dev {
     void           *msc_ctx;
 };
 
+/* EHCI Operational Registers (located at ehci_cap_base + CAPLENGTH) */
+typedef struct {
+    volatile uint32_t USBCMD;           /* +0x00 */
+    volatile uint32_t USBSTS;           /* +0x04 */
+    volatile uint32_t USBINTR;          /* +0x08 */
+    volatile uint32_t FRINDEX;          /* +0x0C */
+    volatile uint32_t CTRLDSSEGMENT;    /* +0x10 */
+    volatile uint32_t PERIODICLISTBASE; /* +0x14 */
+    volatile uint32_t ASYNCLISTADDR;    /* +0x18 */
+    uint32_t          reserved[9];      /* +0x1C..0x3C */
+    volatile uint32_t CONFIGFLAG;       /* +0x40 */
+    volatile uint32_t PORTSC[1];        /* +0x44 */
+} usbh_ehci_op_regs_t;
+
 /* Unified Host Controller pair context (EHCI + Companion OHCI) */
 struct usbh_host {
-    USBEHCI_TypeDef *regs;          /* Combined EHCI (0x000) + OHCI (0x400) register block */
+    USB_EHCI_Capability_TypeDef *ehci_cap;  /* 0x05311000 */
+    usbh_ehci_op_regs_t         *ehci_op;   /* 0x05311010 (or explicit) */
+    USB_OHCI_Capability_TypeDef *ohci_regs; /* 0x05311400 */
     uint8_t          port_idx;      /* Hardware host port index (0..3) */
 
     /* Root port state & EHCI <-> OHCI companion routing */
@@ -108,7 +124,11 @@ struct usbh_host {
 };
 
 /* Initialization and IRQ handlers */
-void usbh_host_init(usbh_host_t *host, USBEHCI_TypeDef *regs, uint8_t port_idx);
+void usbh_host_init(usbh_host_t *host,
+                    uintptr_t ehci_cap_base,
+                    uintptr_t ehci_op_base,
+                    uintptr_t ohci_base,
+                    uint8_t port_idx);
 void usbh_ehci_irq_handler(usbh_host_t *host);
 void usbh_ohci_irq_handler(usbh_host_t *host);
 void usbh_poll_task(usbh_host_t *host);

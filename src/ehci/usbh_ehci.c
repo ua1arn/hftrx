@@ -3,7 +3,9 @@
  * EHCI Host Controller Driver for Allwinner T507-H
  * Supports Async (Control/Bulk), Periodic (Interrupt), Split Transactions (Hub),
  * Isochronous (iTD/siTD for Audio/BT SCO), and Companion OHCI Handover.
+ * Uses explicit EHCI Capability & Operational register pointers.
  */
+
 #include "hardware.h"
 #include "clocks.h"
 #include "usbh_hcd_priv.h"
@@ -98,6 +100,7 @@ typedef struct __attribute__((aligned(64)))
 	volatile uint32_t token;
 	volatile uint32_t buf_ptr[5];
 	/* Driver software metadata (kept in upper 16 bytes of 64-byte cache line) */
+	/* Driver software metadata */
 	bool in_use;
 	usbh_dev_t *dev;
 	uint8_t ep_addr;
@@ -161,8 +164,8 @@ static ehci_priv_t g_ehci_priv_pool[4];
 
 void usbh_ehci_port_power(usbh_host_t *host, bool on)
 {
-	USBEHCI_TypeDef *const regs = host->regs;
-	uint32_t portsc = regs->E_PORTSC & ~EHCI_PORTSC_W1C_MASK;
+	usbh_ehci_op_regs_t *const op = host->ehci_op;
+	uint32_t portsc = op->PORTSC[0] & ~EHCI_PORTSC_W1C_MASK;
 	if (on)
 	{
 		portsc |= EHCI_PORTSC_PP;
@@ -171,13 +174,13 @@ void usbh_ehci_port_power(usbh_host_t *host, bool on)
 	{
 		portsc &= ~EHCI_PORTSC_PP;
 	}
-	regs->E_PORTSC = portsc;
+	op->PORTSC[0] = portsc;
 }
 
 void usbh_ehci_set_port_owner_ohci(usbh_host_t *host, bool to_ohci)
 {
-	USBEHCI_TypeDef *const regs = host->regs;
-	uint32_t portsc = regs->E_PORTSC & ~EHCI_PORTSC_W1C_MASK;
+	usbh_ehci_op_regs_t *const op = host->ehci_op;
+	uint32_t portsc = op->PORTSC[0] & ~EHCI_PORTSC_W1C_MASK;
 	if (to_ohci)
 	{
 		portsc |= EHCI_PORTSC_PO;
@@ -186,30 +189,30 @@ void usbh_ehci_set_port_owner_ohci(usbh_host_t *host, bool to_ohci)
 	{
 		portsc &= ~EHCI_PORTSC_PO;
 	}
-	regs->E_PORTSC = portsc;
+	op->PORTSC[0] = portsc;
 }
 
 void usbh_ehci_init(usbh_host_t *host)
 {
-	USBEHCI_TypeDef *const regs = host->regs;
+	usbh_ehci_op_regs_t *const op = host->ehci_op;
 	ehci_priv_t *const priv = &g_ehci_priv_pool[host->port_idx & 3U];
 	memset(priv, 0, sizeof(*priv));
 	host->ehci_priv = priv;
 
 	/* 1. Halt EHCI controller */
-	regs->E_USBCMD &= ~EHCI_CMD_RUN;
+	op->USBCMD &= ~EHCI_CMD_RUN;
 	const hwtimcountfast_t t0 = timestamp_get_delta(0);
 	const hwtimcountfast_t dt = timestamp_get_ms(10);
-	while (!(regs->E_USBSTS & EHCI_STS_HCHALTED))
+	while (!(op->USBSTS & EHCI_STS_HCHALTED))
 	{
 		if (timestamp_get_delta(t0) >= dt)
 			break;
 	}
 
 	/* 2. Reset EHCI controller */
-	regs->E_USBCMD |= EHCI_CMD_HCRESET;
+	op->USBCMD |= EHCI_CMD_HCRESET;
 	const hwtimcountfast_t t1 = timestamp_get_delta(0);
-	while (regs->E_USBCMD & EHCI_CMD_HCRESET)
+	while (op->USBCMD & EHCI_CMD_HCRESET)
 	{
 		if (timestamp_get_delta(t1) >= dt)
 			break;
@@ -222,12 +225,14 @@ void usbh_ehci_init(usbh_host_t *host)
 
 	for (uint32_t i = 0; i < EHCI_FRAME_LIST_SIZE; i++)
 	{
-		priv->periodic_list[i] = ((uint32_t)(uintptr_t)&priv->intr_head) | EHCI_LINK_TYPE_QH;
+		priv->periodic_list[i] = ((uint32_t) (uintptr_t) &priv->intr_head)
+				| EHCI_LINK_TYPE_QH;
 	}
 	dcache_clean((uintptr_t) priv->periodic_list, sizeof(priv->periodic_list));
 
 	/* 4. Setup circular Async Queue Head (Head of Reclamation List) */
-	priv->async_head.horiz_link = ((uint32_t)(uintptr_t)&priv->async_head) | EHCI_LINK_TYPE_QH;
+	priv->async_head.horiz_link = ((uint32_t) (uintptr_t) &priv->async_head)
+			| EHCI_LINK_TYPE_QH;
 	priv->async_head.ep_char = (1U << 15) | (2U << 12); /* H=1 (Head), EPS=High-Speed */
 	priv->async_head.ep_cap = (1U << 30); /* Mult = 1 */
 	priv->async_head.next_qtd = EHCI_LINK_TERMINATE;
@@ -235,15 +240,15 @@ void usbh_ehci_init(usbh_host_t *host)
 	dcache_clean((uintptr_t) &priv->async_head, sizeof(priv->async_head));
 
 	/* 5. Program base addresses and start EHCI */
-	regs->E_CTRLDSSEGMENT = 0;
-	regs->E_PERIODICLISTBASE = (uint32_t) (uintptr_t) priv->periodic_list;
-	regs->E_ASYNCLISTADDR = (uint32_t)(uintptr_t)&priv->async_head;
-	regs->E_USBSTS = 0x3FU;
-	regs->E_USBINTR = EHCI_STS_USBINT | EHCI_STS_USBERRINT | EHCI_STS_PCD
+	op->CTRLDSSEGMENT = 0;
+	op->PERIODICLISTBASE = (uint32_t) (uintptr_t) priv->periodic_list;
+	op->ASYNCLISTADDR = (uint32_t) (uintptr_t) &priv->async_head;
+	op->USBSTS = 0x3FU;
+	op->USBINTR = EHCI_STS_USBINT | EHCI_STS_USBERRINT | EHCI_STS_PCD
 			| EHCI_STS_HSE;
-	regs->E_USBCMD = EHCI_CMD_ITC_1MF | EHCI_CMD_FLS_1024 | EHCI_CMD_PSE
+	op->USBCMD = EHCI_CMD_ITC_1MF | EHCI_CMD_FLS_1024 | EHCI_CMD_PSE
 			| EHCI_CMD_ASE | EHCI_CMD_RUN;
-	regs->E_CONFIGFLAG = 1U; /* Route all root ports to EHCI by default */
+	op->CONFIGFLAG = 1U; /* Route root port to EHCI by default */
 }
 static ehci_qh_t* ehci_alloc_qh(ehci_priv_t *priv)
 {
@@ -325,7 +330,7 @@ static void ehci_setup_qh_hw(ehci_qh_t *qh, usbh_dev_t *dev, uint8_t ep_addr,
 			(is_ctrl && dev->speed != USBH_SPEED_HIGH) ? (1U << 27) : 0U;
 
 	qh->ep_char = (uint32_t) dev->dev_addr | ((uint32_t) ep_num << 8)
-			| (eps << 12) | dtc | ((uint32_t)(mps & 0x07FFU) << 16) | c_bit;
+			| (eps << 12) | dtc | ((uint32_t) (mps & 0x07FFU) << 16) | c_bit;
 
 	uint32_t cap = (1U << 30); /* Mult = 1 */
 	if (is_intr)
@@ -335,8 +340,8 @@ static void ehci_setup_qh_hw(ehci_qh_t *qh, usbh_dev_t *dev, uint8_t ep_addr,
 	if (dev->hub_addr != 0 && dev->speed != USBH_SPEED_HIGH)
 	{
 		/* Split transaction routing through High-Speed Hub TT */
-		cap |= ((uint32_t)(dev->hub_addr & 0x7FU) << 16)
-				| ((uint32_t)(dev->hub_port & 0x7FU) << 23);
+		cap |= ((uint32_t) (dev->hub_addr & 0x7FU) << 16)
+				| ((uint32_t) (dev->hub_port & 0x7FU) << 23);
 		if (is_intr)
 		{
 			cap |= (0x1CU << 8); /* C-mask: microframes 2, 3, 4 */
@@ -403,13 +408,9 @@ bool usbh_ehci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup,
 		| (3U << 10) | ((uint32_t) len << 16) | QTD_TOGGLE;
 		ehci_fill_qtd_buffers(data_qtd, data, len);
 		if (is_in)
-		{
 			dcache_clean_invalidate((uintptr_t) data, len);
-		}
 		else
-		{
 			dcache_clean((uintptr_t) data, len);
-		}
 		dcache_clean((uintptr_t) data_qtd, sizeof(*data_qtd));
 	}
 	else
@@ -582,7 +583,7 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 
 	const uint8_t ep_num = ep_addr & 0x0FU;
 	const bool is_in = (ep_addr & 0x80U) != 0;
-	const uint32_t start_frame = (dev->host->regs->E_FRINDEX >> 3) + 2U;
+	const uint32_t start_frame = (dev->host->ehci_op->FRINDEX >> 3) + 2U;
 
 	dcache_clean_invalidate((uintptr_t) ring_buf,
 			(uint32_t) pkt_stride * num_pkts);
@@ -602,7 +603,7 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 					| ((uint32_t) ep_num << 8) | dev->dev_addr;
 			itd->buf_ptr[1] = (((uint32_t) pkt_addr + 0x1000U) & ~0xFFFU)
 					| (is_in ? (1U << 11) : 0U) | strm->mps;
-			itd->buf_ptr[2] = 1U; /* Mult = 1 */
+			itd->buf_ptr[2] = 1U;
 			itd->xact[0] = ITD_XACT_ACTIVE | ((uint32_t) strm->mps << 16)
 					| ITD_XACT_IOC | ((uint32_t) pkt_addr & 0xFFFU);
 			itd->next_link = priv->periodic_list[fidx];
@@ -612,14 +613,13 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 		}
 		else
 		{
-			/* Full-Speed device behind HS Hub -> Split-Transaction siTD */
 			ehci_sitd_t *const sitd = &strm->sitd[k];
 			memset(sitd, 0, sizeof(*sitd));
 			sitd->ep_char = (is_in ? (1U << 31) : 0U)
-					| ((uint32_t)(dev->hub_port & 0x7FU) << 24)
-					| ((uint32_t)(dev->hub_addr & 0x7FU) << 16)
+					| ((uint32_t) (dev->hub_port & 0x7FU) << 24)
+					| ((uint32_t) (dev->hub_addr & 0x7FU) << 16)
 					| ((uint32_t) ep_num << 8) | dev->dev_addr;
-			sitd->schedule = (is_in ? (0x1CU << 8) : 0x00U) | 0x01U; /* C-mask / S-mask */
+			sitd->schedule = (is_in ? (0x1CU << 8) : 0x00U) | 0x01U;
 			sitd->state = SITD_IOC | ((uint32_t) strm->mps << 16)
 					| SITD_STS_ACTIVE;
 			sitd->buf_ptr[0] = (uint32_t) pkt_addr;
@@ -651,7 +651,9 @@ void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 			strm->active = false;
 			for (uint32_t f = 0; f < EHCI_FRAME_LIST_SIZE; f++)
 			{
-				priv->periodic_list[f] = ((uint32_t)(uintptr_t)&priv->intr_head) | EHCI_LINK_TYPE_QH;
+				priv->periodic_list[f] =
+						((uint32_t) (uintptr_t) &priv->intr_head)
+								| EHCI_LINK_TYPE_QH;
 			}
 			dcache_clean((uintptr_t) priv->periodic_list,
 					sizeof(priv->periodic_list));
@@ -703,13 +705,9 @@ static void ehci_process_completed_qhs(ehci_priv_t *priv)
 
 		const bool is_intr = ((qh->ep_cap & 0xFFU) != 0);
 		if (is_intr)
-		{
 			ehci_unlink_qh(&priv->intr_head, qh);
-		}
 		else
-		{
 			ehci_unlink_qh(&priv->async_head, qh);
-		}
 
 		usbh_xfer_status_t st = USBH_XFER_OK;
 		if (token & QTD_STS_HALTED)
@@ -727,13 +725,9 @@ static void ehci_process_completed_qhs(ehci_priv_t *priv)
 			const uint8_t ep_num = qh->ep_addr & 0x0FU;
 			const uint8_t tog_bit = (qh->ep_addr & 0x80U) ? 2U : 1U;
 			if (token & QTD_TOGGLE)
-			{
 				qh->dev->ep_toggle[ep_num] |= tog_bit;
-			}
 			else
-			{
 				qh->dev->ep_toggle[ep_num] &= ~tog_bit;
-			}
 		}
 
 		usbh_dev_t *const dev = qh->dev;
@@ -753,7 +747,7 @@ static void ehci_process_completed_qhs(ehci_priv_t *priv)
 
 static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 {
-	const uint32_t cur_frame = (host->regs->E_FRINDEX >> 3)
+	const uint32_t cur_frame = (host->ehci_op->FRINDEX >> 3)
 			& (EHCI_FRAME_LIST_SIZE - 1U);
 
 	for (uint32_t i = 0; i < EHCI_MAX_ISOC_STREAMS; i++)
@@ -784,20 +778,13 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 
 				const uint32_t actual = (xact0 >> 16) & 0x0FFFU;
 				if (is_in && actual > 0)
-				{
 					dcache_invalidate((uintptr_t) pkt_buf, actual);
-				}
 				if (strm->cb != NULL)
-				{
 					strm->cb(strm->dev, strm->ep_addr, pkt_buf, actual,
 							strm->ctx);
-				}
 				if (!is_in)
-				{
 					dcache_clean((uintptr_t) pkt_buf, strm->mps);
-				}
 
-				/* Re-arm iTD into future frame */
 				const uint32_t next_fidx = (cur_frame + strm->num_pkts)
 						& (EHCI_FRAME_LIST_SIZE - 1U);
 				itd->xact[0] = ITD_XACT_ACTIVE | ((uint32_t) strm->mps << 16)
@@ -822,18 +809,12 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 				const uint32_t actual =
 						(strm->mps >= rem) ? (strm->mps - rem) : 0U;
 				if (is_in && actual > 0)
-				{
 					dcache_invalidate((uintptr_t) pkt_buf, actual);
-				}
 				if (strm->cb != NULL)
-				{
 					strm->cb(strm->dev, strm->ep_addr, pkt_buf, actual,
 							strm->ctx);
-				}
 				if (!is_in)
-				{
 					dcache_clean((uintptr_t) pkt_buf, strm->mps);
-				}
 
 				const uint32_t next_fidx = (cur_frame + strm->num_pkts)
 						& (EHCI_FRAME_LIST_SIZE - 1U);
@@ -844,73 +825,71 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 				priv->periodic_list[next_fidx] = ((uint32_t) (uintptr_t) sitd)
 						| EHCI_LINK_TYPE_SITD;
 			}
+
 			strm->tail_idx = (uint8_t) ((k + 1U) % strm->num_pkts);
 		}
 		dcache_clean((uintptr_t) priv->periodic_list,
 				sizeof(priv->periodic_list));
 	}
 }
+
 void usbh_ehci_poll(usbh_host_t *host)
 {
-	USBEHCI_TypeDef *const regs = host->regs;
+	usbh_ehci_op_regs_t *const op = host->ehci_op;
 	ehci_priv_t *const priv = (ehci_priv_t*) host->ehci_priv;
 	if (priv == NULL || !priv->port_reset_pending)
 	{
 		return;
 	}
-	/* Wait 50 ms for USB 2.0 Root Port Reset completion */
 	if (timestamp_get_delta(priv->reset_start_ts) < timestamp_get_ms(50))
 	{
 		return;
 	}
 	priv->port_reset_pending = false;
-	uint32_t portsc = regs->E_PORTSC & ~EHCI_PORTSC_W1C_MASK;
-	portsc &= ~EHCI_PORTSC_PR; /* De-assert Port Reset */
-	regs->E_PORTSC = portsc;
-	/* Wait up to 2 ms for High-Speed Chirp negotiation to settle */
+	uint32_t portsc = op->PORTSC[0] & ~EHCI_PORTSC_W1C_MASK;
+	portsc &= ~EHCI_PORTSC_PR;
+	op->PORTSC[0] = portsc;
 	const hwtimcountfast_t t0 = timestamp_get_delta(0);
 	const hwtimcountfast_t dt = timestamp_get_ms(2);
-	while (regs->E_PORTSC & EHCI_PORTSC_PR)
+	while (op->PORTSC[0] & EHCI_PORTSC_PR)
 	{
 		if (timestamp_get_delta(t0) >= dt)
 			break;
 	}
-	portsc = regs->E_PORTSC;
+	portsc = op->PORTSC[0];
 	if (!(portsc & EHCI_PORTSC_CCS))
 	{
 		return;
 	}
 	if (portsc & EHCI_PORTSC_PE)
 	{
-		/* Port Enabled == 1 -> High-Speed device (480 Mbps), stays on EHCI /
-		 usbh_hcd_on_root_connect(host, USBH_HCD_EHCI, USBH_SPEED_HIGH);
-		 }
-		 else
-		 {
-		 / Port Enabled == 0 -> Full-Speed or Low-Speed device -> Handover to Companion OHCI */
+		usbh_hcd_on_root_connect(host, USBH_HCD_EHCI, USBH_SPEED_HIGH);
+	}
+	else
+	{
 		usbh_hcd_handover_to_ohci(host);
 	}
 }
 void usbh_ehci_irq(usbh_host_t *host)
 {
-	USBEHCI_TypeDef *const regs = host->regs;
+	usbh_ehci_op_regs_t *const op = host->ehci_op;
 	ehci_priv_t *const priv = (ehci_priv_t*) host->ehci_priv;
 	if (priv == NULL)
 	{
 		return;
 	}
-	const uint32_t sts = regs->E_USBSTS & regs->E_USBINTR;
+	const uint32_t sts = op->USBSTS & op->USBINTR;
 	if (sts == 0)
 	{
 		return;
 	}
-	regs->E_USBSTS = sts; /* Acknowledge interrupts */
+	op->USBSTS = sts;
 	if (sts & EHCI_STS_PCD)
 	{
-		const uint32_t portsc = regs->E_PORTSC;
+		const uint32_t portsc = op->PORTSC[0];
 		if (portsc & EHCI_PORTSC_W1C_MASK)
 		{
-			regs->E_PORTSC = portsc; /* Clear W1C status change bits */
+			op->PORTSC[0] = portsc;
 		}
 		if (!(portsc & EHCI_PORTSC_PO))
 		{
@@ -918,16 +897,14 @@ void usbh_ehci_irq(usbh_host_t *host)
 			{
 				if ((portsc & EHCI_PORTSC_LS_MASK) == EHCI_PORTSC_LS_KSTATE)
 				{
-					/* Immediate Low-Speed detection (K-state) -> handover to OHCI /
-					 usbh_hcd_handover_to_ohci(host);
-					 }
-					 else if (!host->root_connected && !priv->port_reset_pending)
-					 {
-					 / Start 50 ms Port Reset to distinguish High-Speed vs Full-Speed */
-					uint32_t reset_cmd = regs->E_PORTSC
+					usbh_hcd_handover_to_ohci(host);
+				}
+				else if (!host->root_connected && !priv->port_reset_pending)
+				{
+					uint32_t reset_cmd = op->PORTSC[0]
 							& ~(EHCI_PORTSC_W1C_MASK | EHCI_PORTSC_PE);
 					reset_cmd |= EHCI_PORTSC_PR;
-					regs->E_PORTSC = reset_cmd;
+					op->PORTSC[0] = reset_cmd;
 					priv->port_reset_pending = true;
 					priv->reset_start_ts = timestamp_get_delta(0);
 				}
@@ -948,4 +925,3 @@ void usbh_ehci_irq(usbh_host_t *host)
 		ehci_process_isoc_rings(host, priv);
 	}
 }
-

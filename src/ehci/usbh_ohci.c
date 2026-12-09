@@ -150,7 +150,8 @@ static ohci_priv_t g_ohci_priv_pool[4];
 
 void usbh_ohci_init(usbh_host_t *host)
 {
-	USBEHCI_TypeDef *const regs = host->regs;
+	USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
+	   if (regs == NULL) return;
 	ohci_priv_t *const priv = &g_ohci_priv_pool[host->port_idx & 3U];
 	memset(priv, 0, sizeof(*priv));
 	host->ohci_priv = priv;
@@ -264,7 +265,7 @@ static void ohci_setup_td(ohci_td_t *td, uint32_t ctrl, void *buf, uint32_t len,
 bool usbh_ohci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup,
 		void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx)
 {
-	USBEHCI_TypeDef *const regs = dev->host->regs;
+	USB_OHCI_Capability_TypeDef * const regs = dev->host->ohci_regs;
 	ohci_priv_t *const priv = (ohci_priv_t*) dev->host->ohci_priv;
 
 	ohci_ed_t *const ed = ohci_alloc_ed(priv);
@@ -339,7 +340,7 @@ bool usbh_ohci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup,
 bool usbh_ohci_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data,
 		uint32_t len, usbh_xfer_cb_t cb, void *ctx)
 {
-	USBEHCI_TypeDef *const regs = dev->host->regs;
+	USB_OHCI_Capability_TypeDef * const regs = dev->host->ohci_regs;
 	ohci_priv_t *const priv = (ohci_priv_t*) dev->host->ohci_priv;
 
 	ohci_ed_t *const ed = ohci_alloc_ed(priv);
@@ -545,7 +546,7 @@ void usbh_ohci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 		}
 	}
 }
-static void ohci_unlink_ed(USBEHCI_TypeDef *regs, ohci_priv_t *priv,
+static void ohci_unlink_ed(USB_OHCI_Capability_TypeDef *regs, ohci_priv_t *priv,
 		ohci_ed_t *target)
 {
 	const uint32_t target_addr = (uint32_t) (uintptr_t) target;
@@ -578,7 +579,7 @@ static void ohci_unlink_ed(USBEHCI_TypeDef *regs, ohci_priv_t *priv,
 		}
 	}
 }
-static void ohci_process_done_queue(USBEHCI_TypeDef *regs, ohci_priv_t *priv)
+static void ohci_process_done_queue(USB_OHCI_Capability_TypeDef *regs, ohci_priv_t *priv)
 {
 	dcache_invalidate((uintptr_t) &priv->hcca, sizeof(priv->hcca));
 	uint32_t done_head = priv->hcca.done_head & ~0x0FU;
@@ -634,7 +635,7 @@ static void ohci_process_done_queue(USBEHCI_TypeDef *regs, ohci_priv_t *priv)
 }
 void usbh_ohci_poll(usbh_host_t *host)
 {
-	USBEHCI_TypeDef *const regs = host->regs;
+	USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
 	ohci_priv_t *const priv = (ohci_priv_t*) host->ohci_priv;
 	if (priv == NULL || !priv->port_reset_pending)
 	{
@@ -656,7 +657,7 @@ void usbh_ohci_poll(usbh_host_t *host)
 }
 void usbh_ohci_irq(usbh_host_t *host)
 {
-	USBEHCI_TypeDef *const regs = host->regs;
+	USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
 	ohci_priv_t *const priv = (ohci_priv_t*) host->ohci_priv;
 	if (priv == NULL)
 	{
