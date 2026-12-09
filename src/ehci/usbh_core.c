@@ -175,7 +175,9 @@ static void enum_step_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t st
 {
     (void)ep_addr;
     usbh_enum_ctx_t * const ectx = (usbh_enum_ctx_t *)ctx;
-    if (ectx == NULL || dev == NULL || !dev->connected)
+    PRINTF("USBH Enum: state=%u status=%u actual=%lu\n",
+           (unsigned)ectx->state, (unsigned)status, (unsigned long)actual_len);
+   if (ectx == NULL || dev == NULL || !dev->connected)
     {
         free_enum_ctx(dev);
         return;

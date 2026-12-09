@@ -166,6 +166,7 @@ void usbh_ehci_init(usbh_host_t *host)
     ehci_priv_t         * const priv = &g_ehci_priv_pool[host->port_idx & 3U];
     memset(priv, 0, sizeof(*priv));
     host->ehci_priv = priv;
+    PRINTF("EHCI init: priv=%p async_head=%p\n", (void *)priv, (void *)&priv->async_head);
 
     op->USBCMD &= ~EHCI_CMD_RUN;
     const hwtimcountfast_t t0 = timestamp_get_delta(0);
@@ -581,6 +582,24 @@ void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
     }
 }
 
+static void ehci_sync_async_doorbell(usbh_host_t *host)
+{
+    usbh_ehci_op_regs_t * const op = host->ehci_op;
+    op->USBSTS = EHCI_STS_IAA;
+    op->USBCMD |= EHCI_CMD_IAAD;
+
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(2);
+    while (!(op->USBSTS & EHCI_STS_IAA))
+    {
+        if (timestamp_get_delta(t0) >= dt)
+        {
+            break;
+        }
+    }
+    op->USBSTS = EHCI_STS_IAA;
+}
+
 static void ehci_unlink_qh(ehci_qh_t *head, ehci_qh_t *target)
 {
     const uint32_t target_phys = ((uint32_t)(uintptr_t)target) | EHCI_LINK_TYPE_QH;
@@ -604,7 +623,7 @@ static void ehci_unlink_qh(ehci_qh_t *head, ehci_qh_t *target)
     }
 }
 
-static void ehci_process_completed_qhs(ehci_priv_t *priv)
+static void ehci_process_completed_qhs(usbh_host_t *host, ehci_priv_t *priv)
 {
     for (uint32_t i = 0; i < EHCI_MAX_QHS; i++)
     {
@@ -614,32 +633,52 @@ static void ehci_process_completed_qhs(ehci_priv_t *priv)
             continue;
         }
 
+        dcache_invalidate((uintptr_t)qh, DCACHEROWSIZE);
         dcache_invalidate((uintptr_t)qh->last_qtd, sizeof(ehci_qtd_t));
-        const uint32_t token = qh->last_qtd->token;
-        if (token & QTD_STS_ACTIVE)
+
+        const uint32_t qh_token   = qh->token;
+        const uint32_t last_token = qh->last_qtd->token;
+        const bool     is_halted  = (qh_token & QTD_STS_HALTED) != 0;
+
+        /* Transaction is still running unless last qTD completed or QH halted early */
+        if ((last_token & QTD_STS_ACTIVE) && !is_halted)
         {
             continue;
         }
 
-        const bool is_intr = ((qh->ep_cap & 0xFFU) != 0);
-        if (is_intr) ehci_unlink_qh(&priv->intr_head, qh);
-        else         ehci_unlink_qh(&priv->async_head, qh);
-
-        usbh_xfer_status_t st = USBH_XFER_OK;
-        if (token & QTD_STS_HALTED)
+        const uint32_t err_token = is_halted ? qh_token : last_token;
+        if (is_halted)
         {
-            st = (token & (QTD_STS_BUFERR | QTD_STS_BABBLE | QTD_STS_XACTERR)) ? USBH_XFER_ERR : USBH_XFER_STALL;
+            PRINTF("EHCI QH halted: ep=%02X qh_token=0x%08lX cur_qtd=0x%08lX\n",
+                   (unsigned)qh->ep_addr, (unsigned long)qh_token, (unsigned long)qh->cur_qtd);
         }
 
-        const uint32_t rem    = (token >> 16) & 0x7FFFU;
+        const bool is_intr = ((qh->ep_cap & 0xFFU) != 0);
+        if (is_intr)
+        {
+            ehci_unlink_qh(&priv->intr_head, qh);
+        }
+        else
+        {
+            ehci_unlink_qh(&priv->async_head, qh);
+            ehci_sync_async_doorbell(host);
+        }
+
+        usbh_xfer_status_t st = USBH_XFER_OK;
+        if (err_token & QTD_STS_HALTED)
+        {
+            st = (err_token & (QTD_STS_BUFERR | QTD_STS_BABBLE | QTD_STS_XACTERR)) ? USBH_XFER_ERR : USBH_XFER_STALL;
+        }
+
+        const uint32_t rem    = (last_token >> 16) & 0x7FFFU;
         const uint32_t actual = (qh->total_len >= rem) ? (qh->total_len - rem) : 0U;
 
         if (qh->ep_addr != 0 && st == USBH_XFER_OK)
         {
             const uint8_t ep_num  = qh->ep_addr & 0x0FU;
             const uint8_t tog_bit = (qh->ep_addr & 0x80U) ? 2U : 1U;
-            if (token & QTD_TOGGLE) qh->dev->ep_toggle[ep_num] |= tog_bit;
-            else                    qh->dev->ep_toggle[ep_num] &= ~tog_bit;
+            if (last_token & QTD_TOGGLE) qh->dev->ep_toggle[ep_num] |= tog_bit;
+            else                         qh->dev->ep_toggle[ep_num] &= ~tog_bit;
         }
 
         usbh_dev_t * const   dev     = qh->dev;
@@ -728,62 +767,113 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 
 void usbh_ehci_poll(usbh_host_t *host)
 {
-	usbh_ehci_op_regs_t *const op = host->ehci_op;
-	ehci_priv_t *const priv = (ehci_priv_t*) host->ehci_priv;
-	if (priv == NULL || !priv->port_reset_pending)
-	{
-		return;
-	}
-	if (timestamp_get_delta(priv->reset_start_ts) < timestamp_get_ms(50))
-	{
-		return;
-	}
-	priv->port_reset_pending = false;
-	uint32_t portsc = op->PORTSC[0] & ~EHCI_PORTSC_W1C_MASK;
-	portsc &= ~EHCI_PORTSC_PR;
-	op->PORTSC[0] = portsc;
-	const hwtimcountfast_t t0 = timestamp_get_delta(0);
-	const hwtimcountfast_t dt = timestamp_get_ms(2);
-	while (op->PORTSC[0] & EHCI_PORTSC_PR)
-	{
-		if (timestamp_get_delta(t0) >= dt)
-			break;
-	}
-	portsc = op->PORTSC[0];
-	if (!(portsc & EHCI_PORTSC_CCS))
-	{
-		return;
-	}
-	if (portsc & EHCI_PORTSC_PE)
-	{
-		usbh_hcd_on_root_connect(host, USBH_HCD_EHCI, USBH_SPEED_HIGH);
-	}
-	else
-	{
-		usbh_hcd_handover_to_ohci(host);
-	}
+    usbh_ehci_op_regs_t * const op   = host->ehci_op;
+    ehci_priv_t         * const priv = (ehci_priv_t *)host->ehci_priv;
+    if (priv == NULL)
+    {
+        return;
+    }
+
+    /* Handle device already attached at boot or missed PCD edge */
+    if (!host->root_connected && !priv->port_reset_pending && host->root_owner == USBH_HCD_EHCI)
+    {
+        const uint32_t portsc = op->PORTSC[0];
+        if (!(portsc & EHCI_PORTSC_PO) && (portsc & EHCI_PORTSC_CCS))
+        {
+            PRINTF("EHCI poll: initial device detected (PORTSC=0x%08lX)\n", (unsigned long)portsc);
+            if ((portsc & EHCI_PORTSC_LS_MASK) == EHCI_PORTSC_LS_KSTATE)
+            {
+                usbh_hcd_handover_to_ohci(host);
+            }
+            else
+            {
+                uint32_t reset_cmd = op->PORTSC[0] & ~(EHCI_PORTSC_W1C_MASK | EHCI_PORTSC_PE);
+                reset_cmd |= EHCI_PORTSC_PR;
+                op->PORTSC[0] = reset_cmd;
+                priv->port_reset_pending = true;
+                priv->reset_start_ts     = timestamp_get_delta(0);
+            }
+        }
+        return;
+    }
+
+    if (!priv->port_reset_pending)
+    {
+        return;
+    }
+
+    /* Wait 50 ms for USB 2.0 Root Port Reset duration */
+    if (timestamp_get_delta(priv->reset_start_ts) < timestamp_get_ms(50))
+    {
+        return;
+    }
+
+    priv->port_reset_pending = false;
+    uint32_t portsc = op->PORTSC[0] & ~EHCI_PORTSC_W1C_MASK;
+    portsc &= ~EHCI_PORTSC_PR;
+    op->PORTSC[0] = portsc;
+
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(2);
+    while (op->PORTSC[0] & EHCI_PORTSC_PR)
+    {
+        if (timestamp_get_delta(t0) >= dt)
+        {
+            break;
+        }
+    }
+
+    /* USB 2.0 Reset Recovery Time (tRSTRCY >= 10 ms) */
+    local_delay_ms(20);
+
+    portsc = op->PORTSC[0];
+    PRINTF("EHCI reset done: PORTSC=0x%08lX (CCS=%u PE=%u)\n",
+           (unsigned long)portsc,
+           (unsigned)((portsc & EHCI_PORTSC_CCS) != 0),
+           (unsigned)((portsc & EHCI_PORTSC_PE) != 0));
+
+    if (!(portsc & EHCI_PORTSC_CCS))
+    {
+        return;
+    }
+
+    if (portsc & EHCI_PORTSC_PE)
+    {
+        usbh_hcd_on_root_connect(host, USBH_HCD_EHCI, USBH_SPEED_HIGH);
+    }
+    else
+    {
+        usbh_hcd_handover_to_ohci(host);
+    }
 }
+
 void usbh_ehci_irq(usbh_host_t *host)
 {
-	usbh_ehci_op_regs_t *const op = host->ehci_op;
-	ehci_priv_t *const priv = (ehci_priv_t*) host->ehci_priv;
+	usbh_ehci_op_regs_t * const op   = host->ehci_op;
+	ehci_priv_t         * const priv = (ehci_priv_t *)host->ehci_priv;
 	if (priv == NULL)
 	{
 		return;
 	}
+
 	const uint32_t sts = op->USBSTS & op->USBINTR;
+	//PRINTF("EHCI IRQ: sts=0x%08lX\n", (unsigned long)sts);
 	if (sts == 0)
 	{
 		return;
 	}
 	op->USBSTS = sts;
+
 	if (sts & EHCI_STS_PCD)
 	{
 		const uint32_t portsc = op->PORTSC[0];
+		//PRINTF("EHCI PCD IRQ: PORTSC=0x%08lX\n", (unsigned long)portsc);
 		if (portsc & EHCI_PORTSC_W1C_MASK)
 		{
-			op->PORTSC[0] = portsc;
+			/* Clear W1C bits without disturbing PE or PP */
+			op->PORTSC[0] = (portsc & ~EHCI_PORTSC_W1C_MASK) | (portsc & EHCI_PORTSC_W1C_MASK);
 		}
+
 		if (!(portsc & EHCI_PORTSC_PO))
 		{
 			if (portsc & EHCI_PORTSC_CCS)
@@ -794,12 +884,11 @@ void usbh_ehci_irq(usbh_host_t *host)
 				}
 				else if (!host->root_connected && !priv->port_reset_pending)
 				{
-					uint32_t reset_cmd = op->PORTSC[0]
-							& ~(EHCI_PORTSC_W1C_MASK | EHCI_PORTSC_PE);
+					uint32_t reset_cmd = op->PORTSC[0] & ~(EHCI_PORTSC_W1C_MASK | EHCI_PORTSC_PE);
 					reset_cmd |= EHCI_PORTSC_PR;
 					op->PORTSC[0] = reset_cmd;
 					priv->port_reset_pending = true;
-					priv->reset_start_ts = timestamp_get_delta(0);
+					priv->reset_start_ts     = timestamp_get_delta(0);
 				}
 			}
 			else
@@ -812,9 +901,10 @@ void usbh_ehci_irq(usbh_host_t *host)
 			}
 		}
 	}
+
 	if (sts & (EHCI_STS_USBINT | EHCI_STS_USBERRINT))
 	{
-		ehci_process_completed_qhs(priv);
+		ehci_process_completed_qhs(host, priv);
 		ehci_process_isoc_rings(host, priv);
 	}
 }
