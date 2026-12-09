@@ -1605,26 +1605,26 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 
 void usbd_pipes_initialize(USBD_HandleTypeDef *pdev)
 {
-	(void)pdev;
+	musb_dev_t * const dev = (musb_dev_t *)pdev;
 }
 
 HAL_StatusTypeDef HAL_PCD_EP_SetStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	return HAL_OK;
 }
 
 HAL_StatusTypeDef HAL_PCD_EP_ClrStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	return HAL_OK;
 }
 
 HAL_StatusTypeDef HAL_PCD_EP_Flush(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	return HAL_OK;
 }
@@ -1673,7 +1673,7 @@ HAL_StatusTypeDef HAL_PCD_Init(PCD_HandleTypeDef *hpcd)
 
 HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	return HAL_OK;
 }
 
@@ -1694,14 +1694,14 @@ HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
 
 HAL_StatusTypeDef HAL_PCD_Stop(PCD_HandleTypeDef *hpcd)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	return HAL_OK;
 }
 
 HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 		uint16_t ep_mps, uint8_t ep_type)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	(void)ep_mps;
 	(void)ep_type;
@@ -1710,7 +1710,7 @@ HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 
 HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	return HAL_OK;
 }
@@ -1718,7 +1718,7 @@ HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 HAL_StatusTypeDef HAL_PCD_EP_Receive(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 		uint8_t *pBuf, uint32_t len)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	(void)pBuf;
 	(void)len;
@@ -1728,7 +1728,7 @@ HAL_StatusTypeDef HAL_PCD_EP_Receive(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 HAL_StatusTypeDef HAL_PCD_EP_Transmit(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 		const uint8_t *pBuf, uint32_t len)
 {
-	(void) hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void) ep_addr;
 	(void) pBuf;
 	(void) len;
@@ -1736,13 +1736,13 @@ HAL_StatusTypeDef HAL_PCD_EP_Transmit(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 }
 uint32_t HAL_PCD_EP_GetRxCount(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void) hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void) ep_addr;
 	return 0;
 }
 HAL_StatusTypeDef HAL_PCD_SetAddress(PCD_HandleTypeDef *hpcd, uint8_t address)
 {
-	(void) hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void) address;
 	return HAL_OK;
 }
