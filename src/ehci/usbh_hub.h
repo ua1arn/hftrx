@@ -1,8 +1,3 @@
-/*
- * usbh_hub.h
- * USB 2.0 Hub Class Driver (0x09) for MUSB/EHCI/OHCI Host Stack
- */
-
 #ifndef USBH_HUB_H_
 #define USBH_HUB_H_
 
@@ -30,9 +25,9 @@ typedef struct {
     uint32_t        port_status_buf;
 
     usbh_dev_t     *child_dev[USBH_HUB_MAX_PORTS];
-    usbh_setup_t    setup_pkt __attribute__((aligned(32)));
-    uint8_t         ctrl_buf[32] __attribute__((aligned(32)));
-    uint8_t         intr_buf[8] __attribute__((aligned(32)));
+    __ALIGNED(DCACHEROWSIZE) usbh_setup_t setup_pkt;
+    __ALIGNED(DCACHEROWSIZE) uint8_t      ctrl_buf[DCACHEROWSIZE];
+    __ALIGNED(DCACHEROWSIZE) uint8_t      intr_buf[DCACHEROWSIZE];
 } usbh_hub_inst_t;
 
 bool usbh_hub_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len);

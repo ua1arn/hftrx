@@ -27,8 +27,8 @@ typedef struct {
     int             caps_lock;
     uint8_t         prev_keys[6];
 
-    usbh_setup_t    setup_pkt __attribute__((aligned(32)));
-    uint8_t         report_buf[USBH_HID_REPORT_BUF_SIZE] __attribute__((aligned(32)));
+    __ALIGNED(DCACHEROWSIZE) usbh_setup_t setup_pkt;
+    __ALIGNED(DCACHEROWSIZE) uint8_t      report_buf[DCACHEROWSIZE];
 } usbh_hid_inst_t;
 
 /* Class driver hooks invoked by usbh_core.c */

@@ -62,10 +62,10 @@ typedef struct {
     bool                active_dir_in;
 
     /* DMA-aligned BOT & scratch buffers */
-    usbh_setup_t        setup_pkt __attribute__((aligned(32)));
-    usbh_msc_cbw_t      cbw       __attribute__((aligned(32)));
-    usbh_msc_csw_t      csw       __attribute__((aligned(32)));
-    uint8_t             scratch[USBH_MSC_SECTOR_SIZE] __attribute__((aligned(64)));
+    __ALIGNED(DCACHEROWSIZE) usbh_setup_t   setup_pkt;
+    __ALIGNED(DCACHEROWSIZE) usbh_msc_cbw_t cbw;
+    __ALIGNED(DCACHEROWSIZE) usbh_msc_csw_t csw;
+    __ALIGNED(DCACHEROWSIZE) uint8_t        scratch[USBH_MSC_SECTOR_SIZE];
 } usbh_msc_inst_t;
 
 /* Class driver hooks invoked by usbh_core.c */

@@ -1,8 +1,7 @@
 /*
  * usbh_ohci.c
  * Companion OHCI Host Controller Driver for Allwinner T507-H
- * Handles Full-Speed (12 Mbps) and Low-Speed (1.5 Mbps) root devices
- * and reclaims root port back to EHCI upon detachment.
+ * Full 64-byte D-Cache line coherency (Cortex-A53) & explicit registers.
  */
 
 #include "hardware.h"
@@ -68,637 +67,614 @@
 #define OHCI_MAX_ISOC_TDS       16U
 
 /* OHCI Host Controller Communications Area (256 bytes, 256-byte aligned) */
-typedef struct __attribute__((aligned(256)))
-{
-	volatile uint32_t intr_table[32];
-	volatile uint16_t frame_no;
-	volatile uint16_t pad1;
-	volatile uint32_t done_head;
-	uint8_t reserved[120];
+typedef struct __attribute__((aligned(256))) {
+    volatile uint32_t intr_table[32];
+    volatile uint16_t frame_no;
+    volatile uint16_t pad1;
+    volatile uint32_t done_head;
+    uint8_t           reserved[120];
 } ohci_hcca_t;
 
-/* OHCI General Transfer Descriptor (32 bytes, 16-byte aligned) */
-typedef struct __attribute__((aligned(32)))
-{
-	volatile uint32_t ctrl;
-	volatile uint32_t cbp;
-	volatile uint32_t next_td;
-	volatile uint32_t be;
-	/* Driver metadata */
-	bool in_use;
-	bool is_last;
-	void *ed_owner;
+/* OHCI General Transfer Descriptor (padded to 64-byte cache line) */
+typedef struct __ALIGNED(DCACHEROWSIZE) {
+    volatile uint32_t ctrl;
+    volatile uint32_t cbp;
+    volatile uint32_t next_td;
+    volatile uint32_t be;
+    /* Driver metadata (second 64-byte cache line) */
+    bool              in_use __ALIGNED(DCACHEROWSIZE);
+    bool              is_last;
+    void             *ed_owner;
 } ohci_td_t;
 
-/* OHCI Isochronous Transfer Descriptor (32 bytes, 32-byte aligned) */
-typedef struct __attribute__((aligned(32)))
-{
-	volatile uint32_t ctrl;
-	volatile uint32_t bp0;
-	volatile uint32_t next_td;
-	volatile uint32_t be;
-	volatile uint16_t offset_psw[8];
+/* OHCI Isochronous Transfer Descriptor (padded to 64-byte cache line) */
+typedef struct __ALIGNED(DCACHEROWSIZE) {
+    volatile uint32_t ctrl;
+    volatile uint32_t bp0;
+    volatile uint32_t next_td;
+    volatile uint32_t be;
+    volatile uint16_t offset_psw[8];
+    uint32_t          pad[8];
 } ohci_itd_t;
 
-/* OHCI Endpoint Descriptor (32 bytes, 16-byte aligned) */
-typedef struct __attribute__((aligned(32)))
-{
-	volatile uint32_t ctrl;
-	volatile uint32_t tail_p;
-	volatile uint32_t head_p;
-	volatile uint32_t next_ed;
-	/* Driver metadata */
-	bool in_use;
-	usbh_dev_t *dev;
-	uint8_t ep_addr;
-	uint32_t total_len;
-	ohci_td_t *first_td;
-	ohci_td_t *dummy_td;
-	usbh_xfer_cb_t cb;
-	void *ctx;
+/* OHCI Endpoint Descriptor (hardware part in first 64B line, metadata in second) */
+typedef struct __ALIGNED(DCACHEROWSIZE) {
+    volatile uint32_t ctrl;
+    volatile uint32_t tail_p;
+    volatile uint32_t head_p;
+    volatile uint32_t next_ed;
+    /* Driver metadata (second 64-byte cache line) */
+    bool              in_use __ALIGNED(DCACHEROWSIZE);
+    usbh_dev_t       *dev;
+    uint8_t           ep_addr;
+    uint32_t          total_len;
+    ohci_td_t        *first_td;
+    ohci_td_t        *dummy_td;
+    usbh_xfer_cb_t    cb;
+    void             *ctx;
 } ohci_ed_t;
 
-typedef struct
-{
-	bool active;
-	usbh_dev_t *dev;
-	uint8_t ep_addr;
-	uint16_t mps;
-	uint8_t *ring_buf;
-	uint16_t pkt_stride;
-	uint8_t num_pkts;
-	uint8_t tail_idx;
-	usbh_isoc_cb_t cb;
-	void *ctx;
-	ohci_ed_t ed;
-	ohci_itd_t itd[OHCI_MAX_ISOC_TDS];
-	ohci_itd_t dummy_itd;
+typedef struct {
+    bool            active;
+    usbh_dev_t     *dev;
+    uint8_t         ep_addr;
+    uint16_t        mps;
+    uint8_t        *ring_buf;
+    uint16_t        pkt_stride;
+    uint8_t         num_pkts;
+    uint8_t         tail_idx;
+    usbh_isoc_cb_t  cb;
+    void           *ctx;
+    ohci_ed_t       ed;
+    ohci_itd_t      itd[OHCI_MAX_ISOC_TDS];
+    ohci_itd_t      dummy_itd;
 } ohci_isoc_stream_t;
 
-typedef struct
-{
-	ohci_hcca_t hcca;
-	ohci_ed_t intr_dummy_ed;
-	ohci_ed_t eds[OHCI_MAX_EDS];
-	ohci_td_t tds[OHCI_MAX_TDS];
-	ohci_isoc_stream_t isoc[OHCI_MAX_ISOC_STREAMS];
-	bool port_reset_pending;
-	hwtimcountfast_t reset_start_ts;
+typedef struct {
+    ohci_hcca_t        hcca;
+    ohci_ed_t          intr_dummy_ed;
+    ohci_ed_t          eds[OHCI_MAX_EDS];
+    ohci_td_t          tds[OHCI_MAX_TDS];
+    ohci_isoc_stream_t isoc[OHCI_MAX_ISOC_STREAMS];
+    bool               port_reset_pending;
+    hwtimcountfast_t   reset_start_ts;
 } ohci_priv_t;
 
 static ohci_priv_t g_ohci_priv_pool[4];
 
 void usbh_ohci_init(usbh_host_t *host)
 {
-	USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
-	   if (regs == NULL) return;
-	ohci_priv_t *const priv = &g_ohci_priv_pool[host->port_idx & 3U];
-	memset(priv, 0, sizeof(*priv));
-	host->ohci_priv = priv;
+    USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
+    if (regs == NULL)
+    {
+        return;
+    }
 
-	/* 1. Reset OHCI controller */
-	regs->O_HcCommandStatus = OHCI_CMD_HCR;
-	const hwtimcountfast_t t0 = timestamp_get_delta(0);
-	const hwtimcountfast_t dt = timestamp_get_ms(10);
-	while (regs->O_HcCommandStatus & OHCI_CMD_HCR)
-	{
-		if (timestamp_get_delta(t0) >= dt)
-			break;
-	}
+    ohci_priv_t * const priv = &g_ohci_priv_pool[host->port_idx & 3U];
+    memset(priv, 0, sizeof(*priv));
+    host->ohci_priv = priv;
 
-	/* 2. Setup HCCA and periodic dummy ED */
-	priv->intr_dummy_ed.ctrl = OHCI_ED_SKIP;
-	dcache_clean((uintptr_t) &priv->intr_dummy_ed, sizeof(priv->intr_dummy_ed));
+    /* 1. Reset OHCI controller */
+    regs->O_HcCommandStatus = OHCI_CMD_HCR;
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(10);
+    while (regs->O_HcCommandStatus & OHCI_CMD_HCR)
+    {
+        if (timestamp_get_delta(t0) >= dt) break;
+    }
 
-	for (uint32_t i = 0; i < 32U; i++)
-	{
-		priv->hcca.intr_table[i] = (uint32_t)(uintptr_t)&priv->intr_dummy_ed;
-	}
-	dcache_clean((uintptr_t) &priv->hcca, sizeof(priv->hcca));
+    /* 2. Setup HCCA and periodic dummy ED */
+    priv->intr_dummy_ed.ctrl = OHCI_ED_SKIP;
+    dcache_clean_invalidate((uintptr_t)&priv->intr_dummy_ed, DCACHEROWSIZE);
 
-	/* 3. Configure frame interval (12000 bit times = 1 ms) and transition to Operational */
-	regs->O_HcHCCA = (uint32_t)(uintptr_t)&priv->hcca;
-	regs->O_HcControlHeadED = 0;
-	regs->O_HcBulkHeadED = 0;
-	regs->O_HcFmInterval = (0x2778U << 16) | 0x2EDFU;
-	regs->O_HcPerioddicStart = 0x2A2FU;
-	regs->O_HcInterruptStatus = 0xFFFFFFFFU;
-	regs->O_HcInterruptEnable = OHCI_INTR_MIE | OHCI_INTR_WDH | OHCI_INTR_RHSC
-			| OHCI_INTR_UE;
-	regs->O_HcControl = OHCI_CTRL_HCFS_OPER | OHCI_CTRL_CBSR_1_4
+    for (uint32_t i = 0; i < 32U; i++)
+    {
+        priv->hcca.intr_table[i] = (uint32_t)(uintptr_t)&priv->intr_dummy_ed;
+    }
+    dcache_clean_invalidate((uintptr_t)&priv->hcca, sizeof(priv->hcca));
 
-	| OHCI_CTRL_PLE | OHCI_CTRL_IE | OHCI_CTRL_CLE | OHCI_CTRL_BLE;
-	regs->O_HcRhPortStatus[0] = OHCI_RH_PORT_PPS;
+    /* 3. Configure frame interval (12000 bit times = 1 ms) and transition to Operational */
+    regs->O_HcHCCA             = (uint32_t)(uintptr_t)&priv->hcca;
+    regs->O_HcControlHeadED    = 0;
+    regs->O_HcBulkHeadED       = 0;
+    regs->O_HcFmInterval       = (0x2778U << 16) | 0x2EDFU;
+    regs->O_HcPerioddicStart   = 0x2A2FU;
+    regs->O_HcInterruptStatus  = 0xFFFFFFFFU;
+    regs->O_HcInterruptEnable  = OHCI_INTR_MIE | OHCI_INTR_WDH | OHCI_INTR_RHSC | OHCI_INTR_UE;
+    regs->O_HcControl          = OHCI_CTRL_HCFS_OPER | OHCI_CTRL_CBSR_1_4
+
+                               | OHCI_CTRL_PLE | OHCI_CTRL_IE | OHCI_CTRL_CLE | OHCI_CTRL_BLE;
+    regs->O_HcRhPortStatus[0]  = OHCI_RH_PORT_PPS;
 }
-static ohci_ed_t* ohci_alloc_ed(ohci_priv_t *priv)
+static ohci_ed_t *ohci_alloc_ed(ohci_priv_t *priv)
 {
-	for (uint32_t i = 0; i < OHCI_MAX_EDS; i++)
-	{
-		if (!priv->eds[i].in_use)
-		{
-			memset(&priv->eds[i], 0, sizeof(ohci_ed_t));
-			priv->eds[i].in_use = true;
-			return &priv->eds[i];
-		}
-	}
-	return NULL;
+    for (uint32_t i = 0; i < OHCI_MAX_EDS; i++)
+    {
+        if (!priv->eds[i].in_use)
+        {
+            memset(&priv->eds[i], 0, sizeof(ohci_ed_t));
+            priv->eds[i].in_use = true;
+            return &priv->eds[i];
+        }
+    }
+    return NULL;
 }
 
 static void ohci_free_ed(ohci_ed_t *ed)
 {
-	if (ed != NULL)
-	{
-		ed->in_use = false;
-	}
+    if (ed != NULL)
+    {
+        ed->in_use = false;
+    }
 }
 
-static ohci_td_t* ohci_alloc_td(ohci_priv_t *priv)
+static ohci_td_t *ohci_alloc_td(ohci_priv_t *priv)
 {
-	for (uint32_t i = 0; i < OHCI_MAX_TDS; i++)
-	{
-		if (!priv->tds[i].in_use)
-		{
-			memset(&priv->tds[i], 0, sizeof(ohci_td_t));
-			priv->tds[i].in_use = true;
-			return &priv->tds[i];
-		}
-	}
-	return NULL;
+    for (uint32_t i = 0; i < OHCI_MAX_TDS; i++)
+    {
+        if (!priv->tds[i].in_use)
+        {
+            memset(&priv->tds[i], 0, sizeof(ohci_td_t));
+            priv->tds[i].in_use = true;
+            return &priv->tds[i];
+        }
+    }
+    return NULL;
 }
 
 static void ohci_free_td_chain(ohci_td_t *first)
 {
-	ohci_td_t *cur = first;
-	while (cur != NULL)
-	{
-		const uint32_t next_link = cur->next_td;
-		cur->in_use = false;
-		if (next_link == 0)
-		{
-			break;
-		}
-		cur = (ohci_td_t*) (uintptr_t) next_link;
-	}
+    ohci_td_t *cur = first;
+    while (cur != NULL)
+    {
+        const uint32_t next_link = cur->next_td;
+        cur->in_use = false;
+        if (next_link == 0)
+        {
+            break;
+        }
+        cur = (ohci_td_t *)(uintptr_t)next_link;
+    }
 }
 
-static void ohci_setup_td(ohci_td_t *td, uint32_t ctrl, void *buf, uint32_t len,
-		ohci_td_t *next, ohci_ed_t *owner, bool is_last)
+static void ohci_setup_td(ohci_td_t *td, uint32_t ctrl, void *buf, uint32_t len, ohci_td_t *next, ohci_ed_t *owner, bool is_last)
 {
-	td->ctrl = ctrl | OHCI_TD_CC_NOT_ACCESSED;
-	td->next_td = (uint32_t) (uintptr_t) next;
-	td->ed_owner = owner;
-	td->is_last = is_last;
+    td->ctrl     = ctrl | OHCI_TD_CC_NOT_ACCESSED;
+    td->next_td  = (uint32_t)(uintptr_t)next;
+    td->ed_owner = owner;
+    td->is_last  = is_last;
 
-	if (buf != NULL && len > 0)
-	{
-		td->cbp = (uint32_t) (uintptr_t) buf;
-		td->be = (uint32_t)((uintptr_t) buf + len - 1U);
-	}
-	else
-	{
-		td->cbp = 0;
-		td->be = 0;
-	}
-	dcache_clean((uintptr_t) td, sizeof(*td));
+    if (buf != NULL && len > 0)
+    {
+        td->cbp = (uint32_t)(uintptr_t)buf;
+        td->be  = (uint32_t)((uintptr_t)buf + len - 1U);
+    }
+    else
+    {
+        td->cbp = 0;
+        td->be  = 0;
+    }
+    /* Clean & invalidate only the 64-byte hardware cache line */
+    dcache_clean_invalidate((uintptr_t)td, DCACHEROWSIZE);
 }
 
-bool usbh_ohci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup,
-		void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx)
+bool usbh_ohci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx)
 {
-	USB_OHCI_Capability_TypeDef * const regs = dev->host->ohci_regs;
-	ohci_priv_t *const priv = (ohci_priv_t*) dev->host->ohci_priv;
+    USB_OHCI_Capability_TypeDef * const regs = dev->host->ohci_regs;
+    ohci_priv_t                 * const priv = (ohci_priv_t *)dev->host->ohci_priv;
 
-	ohci_ed_t *const ed = ohci_alloc_ed(priv);
-	ohci_td_t *const setup_td = ohci_alloc_td(priv);
-	ohci_td_t *const status_td = ohci_alloc_td(priv);
-	ohci_td_t *const dummy_td = ohci_alloc_td(priv);
-	ohci_td_t *const data_td = (len > 0) ? ohci_alloc_td(priv) : NULL;
+    ohci_ed_t * const ed         = ohci_alloc_ed(priv);
+    ohci_td_t * const setup_td   = ohci_alloc_td(priv);
+    ohci_td_t * const status_td  = ohci_alloc_td(priv);
+    ohci_td_t * const dummy_td   = ohci_alloc_td(priv);
+    ohci_td_t * const data_td    = (len > 0) ? ohci_alloc_td(priv) : NULL;
 
-	if (ed == NULL || setup_td == NULL || status_td == NULL || dummy_td == NULL
-			|| (len > 0 && data_td == NULL))
-	{
-		if (setup_td != NULL)
-			setup_td->in_use = false;
-		if (data_td != NULL)
-			data_td->in_use = false;
-		if (status_td != NULL)
-			status_td->in_use = false;
-		if (dummy_td != NULL)
-			dummy_td->in_use = false;
-		ohci_free_ed(ed);
-		return false;
-	}
+    if (ed == NULL || setup_td == NULL || status_td == NULL || dummy_td == NULL || (len > 0 && data_td == NULL))
+    {
+        if (setup_td != NULL)  setup_td->in_use  = false;
+        if (data_td != NULL)   data_td->in_use   = false;
+        if (status_td != NULL) status_td->in_use = false;
+        if (dummy_td != NULL)  dummy_td->in_use  = false;
+        ohci_free_ed(ed);
+        return false;
+    }
 
-	const bool is_in = (setup->bmRequestType & 0x80U) != 0;
+    const bool is_in = (setup->bmRequestType & 0x80U) != 0;
 
-	dcache_clean((uintptr_t) setup, 8U);
-	if (data_td != NULL)
-	{
-		ohci_setup_td(setup_td, OHCI_TD_DP_SETUP | OHCI_TD_TOGGLE_DATA0,
-				(void*) setup, 8U, data_td, ed, false);
-		ohci_setup_td(data_td,
-				(is_in ? OHCI_TD_DP_IN : OHCI_TD_DP_OUT) | OHCI_TD_R
-						| OHCI_TD_TOGGLE_DATA1, data, len, status_td, ed,
-				false);
-		if (is_in)
-			dcache_clean_invalidate((uintptr_t) data, len);
-		else
-			dcache_clean((uintptr_t) data, len);
-	}
-	else
-	{
-		ohci_setup_td(setup_td, OHCI_TD_DP_SETUP | OHCI_TD_TOGGLE_DATA0,
-				(void*) setup, 8U, status_td, ed, false);
-	}
+    dcache_clean_invalidate((uintptr_t)setup, DCACHEROWSIZE);
+    if (data_td != NULL)
+    {
+        ohci_setup_td(setup_td,  OHCI_TD_DP_SETUP | OHCI_TD_TOGGLE_DATA0, (void *)setup, 8U, data_td, ed, false);
+        ohci_setup_td(data_td,   (is_in ? OHCI_TD_DP_IN : OHCI_TD_DP_OUT) | OHCI_TD_R | OHCI_TD_TOGGLE_DATA1,
+                      data, len, status_td, ed, false);
+        dcache_clean_invalidate((uintptr_t)data, len);
+    }
+    else
+    {
+        ohci_setup_td(setup_td,  OHCI_TD_DP_SETUP | OHCI_TD_TOGGLE_DATA0, (void *)setup, 8U, status_td, ed, false);
+    }
 
-	ohci_setup_td(status_td,
-			(is_in ? OHCI_TD_DP_OUT : OHCI_TD_DP_IN) | OHCI_TD_TOGGLE_DATA1,
-			NULL, 0, dummy_td, ed, true);
-	ohci_setup_td(dummy_td, 0, NULL, 0, NULL, ed, false);
+    ohci_setup_td(status_td, (is_in ? OHCI_TD_DP_OUT : OHCI_TD_DP_IN) | OHCI_TD_TOGGLE_DATA1,
+                  NULL, 0, dummy_td, ed, true);
+    ohci_setup_td(dummy_td, 0, NULL, 0, NULL, ed, false);
 
-	const uint32_t ls_bit =
-			(dev->speed == USBH_SPEED_LOW) ? OHCI_ED_SPEED_LS : 0U;
-	ed->ctrl = (uint32_t) dev->dev_addr | OHCI_ED_DIR_FROM_TD | ls_bit
-			| ((uint32_t)(dev->ep0_mps & 0x07FFU) << 16);
-	ed->head_p = (uint32_t) (uintptr_t) setup_td;
-	ed->tail_p = (uint32_t) (uintptr_t) dummy_td;
-	ed->next_ed = regs->O_HcControlHeadED;
-	ed->dev = dev;
-	ed->ep_addr = 0;
-	ed->total_len = len;
-	ed->first_td = setup_td;
-	ed->dummy_td = dummy_td;
-	ed->cb = cb;
-	ed->ctx = ctx;
+    const uint32_t ls_bit = (dev->speed == USBH_SPEED_LOW) ? OHCI_ED_SPEED_LS : 0U;
+    ed->ctrl      = (uint32_t)dev->dev_addr | OHCI_ED_DIR_FROM_TD | ls_bit | ((uint32_t)(dev->ep0_mps & 0x07FFU) << 16);
+    ed->head_p    = (uint32_t)(uintptr_t)setup_td;
+    ed->tail_p    = (uint32_t)(uintptr_t)dummy_td;
+    ed->next_ed   = regs->O_HcControlHeadED;
+    ed->dev       = dev;
+    ed->ep_addr   = 0;
+    ed->total_len = len;
+    ed->first_td  = setup_td;
+    ed->dummy_td  = dummy_td;
+    ed->cb        = cb;
+    ed->ctx       = ctx;
 
-	dcache_clean((uintptr_t) ed, sizeof(*ed));
-	regs->O_HcControlHeadED = (uint32_t) (uintptr_t) ed;
-	regs->O_HcCommandStatus = OHCI_CMD_CLF;
-	return true;
+    dcache_clean_invalidate((uintptr_t)ed, DCACHEROWSIZE);
+    regs->O_HcControlHeadED = (uint32_t)(uintptr_t)ed;
+    regs->O_HcCommandStatus = OHCI_CMD_CLF;
+    return true;
 }
 
-bool usbh_ohci_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data,
-		uint32_t len, usbh_xfer_cb_t cb, void *ctx)
+bool usbh_ohci_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data, uint32_t len, usbh_xfer_cb_t cb, void *ctx)
 {
-	USB_OHCI_Capability_TypeDef * const regs = dev->host->ohci_regs;
-	ohci_priv_t *const priv = (ohci_priv_t*) dev->host->ohci_priv;
+    USB_OHCI_Capability_TypeDef * const regs = dev->host->ohci_regs;
+    ohci_priv_t                 * const priv = (ohci_priv_t *)dev->host->ohci_priv;
 
-	ohci_ed_t *const ed = ohci_alloc_ed(priv);
-	ohci_td_t *const td = ohci_alloc_td(priv);
-	ohci_td_t *const dummy_td = ohci_alloc_td(priv);
-	if (ed == NULL || td == NULL || dummy_td == NULL)
-	{
-		if (td != NULL)
-			td->in_use = false;
-		if (dummy_td != NULL)
-			dummy_td->in_use = false;
-		ohci_free_ed(ed);
-		return false;
-	}
+    ohci_ed_t * const ed       = ohci_alloc_ed(priv);
+    ohci_td_t * const td       = ohci_alloc_td(priv);
+    ohci_td_t * const dummy_td = ohci_alloc_td(priv);
+    if (ed == NULL || td == NULL || dummy_td == NULL)
+    {
+        if (td != NULL)       td->in_use       = false;
+        if (dummy_td != NULL) dummy_td->in_use = false;
+        ohci_free_ed(ed);
+        return false;
+    }
 
-	const uint8_t ep_num = ep_addr & 0x0FU;
-	const bool is_in = (ep_addr & 0x80U) != 0;
-	const uint8_t tog_bit = is_in ? 2U : 1U;
-	const uint32_t toggle =
-			(dev->ep_toggle[ep_num] & tog_bit) ?
-					OHCI_TD_TOGGLE_DATA1 : OHCI_TD_TOGGLE_DATA0;
+    const uint8_t  ep_num  = ep_addr & 0x0FU;
+    const bool     is_in   = (ep_addr & 0x80U) != 0;
+    const uint8_t  tog_bit = is_in ? 2U : 1U;
+    const uint32_t toggle  = (dev->ep_toggle[ep_num] & tog_bit) ? OHCI_TD_TOGGLE_DATA1 : OHCI_TD_TOGGLE_DATA0;
 
-	if (len > 0 && data != NULL)
-	{
-		if (is_in)
-			dcache_clean_invalidate((uintptr_t) data, len);
-		else
-			dcache_clean((uintptr_t) data, len);
-	}
+    if (len > 0 && data != NULL)
+    {
+        dcache_clean_invalidate((uintptr_t)data, len);
+    }
 
-	ohci_setup_td(td,
-			(is_in ? OHCI_TD_DP_IN : OHCI_TD_DP_OUT) | OHCI_TD_R | toggle, data,
-			len, dummy_td, ed, true);
-	ohci_setup_td(dummy_td, 0, NULL, 0, NULL, ed, false);
+    ohci_setup_td(td, (is_in ? OHCI_TD_DP_IN : OHCI_TD_DP_OUT) | OHCI_TD_R | toggle,
+                  data, len, dummy_td, ed, true);
+    ohci_setup_td(dummy_td, 0, NULL, 0, NULL, ed, false);
 
-	ed->ctrl = (uint32_t) dev->dev_addr | ((uint32_t) ep_num << 7)
-			| OHCI_ED_DIR_FROM_TD | (64U << 16);
-	ed->head_p = (uint32_t) (uintptr_t) td;
-	ed->tail_p = (uint32_t) (uintptr_t) dummy_td;
-	ed->next_ed = regs->O_HcBulkHeadED;
-	ed->dev = dev;
-	ed->ep_addr = ep_addr;
-	ed->total_len = len;
-	ed->first_td = td;
-	ed->dummy_td = dummy_td;
-	ed->cb = cb;
-	ed->ctx = ctx;
+    ed->ctrl      = (uint32_t)dev->dev_addr | ((uint32_t)ep_num << 7) | OHCI_ED_DIR_FROM_TD | (64U << 16);
+    ed->head_p    = (uint32_t)(uintptr_t)td;
+    ed->tail_p    = (uint32_t)(uintptr_t)dummy_td;
+    ed->next_ed   = regs->O_HcBulkHeadED;
+    ed->dev       = dev;
+    ed->ep_addr   = ep_addr;
+    ed->total_len = len;
+    ed->first_td  = td;
+    ed->dummy_td  = dummy_td;
+    ed->cb        = cb;
+    ed->ctx       = ctx;
 
-	dcache_clean((uintptr_t) ed, sizeof(*ed));
-	regs->O_HcBulkHeadED = (uint32_t) (uintptr_t) ed;
-	regs->O_HcCommandStatus = OHCI_CMD_BLF;
-	return true;
+    dcache_clean_invalidate((uintptr_t)ed, DCACHEROWSIZE);
+    regs->O_HcBulkHeadED    = (uint32_t)(uintptr_t)ed;
+    regs->O_HcCommandStatus = OHCI_CMD_BLF;
+    return true;
 }
 
-bool usbh_ohci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
-		uint8_t interval, void *data, uint16_t len, usbh_xfer_cb_t cb,
-		void *ctx)
+bool usbh_ohci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx)
 {
-	(void) interval;
-	ohci_priv_t *const priv = (ohci_priv_t*) dev->host->ohci_priv;
+    (void)interval;
+    ohci_priv_t * const priv = (ohci_priv_t *)dev->host->ohci_priv;
 
-	ohci_ed_t *const ed = ohci_alloc_ed(priv);
-	ohci_td_t *const td = ohci_alloc_td(priv);
-	ohci_td_t *const dummy_td = ohci_alloc_td(priv);
-	if (ed == NULL || td == NULL || dummy_td == NULL)
-	{
-		if (td != NULL)
-			td->in_use = false;
-		if (dummy_td != NULL)
-			dummy_td->in_use = false;
-		ohci_free_ed(ed);
-		return false;
-	}
+    ohci_ed_t * const ed       = ohci_alloc_ed(priv);
+    ohci_td_t * const td       = ohci_alloc_td(priv);
+    ohci_td_t * const dummy_td = ohci_alloc_td(priv);
+    if (ed == NULL || td == NULL || dummy_td == NULL)
+    {
+        if (td != NULL)       td->in_use       = false;
+        if (dummy_td != NULL) dummy_td->in_use = false;
+        ohci_free_ed(ed);
+        return false;
+    }
 
-	const uint8_t ep_num = ep_addr & 0x0FU;
-	const bool is_in = (ep_addr & 0x80U) != 0;
-	const uint8_t tog_bit = is_in ? 2U : 1U;
-	const uint32_t toggle =
-			(dev->ep_toggle[ep_num] & tog_bit) ?
-					OHCI_TD_TOGGLE_DATA1 : OHCI_TD_TOGGLE_DATA0;
-	const uint32_t ls_bit =
-			(dev->speed == USBH_SPEED_LOW) ? OHCI_ED_SPEED_LS : 0U;
+    const uint8_t  ep_num  = ep_addr & 0x0FU;
+    const bool     is_in   = (ep_addr & 0x80U) != 0;
+    const uint8_t  tog_bit = is_in ? 2U : 1U;
+    const uint32_t toggle  = (dev->ep_toggle[ep_num] & tog_bit) ? OHCI_TD_TOGGLE_DATA1 : OHCI_TD_TOGGLE_DATA0;
+    const uint32_t ls_bit  = (dev->speed == USBH_SPEED_LOW) ? OHCI_ED_SPEED_LS : 0U;
 
-	if (len > 0 && data != NULL)
-	{
-		if (is_in)
-			dcache_clean_invalidate((uintptr_t) data, len);
-		else
-			dcache_clean((uintptr_t) data, len);
-	}
+    if (len > 0 && data != NULL)
+    {
+        dcache_clean_invalidate((uintptr_t)data, len);
+    }
 
-	ohci_setup_td(td,
-			(is_in ? OHCI_TD_DP_IN : OHCI_TD_DP_OUT) | OHCI_TD_R | toggle, data,
-			len, dummy_td, ed, true);
-	ohci_setup_td(dummy_td, 0, NULL, 0, NULL, ed, false);
+    ohci_setup_td(td, (is_in ? OHCI_TD_DP_IN : OHCI_TD_DP_OUT) | OHCI_TD_R | toggle,
+                  data, len, dummy_td, ed, true);
+    ohci_setup_td(dummy_td, 0, NULL, 0, NULL, ed, false);
 
-	ed->ctrl = (uint32_t) dev->dev_addr | ((uint32_t) ep_num << 7)
-			| OHCI_ED_DIR_FROM_TD | ls_bit | ((uint32_t)(mps & 0x07FFU) << 16);
-	ed->head_p = (uint32_t) (uintptr_t) td;
-	ed->tail_p = (uint32_t) (uintptr_t) dummy_td;
-	ed->next_ed = priv->intr_dummy_ed.next_ed;
-	ed->dev = dev;
-	ed->ep_addr = ep_addr;
-	ed->total_len = len;
-	ed->first_td = td;
-	ed->dummy_td = dummy_td;
-	ed->cb = cb;
-	ed->ctx = ctx;
+    ed->ctrl      = (uint32_t)dev->dev_addr | ((uint32_t)ep_num << 7) | OHCI_ED_DIR_FROM_TD | ls_bit | ((uint32_t)(mps & 0x07FFU) << 16);
+    ed->head_p    = (uint32_t)(uintptr_t)td;
+    ed->tail_p    = (uint32_t)(uintptr_t)dummy_td;
+    ed->next_ed   = priv->intr_dummy_ed.next_ed;
+    ed->dev       = dev;
+    ed->ep_addr   = ep_addr;
+    ed->total_len = len;
+    ed->first_td  = td;
+    ed->dummy_td  = dummy_td;
+    ed->cb        = cb;
+    ed->ctx       = ctx;
 
-	dcache_clean((uintptr_t) ed, sizeof(*ed));
-	priv->intr_dummy_ed.next_ed = (uint32_t) (uintptr_t) ed;
-	dcache_clean((uintptr_t) &priv->intr_dummy_ed, sizeof(priv->intr_dummy_ed));
-	return true;
+    dcache_clean_invalidate((uintptr_t)ed, DCACHEROWSIZE);
+    priv->intr_dummy_ed.next_ed = (uint32_t)(uintptr_t)ed;
+    dcache_clean_invalidate((uintptr_t)&priv->intr_dummy_ed, DCACHEROWSIZE);
+    return true;
 }
-
-bool usbh_ohci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
-		uint8_t interval, uint8_t *ring_buf, uint16_t pkt_stride,
-		uint8_t num_pkts, usbh_isoc_cb_t cb, void *ctx)
+bool usbh_ohci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
+                          uint8_t *ring_buf, uint16_t pkt_stride, uint8_t num_pkts,
+                          usbh_isoc_cb_t cb, void *ctx)
 {
-	(void) interval;
-	if (dev == NULL || ring_buf == NULL
-			|| num_pkts == 0|| num_pkts > OHCI_MAX_ISOC_TDS)
-	{
-		return false;
-	}
+    (void)interval;
+    if (dev == NULL || ring_buf == NULL || num_pkts == 0 || num_pkts > OHCI_MAX_ISOC_TDS)
+    {
+        return false;
+    }
 
-	ohci_priv_t *const priv = (ohci_priv_t*) dev->host->ohci_priv;
-	ohci_isoc_stream_t *strm = NULL;
-	for (uint32_t i = 0; i < OHCI_MAX_ISOC_STREAMS; i++)
-	{
-		if (!priv->isoc[i].active)
-		{
-			strm = &priv->isoc[i];
-			break;
-		}
-	}
-	if (strm == NULL)
-	{
-		return false;
-	}
+    ohci_priv_t * const priv = (ohci_priv_t *)dev->host->ohci_priv;
+    ohci_isoc_stream_t *strm = NULL;
+    for (uint32_t i = 0; i < OHCI_MAX_ISOC_STREAMS; i++)
+    {
+        if (!priv->isoc[i].active)
+        {
+            strm = &priv->isoc[i];
+            break;
+        }
+    }
+    if (strm == NULL)
+    {
+        return false;
+    }
 
-	memset(strm, 0, sizeof(*strm));
-	strm->active = true;
-	strm->dev = dev;
-	strm->ep_addr = ep_addr;
-	strm->mps = mps & 0x07FFU;
-	strm->ring_buf = ring_buf;
-	strm->pkt_stride = pkt_stride;
-	strm->num_pkts = num_pkts;
-	strm->tail_idx = 0;
-	strm->cb = cb;
-	strm->ctx = ctx;
+    memset(strm, 0, sizeof(*strm));
+    strm->active     = true;
+    strm->dev        = dev;
+    strm->ep_addr    = ep_addr;
+    strm->mps        = mps & 0x07FFU;
+    strm->ring_buf   = ring_buf;
+    strm->pkt_stride = pkt_stride;
+    strm->num_pkts   = num_pkts;
+    strm->tail_idx   = 0;
+    strm->cb         = cb;
+    strm->ctx        = ctx;
 
-	const uint8_t ep_num = ep_addr & 0x0FU;
-	const bool is_in = (ep_addr & 0x80U) != 0;
-	const uint16_t start_fn = (uint16_t) (priv->hcca.frame_no + 2U);
+    const uint8_t  ep_num   = ep_addr & 0x0FU;
+    const bool     is_in    = (ep_addr & 0x80U) != 0;
+    const uint16_t start_fn = (uint16_t)(priv->hcca.frame_no + 2U);
 
-	dcache_clean_invalidate((uintptr_t) ring_buf,
-			(uint32_t) pkt_stride * num_pkts);
+    dcache_clean_invalidate((uintptr_t)ring_buf, (uint32_t)pkt_stride * num_pkts);
 
-	for (uint8_t k = 0; k < num_pkts; k++)
-	{
-		ohci_itd_t *const itd = &strm->itd[k];
-		ohci_itd_t *const next_itd =
-				(k + 1U < num_pkts) ? &strm->itd[k + 1U] : &strm->dummy_itd;
-		const uintptr_t pkt_addr = (uintptr_t) (ring_buf
-				+ (uint32_t) k * pkt_stride);
+    for (uint8_t k = 0; k < num_pkts; k++)
+    {
+        ohci_itd_t * const itd      = &strm->itd[k];
+        ohci_itd_t * const next_itd = (k + 1U < num_pkts) ? &strm->itd[k + 1U] : &strm->dummy_itd;
+        const uintptr_t    pkt_addr = (uintptr_t)(ring_buf + (uint32_t)k * pkt_stride);
 
-		itd->ctrl = (uint32_t)(
-				(uint16_t) (start_fn + k)) | OHCI_TD_CC_NOT_ACCESSED;
-		itd->bp0 = (uint32_t)(pkt_addr & ~0xFFFU);
-		itd->next_td = (uint32_t) (uintptr_t) next_itd;
-		itd->be = (uint32_t)(pkt_addr + strm->mps - 1U);
-		itd->offset_psw[0] = (uint16_t) ((0xFU << 12) | (pkt_addr & 0xFFFU));
-		dcache_clean((uintptr_t) itd, sizeof(*itd));
-	}
-	strm->dummy_itd.ctrl = OHCI_TD_CC_NOT_ACCESSED;
-	dcache_clean((uintptr_t) &strm->dummy_itd, sizeof(strm->dummy_itd));
-	strm->ed.ctrl = (uint32_t) dev->dev_addr | ((uint32_t) ep_num << 7)
-			| (is_in ? OHCI_ED_DIR_IN : OHCI_ED_DIR_OUT) | OHCI_ED_FORMAT_ISOC
-			| ((uint32_t) strm->mps << 16);
-	strm->ed.head_p = (uint32_t)(uintptr_t)&strm->itd[0];
-	strm->ed.tail_p = (uint32_t)(uintptr_t)&strm->dummy_itd;
-	strm->ed.next_ed = priv->intr_dummy_ed.next_ed;
-	dcache_clean((uintptr_t) &strm->ed, sizeof(strm->ed));
-	priv->intr_dummy_ed.next_ed = (uint32_t)(uintptr_t)&strm->ed;
-	dcache_clean((uintptr_t) &priv->intr_dummy_ed, sizeof(priv->intr_dummy_ed));
-	return true;
+        itd->ctrl          = (uint32_t)((uint16_t)(start_fn + k)) | OHCI_TD_CC_NOT_ACCESSED;
+        itd->bp0           = (uint32_t)(pkt_addr & ~0xFFFU);
+        itd->next_td       = (uint32_t)(uintptr_t)next_itd;
+        itd->be            = (uint32_t)(pkt_addr + strm->mps - 1U);
+        itd->offset_psw[0] = (uint16_t)((0xFU << 12) | (pkt_addr & 0xFFFU));
+        dcache_clean_invalidate((uintptr_t)itd, DCACHEROWSIZE);
+    }
+
+    strm->dummy_itd.ctrl = OHCI_TD_CC_NOT_ACCESSED;
+    dcache_clean_invalidate((uintptr_t)&strm->dummy_itd, DCACHEROWSIZE);
+
+    strm->ed.ctrl    = (uint32_t)dev->dev_addr | ((uint32_t)ep_num << 7)
+                     | (is_in ? OHCI_ED_DIR_IN : OHCI_ED_DIR_OUT)
+
+                     | OHCI_ED_FORMAT_ISOC | ((uint32_t)strm->mps << 16);
+    strm->ed.head_p  = (uint32_t)(uintptr_t)&strm->itd[0];
+    strm->ed.tail_p  = (uint32_t)(uintptr_t)&strm->dummy_itd;
+    strm->ed.next_ed = priv->intr_dummy_ed.next_ed;
+    dcache_clean_invalidate((uintptr_t)&strm->ed, DCACHEROWSIZE);
+
+    priv->intr_dummy_ed.next_ed = (uint32_t)(uintptr_t)&strm->ed;
+    dcache_clean_invalidate((uintptr_t)&priv->intr_dummy_ed, DCACHEROWSIZE);
+    return true;
 }
+
 void usbh_ohci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 {
-	if (dev == NULL || dev->host == NULL)
-		return;
-	ohci_priv_t *const priv = (ohci_priv_t*) dev->host->ohci_priv;
-	for (uint32_t i = 0; i < OHCI_MAX_ISOC_STREAMS; i++)
-	{
-		ohci_isoc_stream_t *const strm = &priv->isoc[i];
-		if (strm->active && strm->dev == dev && strm->ep_addr == ep_addr)
-		{
-			strm->ed.ctrl |= OHCI_ED_SKIP;
-			dcache_clean((uintptr_t) &strm->ed, sizeof(strm->ed));
-			strm->active = false;
-		}
-	}
+    if (dev == NULL || dev->host == NULL) return;
+    ohci_priv_t * const priv = (ohci_priv_t *)dev->host->ohci_priv;
+
+    for (uint32_t i = 0; i < OHCI_MAX_ISOC_STREAMS; i++)
+    {
+        ohci_isoc_stream_t * const strm = &priv->isoc[i];
+        if (strm->active && strm->dev == dev && strm->ep_addr == ep_addr)
+        {
+            strm->ed.ctrl |= OHCI_ED_SKIP;
+            dcache_clean_invalidate((uintptr_t)&strm->ed, DCACHEROWSIZE);
+            strm->active = false;
+        }
+    }
 }
-static void ohci_unlink_ed(USB_OHCI_Capability_TypeDef *regs, ohci_priv_t *priv,
-		ohci_ed_t *target)
+
+static void ohci_unlink_ed(USB_OHCI_Capability_TypeDef *regs, ohci_priv_t *priv, ohci_ed_t *target)
 {
-	const uint32_t target_addr = (uint32_t) (uintptr_t) target;
-	volatile uint32_t *list_heads[3] =
-	{ &regs->O_HcControlHeadED, &regs->O_HcBulkHeadED,
-			&priv->intr_dummy_ed.next_ed };
-	for (uint32_t h = 0; h < 3U; h++)
-	{
-		if (*list_heads[h] == target_addr)
-		{
-			*list_heads[h] = target->next_ed;
-			if (h == 2U)
-			{
-				dcache_clean((uintptr_t) &priv->intr_dummy_ed,
-						sizeof(priv->intr_dummy_ed));
-			}
-			return;
-		}
-		uint32_t cur_addr = *list_heads[h];
-		while (cur_addr != 0)
-		{
-			ohci_ed_t *const cur = (ohci_ed_t*) (uintptr_t) cur_addr;
-			if (cur->next_ed == target_addr)
-			{
-				cur->next_ed = target->next_ed;
-				dcache_clean((uintptr_t) cur, sizeof(*cur));
-				return;
-			}
-			cur_addr = cur->next_ed;
-		}
-	}
+    const uint32_t target_addr = (uint32_t)(uintptr_t)target;
+    volatile uint32_t *list_heads[3] = {
+        &regs->O_HcControlHeadED,
+        &regs->O_HcBulkHeadED,
+        &priv->intr_dummy_ed.next_ed
+    };
+
+    for (uint32_t h = 0; h < 3U; h++)
+    {
+        if (h == 2U)
+        {
+            dcache_invalidate((uintptr_t)&priv->intr_dummy_ed, DCACHEROWSIZE);
+        }
+        if (*list_heads[h] == target_addr)
+        {
+            *list_heads[h] = target->next_ed;
+            if (h == 2U)
+            {
+                dcache_clean_invalidate((uintptr_t)&priv->intr_dummy_ed, DCACHEROWSIZE);
+            }
+            return;
+        }
+        uint32_t cur_addr = *list_heads[h];
+        while (cur_addr != 0)
+        {
+            ohci_ed_t * const cur = (ohci_ed_t *)(uintptr_t)cur_addr;
+            dcache_invalidate((uintptr_t)cur, DCACHEROWSIZE);
+            if (cur->next_ed == target_addr)
+            {
+                cur->next_ed = target->next_ed;
+                dcache_clean_invalidate((uintptr_t)cur, DCACHEROWSIZE);
+                return;
+            }
+            cur_addr = cur->next_ed;
+        }
+    }
 }
+
 static void ohci_process_done_queue(USB_OHCI_Capability_TypeDef *regs, ohci_priv_t *priv)
 {
-	dcache_invalidate((uintptr_t) &priv->hcca, sizeof(priv->hcca));
-	uint32_t done_head = priv->hcca.done_head & ~0x0FU;
-	priv->hcca.done_head = 0;
-	dcache_clean((uintptr_t) &priv->hcca, sizeof(priv->hcca));
-	while (done_head != 0)
-	{
-		ohci_td_t *const td = (ohci_td_t*) (uintptr_t) done_head;
-		dcache_invalidate((uintptr_t) td, sizeof(*td));
-		const uint32_t next_done = td->next_td & ~0x0FU;
-		if (td->in_use && td->is_last && td->ed_owner != NULL)
-		{
-			ohci_ed_t *const ed = (ohci_ed_t*) td->ed_owner;
-			ohci_unlink_ed(regs, priv, ed);
-			const uint8_t cc = (uint8_t) ((td->ctrl >> 28) & 0x0FU);
-			const usbh_xfer_status_t st =
-					(cc == 0U) ?
-							USBH_XFER_OK :
-							((cc == 4U) ? USBH_XFER_STALL : USBH_XFER_ERR);
-			uint32_t actual = ed->total_len;
-			if (td->cbp != 0 && td->be >= td->cbp)
-			{
-				const uint32_t rem = (td->be - td->cbp) + 1U;
-				actual = (ed->total_len >= rem) ? (ed->total_len - rem) : 0U;
-			}
-			if (ed->ep_addr != 0 && st == USBH_XFER_OK)
-			{
-				const uint8_t ep_num = ed->ep_addr & 0x0FU;
-				const uint8_t tog_bit = (ed->ep_addr & 0x80U) ? 2U : 1U;
-				dcache_invalidate((uintptr_t) ed, sizeof(*ed));
-				if (ed->head_p & 0x02U)
-				{
-					ed->dev->ep_toggle[ep_num] |= tog_bit;
-				}
-				else
-				{
-					ed->dev->ep_toggle[ep_num] &= ~tog_bit;
-				}
-			}
-			usbh_dev_t *const dev = ed->dev;
-			const uint8_t ep_addr = ed->ep_addr;
-			const usbh_xfer_cb_t cb = ed->cb;
-			void *const ctx = ed->ctx;
-			ohci_free_td_chain(ed->first_td);
-			ohci_free_ed(ed);
-			if (cb != NULL)
-			{
-				cb(dev, ep_addr, st, actual, ctx);
-			}
-		}
-		done_head = next_done;
-	}
+    dcache_invalidate((uintptr_t)&priv->hcca, sizeof(priv->hcca));
+    uint32_t done_head = priv->hcca.done_head & ~0x0FU;
+    priv->hcca.done_head = 0;
+    dcache_clean_invalidate((uintptr_t)&priv->hcca, sizeof(priv->hcca));
+
+    while (done_head != 0)
+    {
+        ohci_td_t * const td = (ohci_td_t *)(uintptr_t)done_head;
+        dcache_invalidate((uintptr_t)td, DCACHEROWSIZE);
+        const uint32_t next_done = td->next_td & ~0x0FU;
+
+        if (td->in_use && td->is_last && td->ed_owner != NULL)
+        {
+            ohci_ed_t * const ed = (ohci_ed_t *)td->ed_owner;
+            ohci_unlink_ed(regs, priv, ed);
+
+            const uint8_t cc = (uint8_t)((td->ctrl >> 28) & 0x0FU);
+            const usbh_xfer_status_t st = (cc == 0U) ? USBH_XFER_OK : ((cc == 4U) ? USBH_XFER_STALL : USBH_XFER_ERR);
+
+            uint32_t actual = ed->total_len;
+            if (td->cbp != 0 && td->be >= td->cbp)
+            {
+                const uint32_t rem = (td->be - td->cbp) + 1U;
+                actual = (ed->total_len >= rem) ? (ed->total_len - rem) : 0U;
+            }
+
+            if (ed->ep_addr != 0 && st == USBH_XFER_OK)
+            {
+                const uint8_t ep_num  = ed->ep_addr & 0x0FU;
+                const uint8_t tog_bit = (ed->ep_addr & 0x80U) ? 2U : 1U;
+                dcache_invalidate((uintptr_t)ed, DCACHEROWSIZE);
+                if (ed->head_p & 0x02U)
+                {
+                    ed->dev->ep_toggle[ep_num] |= tog_bit;
+                }
+                else
+                {
+                    ed->dev->ep_toggle[ep_num] &= ~tog_bit;
+                }
+            }
+
+            usbh_dev_t * const   dev     = ed->dev;
+            const uint8_t        ep_addr = ed->ep_addr;
+            const usbh_xfer_cb_t cb      = ed->cb;
+            void * const         ctx     = ed->ctx;
+
+            ohci_free_td_chain(ed->first_td);
+            ohci_free_ed(ed);
+
+            if (cb != NULL)
+            {
+                cb(dev, ep_addr, st, actual, ctx);
+            }
+        }
+
+        done_head = next_done;
+    }
 }
+
 void usbh_ohci_poll(usbh_host_t *host)
 {
-	USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
-	ohci_priv_t *const priv = (ohci_priv_t*) host->ohci_priv;
-	if (priv == NULL || !priv->port_reset_pending)
-	{
-		return;
-	}
-	if (timestamp_get_delta(priv->reset_start_ts) < timestamp_get_ms(50))
-	{
-		return;
-	}
-	priv->port_reset_pending = false;
-	regs->O_HcRhPortStatus[0] = OHCI_RH_PORT_PRSC;
-	const uint32_t psts = regs->O_HcRhPortStatus[0];
-	if (psts & OHCI_RH_PORT_CCS)
-	{
-		const usbh_speed_t spd =
-				(psts & OHCI_RH_PORT_LSDA) ? USBH_SPEED_LOW : USBH_SPEED_FULL;
-		usbh_hcd_on_root_connect(host, USBH_HCD_OHCI, spd);
-	}
+    USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
+    ohci_priv_t                 * const priv = (ohci_priv_t *)host->ohci_priv;
+    if (regs == NULL || priv == NULL || !priv->port_reset_pending)
+    {
+        return;
+    }
+
+    if (timestamp_get_delta(priv->reset_start_ts) < timestamp_get_ms(50))
+    {
+        return;
+    }
+
+    priv->port_reset_pending = false;
+    regs->O_HcRhPortStatus[0] = OHCI_RH_PORT_PRSC;
+
+    const uint32_t psts = regs->O_HcRhPortStatus[0];
+    if (psts & OHCI_RH_PORT_CCS)
+    {
+        const usbh_speed_t spd = (psts & OHCI_RH_PORT_LSDA) ? USBH_SPEED_LOW : USBH_SPEED_FULL;
+        usbh_hcd_on_root_connect(host, USBH_HCD_OHCI, spd);
+    }
 }
+
 void usbh_ohci_irq(usbh_host_t *host)
 {
-	USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
-	ohci_priv_t *const priv = (ohci_priv_t*) host->ohci_priv;
-	if (priv == NULL)
-	{
-		return;
-	}
-	const uint32_t ints = regs->O_HcInterruptStatus & regs->O_HcInterruptEnable;
-	if (ints == 0)
-	{
-		return;
-	}
-	regs->O_HcInterruptStatus = ints;
-	if (ints & OHCI_INTR_RHSC)
-	{
-		const uint32_t psts = regs->O_HcRhPortStatus[0];
-		if (psts & (OHCI_RH_PORT_CSC | OHCI_RH_PORT_PESC | OHCI_RH_PORT_PRSC))
-		{
-			regs->O_HcRhPortStatus[0] =
-					psts
-							& (OHCI_RH_PORT_CSC | OHCI_RH_PORT_PESC
-									| OHCI_RH_PORT_PRSC);
-		}
-		if (host->root_owner == USBH_HCD_OHCI)
-		{
-			if (psts & OHCI_RH_PORT_CCS)
-			{
-				if (!host->root_connected && !priv->port_reset_pending)
-				{
-					regs->O_HcRhPortStatus[0] = OHCI_RH_PORT_PRS;
-					priv->port_reset_pending = true;
-					priv->reset_start_ts = timestamp_get_delta(0);
-				}
-			}
-			else
-			{
-				priv->port_reset_pending = false;
-				usbh_hcd_on_root_disconnect(host, USBH_HCD_OHCI);
-			}
-		}
-	}
-	if (ints & OHCI_INTR_WDH)
-	{
-		ohci_process_done_queue(regs, priv);
-	}
+    USB_OHCI_Capability_TypeDef * const regs = host->ohci_regs;
+    ohci_priv_t                 * const priv = (ohci_priv_t *)host->ohci_priv;
+    if (regs == NULL || priv == NULL)
+    {
+        return;
+    }
+
+    const uint32_t ints = regs->O_HcInterruptStatus & regs->O_HcInterruptEnable;
+    if (ints == 0)
+    {
+        return;
+    }
+    regs->O_HcInterruptStatus = ints;
+
+    if (ints & OHCI_INTR_RHSC)
+    {
+        const uint32_t psts = regs->O_HcRhPortStatus[0];
+        if (psts & (OHCI_RH_PORT_CSC | OHCI_RH_PORT_PESC | OHCI_RH_PORT_PRSC))
+        {
+            regs->O_HcRhPortStatus[0] = psts & (OHCI_RH_PORT_CSC | OHCI_RH_PORT_PESC | OHCI_RH_PORT_PRSC);
+        }
+
+        if (host->root_owner == USBH_HCD_OHCI)
+        {
+            if (psts & OHCI_RH_PORT_CCS)
+            {
+                if (!host->root_connected && !priv->port_reset_pending)
+                {
+                    regs->O_HcRhPortStatus[0] = OHCI_RH_PORT_PRS;
+                    priv->port_reset_pending = true;
+                    priv->reset_start_ts     = timestamp_get_delta(0);
+                }
+            }
+            else
+            {
+                priv->port_reset_pending = false;
+                usbh_hcd_on_root_disconnect(host, USBH_HCD_OHCI);
+            }
+        }
+    }
+
+    if (ints & OHCI_INTR_WDH)
+    {
+        ohci_process_done_queue(regs, priv);
+    }
 }

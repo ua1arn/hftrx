@@ -54,27 +54,25 @@ typedef struct {
     volatile bool       acl_tx_busy;
     bool                sco_running;
 
-    /* Hardware DMA-aligned buffers */
-    usbh_setup_t        setup_pkt __attribute__((aligned(32)));
-    uint8_t             cmd_buf[260] __attribute__((aligned(32)));
-    uint8_t             event_buf[USBH_BT_EVENT_BUF_SIZE] __attribute__((aligned(32)));
-    uint8_t             acl_rx_buf[USBH_BT_ACL_BUF_SIZE] __attribute__((aligned(32)));
-    uint8_t             acl_tx_buf[USBH_BT_ACL_BUF_SIZE] __attribute__((aligned(32)));
-
-    uint8_t             sco_rx_ring[USBH_BT_SCO_RING_PKTS * USBH_BT_SCO_PKT_STRIDE] __attribute__((aligned(64)));
-    uint8_t             sco_tx_ring[USBH_BT_SCO_RING_PKTS * USBH_BT_SCO_PKT_STRIDE] __attribute__((aligned(64)));
+    __ALIGNED(DCACHEROWSIZE) usbh_setup_t setup_pkt;
+    __ALIGNED(DCACHEROWSIZE) uint8_t      cmd_buf[320];
+    __ALIGNED(DCACHEROWSIZE) uint8_t      event_buf[320];
+    __ALIGNED(DCACHEROWSIZE) uint8_t      acl_rx_buf[USBH_BT_ACL_BUF_SIZE];
+    __ALIGNED(DCACHEROWSIZE) uint8_t      acl_tx_buf[USBH_BT_ACL_BUF_SIZE];
+    __ALIGNED(DCACHEROWSIZE) uint8_t      sco_rx_ring[USBH_BT_SCO_RING_PKTS * USBH_BT_SCO_PKT_STRIDE];
+    __ALIGNED(DCACHEROWSIZE) uint8_t      sco_tx_ring[USBH_BT_SCO_RING_PKTS * USBH_BT_SCO_PKT_STRIDE];
 } usbh_bt_inst_t;
 
 /* Class driver hooks invoked by usbh_core.c */
-bool usbh_bt_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len);
-void usbh_bt_disconnect(usbh_dev_t *dev);
+bool     usbh_bt_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len);
+void     usbh_bt_disconnect(usbh_dev_t *dev);
 
 /* Host Bluetooth HCI Transport API (for BT stack / BTstack / LwIP-BT) */
-bool usbh_bt_is_ready(void);
-bool usbh_bt_send_cmd(const uint8_t *cmd, uint16_t len);
-bool usbh_bt_can_send_acl(void);
-bool usbh_bt_send_acl(const uint8_t *acl, uint16_t len);
-bool usbh_bt_set_sco_alt(uint8_t alt_setting);
+bool     usbh_bt_is_ready(void);
+bool     usbh_bt_send_cmd(const uint8_t *cmd, uint16_t len);
+bool     usbh_bt_can_send_acl(void);
+bool     usbh_bt_send_acl(const uint8_t *acl, uint16_t len);
+bool     usbh_bt_set_sco_alt(uint8_t alt_setting);
 
 /* Upper Bluetooth stack callbacks (override in BT stack glue layer) */
 void     usbh_bt_on_attached(usbh_dev_t *dev);
