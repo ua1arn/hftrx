@@ -6176,10 +6176,12 @@ static damc_list_t DMAC_USB_RX_UACOUT48;
 
 void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 {
+	const unsigned dmach = DMAC_USBUAC48_RX_Ch;
+	PRINTF("%s: start=%d\n", __func__, !! start);
+	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	const unsigned NBYTES = datasize_dmabufferuacout48();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const size_t dw = awusbadj(NBYTES);
-	const unsigned dmach = DMAC_USBUAC48_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
 	const uintptr_t portaddr = (uintptr_t) & WITHUSBHW_DEVICE->USB_EPFIFO [ep];
@@ -6200,7 +6202,6 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 		srcDRQ * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
 		0;
 
-	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	DMAC_clock_initialize(DMAC);
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACOUT;
@@ -6254,10 +6255,12 @@ static damc_list_t DMAC_USB_TX_UACIN48;
 
 void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 {
+	const unsigned dmach = DMAC_USBUAC48_TX_Ch;
+	PRINTF("%s: start=%d\n", __func__, !! start);
+	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	const unsigned NBYTES = datasize_dmabufferuacin48();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const size_t dw = awusbadj(NBYTES);
-	const unsigned dmach = DMAC_USBUAC48_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
 	const uintptr_t portaddr = (uintptr_t) & WITHUSBHW_DEVICE->USB_EPFIFO [ep_no];
@@ -6278,7 +6281,6 @@ void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 		DMAC_SrcReqDRAM * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
 		0;
 
-	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	DMAC_clock_initialize(DMAC);
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;
@@ -6329,10 +6331,12 @@ static damc_list_t DMAC_USB_TX_UACINRTS96;
 
 void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 {
+	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
+	PRINTF("%s: start=%d\n", __func__, !! start);
+	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	const unsigned NBYTES = datasize_dmabufferuacinrts96();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const size_t dw = awusbadj(NBYTES);
-	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
 	const uintptr_t portaddr = (uintptr_t) & WITHUSBHW_DEVICE->USB_EPFIFO [ep_no];
@@ -6353,7 +6357,6 @@ void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 		DMAC_SrcReqDRAM * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
 		0;
 
-	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	DMAC_clock_initialize(DMAC);
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;
@@ -6403,10 +6406,12 @@ static damc_list_t DMAC_USB_TX_UACINRTS192;
 
 void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 {
+	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
+	PRINTF("%s: start=%d\n", __func__, !! start);
+	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	const unsigned NBYTES = datasize_dmabufferuacinrts192();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const size_t dw = awusbadj(NBYTES);
-	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
 	const uintptr_t portaddr = (uintptr_t) & WITHUSBHW_DEVICE->USB_EPFIFO [ep_no];
@@ -6427,7 +6432,6 @@ void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 		DMAC_SrcReqDRAM * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
 		0;
 
-	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	DMAC_clock_initialize(DMAC);
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;

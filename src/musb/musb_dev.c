@@ -15,6 +15,26 @@
 #include "usbd_def.h"
 
 #include "musb_dev.h"
+#include "musb_dev.h"
+
+#if WITHUSBCDCACM
+#include "musb_cdc.h"
+#endif
+#if WITHUSBDMSC
+#include "musb_msc.h"
+#endif
+#if WITHUSBDFU
+#include "musb_dfu.h"
+#endif
+#if WITHUSBUAC && !WITHUAC2
+#include "musb_uac1.h"
+#endif
+#if WITHUSBUAC && WITHUAC2
+#include "musb_uac2.h"
+#endif
+#if WITHUSBCDCNCM
+#include "musb_ncm.h"
+#endif
 
 
 #include <string.h>
@@ -1329,6 +1349,7 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 	}
 }
 
+#if WITHUSBUAC
 static uint32_t get_sr_audio48_in(void)
 {
 	return (uint32_t)dsp_get_samplerateuacin_audio48();
@@ -1339,10 +1360,13 @@ static uint32_t get_sr_audio48_out(void)
 	return (uint32_t)dsp_get_samplerateuacout();
 }
 
+#if WITHUSBUACIN2
 static uint32_t get_sr_rts_in(void)
 {
 	return (uint32_t)dsp_get_samplerateuacin_rts();
 }
+#endif
+
 static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 {
 	memset(dev, 0, sizeof(*dev));
@@ -1366,6 +1390,59 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 	regs->USB_DMA_INTE = 0;
 	regs->USB_DMA_INTS = 0xFFFFFFFF;
 
+#if WITHUSBDFU
+	dfu_register(dev, INTERFACE_DFU_CONTROL);
+#endif
+#if WITHUSBCDCACM
+	cdc_register_all(dev);
+#endif
+#if WITHUSBDMSC
+	msc_register(dev, INTERFACE_MSC_CONTROL, USBD_EP_MSC_IN, USBD_EP_MSC_OUT);
+#endif
+#if WITHUSBUAC && WITHUAC2
+	uac2_register(dev,
+	              INTERFACE_AUDIO_CONTROL_MIKE,
+	              INTERFACE_AUDIO_MIKE,    USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE, get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
+	              INTERFACE_AUDIO_SPEAKER, USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
+#if WITHUSBUACIN2
+#if WITHRTS192
+	uac2_register(dev,
+	              INTERFACE_AUDIO_CONTROL_RTS,
+	              INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS192_DATASIZE, get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
+	              UAC2_IFACE_NONE,     UAC2_EP_NONE,   0,                     NULL,          NULL);
+#elif WITHRTS96
+	uac2_register(dev,
+	              INTERFACE_AUDIO_CONTROL_RTS,
+	              INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE,  get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
+	              UAC2_IFACE_NONE,     UAC2_EP_NONE,   0,                     NULL,          NULL);
+#endif
+#endif /* WITHUSBUACIN2 */
+#endif /* WITHUSBUAC && WITHUAC2 */
+
+#if WITHUSBUAC && !WITHUAC2
+	uac1_register(dev,
+	              INTERFACE_AUDIO_CONTROL_MIKE,
+	              INTERFACE_AUDIO_MIKE,    USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE, get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
+	              INTERFACE_AUDIO_SPK, USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
+#if WITHUSBUACIN2
+#if WITHRTS192
+	uac1_register(dev,
+	              INTERFACE_AUDIO_CONTROL_RTS,
+	              INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS192_DATASIZE, get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
+	              UAC1_IFACE_NONE,     UAC1_EP_NONE,   0,                     NULL,          NULL);
+#elif WITHRTS96
+	uac1_register(dev,
+	              INTERFACE_AUDIO_CONTROL_RTS,
+	              INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE,  get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
+	              UAC1_IFACE_NONE,     UAC1_EP_NONE,   0,                     NULL,          NULL);
+#endif
+#endif /* WITHUSBUACIN2 */
+#endif /* WITHUSBUAC && !WITHUAC2 */
+#endif
+#if WITHUSBCDCNCM
+	ncm_register(dev, INTERFACE_CDCNCM_CONTROL, INTERFACE_CDCNCM_DATA,
+	             USBD_EP_CDCNCM_IN, USBD_EP_CDCNCM_OUT, USBD_EP_CDCNCM_NOTIFY);
+#endif
 }
 
 void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
@@ -1668,3 +1745,5 @@ HAL_StatusTypeDef HAL_PCD_SetAddress(PCD_HandleTypeDef *hpcd, uint8_t address)
 	return HAL_OK;
 }
 #endif
+
+
