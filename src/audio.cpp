@@ -5306,6 +5306,7 @@ void dsp_fillphones(unsigned nsamples)
 			}
 	#endif /*  */
 	#if 0
+			// test tone for all audio outputs
 			b.IV = get_lout();
 			b.QV = get_rout();
 	#endif

@@ -264,6 +264,7 @@ static uint32_t uac_tx_pull_from_dsp(usbh_uac_inst_t *uac, uint8_t *pcm, uint32_
     {
         if (uac->tx_dsp_buf == 0)
         {
+        	//dbg_putchar('r');
             uac->tx_dsp_buf = getfilled_dmabufferusbhostout48();
             uac->tx_dsp_pos = 0;
             if (uac->tx_dsp_buf == 0)
@@ -335,6 +336,7 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
         uac->rx_dsp_pos = 0;
         buffers_set_usbhostinalt(uac->in_cfg.alt_setting, uac->in_cfg.ep_addr & 0x0FU);
 
+        /* Для IN передаём полный ep_mps как максимальный лимит приёма за 1 мс */
         uac->in_running = usbh_isoc_start(uac->dev, uac->in_cfg.ep_addr, uac->in_cfg.ep_mps,
                                           uac->in_cfg.ep_interval, uac->rx_ring,
                                           USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS,
@@ -350,7 +352,7 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
         uac->tx_dsp_pos = 0;
         buffers_set_usbhostoutalt(uac->out_cfg.alt_setting, uac->out_cfg.ep_addr & 0x0FU);
 
-        /* Pre-fill TX ring buffers with initial audio samples before starting ISO OUT */
+        /* Предзаполняем TX-кольцо точным размером 1 мс (frame_bytes, например 192 байта) */
         const uint32_t bytes_per_sample = (uint32_t)(uac->out_cfg.bit_res / 8U) * uac->out_cfg.channels;
         const uint32_t req_bytes = (uac->out_cfg.sample_rate / 1000U) * bytes_per_sample;
         const uint32_t frame_bytes = (req_bytes > 0 && req_bytes <= uac->out_cfg.ep_mps) ? req_bytes : uac->out_cfg.ep_mps;
@@ -361,7 +363,8 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
             (void)uac_tx_pull_from_dsp(uac, pkt, frame_bytes);
         }
 
-        uac->out_running = usbh_isoc_start(uac->dev, uac->out_cfg.ep_addr, uac->out_cfg.ep_mps,
+        /* Для OUT передаём точный frame_bytes (192), а не завышенный ep_mps (200) */
+        uac->out_running = usbh_isoc_start(uac->dev, uac->out_cfg.ep_addr, (uint16_t)frame_bytes,
                                            uac->out_cfg.ep_interval, uac->tx_ring,
                                            USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS,
                                            uac_isoc_tx_cb, uac);

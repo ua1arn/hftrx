@@ -1934,18 +1934,15 @@ uintptr_t allocate_dmabufferusbhostout48(void)
 	return (uintptr_t) dest->buff;
 }
 
-// can not be zero
+/* may be zero (returns 0 when queue is empty so uac_tx_pull_from_dsp pads silence without starving DSP) */
 uintptr_t getfilled_dmabufferusbhostout48(void)
 {
 	usbhostout48_t * dest;
-	if (usbhostout48.get_readybuffer(& dest) || usbhostout48.get_freebufferforced(& dest))
+	if (! usbhostout48.get_readybuffer(& dest))
 	{
-		return (uintptr_t) & dest->buff;
+		return 0;
 	}
-	usbhostout48.debug();
-	PRINTF("usbhostout48.readycount=%u\n", (unsigned) usbhostout48.readycount);
-	ASSERT(0);
-	return 0;
+	return (uintptr_t) dest->buff;
 }
 
 void save_dmabufferusbhostout48(uintptr_t addr)
@@ -3397,6 +3394,11 @@ void release_dmabufferuacinX(uintptr_t addr)
 // Выдача в USB UAC (Device и Host)
 void recordsampleUAC(FLOAT_t left, FLOAT_t right)
 {
+#if 0
+	// test tone for all audio outputs
+	left = get_lout();
+	right = get_rout();
+#endif
 #if WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE)
 	if (uacinalt == UACINALT_AUDIO48)
 	{
@@ -5036,6 +5038,7 @@ void buffers_set_usbhostinalt(uint_fast8_t v, uint_fast8_t ep_no)
 {
 	(void) ep_no;
 #if WITHUSBHW && defined (WITHUSBHW_HOST) && WITHINTEGRATEDDSP
+	PRINTF("buffers_set_usbhostinalt: state=%d, ep=0x%02X\n", v, ep_no);
 	usbhostinalt = v;
 #else
 	(void) v;
@@ -5046,6 +5049,7 @@ void buffers_set_usbhostoutalt(uint_fast8_t v, uint_fast8_t ep_no)
 {
 	(void) ep_no;
 #if WITHUSBHW && defined (WITHUSBHW_HOST) && WITHINTEGRATEDDSP
+	PRINTF("buffers_set_usbhostoutalt: state=%d, ep=0x%02X\n", v, ep_no);
 	usbhostoutalt = v;
 #else
 	(void) v;
