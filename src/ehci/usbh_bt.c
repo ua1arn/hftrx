@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#include "buffers.h"
 #include "clocks.h"
 #include "usbh_bt.h"
 #include "formats.h"
@@ -194,17 +195,6 @@ static void bt_acl_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t st
     }
 }
 
-static void bt_sco_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
-{
-    (void)dev;
-    (void)ep_addr;
-    usbh_bt_inst_t * const bt = (usbh_bt_inst_t *)ctx;
-    if (bt != NULL && bt->sco_running && actual_len > 0)
-    {
-        usbh_bt_on_sco_rx(buf, actual_len);
-    }
-}
-
 static void bt_sco_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
 {
     (void)dev;
@@ -218,6 +208,34 @@ static void bt_sco_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_
         {
             (void)usbh_bt_on_sco_tx_fill(buf, mps);
         }
+    }
+}
+static const usbh_isoc_buf_vtable_t g_bt_sco_in8k_vt = {
+    .allocate  = allocate_dmabufferbtin8k,
+    .getfilled = getfilled_dmabufferbtin8k,
+    .release   = release_dmabufferbtin8k,
+    .save      = save_dmabufferbtin8k,
+    .cachesize = cachesize_dmabufferbtin8k,
+    .datasize  = datasize_dmabufferbtin8k,
+};
+
+static const usbh_isoc_buf_vtable_t g_bt_sco_out8k_vt = {
+    .allocate  = allocate_dmabufferbtout8k,
+    .getfilled = getfilled_dmabufferbtout8k,
+    .release   = release_dmabufferbtout8k,
+    .save      = save_dmabufferbtout8k,
+    .cachesize = cachesize_dmabufferbtout8k,
+    .datasize  = datasize_dmabufferbtout8k,
+};
+
+static void bt_sco_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
+{
+    (void)dev;
+    (void)ep_addr;
+    usbh_bt_inst_t * const bt = (usbh_bt_inst_t *)ctx;
+    if (bt != NULL && bt->sco_running && actual_len > 0)
+    {
+        usbh_bt_on_sco_rx(buf, actual_len);
     }
 }
 
@@ -242,20 +260,15 @@ static void bt_set_sco_alt_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status
         if (bt->sco_in_ep != 0 && scfg->in_mps > 0 && scfg->in_mps <= USBH_BT_SCO_PKT_STRIDE)
         {
             usbh_isoc_start(dev, bt->sco_in_ep, scfg->in_mps, scfg->interval,
-                            bt->sco_rx_ring, USBH_BT_SCO_PKT_STRIDE, USBH_BT_SCO_RING_PKTS,
+                            USBH_BT_SCO_RING_PKTS, &g_bt_sco_in8k_vt,
                             bt_sco_rx_cb, bt);
         }
 
         if (bt->sco_out_ep != 0 && scfg->out_mps > 0 && scfg->out_mps <= USBH_BT_SCO_PKT_STRIDE)
         {
-            for (uint8_t k = 0; k < USBH_BT_SCO_RING_PKTS; k++)
-            {
-                uint8_t * const pkt = bt->sco_tx_ring + (uint32_t)k * USBH_BT_SCO_PKT_STRIDE;
-                (void)usbh_bt_on_sco_tx_fill(pkt, scfg->out_mps);
-            }
             usbh_isoc_start(dev, bt->sco_out_ep, scfg->out_mps, scfg->interval,
-                            bt->sco_tx_ring, USBH_BT_SCO_PKT_STRIDE, USBH_BT_SCO_RING_PKTS,
-                            bt_sco_tx_cb, bt);
+                            USBH_BT_SCO_RING_PKTS, &g_bt_sco_out8k_vt,
+                            NULL, bt);
         }
         PRINTF("USBH BT SCO: active alt=%u (in_mps=%u out_mps=%u)\n",
                (unsigned)alt, (unsigned)scfg->in_mps, (unsigned)scfg->out_mps);

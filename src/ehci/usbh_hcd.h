@@ -123,6 +123,22 @@ struct usbh_host {
     void            *ohci_priv;
 };
 
+/* Zero-Copy DMA buffer pool virtual table for Isochronous streams */
+typedef struct {
+    uintptr_t    (*allocate)(void);
+    uintptr_t    (*getfilled)(void);
+    void         (*release)(uintptr_t addr);
+    void         (*save)(uintptr_t addr);
+    int_fast32_t (*cachesize)(void);
+    int_fast32_t (*datasize)(void);
+} usbh_isoc_buf_vtable_t;
+
+/* Zero-Copy Isochronous ring stream (for UAC1/UAC2 Audio and Bluetooth SCO) */
+bool usbh_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
+                     uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
+                     usbh_isoc_cb_t cb, void *ctx);
+void usbh_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr);
+
 /* Initialization and IRQ handlers */
 void usbh_host_init(usbh_host_t *host,
                     uintptr_t ehci_cap_base,
@@ -141,12 +157,6 @@ void        usbh_free_device(usbh_dev_t *dev);
 bool usbh_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx);
 bool usbh_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data, uint32_t len, usbh_xfer_cb_t cb, void *ctx);
 bool usbh_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx);
-
-/* Isochronous ring stream (for UAC1/UAC2 Audio and Bluetooth SCO) */
-bool usbh_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                     uint8_t *ring_buf, uint16_t pkt_stride, uint8_t num_pkts,
-                     usbh_isoc_cb_t cb, void *ctx);
-void usbh_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr);
 
 #ifdef __cplusplus
 }

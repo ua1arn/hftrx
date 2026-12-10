@@ -292,16 +292,16 @@ bool usbh_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t inte
 }
 
 bool usbh_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                     uint8_t *ring_buf, uint16_t pkt_stride, uint8_t num_pkts,
+                     uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
                      usbh_isoc_cb_t cb, void *ctx)
 {
-    if (dev == NULL || !dev->connected)
+    if (dev == NULL || !dev->connected || buf_vt == NULL)
     {
         return false;
     }
     return (dev->hcd_type == USBH_HCD_EHCI)
-         ? usbh_ehci_isoc_start(dev, ep_addr, mps, interval, ring_buf, pkt_stride, num_pkts, cb, ctx)
-         : usbh_ohci_isoc_start(dev, ep_addr, mps, interval, ring_buf, pkt_stride, num_pkts, cb, ctx);
+         ? usbh_ehci_isoc_start(dev, ep_addr, mps, interval, num_pkts, buf_vt, cb, ctx)
+         : usbh_ohci_isoc_start(dev, ep_addr, mps, interval, num_pkts, buf_vt, cb, ctx);
 }
 
 void usbh_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)

@@ -259,127 +259,36 @@ static void uac_parse_descriptors(usbh_uac_inst_t *uac, const uint8_t *cfg_desc,
 		pos = (uint16_t) (pos + bLength);
 	}
 }
-static void uac_rx_push_to_dsp(usbh_uac_inst_t *uac, const uint8_t *pcm,
-		uint32_t bytes)
+
+static const usbh_isoc_buf_vtable_t g_uac_host_in48_vt = {
+    .allocate  = allocate_dmabufferusbhostin48,
+    .getfilled = getfilled_dmabufferusbhostin48,
+    .release   = release_dmabufferusbhostin48,
+    .save      = save_dmabufferusbhostin48,
+    .cachesize = cachesize_dmabufferusbhostin48,
+    .datasize  = datasize_dmabufferusbhostin48,
+};
+
+static const usbh_isoc_buf_vtable_t g_uac_host_out48_vt = {
+    .allocate  = allocate_dmabufferusbhostout48,
+    .getfilled = getfilled_dmabufferusbhostout48,
+    .release   = release_dmabufferusbhostout48,
+    .save      = save_dmabufferusbhostout48,
+    .cachesize = cachesize_dmabufferusbhostout48,
+    .datasize  = datasize_dmabufferusbhostout48,
+};
+
+static void uac_isoc_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
 {
-	const uint32_t target_size = (uint32_t) datasize_dmabufferusbhostin48();
-	if (target_size == 0)
-	{
-		return;
-	}
+    (void)dev;
+    (void)ep_addr;
+    usbh_uac_inst_t * const uac = (usbh_uac_inst_t *)ctx;
+    if (uac == NULL || !uac->in_running || actual_len == 0)
+    {
+        return;
+    }
 
-	uint32_t offset = 0;
-	while (offset < bytes)
-	{
-		if (uac->rx_dsp_buf == 0)
-		{
-			uac->rx_dsp_buf = allocate_dmabufferusbhostin48();
-			uac->rx_dsp_pos = 0;
-			if (uac->rx_dsp_buf == 0)
-			{
-				return;
-			}
-		}
-
-		const uint32_t space = target_size - uac->rx_dsp_pos;
-		const uint32_t rem = bytes - offset;
-		const uint32_t chunk = (rem < space) ? rem : space;
-
-		memcpy((uint8_t*) uac->rx_dsp_buf + uac->rx_dsp_pos, pcm + offset,
-				chunk);
-		uac->rx_dsp_pos += chunk;
-		offset += chunk;
-
-		if (uac->rx_dsp_pos >= target_size)
-		{
-			const uintptr_t full_buf = uac->rx_dsp_buf;
-			uac->rx_dsp_buf = 0;
-			uac->rx_dsp_pos = 0;
-			save_dmabufferusbhostin48(full_buf);
-		}
-	}
-}
-
-static uint32_t uac_tx_pull_from_dsp(usbh_uac_inst_t *uac, uint8_t *pcm,
-		uint32_t req_bytes)
-{
-	const uint32_t src_size = (uint32_t) datasize_dmabufferusbhostout48();
-	if (src_size == 0 || pcm == NULL || req_bytes == 0)
-	{
-		return 0;
-	}
-
-	uint32_t filled = 0;
-	while (filled < req_bytes)
-	{
-		if (uac->tx_dsp_buf == 0)
-		{
-			uac->tx_dsp_buf = getfilled_dmabufferusbhostout48();
-			uac->tx_dsp_pos = 0;
-			if (uac->tx_dsp_buf == 0)
-			{
-				memset(pcm + filled, 0, req_bytes - filled);
-				return req_bytes;
-			}
-		}
-
-		const uint32_t avail = src_size - uac->tx_dsp_pos;
-		const uint32_t need = req_bytes - filled;
-		const uint32_t chunk = (need < avail) ? need : avail;
-
-		memcpy(pcm + filled, (const uint8_t*) uac->tx_dsp_buf + uac->tx_dsp_pos,
-				chunk);
-		uac->tx_dsp_pos += chunk;
-		filled += chunk;
-
-		if (uac->tx_dsp_pos >= src_size)
-		{
-			const uintptr_t empty_buf = uac->tx_dsp_buf;
-			uac->tx_dsp_buf = 0;
-			uac->tx_dsp_pos = 0;
-			release_dmabufferusbhostout48(empty_buf);
-		}
-	}
-	return filled;
-}
-
-static void uac_isoc_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf,
-		uint32_t actual_len, void *ctx)
-{
-	(void) dev;
-	(void) ep_addr;
-	usbh_uac_inst_t *const uac = (usbh_uac_inst_t*) ctx;
-	if (uac == NULL || !uac->in_running || actual_len == 0)
-	{
-		return;
-	}
-
-	uac_rx_push_to_dsp(uac, buf, actual_len);
-	usbh_uac_on_rx_pcm(buf, actual_len, uac->in_cfg.channels,
-			uac->in_cfg.bit_res, uac->in_cfg.sample_rate);
-}
-
-static void uac_isoc_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf,
-		uint32_t actual_len, void *ctx)
-{
-	(void) dev;
-	(void) ep_addr;
-	(void) actual_len;
-	usbh_uac_inst_t *const uac = (usbh_uac_inst_t*) ctx;
-	if (uac == NULL || !uac->out_running)
-	{
-		return;
-	}
-
-	const uint32_t bytes_per_sample = (uint32_t) (uac->out_cfg.bit_res / 8U)
-			* uac->out_cfg.channels;
-	const uint32_t req_bytes = (uac->out_cfg.sample_rate / 1000U)
-			* bytes_per_sample;
-	const uint32_t frame_bytes =
-			(req_bytes > 0 && req_bytes <= uac->out_cfg.ep_mps) ?
-					req_bytes : uac->out_cfg.ep_mps;
-
-	(void) uac_tx_pull_from_dsp(uac, buf, frame_bytes);
+    usbh_uac_on_rx_pcm(buf, actual_len, uac->in_cfg.channels, uac->in_cfg.bit_res, uac->in_cfg.sample_rate);
 }
 
 static void uac_start_streams(usbh_uac_inst_t *uac)
@@ -388,8 +297,6 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
 
     if (uac->in_cfg.valid && !uac->in_running)
     {
-        uac->rx_dsp_buf = 0;
-        uac->rx_dsp_pos = 0;
         buffers_set_usbhostinalt(uac->in_cfg.alt_setting, uac->in_cfg.ep_addr & 0x0FU);
 
         const uint32_t in_bps = (uint32_t)(uac->in_cfg.bit_res / 8U) * uac->in_cfg.channels;
@@ -397,9 +304,8 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
         const uint16_t in_mps = (in_req > 0 && in_req <= uac->in_cfg.ep_mps) ? (uint16_t)in_req : uac->in_cfg.ep_mps;
 
         uac->in_running = usbh_isoc_start(uac->dev, uac->in_cfg.ep_addr, in_mps,
-                                          uac->in_cfg.ep_interval, uac->rx_ring,
-                                          USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS,
-                                          uac_isoc_rx_cb, uac);
+                                          uac->in_cfg.ep_interval, USBH_UAC_RING_PKTS,
+                                          &g_uac_host_in48_vt, uac_isoc_rx_cb, uac);
         PRINTF("USBH UAC IN: ep=%02X sr=%lu ch=%u bits=%u mps=%u started=%d\n",
                (unsigned)uac->in_cfg.ep_addr, (unsigned long)uac->in_cfg.sample_rate,
                (unsigned)uac->in_cfg.channels, (unsigned)uac->in_cfg.bit_res,
@@ -408,24 +314,15 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
 
     if (uac->out_cfg.valid && !uac->out_running)
     {
-        uac->tx_dsp_buf = 0;
-        uac->tx_dsp_pos = 0;
         buffers_set_usbhostoutalt(uac->out_cfg.alt_setting, uac->out_cfg.ep_addr & 0x0FU);
 
         const uint32_t bytes_per_sample = (uint32_t)(uac->out_cfg.bit_res / 8U) * uac->out_cfg.channels;
         const uint32_t req_bytes = (uac->out_cfg.sample_rate / 1000U) * bytes_per_sample;
         const uint32_t frame_bytes = (req_bytes > 0 && req_bytes <= uac->out_cfg.ep_mps) ? req_bytes : uac->out_cfg.ep_mps;
 
-        for (uint8_t k = 0; k < USBH_UAC_RING_PKTS; k++)
-        {
-            uint8_t * const pkt = uac->tx_ring + (uint32_t)k * USBH_UAC_PKT_STRIDE;
-            (void)uac_tx_pull_from_dsp(uac, pkt, frame_bytes);
-        }
-
         uac->out_running = usbh_isoc_start(uac->dev, uac->out_cfg.ep_addr, (uint16_t)frame_bytes,
-                                           uac->out_cfg.ep_interval, uac->tx_ring,
-                                           USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS,
-                                           uac_isoc_tx_cb, uac);
+                                           uac->out_cfg.ep_interval, USBH_UAC_RING_PKTS,
+                                           &g_uac_host_out48_vt, NULL, uac);
         PRINTF("USBH UAC OUT: ep=%02X sr=%lu ch=%u bits=%u mps=%u started=%d\n",
                (unsigned)uac->out_cfg.ep_addr, (unsigned long)uac->out_cfg.sample_rate,
                (unsigned)uac->out_cfg.channels, (unsigned)uac->out_cfg.bit_res,
@@ -435,204 +332,191 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
 
 void usbh_uac_disconnect(usbh_dev_t *dev)
 {
-	if (dev == NULL || dev->uac_ctx == NULL)
-	{
-		return;
-	}
+    if (dev == NULL || dev->uac_ctx == NULL)
+    {
+        return;
+    }
 
-	usbh_uac_inst_t *const uac = (usbh_uac_inst_t*) dev->uac_ctx;
+    usbh_uac_inst_t * const uac = (usbh_uac_inst_t *)dev->uac_ctx;
 
-	if (uac->in_running && uac->in_cfg.valid)
-	{
-		usbh_isoc_stop(dev, uac->in_cfg.ep_addr);
-		uac->in_running = false;
-		buffers_set_usbhostinalt(0, uac->in_cfg.ep_addr & 0x0FU);
-	}
-	if (uac->out_running && uac->out_cfg.valid)
-	{
-		usbh_isoc_stop(dev, uac->out_cfg.ep_addr);
-		uac->out_running = false;
-		buffers_set_usbhostoutalt(0, uac->out_cfg.ep_addr & 0x0FU);
-	}
+    if (uac->in_running && uac->in_cfg.valid)
+    {
+        usbh_isoc_stop(dev, uac->in_cfg.ep_addr);
+        uac->in_running = false;
+        buffers_set_usbhostinalt(0, uac->in_cfg.ep_addr & 0x0FU);
+    }
+    if (uac->out_running && uac->out_cfg.valid)
+    {
+        usbh_isoc_stop(dev, uac->out_cfg.ep_addr);
+        uac->out_running = false;
+        buffers_set_usbhostoutalt(0, uac->out_cfg.ep_addr & 0x0FU);
+    }
 
-	if (uac->rx_dsp_buf != 0)
-	{
-		release_dmabufferusbhostin48(uac->rx_dsp_buf);
-		uac->rx_dsp_buf = 0;
-		uac->rx_dsp_pos = 0;
-	}
-	if (uac->tx_dsp_buf != 0)
-	{
-		release_dmabufferusbhostout48(uac->tx_dsp_buf);
-		uac->tx_dsp_buf = 0;
-		uac->tx_dsp_pos = 0;
-	}
-
-	uac->in_use = false;
-	uac->dev = NULL;
-	dev->uac_ctx = NULL;
+    uac->in_use  = false;
+    uac->dev     = NULL;
+    dev->uac_ctx = NULL;
 }
 
-static void uac_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr,
-		usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
+static void uac_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
 
-static void uac_send_set_interface(usbh_uac_inst_t *uac, uint8_t iface,
-		uint8_t alt, uint8_t next_state)
+static void uac_send_set_interface(usbh_uac_inst_t *uac, uint8_t iface, uint8_t alt, uint8_t next_state)
 {
-	uac->state = next_state;
-	uac->setup_pkt.bmRequestType = 0x01U; /* Host-to-Device, Standard, Interface */
-	uac->setup_pkt.bRequest = 0x0BU; /* SET_INTERFACE */
-	uac->setup_pkt.wValue = alt;
-	uac->setup_pkt.wIndex = iface;
-	uac->setup_pkt.wLength = 0U;
-	usbh_control_xfer(uac->dev, &uac->setup_pkt, NULL, 0U, uac_ctrl_cb, uac);
+    uac->state                   = next_state;
+    uac->setup_pkt.bmRequestType = 0x01U; /* Host-to-Device, Standard, Interface */
+    uac->setup_pkt.bRequest      = 0x0BU; /* SET_INTERFACE */
+    uac->setup_pkt.wValue        = alt;
+    uac->setup_pkt.wIndex        = iface;
+    uac->setup_pkt.wLength       = 0U;
+    usbh_control_xfer(uac->dev, &uac->setup_pkt, NULL, 0U, uac_ctrl_cb, uac);
 }
 
-static void uac_send_set_ep_sr(usbh_uac_inst_t *uac, uint8_t ep_addr,
-		uint32_t sr, uint8_t next_state)
+static void uac_send_set_ep_sr(usbh_uac_inst_t *uac, uint8_t ep_addr, uint32_t sr, uint8_t next_state)
 {
-	uac->state = next_state;
-	uac->setup_pkt.bmRequestType = 0x22U; /* Host-to-Device, Class, Endpoint */
-	uac->setup_pkt.bRequest = UAC1_REQ_SET_CUR;
-	uac->setup_pkt.wValue = (uint16_t) (UAC1_EP_SAMPLING_FREQ_CTRL << 8);
-	uac->setup_pkt.wIndex = ep_addr;
-	uac->setup_pkt.wLength = 3U;
+    uac->state                   = next_state;
+    uac->setup_pkt.bmRequestType = 0x22U; /* Host-to-Device, Class, Endpoint */
+    uac->setup_pkt.bRequest      = UAC1_REQ_SET_CUR;
+    uac->setup_pkt.wValue        = (uint16_t)(UAC1_EP_SAMPLING_FREQ_CTRL << 8);
+    uac->setup_pkt.wIndex        = ep_addr;
+    uac->setup_pkt.wLength       = 3U;
 
-	uac->ctrl_buf[0] = (uint8_t) (sr & 0xFFU);
-	uac->ctrl_buf[1] = (uint8_t) ((sr >> 8) & 0xFFU);
-	uac->ctrl_buf[2] = (uint8_t) ((sr >> 16) & 0xFFU);
+    uac->ctrl_buf[0] = (uint8_t)(sr & 0xFFU);
+    uac->ctrl_buf[1] = (uint8_t)((sr >> 8) & 0xFFU);
+    uac->ctrl_buf[2] = (uint8_t)((sr >> 16) & 0xFFU);
 
-	usbh_control_xfer(uac->dev, &uac->setup_pkt, uac->ctrl_buf, 3U, uac_ctrl_cb,
-			uac);
+    usbh_control_xfer(uac->dev, &uac->setup_pkt, uac->ctrl_buf, 3U, uac_ctrl_cb, uac);
 }
 
-static void uac_send_unmute(usbh_uac_inst_t *uac, uint8_t ac_iface,
-		uint8_t unit_id, uint8_t next_state)
+static void uac_send_unmute(usbh_uac_inst_t *uac, uint8_t ac_iface, uint8_t unit_id, uint8_t next_state)
 {
-	uac->state = next_state;
-	uac->setup_pkt.bmRequestType = 0x21U; /* Host-to-Device, Class, Interface */
-	uac->setup_pkt.bRequest = UAC1_REQ_SET_CUR;
-	uac->setup_pkt.wValue = (uint16_t) ((UAC1_FU_MUTE_CONTROL << 8) | 0x00U); /* Master channel 0 */
-	uac->setup_pkt.wIndex = (uint16_t) (((uint16_t) unit_id << 8) | ac_iface);
-	uac->setup_pkt.wLength = 1U;
-	uac->ctrl_buf[0] = 0x00U; /* Unmute */
-	usbh_control_xfer(uac->dev, &uac->setup_pkt, uac->ctrl_buf, 1U, uac_ctrl_cb,
-			uac);
+    uac->state                   = next_state;
+    uac->setup_pkt.bmRequestType = 0x21U; /* Host-to-Device, Class, Interface */
+    uac->setup_pkt.bRequest      = UAC1_REQ_SET_CUR;
+    uac->setup_pkt.wValue        = (uint16_t)((UAC1_FU_MUTE_CONTROL << 8) | 0x00U); /* Master channel 0 */
+    uac->setup_pkt.wIndex        = (uint16_t)(((uint16_t)unit_id << 8) | ac_iface);
+    uac->setup_pkt.wLength       = 1U;
+    uac->ctrl_buf[0]             = 0x00U; /* Unmute */
+    usbh_control_xfer(uac->dev, &uac->setup_pkt, uac->ctrl_buf, 1U, uac_ctrl_cb, uac);
 }
 
 static void uac_begin_interface_setup(usbh_uac_inst_t *uac)
 {
-	if (uac->out_cfg.valid)
-	{
-		uac_send_set_interface(uac, uac->out_cfg.iface_num,
-				uac->out_cfg.alt_setting, UAC_FSM_SET_OUT_ALT);
-	}
-	else
-	{
-		uac_send_set_interface(uac, uac->in_cfg.iface_num,
-				uac->in_cfg.alt_setting, UAC_FSM_SET_IN_ALT);
-	}
+    if (uac->out_cfg.valid)
+    {
+        uac_send_set_interface(uac, uac->out_cfg.iface_num, uac->out_cfg.alt_setting, UAC_FSM_SET_OUT_ALT);
+    }
+    else
+    {
+        uac_send_set_interface(uac, uac->in_cfg.iface_num, uac->in_cfg.alt_setting, UAC_FSM_SET_IN_ALT);
+    }
 }
 
-static void uac_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr,
-		usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
+static void uac_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
-	(void) ep_addr;
-	(void) actual_len;
-	usbh_uac_inst_t *const uac = (usbh_uac_inst_t*) ctx;
-	if (uac == NULL || !uac->in_use || dev == NULL || !dev->connected)
-	{
-		return;
-	}
+    (void)ep_addr;
+    (void)actual_len;
+    usbh_uac_inst_t * const uac = (usbh_uac_inst_t *)ctx;
+    if (uac == NULL || !uac->in_use || dev == NULL || !dev->connected)
+    {
+        return;
+    }
 
-	/* Treat STALL on optional controls (Unmute / fixed Sampling Freq) as non-fatal */
-	if (status != USBH_XFER_OK && uac->state != UAC_FSM_SEND_UNMUTE
-			&& uac->state != UAC_FSM_SET_OUT_SR
-			&& uac->state != UAC_FSM_SET_IN_SR)
-	{
-		return;
-	}
+    if (status != USBH_XFER_OK &&
+        uac->state != UAC_FSM_SEND_UNMUTE &&
+        uac->state != UAC_FSM_SET_OUT_SR &&
+        uac->state != UAC_FSM_SET_IN_SR)
+    {
+        return;
+    }
 
-	switch (uac->state)
-	{
-	case UAC_FSM_SEND_UNMUTE:
-		if (uac->fu_idx < uac->fu_count)
-		{
-			const uint8_t uid = uac->fu_ids[uac->fu_idx++];
-			uac_send_unmute(uac, uac->ac_iface, uid, UAC_FSM_SEND_UNMUTE);
-			return;
-		}
-		uac_begin_interface_setup(uac);
-		break;
-	case UAC_FSM_SET_OUT_ALT:
-		if (!uac->out_cfg.is_uac2 && uac->out_cfg.has_freq_ctrl)
-		{
-			uac_send_set_ep_sr(uac, uac->out_cfg.ep_addr,
-					uac->out_cfg.sample_rate, UAC_FSM_SET_OUT_SR);
-			return;
-		}
-		/* FALLTHROUGH */
-	case UAC_FSM_SET_OUT_SR:
-		if (uac->in_cfg.valid)
-		{
-			uac_send_set_interface(uac, uac->in_cfg.iface_num,
-					uac->in_cfg.alt_setting, UAC_FSM_SET_IN_ALT);
-			return;
-		}
-		uac_start_streams(uac);
-		break;
-	case UAC_FSM_SET_IN_ALT:
-		if (!uac->in_cfg.is_uac2 && uac->in_cfg.has_freq_ctrl)
-		{
-			uac_send_set_ep_sr(uac, uac->in_cfg.ep_addr,
-					uac->in_cfg.sample_rate, UAC_FSM_SET_IN_SR);
-			return;
-		}
-		/* FALLTHROUGH */
-	case UAC_FSM_SET_IN_SR:
-		uac_start_streams(uac);
-		break;
-	default:
-		break;
-	}
+    switch (uac->state)
+    {
+        case UAC_FSM_SEND_UNMUTE:
+            if (uac->fu_idx < uac->fu_count)
+            {
+                const uint8_t uid = uac->fu_ids[uac->fu_idx++];
+                uac_send_unmute(uac, uac->ac_iface, uid, UAC_FSM_SEND_UNMUTE);
+                return;
+            }
+            uac_begin_interface_setup(uac);
+            break;
+
+        case UAC_FSM_SET_OUT_ALT:
+            if (!uac->out_cfg.is_uac2 && uac->out_cfg.has_freq_ctrl)
+            {
+                uac_send_set_ep_sr(uac, uac->out_cfg.ep_addr, uac->out_cfg.sample_rate, UAC_FSM_SET_OUT_SR);
+                return;
+            }
+            /* FALLTHROUGH */
+
+        case UAC_FSM_SET_OUT_SR:
+            if (uac->in_cfg.valid)
+            {
+                uac_send_set_interface(uac, uac->in_cfg.iface_num, uac->in_cfg.alt_setting, UAC_FSM_SET_IN_ALT);
+                return;
+            }
+            uac_start_streams(uac);
+            break;
+
+        case UAC_FSM_SET_IN_ALT:
+            if (!uac->in_cfg.is_uac2 && uac->in_cfg.has_freq_ctrl)
+            {
+                uac_send_set_ep_sr(uac, uac->in_cfg.ep_addr, uac->in_cfg.sample_rate, UAC_FSM_SET_IN_SR);
+                return;
+            }
+            /* FALLTHROUGH */
+
+        case UAC_FSM_SET_IN_SR:
+            uac_start_streams(uac);
+            break;
+
+        default:
+            break;
+    }
 }
+
 bool usbh_uac_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
 {
-	if (dev == NULL || cfg_desc == NULL)
-	{
-		return false;
-	}
-	usbh_uac_inst_t *uac = NULL;
-	for (uint32_t i = 0; i < USBH_UAC_MAX_INSTANCES; i++)
-	{
-		if (!g_uac_pool[i].in_use)
-		{
-			uac = &g_uac_pool[i];
-			break;
-		}
-	}
-	if (uac == NULL)
-	{
-		return false;
-	}
-	memset(uac, 0, sizeof(*uac));
-	uac_parse_descriptors(uac, cfg_desc, cfg_len);
-	if (!uac->in_cfg.valid && !uac->out_cfg.valid)
-	{
-		return false;
-	}
-	uac->in_use = true;
-	uac->dev = dev;
-	dev->uac_ctx = uac;
-	if (uac->fu_count > 0)
-	{
-		uac->fu_idx = 1U;
-		uac_send_unmute(uac, uac->ac_iface, uac->fu_ids[0],
-				UAC_FSM_SEND_UNMUTE);
-	}
-	else
-	{
-		uac_begin_interface_setup(uac);
-	}
-	return true;
+    if (dev == NULL || cfg_desc == NULL)
+    {
+        return false;
+    }
+
+    usbh_uac_inst_t *uac = NULL;
+    for (uint32_t i = 0; i < USBH_UAC_MAX_INSTANCES; i++)
+    {
+        if (!g_uac_pool[i].in_use)
+        {
+            uac = &g_uac_pool[i];
+            break;
+        }
+    }
+    if (uac == NULL)
+    {
+        return false;
+    }
+
+    memset(uac, 0, sizeof(*uac));
+    uac_parse_descriptors(uac, cfg_desc, cfg_len);
+
+    if (!uac->in_cfg.valid && !uac->out_cfg.valid)
+    {
+        return false;
+    }
+
+    uac->in_use  = true;
+    uac->dev     = dev;
+    dev->uac_ctx = uac;
+
+    if (uac->fu_count > 0)
+    {
+        uac->fu_idx = 1U;
+        uac_send_unmute(uac, uac->ac_iface, uac->fu_ids[0], UAC_FSM_SEND_UNMUTE);
+    }
+    else
+    {
+        uac_begin_interface_setup(uac);
+    }
+
+    return true;
 }
+

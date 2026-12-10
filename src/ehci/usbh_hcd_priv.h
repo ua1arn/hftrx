@@ -28,10 +28,6 @@ void usbh_ehci_poll(usbh_host_t *host);
 bool usbh_ehci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx);
 bool usbh_ehci_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data, uint32_t len, usbh_xfer_cb_t cb, void *ctx);
 bool usbh_ehci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx);
-bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                          uint8_t *ring_buf, uint16_t pkt_stride, uint8_t num_pkts,
-                          usbh_isoc_cb_t cb, void *ctx);
-void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr);
 
 /* OHCI backend API */
 void usbh_ohci_init(usbh_host_t *host);
@@ -41,8 +37,14 @@ void usbh_ohci_poll(usbh_host_t *host);
 bool usbh_ohci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx);
 bool usbh_ohci_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data, uint32_t len, usbh_xfer_cb_t cb, void *ctx);
 bool usbh_ohci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx);
+
+bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
+                          uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
+                          usbh_isoc_cb_t cb, void *ctx);
+void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr);
+
 bool usbh_ohci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                          uint8_t *ring_buf, uint16_t pkt_stride, uint8_t num_pkts,
+                          uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
                           usbh_isoc_cb_t cb, void *ctx);
 void usbh_ohci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr);
 

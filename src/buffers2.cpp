@@ -2000,14 +2000,14 @@ uintptr_t allocate_dmabufferusbhostin48(void)
 	return (uintptr_t) dest->buff;
 }
 
-//// may be zero
-//uintptr_t getfilled_dmabufferusbhostin48(void)
-//{
-//	usbhostin48_t * dest;
-//	if (! usbhostin48.get_readybuffer(& dest))
-//		return 0;
-//	return (uintptr_t) dest->buff;
-//}
+// may be zero
+uintptr_t getfilled_dmabufferusbhostin48(void)
+{
+	usbhostin48_t * dest;
+	if (! usbhostin48.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) dest->buff;
+}
 
 void release_dmabufferusbhostin48(uintptr_t addr)
 {

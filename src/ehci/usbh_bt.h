@@ -1,6 +1,6 @@
 /*
  * usbh_bt.h
- * USB Bluetooth HCI + ACL + SCO Host Driver for EHCI/OHCI Host Stack
+ * USB Bluetooth HCI + ACL + SCO Host Driver for EHCI/OHCI Host Stack (Zero-Copy)
  */
 
 #ifndef USBH_BT_H_
@@ -59,8 +59,6 @@ typedef struct {
     __ALIGNED(DCACHEROWSIZE) uint8_t      event_buf[320];
     __ALIGNED(DCACHEROWSIZE) uint8_t      acl_rx_buf[USBH_BT_ACL_BUF_SIZE];
     __ALIGNED(DCACHEROWSIZE) uint8_t      acl_tx_buf[USBH_BT_ACL_BUF_SIZE];
-    __ALIGNED(DCACHEROWSIZE) uint8_t      sco_rx_ring[USBH_BT_SCO_RING_PKTS * USBH_BT_SCO_PKT_STRIDE];
-    __ALIGNED(DCACHEROWSIZE) uint8_t      sco_tx_ring[USBH_BT_SCO_RING_PKTS * USBH_BT_SCO_PKT_STRIDE];
 } usbh_bt_inst_t;
 
 /* Class driver hooks invoked by usbh_core.c */
