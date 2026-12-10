@@ -583,6 +583,7 @@ void elfill_dmabuffer32tx(FLOAT_t ch0, FLOAT_t ch1, int32_t v3);
 void elfill_dmabuffer16tx(FLOAT_t ch0, FLOAT_t ch1);
 void elfill_dmabufferhdmi48tx(FLOAT_t ch0, FLOAT_t ch1);
 void elfill_recordswav48(FLOAT_t ch0, FLOAT_t ch1);
+void elfill_dmabufferusbhostout48(FLOAT_t ch0, FLOAT_t ch1);
 
 void elfill_dmabuffer16rx_raw(aubufv_t ch0, aubufv_t ch1);	/* Перенос из FPGA PIPE в формируемый буфер виртуального кодекв */
 
@@ -639,6 +640,7 @@ void board_reload_fir(uint_fast8_t ifir, const FLOAT_t * const kf, unsigned Ntap
 uint_fast8_t takewavsample(FLOAT32P_t * rv, uint_fast8_t suspend);
 void recordsampleSD(FLOAT_t left, FLOAT_t right);
 void recordsampleUAC(FLOAT_t left, FLOAT_t right);
+void recordsampleHOSTUAC(FLOAT_t left, FLOAT_t right);
 void savemonistereo(FLOAT_t ch0, FLOAT_t ch1);
 
 void dsp_fillphones(unsigned nsamples);			// перед передачей по DMA в аудиокодек

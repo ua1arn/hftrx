@@ -3391,7 +3391,7 @@ void release_dmabufferuacinX(uintptr_t addr)
 }
 #endif /* WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE) */
 
-// Выдача в USB UAC (Device и Host)
+// Выдача в USB UAC (Device)
 void recordsampleUAC(FLOAT_t left, FLOAT_t right)
 {
 #if 0
@@ -3405,7 +3405,16 @@ void recordsampleUAC(FLOAT_t left, FLOAT_t right)
 		elfill_dmabufferuacin48(left, right);
 	}
 #endif /* WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE) */
+}
 
+// Выдача в USB UAC (Host)
+void recordsampleHOSTUAC(FLOAT_t left, FLOAT_t right)
+{
+#if 0
+	// test tone for all audio outputs
+	left = get_lout();
+	right = get_rout();
+#endif
 #if WITHUSBHW && defined (WITHUSBHW_HOST)
 	if (usbhostoutalt != 0)
 	{
