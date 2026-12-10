@@ -37,6 +37,7 @@ typedef struct __attribute__((packed)) {
 } ncm_ntb_params_t;
 
 typedef struct {
+    musb_func_node_t node;
     __ALIGNED(DCACHEROWSIZE) uint8_t rx_buffer[MUSB_NCM_OUT_NTB_MAX_SIZE];
     __ALIGNED(DCACHEROWSIZE) uint8_t tx_buffer[MUSB_NCM_IN_NTB_MAX_SIZE];
     __ALIGNED(DCACHEROWSIZE) uint8_t ep0_buf[MUSB_NCM_EP0_BUF_SIZE];
@@ -62,12 +63,15 @@ typedef struct {
     cdcncm_rxproc_t  rx_proc;
 } ncm_inst_t;
 
+void ncm_register(musb_dev_t *dev, uint8_t ctrl_iface, uint8_t data_iface,
+                  uint8_t ep_in, uint8_t ep_out, uint8_t ep_notify);
+
 /* Core API for musb_dev.c */
 void ncm_init_instance(ncm_inst_t *ncm, uint8_t ctrl_iface, uint8_t data_iface,
                        uint8_t ep_in, uint8_t ep_out, uint8_t ep_notify);
 void ncm_configure_endpoints(uint16_t *addr, void *ctx);
 void ncm_set_interface(ncm_inst_t *ncm, uint8_t iface_num, uint8_t alt_setting);
-void ncm_reset_state(ncm_inst_t *ncm);
+void ncm_reset_state(void *ctx);
 bool ncm_handle_class_request(const usb_setup_t *setup, void *ctx);
 
 /* Network interface API (LwIP / NIC bridge) */
@@ -82,3 +86,4 @@ extern void nic_on_packet(const uint8_t *data, int size);
 #endif
 
 #endif /* MUSB_NCM_H_ */
+

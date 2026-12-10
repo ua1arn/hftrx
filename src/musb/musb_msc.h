@@ -42,24 +42,27 @@ typedef enum {
 } bot_state_t;
 
 typedef struct {
+    musb_func_node_t         node;
     __ALIGNED(DCACHEROWSIZE) msc_cbw_t cbw;
     __ALIGNED(DCACHEROWSIZE) msc_csw_t csw;
     __ALIGNED(DCACHEROWSIZE) uint8_t   sector_buf[MSC_BUF_SIZE];
-    uint8_t       iface_num;
-    uint8_t       ep_in;
-    uint8_t       ep_out;
-    bot_state_t   state;
-    uint64_t      scsi_lba;
-    uint64_t      scsi_blk_cnt;
-    uint32_t      cur_xfer_blks;
-    uint32_t      transferred;
-    volatile bool write_pending;
-    dpcobj_t      dpcobj;
+    uint8_t                  iface_num;
+    uint8_t                  ep_in;
+    uint8_t                  ep_out;
+    bot_state_t              state;
+    uint64_t                 scsi_lba;
+    uint64_t                 scsi_blk_cnt;
+    uint32_t                 cur_xfer_blks;
+    uint32_t                 transferred;
+    volatile bool            write_pending;
+    dpcobj_t                 dpcobj;
 } msc_inst_t;
 
+void msc_register(musb_dev_t *dev, uint8_t iface_num, uint8_t ep_in, uint8_t ep_out);
 void msc_init_instance(msc_inst_t *msc, uint8_t iface_num, uint8_t ep_in, uint8_t ep_out);
 void msc_configure_endpoints(uint16_t *addr, void *ctx);
 bool msc_handle_class_request(const usb_setup_t *setup, void *ctx);
+void msc_reset_state(void *ctx);
 
 #ifdef __cplusplus
 }

@@ -39,17 +39,15 @@ extern bool target_media_erase_sector_4k(uint32_t addr);
 extern bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len);
 extern bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
 
+static dfu_inst_t g_dfu_inst_storage;
 static BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;
 
 uint32_t emmc_flash_init(void)
 {
-	//PRINTF("emmc_flash_init: \n");
 	if (disk_initialize(targetDEV) != 0)
 	{
-		//PRINTF("emmc_flash_init: No targed device\n");
 		return 1;
 	}
-	//PRINTF("emmc_flash_init: okay\n");
 	return 0;
 }
 
@@ -60,7 +58,7 @@ uint32_t emmc_flash_sector_size(void)
 
 uint32_t emmc_flash_erase(uint64_t addr)
 {
-	//PRINTF("emmc_flash_erase: addr=0x%016" PRIX64 "\n", addr);
+	(void)addr;
 	return 0;
 }
 
@@ -161,7 +159,6 @@ bool target_media_erase_sector_4k(uint32_t addr)
 #if BOOTLOADER_SELFSIZE
 	if (addr >= BOOTLOADER_SELFBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
 	{
-		// физическое выполненеие записи
 		uint32_t base = addr - BOOTLOADER_SELFBASE;
 		if (emmc_flash_erase(base))
 			return false;
@@ -170,7 +167,6 @@ bool target_media_erase_sector_4k(uint32_t addr)
 #if defined(sBOOTLOADER_APPSIZE)
 	else if (addr >= BOOTLOADER_APPBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
 	{
-		// физическое выполненеие записи
 		uint32_t base = addr - BOOTLOADER_SELFBASE;
 		if (emmc_flash_erase(base))
 			return false;
@@ -252,7 +248,6 @@ bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 	return true;
 #endif
 }
-
 static inline uint32_t read_u32_le(const uint8_t *p)
 {
 	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16)
@@ -463,20 +458,19 @@ static void dfu_poll_task(void *ctx)
 		ep0_complete_deferred_tx(dfu->xfer_buf, read_len);
 	}
 }
-
 void dfu_set_interface(dfu_inst_t *dfu, uint8_t alt)
 {
 	if (dfu == NULL)
 	{
 		return;
 	}
-	dfu->address_ptr   = (alt == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
-	dfu->state         = STATE_DFU_IDLE;
-	dfu->status        = DFU_STATUS_OK;
-	dfu->write_pending = false;
-	dfu->write_pending    = false;
-	dfu->read_pending     = false;
-	dfu->manifest_pending = false;
+	dfu->address_ptr          = (alt == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+	dfu->state                = STATE_DFU_IDLE;
+	dfu->status               = DFU_STATUS_OK;
+	dfu->write_pending        = false;
+	dfu->read_pending         = false;
+	dfu->manifest_pending     = false;
+	dfu->first_status_pending = false;
 }
 
 bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
@@ -620,12 +614,12 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 		return ep0_send_u8(setup, (uint8_t)dfu->state);
 
 	case DFU_ABORT:
-		dfu->write_pending = false;
-		dfu->state         = STATE_DFU_IDLE;
-		dfu->status        = DFU_STATUS_OK;
-		dfu->write_pending    = false;
-		dfu->read_pending     = false;
-		dfu->manifest_pending = false;
+		dfu->state                = STATE_DFU_IDLE;
+		dfu->status               = DFU_STATUS_OK;
+		dfu->write_pending        = false;
+		dfu->read_pending         = false;
+		dfu->manifest_pending     = false;
+		dfu->first_status_pending = false;
 		return true;
 
 	case DFU_DETACH:
@@ -635,6 +629,39 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 		return false;
 	}
 }
+
+void dfu_reset_state(void *ctx)
+{
+	dfu_inst_t * const dfu = (dfu_inst_t *)ctx;
+	if (dfu == NULL)
+	{
+		return;
+	}
+	dfu->address_ptr          = FLASH_APP_BASE_ADDR;
+	dfu->state                = STATE_DFU_IDLE;
+	dfu->status               = DFU_STATUS_OK;
+	dfu->write_pending        = false;
+	dfu->read_pending         = false;
+	dfu->manifest_pending     = false;
+	dfu->first_status_pending = false;
+}
+
+static void dfu_set_interface_cb(uint8_t iface_num, uint8_t alt_setting, void *ctx)
+{
+	dfu_inst_t * const dfu = (dfu_inst_t *)ctx;
+	if (dfu != NULL && iface_num == dfu->iface_num)
+	{
+		dfu_set_interface(dfu, alt_setting);
+	}
+}
+
+static const musb_func_vtable_t g_dfu_vtable = {
+	.name                 = "DFU",
+	.configure_endpoints  = NULL,
+	.handle_class_request = dfu_handle_class_request,
+	.set_interface        = dfu_set_interface_cb,
+	.reset                = dfu_reset_state,
+};
 
 void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 {
@@ -647,6 +674,13 @@ void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 	board_dpc_addentry(&dfu->dpcobj, board_dpc_coreid());
 
 	emmc_flash_init();
+}
+
+void dfu_register(musb_dev_t *dev, uint8_t iface_num)
+{
+	dfu_inst_t * const dfu = &g_dfu_inst_storage;
+	dfu_init_instance(dfu, iface_num);
+	musb_register_function(dev, &dfu->node, &g_dfu_vtable, dfu);
 }
 
 #endif /* WITHUSBDFU */

@@ -86,6 +86,26 @@ bool     usb_bulk_tx_busy(uint8_t ep_num);
 bool     usb_bulk_rx_busy(uint8_t ep_num);
 bool     usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len);
 uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len);
+/* Intrusive USB Function Node & Virtual Table */
+typedef struct musb_func_node musb_func_node_t;
+
+typedef struct {
+    const char *name;
+    void (*configure_endpoints)(uint16_t *fifo_addr, void *ctx);
+    bool (*handle_class_request)(const usb_setup_t *setup, void *ctx);
+    void (*set_interface)(uint8_t iface_num, uint8_t alt_setting, void *ctx);
+    void (*reset)(void *ctx);
+} musb_func_vtable_t;
+
+struct musb_func_node {
+    const musb_func_vtable_t *vtable;
+    void                     *ctx;
+    musb_func_node_t         *next;
+};
+
+/* Function registration API */
+void musb_register_function(musb_dev_t *dev, musb_func_node_t *node,
+                            const musb_func_vtable_t *vtable, void *ctx);
 
 #ifdef __cplusplus
 }

@@ -14,7 +14,6 @@
 #include "musb_ncm.h"
 #include <string.h>
 
-
 /* Class-Specific Request Codes for Ethernet & NCM subclasses */
 #define NCM_REQ_SET_ETHERNET_PM_FILTER      0x41U
 #define NCM_REQ_GET_ETHERNET_PM_FILTER      0x42U
@@ -60,6 +59,7 @@ typedef struct __attribute__((packed)) {
 } ndp16_t;
 
 static LCLSPINLOCK_t ncmlock = IRQLSPINLOCK_INIT;
+static ncm_inst_t g_ncm_inst_storage;
 static ncm_inst_t * volatile g_ncm_inst = NULL;
 static void ncm_ep_notify_cb(uint8_t ep_num, uint32_t sent_len, void *ctx);
 
@@ -107,7 +107,6 @@ static void ncm_send_link_notifications(ncm_inst_t *ncm)
         }
     }
 }
-
 
 static void ncm_parse(ncm_inst_t *ncm, const uint8_t *data, unsigned length)
 {
@@ -159,6 +158,7 @@ static void ncm_parse(ncm_inst_t *ncm, const uint8_t *data, unsigned length)
         index = USBD_peek_u16(h2 + offsetof(ndp16_t, wNextNdpIndex));
     }
 }
+
 static void ncm_ep_in_cb(uint8_t ep_num, uint32_t sent_len, void *ctx)
 {
     (void)ep_num;
@@ -332,8 +332,9 @@ void ncm_set_interface(ncm_inst_t *ncm, uint8_t iface_num, uint8_t alt_setting)
     }
 }
 
-void ncm_reset_state(ncm_inst_t *ncm)
+void ncm_reset_state(void *ctx)
 {
+    ncm_inst_t * const ncm = (ncm_inst_t *)ctx;
     if (ncm == NULL)
     {
         return;
@@ -401,6 +402,27 @@ void ncm_configure_endpoints(uint16_t *addr, void *ctx)
     ncm->data_alt_setting = 0;
     ncm->can_xmit         = false;
     ncm->notify_step      = 0;
+}
+
+static void ncm_set_interface_cb(uint8_t iface_num, uint8_t alt_setting, void *ctx)
+{
+    ncm_set_interface((ncm_inst_t *)ctx, iface_num, alt_setting);
+}
+
+static const musb_func_vtable_t g_ncm_vtable = {
+    .name                 = "CDC-NCM",
+    .configure_endpoints  = ncm_configure_endpoints,
+    .handle_class_request = ncm_handle_class_request,
+    .set_interface        = ncm_set_interface_cb,
+    .reset                = ncm_reset_state,
+};
+
+void ncm_register(musb_dev_t *dev, uint8_t ctrl_iface, uint8_t data_iface,
+                  uint8_t ep_in, uint8_t ep_out, uint8_t ep_notify)
+{
+    ncm_inst_t * const ncm = &g_ncm_inst_storage;
+    ncm_init_instance(ncm, ctrl_iface, data_iface, ep_in, ep_out, ep_notify);
+    musb_register_function(dev, &ncm->node, &g_ncm_vtable, ncm);
 }
 
 /* ============================================================================
@@ -476,19 +498,22 @@ void nic_send(const uint8_t *data, int size)
     parser += sizeof(nth16_t);
 
     /* NDP16 header ("NCM0" without CRC32) */
-    USBD_poke_u32_BE(parser + offsetof(ndp16_t, dwSignature),                0x4E434D30UL);
-    USBD_poke_u16(parser    + offsetof(ndp16_t, wLength),                    offsetof(ndp16_t, datagram[2]));
-    USBD_poke_u16(parser    + offsetof(ndp16_t, wNextNdpIndex),              0x0000U);
-    USBD_poke_u16(parser    + offsetof(ndp16_t, datagram[0].wDatagramIndex), (uint16_t)header_size);
+    USBD_poke_u32_BE(parser + offsetof(ndp16_t, dwSignature),                 0x4E434D30UL);
+    USBD_poke_u16(parser    + offsetof(ndp16_t, wLength),                     offsetof(ndp16_t, datagram[2]));
+    USBD_poke_u16(parser    + offsetof(ndp16_t, wNextNdpIndex),               0x0000U);
+    USBD_poke_u16(parser    + offsetof(ndp16_t, datagram[0].wDatagramIndex),  (uint16_t)header_size);
     USBD_poke_u16(parser    + offsetof(ndp16_t, datagram[0].wDatagramLength), packet_size);
-    USBD_poke_u16(parser    + offsetof(ndp16_t, datagram[1].wDatagramIndex), 0x0000U);
+    USBD_poke_u16(parser    + offsetof(ndp16_t, datagram[1].wDatagramIndex),  0x0000U);
     USBD_poke_u16(parser    + offsetof(ndp16_t, datagram[1].wDatagramLength), 0x0000U);
+
     if (!usb_bulk_transmit(ncm->ep_in, ncm->tx_buffer, block_len, true, ncm_ep_in_cb, ncm))
     {
-    IRQLSPIN_LOCK_YIELD(&ncmlock, &oldIrql, USBSYS_IRQL);
-    ncm->can_xmit = true;
-    IRQLSPIN_UNLOCK(&ncmlock, oldIrql);
+        IRQLSPIN_LOCK_YIELD(&ncmlock, &oldIrql, USBSYS_IRQL);
+        ncm->can_xmit = true;
+        IRQLSPIN_UNLOCK(&ncmlock, oldIrql);
     }
-    }
+}
+
 #endif /* WITHUSBCDCNCM */
 #endif
+

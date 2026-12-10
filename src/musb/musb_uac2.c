@@ -10,6 +10,10 @@
 #include "musb_uac2_topo.h"
 #include <string.h>
 
+#define UAC2_MAX_INSTANCES 2U
+static uac2_inst_t g_uac2_instances[UAC2_MAX_INSTANCES];
+static unsigned    g_uac2_inst_count = 0;
+
 static uint8_t uac2_mps_to_fifo_sz(uint16_t mps) {
     const uint16_t raw = mps & 0x07FFU;
     if (raw <= 8)   return FIFO_SZ_8;
@@ -60,7 +64,8 @@ void uac2_set_interface(uac2_inst_t *uac, uint8_t iface_num, uint8_t alt_setting
     }
 }
 
-void uac2_reset_state(uac2_inst_t *uac) {
+void uac2_reset_state(void *ctx) {
+    uac2_inst_t * const uac = (uac2_inst_t *)ctx;
     if (uac == NULL) return;
 
     if (uac->in_streaming && uac->ep_in != UAC2_EP_NONE && uac->dma_in_ctrl != NULL) {
@@ -113,4 +118,32 @@ void uac2_configure_endpoints(uint16_t *addr, void *ctx) {
     }
 }
 
+static void uac2_set_interface_cb(uint8_t iface_num, uint8_t alt_setting, void *ctx) {
+    uac2_set_interface((uac2_inst_t *)ctx, iface_num, alt_setting);
+}
+
+static const musb_func_vtable_t g_uac2_vtable = {
+    .name                 = "UAC2",
+    .configure_endpoints  = uac2_configure_endpoints,
+    .handle_class_request = uac2_handle_class_request,
+    .set_interface        = uac2_set_interface_cb,
+    .reset                = uac2_reset_state,
+};
+
+void uac2_register(musb_dev_t *dev,
+                   uint8_t ac_iface,
+                   uint8_t as_in_iface,  uint8_t ep_in,  uint16_t ep_in_mps,
+                   uac2_get_samplerate_cb_t get_in_sr,  uac2_dma_ctrl_cb_t dma_in_ctrl,
+                   uint8_t as_out_iface, uint8_t ep_out, uint16_t ep_out_mps,
+                   uac2_get_samplerate_cb_t get_out_sr, uac2_dma_ctrl_cb_t dma_out_ctrl) {
+    ASSERT(g_uac2_inst_count < UAC2_MAX_INSTANCES);
+    uac2_inst_t * const uac = &g_uac2_instances[g_uac2_inst_count++];
+    uac2_init_instance(uac,
+                       ac_iface,
+                       as_in_iface,  ep_in,  ep_in_mps,  get_in_sr,  dma_in_ctrl,
+                       as_out_iface, ep_out, ep_out_mps, get_out_sr, dma_out_ctrl);
+    musb_register_function(dev, &uac->node, &g_uac2_vtable, uac);
+}
+
 #endif /* WITHUSBUAC && WITHUAC2 */
+
