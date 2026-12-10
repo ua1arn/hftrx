@@ -290,19 +290,20 @@ static void ehci_setup_qh_hw(ehci_qh_t *qh, usbh_dev_t *dev, uint8_t ep_addr, ui
                 | ((uint32_t)(mps & 0x07FFU) << 16)
                 | c_bit;
 
-    uint32_t cap = (1U << 30);
-    if (is_intr)
-    {
-        cap |= 0x01U;
-    }
+    uint32_t cap = (1U << 30); /* Mult = 1 */
     if (dev->hub_addr != 0 && dev->speed != USBH_SPEED_HIGH)
     {
         cap |= ((uint32_t)(dev->hub_addr & 0x7FU) << 16)
              | ((uint32_t)(dev->hub_port & 0x7FU) << 23);
         if (is_intr)
         {
-            cap |= (0x1CU << 8);
+            /* Schedule FS/LS Interrupt Split in uFrame 4 (S-mask=0x10) and complete in uFrames 6,7 (C-mask=0xC0) */
+            cap |= (0xC0U << 8) | 0x10U;
         }
+    }
+    else if (is_intr)
+    {
+        cap |= 0x01U; /* High-Speed Interrupt S-mask: microframe 0 */
     }
     qh->ep_cap = cap;
 }

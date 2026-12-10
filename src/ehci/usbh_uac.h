@@ -9,7 +9,7 @@ extern "C" {
 
 #define USBH_UAC_MAX_INSTANCES      2U
 #define USBH_UAC_RING_PKTS          8U
-#define USBH_UAC_PKT_STRIDE         256U
+#define USBH_UAC_PKT_STRIDE         512U
 #define USBH_UAC_DEFAULT_SR         48000U
 
 typedef struct {

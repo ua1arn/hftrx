@@ -7,7 +7,7 @@
 #include "formats.h"
 #include <string.h>
 
-/* Weak hook for usbh_core.c enumeration entry point */
+/* Weak hooks for usbh_core.c enumeration entry points */
 __attribute__((weak)) void usbh_core_on_device_attached(usbh_dev_t *dev)
 {
     (void)dev;
@@ -16,6 +16,24 @@ __attribute__((weak)) void usbh_core_on_device_attached(usbh_dev_t *dev)
 __attribute__((weak)) void usbh_core_on_device_detached(usbh_dev_t *dev)
 {
     (void)dev;
+}
+
+static usbh_dev_t *usbh_find_device_by_addr(usbh_host_t *host, uint8_t dev_addr)
+{
+    if (host == NULL || dev_addr == 0)
+    {
+        return NULL;
+    }
+
+    for (uint8_t i = 0; i < USBH_MAX_DEVICES; i++)
+    {
+        usbh_dev_t * const d = &host->devices[i];
+        if (d->connected && d->dev_addr == dev_addr)
+        {
+            return d;
+        }
+    }
+    return NULL;
 }
 
 void usbh_host_init(usbh_host_t *host,
@@ -29,7 +47,9 @@ void usbh_host_init(usbh_host_t *host,
         return;
     }
 
-	PRINTF("usbh_host_init: ehci_cap_base=%p, ehci_op_base=%p, ohci_base=%p, port_idx=%u\n", (void *) ehci_cap_base, (void *) ehci_op_base, (void *) ohci_base, (unsigned) port_idx);
+    PRINTF("usbh_host_init: ehci_cap_base=%p, ehci_op_base=%p, ohci_base=%p, port_idx=%u\n",
+           (void *)ehci_cap_base, (void *)ehci_op_base, (void *)ohci_base, (unsigned)port_idx);
+
     memset(host, 0, sizeof(*host));
     host->ehci_cap   = (USB_EHCI_Capability_TypeDef *)ehci_cap_base;
     const uint8_t cap_len = (uint8_t)(host->ehci_cap->HCCAPBASE & 0xFFU);
@@ -58,6 +78,12 @@ usbh_dev_t *usbh_alloc_device(usbh_host_t *host, usbh_speed_t speed, uint8_t hub
         return NULL;
     }
 
+    usbh_dev_t * const parent_hub = usbh_find_device_by_addr(host, hub_addr);
+    if (hub_addr != 0 && parent_hub == NULL)
+    {
+        return NULL;
+    }
+
     for (uint8_t i = 0; i < USBH_MAX_DEVICES; i++)
     {
         usbh_dev_t * const dev = &host->devices[i];
@@ -68,17 +94,28 @@ usbh_dev_t *usbh_alloc_device(usbh_host_t *host, usbh_speed_t speed, uint8_t hub
             dev->connected = true;
             dev->dev_addr  = 0; /* Enumerated at address 0 first */
             dev->speed     = speed;
-            dev->hub_addr  = hub_addr;
-            dev->hub_port  = hub_port;
             dev->ep0_mps   = (speed == USBH_SPEED_HIGH) ? 64U : 8U;
 
-            /* Devices behind a High-Speed Hub always stay on EHCI (via Split Transactions) */
-            if (hub_addr != 0)
+            if (parent_hub != NULL)
             {
-                dev->hcd_type = host->devices[0].hcd_type;
+                dev->hcd_type = parent_hub->hcd_type;
+
+                /* Inherit nearest High-Speed Hub TT routing for cascading hubs */
+                if (parent_hub->speed == USBH_SPEED_HIGH)
+                {
+                    dev->hub_addr = hub_addr;
+                    dev->hub_port = hub_port;
+                }
+                else
+                {
+                    dev->hub_addr = parent_hub->hub_addr;
+                    dev->hub_port = parent_hub->hub_port;
+                }
             }
             else
             {
+                dev->hub_addr = 0;
+                dev->hub_port = 0;
                 dev->hcd_type = (speed == USBH_SPEED_HIGH) ? USBH_HCD_EHCI : USBH_HCD_OHCI;
             }
             return dev;
@@ -94,7 +131,7 @@ void usbh_free_device(usbh_dev_t *dev)
         return;
     }
 
-    /* Recursively free any downstream hub devices attached to this hub */
+    /* Recursively free any downstream devices attached to this hub */
     usbh_host_t * const host = dev->host;
     if (host != NULL && dev->dev_addr != 0)
     {
@@ -119,7 +156,7 @@ void usbh_free_device(usbh_dev_t *dev)
 
 void usbh_hcd_handover_to_ohci(usbh_host_t *host)
 {
-    if (host == NULL)
+    if (host == NULL || host->ohci_regs == NULL)
     {
         return;
     }
@@ -169,7 +206,7 @@ void usbh_hcd_on_root_disconnect(usbh_host_t *host, usbh_hcd_type_t owner)
         return;
     }
 
-    /* Free root device (and all devices attached through a hub) */
+    /* Free root device (and recursively all devices attached through hubs) */
     for (uint8_t i = 0; i < USBH_MAX_DEVICES; i++)
     {
         if (host->devices[i].connected && host->devices[i].hub_addr == 0)
@@ -223,7 +260,10 @@ void usbh_poll_task(usbh_host_t *host)
 
 bool usbh_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx)
 {
-    if (dev == NULL || !dev->connected) return false;
+    if (dev == NULL || !dev->connected)
+    {
+        return false;
+    }
     return (dev->hcd_type == USBH_HCD_EHCI)
          ? usbh_ehci_control_xfer(dev, setup, data, len, cb, ctx)
          : usbh_ohci_control_xfer(dev, setup, data, len, cb, ctx);
@@ -231,7 +271,10 @@ bool usbh_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup, void *data, u
 
 bool usbh_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data, uint32_t len, usbh_xfer_cb_t cb, void *ctx)
 {
-    if (dev == NULL || !dev->connected) return false;
+    if (dev == NULL || !dev->connected)
+    {
+        return false;
+    }
     return (dev->hcd_type == USBH_HCD_EHCI)
          ? usbh_ehci_bulk_xfer(dev, ep_addr, data, len, cb, ctx)
          : usbh_ohci_bulk_xfer(dev, ep_addr, data, len, cb, ctx);
@@ -239,7 +282,10 @@ bool usbh_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data, uint32_t len, 
 
 bool usbh_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx)
 {
-    if (dev == NULL || !dev->connected) return false;
+    if (dev == NULL || !dev->connected)
+    {
+        return false;
+    }
     return (dev->hcd_type == USBH_HCD_EHCI)
          ? usbh_ehci_intr_xfer(dev, ep_addr, mps, interval, data, len, cb, ctx)
          : usbh_ohci_intr_xfer(dev, ep_addr, mps, interval, data, len, cb, ctx);
@@ -249,7 +295,10 @@ bool usbh_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t int
                      uint8_t *ring_buf, uint16_t pkt_stride, uint8_t num_pkts,
                      usbh_isoc_cb_t cb, void *ctx)
 {
-    if (dev == NULL || !dev->connected) return false;
+    if (dev == NULL || !dev->connected)
+    {
+        return false;
+    }
     return (dev->hcd_type == USBH_HCD_EHCI)
          ? usbh_ehci_isoc_start(dev, ep_addr, mps, interval, ring_buf, pkt_stride, num_pkts, cb, ctx)
          : usbh_ohci_isoc_start(dev, ep_addr, mps, interval, ring_buf, pkt_stride, num_pkts, cb, ctx);
@@ -257,7 +306,10 @@ bool usbh_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t int
 
 void usbh_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 {
-    if (dev == NULL) return;
+    if (dev == NULL)
+    {
+        return;
+    }
     if (dev->hcd_type == USBH_HCD_EHCI)
     {
         usbh_ehci_isoc_stop(dev, ep_addr);
