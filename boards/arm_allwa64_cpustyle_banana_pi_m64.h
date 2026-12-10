@@ -88,7 +88,7 @@
 //	#define WITHUSBHW_OHCI		USBOHCI0	/* host and usb-otg port */
 
 
-	#define WITHTINYUSB 1
+	
 
 	#if WITHTINYUSB
 		#define BOARD_TUH_RHPORT 1
@@ -172,7 +172,7 @@
 
 	
 
-	#define WITHTINYUSB 1
+	
 
 	#if WITHTINYUSB
 		#define BOARD_TUH_RHPORT 1

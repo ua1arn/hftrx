@@ -71,7 +71,7 @@
 	#define WITHUSBHOST_HIGHSPEEDPHYC	1	// UTMI -> USB_DP2 & USB_DM2
 	#define WITHUSBHOST_DMAENABLE 1
 
-//	#define WITHTINYUSB 1
+
 //	
 //	
 	#if WITHTINYUSB
@@ -169,7 +169,7 @@
 #if 1
 		// EHCI/OHCI group
 
-		#define WITHTINYUSB 1
+		
 
 
 		#if WITHTINYUSB

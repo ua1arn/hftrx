@@ -96,7 +96,7 @@
 	#define WITHUSBDEV_HIGHSPEEDPHYC	1	// UTMI -> USB0_DP & USB0_DM
 	//#define WITHUSBDEV_DMAENABLE 1
 
-	#define WITHTINYUSB 1
+	
 	
 	
 	#if WITHTINYUSB
@@ -189,7 +189,7 @@
 
 	#define WITHUSBHW	1	/* Используется встроенная в процессор поддержка USB */
 
-	#define WITHTINYUSB 1
+	
 	
 	
 	#if WITHTINYUSB

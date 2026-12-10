@@ -115,7 +115,7 @@
 	//#define WITHGPUHW	1	/* Graphic processor unit */
 
 	#define WITHUSBHW	1	/* Используется встроенная в процессор поддержка USB */
-	#define WITHTINYUSB 1
+	
 	#if WITHTINYUSB
 		#define BOARD_TUH_RHPORT 1
 		#define CFG_TUH_ENABLED 1

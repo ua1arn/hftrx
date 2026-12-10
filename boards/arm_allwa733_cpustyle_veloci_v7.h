@@ -93,7 +93,7 @@
 	#define WITHUSBHOST_HIGHSPEEDPHYC	1	// UTMI -> USB_DP2 & USB_DM2
 	#define WITHUSBHOST_DMAENABLE 1
 
-	//	#define WITHTINYUSB 1
+	
 	//
 	//
 	#if WITHTINYUSB
@@ -217,7 +217,7 @@
 
 	//#define WITHCHERRYUSB 1
 
-	#define WITHTINYUSB 1
+	
 	
 	
 	#if WITHTINYUSB

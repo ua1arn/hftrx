@@ -227,7 +227,7 @@
 
 	//#define WITHCHERRYUSB 1
 
-	#define WITHTINYUSB 1
+	
 	
 	
 	#if WITHTINYUSB

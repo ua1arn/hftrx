@@ -161,7 +161,7 @@
 
 	
 
-	//#define WITHTINYUSB 1
+	//
 
 	#if WITHTINYUSB
 		#define BOARD_TUH_RHPORT 1

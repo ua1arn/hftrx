@@ -186,7 +186,7 @@ void user_uart4_onrxchar(uint_fast8_t c);
 	#define WITHUSBHOST_HIGHSPEEDPHYC	1	// UTMI -> USB_DP2 & USB_DM2
 	//#define WITHUSBHOST_DMAENABLE 1
 
-	#define WITHTINYUSB 1
+	
 	
 	#if WITHTINYUSB
 		#define BOARD_TUH_RHPORT 1

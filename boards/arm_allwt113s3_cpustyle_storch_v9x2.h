@@ -142,7 +142,7 @@
 
 	
 
-	#define WITHTINYUSB 1
+	
 	
 
 	#if WITHTINYUSB
