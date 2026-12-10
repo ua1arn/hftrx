@@ -872,17 +872,20 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
                     break;
                 }
 
-				if (is_in)
-				{
-					static uint8_t dbg_cnt = 0;
-					if (dbg_cnt < 16)
-					{
-						dbg_cnt++;
-						PRINTF("SITD ep=%02X k=%u cur=%lu fidx=%u st=0x%08lX\n",
-							(unsigned)strm->ep_addr, (unsigned)k, (unsigned long)cur_frame,
-							(unsigned)strm->frame_idx[k], (unsigned long)st);
-					}
-				}
+                if (0)
+                {
+    				if (is_in)
+    				{
+    					static uint8_t dbg_cnt = 0;
+    					if (dbg_cnt < 16)
+    					{
+    						dbg_cnt++;
+    						PRINTF("SITD ep=%02X k=%u cur=%lu fidx=%u st=0x%08lX\n",
+    							(unsigned)strm->ep_addr, (unsigned)k, (unsigned long)cur_frame,
+    							(unsigned)strm->frame_idx[k], (unsigned long)st);
+    					}
+    				}
+                }
 
                 const uint32_t rem    = (st >> 16) & 0x03FFU;
                 const uint32_t actual = (strm->mps >= rem) ? (strm->mps - rem) : 0U;

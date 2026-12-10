@@ -384,56 +384,53 @@ static void uac_isoc_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf,
 
 static void uac_start_streams(usbh_uac_inst_t *uac)
 {
-	uac->state = UAC_FSM_STREAMING;
+    uac->state = UAC_FSM_STREAMING;
 
-	if (uac->in_cfg.valid && !uac->in_running)
-	{
-		uac->rx_dsp_buf = 0;
-		uac->rx_dsp_pos = 0;
-		buffers_set_usbhostinalt(uac->in_cfg.alt_setting,
-				uac->in_cfg.ep_addr & 0x0FU);
+    if (uac->in_cfg.valid && !uac->in_running)
+    {
+        uac->rx_dsp_buf = 0;
+        uac->rx_dsp_pos = 0;
+        buffers_set_usbhostinalt(uac->in_cfg.alt_setting, uac->in_cfg.ep_addr & 0x0FU);
 
-		uac->in_running = usbh_isoc_start(uac->dev, uac->in_cfg.ep_addr,
-				uac->in_cfg.ep_mps, uac->in_cfg.ep_interval, uac->rx_ring,
-				USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS, uac_isoc_rx_cb, uac);
-		PRINTF("USBH UAC IN: ep=%02X sr=%lu ch=%u bits=%u started=%d\n",
-				(unsigned) uac->in_cfg.ep_addr,
-				(unsigned long) uac->in_cfg.sample_rate,
-				(unsigned) uac->in_cfg.channels, (unsigned) uac->in_cfg.bit_res,
-				(int) uac->in_running);
-	}
+        const uint32_t in_bps = (uint32_t)(uac->in_cfg.bit_res / 8U) * uac->in_cfg.channels;
+        const uint32_t in_req = (uac->in_cfg.sample_rate / 1000U) * in_bps;
+        const uint16_t in_mps = (in_req > 0 && in_req <= uac->in_cfg.ep_mps) ? (uint16_t)in_req : uac->in_cfg.ep_mps;
 
-	if (uac->out_cfg.valid && !uac->out_running)
-	{
-		uac->tx_dsp_buf = 0;
-		uac->tx_dsp_pos = 0;
-		buffers_set_usbhostoutalt(uac->out_cfg.alt_setting,
-				uac->out_cfg.ep_addr & 0x0FU);
+        uac->in_running = usbh_isoc_start(uac->dev, uac->in_cfg.ep_addr, in_mps,
+                                          uac->in_cfg.ep_interval, uac->rx_ring,
+                                          USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS,
+                                          uac_isoc_rx_cb, uac);
+        PRINTF("USBH UAC IN: ep=%02X sr=%lu ch=%u bits=%u mps=%u started=%d\n",
+               (unsigned)uac->in_cfg.ep_addr, (unsigned long)uac->in_cfg.sample_rate,
+               (unsigned)uac->in_cfg.channels, (unsigned)uac->in_cfg.bit_res,
+               (unsigned)in_mps, (int)uac->in_running);
+    }
 
-		const uint32_t bytes_per_sample = (uint32_t) (uac->out_cfg.bit_res / 8U)
-				* uac->out_cfg.channels;
-		const uint32_t req_bytes = (uac->out_cfg.sample_rate / 1000U)
-				* bytes_per_sample;
-		const uint32_t frame_bytes =
-				(req_bytes > 0 && req_bytes <= uac->out_cfg.ep_mps) ?
-						req_bytes : uac->out_cfg.ep_mps;
+    if (uac->out_cfg.valid && !uac->out_running)
+    {
+        uac->tx_dsp_buf = 0;
+        uac->tx_dsp_pos = 0;
+        buffers_set_usbhostoutalt(uac->out_cfg.alt_setting, uac->out_cfg.ep_addr & 0x0FU);
 
-		for (uint8_t k = 0; k < USBH_UAC_RING_PKTS; k++)
-		{
-			uint8_t *const pkt = uac->tx_ring
-					+ (uint32_t) k * USBH_UAC_PKT_STRIDE;
-			(void) uac_tx_pull_from_dsp(uac, pkt, frame_bytes);
-		}
+        const uint32_t bytes_per_sample = (uint32_t)(uac->out_cfg.bit_res / 8U) * uac->out_cfg.channels;
+        const uint32_t req_bytes = (uac->out_cfg.sample_rate / 1000U) * bytes_per_sample;
+        const uint32_t frame_bytes = (req_bytes > 0 && req_bytes <= uac->out_cfg.ep_mps) ? req_bytes : uac->out_cfg.ep_mps;
 
-		uac->out_running = usbh_isoc_start(uac->dev, uac->out_cfg.ep_addr,
-				(uint16_t) frame_bytes, uac->out_cfg.ep_interval, uac->tx_ring,
-				USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS, uac_isoc_tx_cb, uac);
-		PRINTF("USBH UAC OUT: ep=%02X sr=%lu ch=%u bits=%u started=%d\n",
-				(unsigned) uac->out_cfg.ep_addr,
-				(unsigned long) uac->out_cfg.sample_rate,
-				(unsigned) uac->out_cfg.channels,
-				(unsigned) uac->out_cfg.bit_res, (int) uac->out_running);
-	}
+        for (uint8_t k = 0; k < USBH_UAC_RING_PKTS; k++)
+        {
+            uint8_t * const pkt = uac->tx_ring + (uint32_t)k * USBH_UAC_PKT_STRIDE;
+            (void)uac_tx_pull_from_dsp(uac, pkt, frame_bytes);
+        }
+
+        uac->out_running = usbh_isoc_start(uac->dev, uac->out_cfg.ep_addr, (uint16_t)frame_bytes,
+                                           uac->out_cfg.ep_interval, uac->tx_ring,
+                                           USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS,
+                                           uac_isoc_tx_cb, uac);
+        PRINTF("USBH UAC OUT: ep=%02X sr=%lu ch=%u bits=%u mps=%u started=%d\n",
+               (unsigned)uac->out_cfg.ep_addr, (unsigned long)uac->out_cfg.sample_rate,
+               (unsigned)uac->out_cfg.channels, (unsigned)uac->out_cfg.bit_res,
+               (unsigned)frame_bytes, (int)uac->out_running);
+    }
 }
 
 void usbh_uac_disconnect(usbh_dev_t *dev)
