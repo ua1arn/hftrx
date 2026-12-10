@@ -76,8 +76,11 @@ static const unsigned SKIPSAMPLES_NOSLIPPING = 5;	//
 #define AUDIOREC_CAPACITY (18 * BUFOVERSIZE)
 
 // usb host for audio
-#define USBHOSTIN48_CAPACITY  ((48 / OUTSAMPLES_AUDIO48) * 32 * BUFOVERSIZE)
-#define USBHOSTOUT48_CAPACITY ((48 / OUTSAMPLES_AUDIO48) * 32 * BUFOVERSIZE)
+#define USBHUACOUT_FMT_CHANNELS_AUDIO48 2
+#define USBHUACIN_FMT_CHANNELS_AUDIO48 2
+
+#define USBHOSTIN48_CAPACITY  ((48 / USBHOUTSAMPLES_AUDIO48) * 32 * BUFOVERSIZE)
+#define USBHOSTOUT48_CAPACITY ((48 / USBHOUTSAMPLES_AUDIO48) * 32 * BUFOVERSIZE)
 
 
 #define BTIN48_CAPACITY 8
@@ -1889,9 +1892,9 @@ int_fast32_t datasize_dmabuffereth0io(void) /* parameter for DMA Ethernet0 buffe
 
 typedef struct
 {
-	ALIGNX_BEGIN  uint8_t buff [UAC_GROUPING_DMAC * UACIN_AUDIO48_DATASIZE_DMAC] ALIGNX_END;
+	ALIGNX_BEGIN  uint8_t buff [USBHUAC_GROUPING_DMAC * USBHUACIN_AUDIO48_DATASIZE_DMAC] ALIGNX_END;
 	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
-	enum { ss = UACIN_AUDIO48_SAMPLEBYTES, nch = UACIN_FMT_CHANNELS_AUDIO48 };
+	enum { ss = USBHUACIN_AUDIO48_SAMPLEBYTES, nch = USBHUACIN_FMT_CHANNELS_AUDIO48 };
 } usbhostout48_t;
 
 typedef buffitem<usbhostout48_t> usbhostout48buf_t;
@@ -1900,9 +1903,9 @@ static RAMNCTX usbhostout48buf_t usbhostout48buf [USBHOSTOUT48_CAPACITY];
 
 typedef dmahandle<FLOAT_t, usbhostout48buf_t, 1, 1, SKIPSAMPLES_USB> usbhostout48dma_t;
 
-typedef adapters<FLOAT_t, (int) UACIN_AUDIO48_SAMPLEBYTES, (int) UACIN_FMT_CHANNELS_AUDIO48> usbhostout48adpt_t;
+typedef adapters<FLOAT_t, (int) USBHUACIN_AUDIO48_SAMPLEBYTES, (int) USBHUACIN_FMT_CHANNELS_AUDIO48> usbhostout48adpt_t;
 
-static usbhostout48adpt_t usbhostout48adpt(UACIN_AUDIO48_SAMPLEBYTES * 8, 0, "uhout48");
+static usbhostout48adpt_t usbhostout48adpt(USBHUACIN_AUDIO48_SAMPLEBYTES * 8, 0, "uhout48");
 
 static usbhostout48dma_t usbhostout48(IRQL_REALTIME, "uhout48", usbhostout48buf, ARRAY_SIZE(usbhostout48buf));
 
@@ -1966,9 +1969,9 @@ void release_dmabufferusbhostout48(uintptr_t addr)
 
 typedef struct
 {
-	ALIGNX_BEGIN  uint8_t buff [UAC_GROUPING_DMAC * UACOUT_AUDIO48_DATASIZE_DMAC] ALIGNX_END;
+	ALIGNX_BEGIN  uint8_t buff [USBHUAC_GROUPING_DMAC * USBHUACOUT_AUDIO48_DATASIZE_DMAC] ALIGNX_END;
 	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
-	enum { ss = UACOUT_AUDIO48_SAMPLEBYTES, nch = UACOUT_FMT_CHANNELS_AUDIO48 };	// sample slipping support
+	enum { ss = USBHUACOUT_AUDIO48_SAMPLEBYTES, nch = USBHUACOUT_FMT_CHANNELS_AUDIO48 };	// sample slipping support
 } usbhostin48_t;
 
 typedef buffitem<usbhostin48_t> usbhostin48buf_t;
@@ -1977,11 +1980,11 @@ static RAMNCRX usbhostin48buf_t usbhostin48buf [USBHOSTIN48_CAPACITY];
 
 typedef dmahandle<FLOAT_t, usbhostin48buf_t, 1, 1, SKIPSAMPLES_USB> usbhostin48dma_t;
 
-typedef adapters<FLOAT_t, (int) UACOUT_AUDIO48_SAMPLEBYTES, (int) UACOUT_FMT_CHANNELS_AUDIO48> usbhostin48adpt_t;
+typedef adapters<FLOAT_t, (int) USBHUACOUT_AUDIO48_SAMPLEBYTES, (int) USBHUACOUT_FMT_CHANNELS_AUDIO48> usbhostin48adpt_t;
 
 static usbhostin48dma_t usbhostin48(IRQL_REALTIME, "uhin48", usbhostin48buf, ARRAY_SIZE(usbhostin48buf));
 
-static usbhostin48adpt_t usbhostin48adpt(UACOUT_AUDIO48_SAMPLEBYTES * 8, 0, "uhin48");
+static usbhostin48adpt_t usbhostin48adpt(USBHUACOUT_AUDIO48_SAMPLEBYTES * 8, 0, "uhin48");
 
 int_fast32_t cachesize_dmabufferusbhostin48(void)
 {
