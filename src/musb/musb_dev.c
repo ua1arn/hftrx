@@ -243,6 +243,7 @@ static void usb_configure_all_endpoints(musb_dev_t *dev)
             node->vtable->configure_endpoints(&fifo_addr, node->ctx);
         }
     }
+    PRINTF("usb_configure_all_endpoints: total fifo_addr = %u\n", (unsigned)fifo_addr);
 }
 
 static void usb_notify_all_set_interface(musb_dev_t *dev, uint8_t iface_num, uint8_t alt_setting)
