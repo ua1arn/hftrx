@@ -121,9 +121,6 @@ include ../cmsis_dsp.mak
 
 ifeq (1, 0) 
 
-# CherryUSB
-include ../cherryusb.mak
-
 # rt-thread
 include ../rtthread.mak
 

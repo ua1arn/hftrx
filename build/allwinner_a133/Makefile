@@ -139,9 +139,6 @@ include ../cmsis.mak
 # cmsis-dsp
 include ../cmsis_dsp.mak
 
-# CherryUSB
-include ../cherryusb.mak
-
 # rt-thread
 include ../rtthread.mak
 

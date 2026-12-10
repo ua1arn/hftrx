@@ -5,7 +5,7 @@
 
 #include "hardware.h"
 
-#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE)
 
 #include "formats.h"
 #include "src/usb/usbch9.h"

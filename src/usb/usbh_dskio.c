@@ -33,10 +33,9 @@
 #if CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 
 #include "src/ehci/usbh_msc.h"
-// Include FatFs headers (ff.h / diskio.h) as used in your project
 
 //--------------------------------------------------------------------+
-// USB Host Mass Storage Class (MSC) DiskIO Glue
+// USB Host Mass Storage Class (MSC) DiskIO Glue (Interrupt-driven BOT)
 //--------------------------------------------------------------------+
 
 typedef struct usbh_disk_sync_tag
@@ -45,36 +44,15 @@ typedef struct usbh_disk_sync_tag
 	volatile uint_fast8_t ok;
 } usbh_disk_sync_t;
 
+// Re-entrancy guard for user-mode callers
+static volatile uint_fast8_t g_msc_io_busy[USBH_MSC_MAX_INSTANCES];
+
+// Cache-line aligned bounce buffer for unaligned FatFs buffers
+static __ALIGNED(DCACHEROWSIZE) uint8_t g_msc_bounce_buf[USBH_MSC_MAX_INSTANCES][USBH_MSC_SECTOR_SIZE];
+
 uint_fast8_t hamradio_get_usbmsc_active(void)
 {
 	return usbh_msc_is_ready(0) ? 1U : 0U;
-}
-
-//--------------------------------------------------------------------+
-// User-mode synchronization primitives (adapt to your RTOS / bare-metal)
-//--------------------------------------------------------------------+
-
-static void usbh_msc_mutex_lock(BYTE pdrv)
-{
-	(void) pdrv;
-	// TODO: acquire mutex/semaphore for pdrv if multiple user threads access FatFs concurrently
-}
-
-static void usbh_msc_mutex_unlock(BYTE pdrv)
-{
-	(void) pdrv;
-	// TODO: release mutex/semaphore for pdrv
-}
-
-static void usbh_msc_wait_io(BYTE pdrv, usbh_disk_sync_t * sync)
-{
-	while (!sync->done && usbh_msc_is_ready(pdrv))
-	{
-		// If USB Host stack runs in polling mode from user mode, pump it here:
-		// usbh_task();
-		// If interrupt-driven with RTOS, wait on semaphore/event or yield:
-		__DMB();
-	}
 }
 
 static void disk_io_complete_cb(usbh_dev_t * dev, bool ok, void * ctx)
@@ -84,15 +62,39 @@ static void disk_io_complete_cb(usbh_dev_t * dev, bool ok, void * ctx)
 	sync->ok = ok ? 1U : 0U;
 	__DMB();
 	sync->done = 1U;
+	__SEV(); // Wake up CPU if waiting in __WFE()
+}
+
+static void usbh_msc_wait_io(BYTE pdrv, usbh_disk_sync_t * sync)
+{
+	// BOT state machine advances strictly in EHCI IRQ context
+	while (!sync->done && usbh_msc_is_ready(pdrv))
+	{
+		__DMB();
+		// Optional: __WFE(); if no other bare-metal polling tasks must run during disk I/O
+	}
+}
+
+static bool usbh_msc_xfer_chunk(BYTE pdrv, bool is_write, uint32_t lba, uint16_t count, void * buf)
+{
+	usbh_disk_sync_t sync = { 0U, 0U };
+
+	const bool submitted = is_write
+		? usbh_msc_write_sectors(pdrv, lba, count, buf, disk_io_complete_cb, & sync)
+		: usbh_msc_read_sectors(pdrv, lba, count, buf, disk_io_complete_cb, & sync);
+
+	if (!submitted)
+		return false;
+
+	usbh_msc_wait_io(pdrv, & sync);
+	return (sync.done != 0U) && (sync.ok != 0U) && usbh_msc_is_ready(pdrv);
 }
 
 //--------------------------------------------------------------------+
 // DiskIO Implementation
 //--------------------------------------------------------------------+
 
-static DSTATUS USB_disk_status(
-	BYTE pdrv		/* Physical drive number to identify the drive */
-)
+static DSTATUS USB_disk_status(BYTE pdrv)
 {
 	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
 		return STA_NOINIT | STA_NODISK;
@@ -100,9 +102,7 @@ static DSTATUS USB_disk_status(
 	return 0;
 }
 
-static DSTATUS USB_disk_initialize(
-	BYTE pdrv		/* Physical drive number to identify the drive */
-)
+static DSTATUS USB_disk_initialize(BYTE pdrv)
 {
 	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
 		return STA_NOINIT | STA_NODISK;
@@ -123,22 +123,37 @@ static DRESULT USB_disk_read(
 	if (!usbh_msc_is_ready(pdrv))
 		return RES_NOTRDY;
 
-	usbh_msc_mutex_lock(pdrv);
+	if (g_msc_io_busy[pdrv])
+		return RES_ERROR;
 
-	usbh_disk_sync_t sync = { 0U, 0U };
-	DRESULT res = RES_ERROR;
+	const uint32_t sec_size = usbh_msc_get_sector_size(pdrv);
+	if (sec_size > USBH_MSC_SECTOR_SIZE)
+		return RES_ERROR;
 
-	if (usbh_msc_read_sectors(pdrv, (uint32_t) sector, (uint16_t) count, buff, disk_io_complete_cb, & sync))
+	g_msc_io_busy[pdrv] = 1U;
+	DRESULT res = RES_OK;
+
+	// Fast path: buffer is aligned to DCACHEROWSIZE -> multi-sector zero-copy DMA
+	if (((uintptr_t) buff % DCACHEROWSIZE) == 0)
 	{
-		usbh_msc_wait_io(pdrv, & sync);
-
-		if (!usbh_msc_is_ready(pdrv))
-			res = RES_NOTRDY;
-		else if (sync.done && sync.ok)
-			res = RES_OK;
+		if (!usbh_msc_xfer_chunk(pdrv, false, (uint32_t) sector, (uint16_t) count, buff))
+			res = usbh_msc_is_ready(pdrv) ? RES_ERROR : RES_NOTRDY;
+	}
+	else
+	{
+		// Safe path: unaligned FatFs buffer -> sector-by-sector via cache-aligned bounce buffer
+		for (UINT i = 0; i < count; ++ i)
+		{
+			if (!usbh_msc_xfer_chunk(pdrv, false, (uint32_t) (sector + i), 1U, g_msc_bounce_buf[pdrv]))
+			{
+				res = usbh_msc_is_ready(pdrv) ? RES_ERROR : RES_NOTRDY;
+				break;
+			}
+			memcpy(buff + i * sec_size, g_msc_bounce_buf[pdrv], sec_size);
+		}
 	}
 
-	usbh_msc_mutex_unlock(pdrv);
+	g_msc_io_busy[pdrv] = 0U;
 	return res;
 }
 
@@ -157,28 +172,42 @@ static DRESULT USB_disk_write(
 	if (!usbh_msc_is_ready(pdrv))
 		return RES_NOTRDY;
 
-	usbh_msc_mutex_lock(pdrv);
+	if (g_msc_io_busy[pdrv])
+		return RES_ERROR;
 
-	usbh_disk_sync_t sync = { 0U, 0U };
-	DRESULT res = RES_ERROR;
+	const uint32_t sec_size = usbh_msc_get_sector_size(pdrv);
+	if (sec_size > USBH_MSC_SECTOR_SIZE)
+		return RES_ERROR;
 
-	if (usbh_msc_write_sectors(pdrv, (uint32_t) sector, (uint16_t) count, buff, disk_io_complete_cb, & sync))
+	g_msc_io_busy[pdrv] = 1U;
+	DRESULT res = RES_OK;
+
+	// Fast path: buffer is aligned to DCACHEROWSIZE -> multi-sector zero-copy DMA
+	if (((uintptr_t) buff % DCACHEROWSIZE) == 0)
 	{
-		usbh_msc_wait_io(pdrv, & sync);
-
-		if (!usbh_msc_is_ready(pdrv))
-			res = RES_NOTRDY;
-		else if (sync.done && sync.ok)
-			res = RES_OK;
+		if (!usbh_msc_xfer_chunk(pdrv, true, (uint32_t) sector, (uint16_t) count, (void *) buff))
+			res = usbh_msc_is_ready(pdrv) ? RES_ERROR : RES_NOTRDY;
+	}
+	else
+	{
+		// Safe path: unaligned FatFs buffer -> sector-by-sector via cache-aligned bounce buffer
+		for (UINT i = 0; i < count; ++ i)
+		{
+			memcpy(g_msc_bounce_buf[pdrv], buff + i * sec_size, sec_size);
+			if (!usbh_msc_xfer_chunk(pdrv, true, (uint32_t) (sector + i), 1U, g_msc_bounce_buf[pdrv]))
+			{
+				res = usbh_msc_is_ready(pdrv) ? RES_ERROR : RES_NOTRDY;
+				break;
+			}
+		}
 	}
 
-	usbh_msc_mutex_unlock(pdrv);
+	g_msc_io_busy[pdrv] = 0U;
 	return res;
 }
 
 #endif
 
-/* Flush buffered data to storage media */
 static DRESULT USB_Sync(BYTE pdrv)
 {
 	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
@@ -187,11 +216,7 @@ static DRESULT USB_Sync(BYTE pdrv)
 	return RES_OK;
 }
 
-// for _USE_MKFS
-static DRESULT USB_Get_Sector_Count(
-	BYTE pdrv,		/* Physical drive number (0..) */
-	LBA_t * buff	/* Data buffer to store sector count */
-)
+static DRESULT USB_Get_Sector_Count(BYTE pdrv, LBA_t * buff)
 {
 	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
 		return RES_NOTRDY;
@@ -200,11 +225,7 @@ static DRESULT USB_Get_Sector_Count(
 	return RES_OK;
 }
 
-// for _USE_MKFS
-static DRESULT USB_Get_Block_Size(
-	BYTE pdrv,		/* Physical drive number (0..) */
-	DWORD * buff	/* Data buffer to store erase block size */
-)
+static DRESULT USB_Get_Block_Size(BYTE pdrv, DWORD * buff)
 {
 	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
 		return RES_NOTRDY;
@@ -487,27 +508,6 @@ const struct drvfunc USBH_drvfunc =
 	USB_Get_Sector_Count,
 	USB_Get_Block_Size,
 };
-
-#elif WITHCHERRYUSB
-
-
-
-const struct drvfunc USBH_drvfunc;
-/*=
-{
-	USB_disk_Initialize,
-	USB_disk_status,
-	USB_Sync,
-	USB_disk_write,
-	USB_disk_read,
-	USB_Get_Sector_Count,
-	USB_Get_Block_Size,
-};
-*/
-uint_fast8_t hamradio_get_usbmsc_active(void)
-{
-	return  0;
-}
 
 #else /* WITHTINYUSB */
 

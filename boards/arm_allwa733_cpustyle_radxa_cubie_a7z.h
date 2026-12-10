@@ -72,15 +72,6 @@
 	#define WITHUSBHOST_DMAENABLE 1
 
 
-//	
-//	
-	#if WITHTINYUSB
-		#define BOARD_TUH_RHPORT 1
-		#define CFG_TUH_ENABLED 1
-		//#define TUP_USBIP_OHCI 1
-		#define TUP_USBIP_EHCI 1
-	#endif /* WITHTINYUSB */
-
 //#define WITHUSBHW_EHCI		USB1_EHCI
 //#define WITHUSBHW_EHCI_IRQ	USB1_EHCI_IRQn
 //#define WITHUSBHW_EHCI_IX	1
@@ -168,16 +159,6 @@
 
 #if 1
 		// EHCI/OHCI group
-
-		
-
-
-		#if WITHTINYUSB
-			#define BOARD_TUH_RHPORT 1
-			#define CFG_TUH_ENABLED 1
-			//#define TUP_USBIP_OHCI 1
-			#define TUP_USBIP_EHCI 1
-		#endif /* WITHTINYUSB */
 
 		#define WITHUSBHW_EHCI		USB1_EHCI
 		#define WITHUSBHW_EHCI_IRQ	USB1_EHCI_IRQn

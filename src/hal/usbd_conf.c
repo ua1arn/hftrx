@@ -35,10 +35,7 @@ void Error_Handler(void)
 
 #endif /* WITHUSBHW */
 
-#if WITHTINYUSB
-#include "tusb.h"
-#endif
-#if WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
+#if WITHUSBHW && defined (WITHUSBHW_DEVICE)
 
 #include "gpio.h"
 #include "src/usb/usbch9.h"

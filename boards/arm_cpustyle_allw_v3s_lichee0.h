@@ -115,13 +115,6 @@
 	//#define WITHGPUHW	1	/* Graphic processor unit */
 
 	#define WITHUSBHW	1	/* Используется встроенная в процессор поддержка USB */
-	
-	#if WITHTINYUSB
-		#define BOARD_TUH_RHPORT 1
-		#define CFG_TUH_ENABLED 1
-		#define TUP_USBIP_OHCI 1
-		//#define TUP_USBIP_EHCI 1
-	#endif /* WITHTINYUSB */
 
 	#define WITHUSBHW_DEVICE	USBOTG		/* на этом устройстве поддерживается функциональность DEVICE	*/
 	#define WITHUSBDEV_VBUSSENSE	1		/* используется предопределенный вывод OTG_VBUS */

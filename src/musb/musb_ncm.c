@@ -4,7 +4,7 @@
  */
 
 #include "hardware.h"
-#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE)
 #if WITHUSBCDCNCM
 #include "buffers.h"
 #include "formats.h"

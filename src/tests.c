@@ -27,9 +27,6 @@
 #if WITHUSEFATFS
 	#include "sdcard.h"
 #endif /* WITHUSEFATFS */
-#if WITHTINYUSB
-#include "tusb.h"
-#endif /* WITHTINYUSB */
 
 #include <math.h>
 #include <stdio.h>
