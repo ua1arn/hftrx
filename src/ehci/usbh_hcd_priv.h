@@ -39,12 +39,12 @@ bool usbh_ohci_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data, uint32_t 
 bool usbh_ohci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval, void *data, uint16_t len, usbh_xfer_cb_t cb, void *ctx);
 
 bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                          uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
+                          uint8_t num_pkts, const buf_vtable_t *buf_vt,
                           usbh_isoc_cb_t cb, void *ctx);
 void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr);
 
 bool usbh_ohci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                          uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
+                          uint8_t num_pkts, const buf_vtable_t *buf_vt,
                           usbh_isoc_cb_t cb, void *ctx);
 void usbh_ohci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr);
 

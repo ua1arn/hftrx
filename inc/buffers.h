@@ -972,6 +972,17 @@ void         save_dmabufferusbhostout48(uintptr_t addr);
 int_fast32_t cachesize_dmabufferusbhostout48(void);
 int_fast32_t datasize_dmabufferusbhostout48(void);
 
+
+/* Zero-Copy DMA buffer pool virtual table for Isochronous streams */
+typedef struct buf_vtable_tag {
+    uintptr_t    (*allocate)(void);
+    uintptr_t    (*getfilled)(void);
+    void         (*release)(uintptr_t addr);
+    void         (*save)(uintptr_t addr);
+    int_fast32_t (*cachesize)(void);
+    int_fast32_t (*datasize)(void);
+} buf_vtable_t;
+
 /* audio samples for recording */
 unsigned takerecordbuffer(void * * dest);
 void releaserecordbuffer(void * dest);

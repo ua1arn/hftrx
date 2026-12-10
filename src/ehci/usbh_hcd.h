@@ -9,6 +9,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "hardware.h"
+typedef struct buf_vtable_tag buf_vtable_t;
 
 #ifdef __cplusplus
 extern "C" {
@@ -123,19 +124,9 @@ struct usbh_host {
     void            *ohci_priv;
 };
 
-/* Zero-Copy DMA buffer pool virtual table for Isochronous streams */
-typedef struct {
-    uintptr_t    (*allocate)(void);
-    uintptr_t    (*getfilled)(void);
-    void         (*release)(uintptr_t addr);
-    void         (*save)(uintptr_t addr);
-    int_fast32_t (*cachesize)(void);
-    int_fast32_t (*datasize)(void);
-} usbh_isoc_buf_vtable_t;
-
 /* Zero-Copy Isochronous ring stream (for UAC1/UAC2 Audio and Bluetooth SCO) */
 bool usbh_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                     uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
+                     uint8_t num_pkts, const buf_vtable_t *buf_vt,
                      usbh_isoc_cb_t cb, void *ctx);
 void usbh_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr);
 

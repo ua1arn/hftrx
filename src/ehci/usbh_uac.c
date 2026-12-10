@@ -260,7 +260,7 @@ static void uac_parse_descriptors(usbh_uac_inst_t *uac, const uint8_t *cfg_desc,
 	}
 }
 
-static const usbh_isoc_buf_vtable_t g_uac_host_in48_vt = {
+static const buf_vtable_t g_uac_host_in48_vt = {
     .allocate  = allocate_dmabufferusbhostin48,
     .getfilled = getfilled_dmabufferusbhostin48,
     .release   = release_dmabufferusbhostin48,
@@ -269,7 +269,7 @@ static const usbh_isoc_buf_vtable_t g_uac_host_in48_vt = {
     .datasize  = datasize_dmabufferusbhostin48,
 };
 
-static const usbh_isoc_buf_vtable_t g_uac_host_out48_vt = {
+static const buf_vtable_t g_uac_host_out48_vt = {
     .allocate  = allocate_dmabufferusbhostout48,
     .getfilled = getfilled_dmabufferusbhostout48,
     .release   = release_dmabufferusbhostout48,

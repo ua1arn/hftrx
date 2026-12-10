@@ -5,6 +5,7 @@
  */
 
 #include "hardware.h"
+#include "buffers.h"
 #include "clocks.h"
 #include "usbh_hcd_priv.h"
 #include "formats.h"
@@ -125,7 +126,7 @@ typedef struct {
     uint16_t                      mps;
     uint8_t                       num_pkts;
     uint8_t                       tail_idx;
-    const usbh_isoc_buf_vtable_t *buf_vt;
+    const buf_vtable_t *buf_vt;
     uintptr_t                     pkt_bufs[OHCI_MAX_ISOC_TDS];
     usbh_isoc_cb_t                cb;
     void                         *ctx;
@@ -459,7 +460,7 @@ static void ohci_unlink_ed(USB_OHCI_Capability_TypeDef *regs, ohci_priv_t *priv,
 }
 
 
-static uintptr_t ohci_isoc_acquire_buf(const usbh_isoc_buf_vtable_t *vt, bool is_in)
+static uintptr_t ohci_isoc_acquire_buf(const buf_vtable_t *vt, bool is_in)
 {
     const uint32_t csize = (vt->cachesize != NULL) ? (uint32_t)vt->cachesize() : 0U;
     const uint32_t dsize = (vt->datasize != NULL)  ? (uint32_t)vt->datasize()  : 0U;
@@ -522,7 +523,7 @@ void usbh_ohci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 }
 
 bool usbh_ohci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                          uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
+                          uint8_t num_pkts, const buf_vtable_t *buf_vt,
                           usbh_isoc_cb_t cb, void *ctx)
 {
     (void)interval;
@@ -617,7 +618,7 @@ static void ohci_rearm_isoc_td(ohci_priv_t *priv, ohci_isoc_stream_t *strm, ohci
         return;
     }
 
-    const usbh_isoc_buf_vtable_t * const vt = strm->buf_vt;
+    const buf_vtable_t * const vt = strm->buf_vt;
     const uint8_t   k         = itd->pkt_idx;
     const uintptr_t old_addr  = strm->pkt_bufs[k];
     uintptr_t       next_addr = old_addr;

@@ -8,6 +8,7 @@
 #include "clocks.h"
 #include "usbh_hcd_priv.h"
 #include "formats.h"
+#include "buffers.h"
 #include <string.h>
 
 #define EHCI_DMA_ALIGN          64U
@@ -128,7 +129,7 @@ typedef struct __attribute__((aligned(EHCI_DMA_ALIGN)))
 	uint16_t mps;
 	uint8_t num_pkts;
 	uint8_t tail_idx;
-	const usbh_isoc_buf_vtable_t *buf_vt;
+	const buf_vtable_t *buf_vt;
 	uintptr_t pkt_bufs[EHCI_MAX_ISOC_DESCS];
 	usbh_isoc_cb_t cb;
 	void *ctx;
@@ -735,7 +736,7 @@ static void ehci_rebuild_periodic_list(ehci_priv_t *priv)
 			sizeof(priv->periodic_list));
 }
 
-static uintptr_t ehci_isoc_acquire_buf(const usbh_isoc_buf_vtable_t *vt,
+static uintptr_t ehci_isoc_acquire_buf(const buf_vtable_t *vt,
 		bool is_in)
 {
 	const uint32_t csize = (uint32_t) vt->cachesize();
@@ -771,7 +772,7 @@ static uintptr_t ehci_isoc_acquire_buf(const usbh_isoc_buf_vtable_t *vt,
 
 bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 		uint8_t interval, uint8_t num_pkts,
-		const usbh_isoc_buf_vtable_t *buf_vt, usbh_isoc_cb_t cb, void *ctx)
+		const buf_vtable_t *buf_vt, usbh_isoc_cb_t cb, void *ctx)
 {
 	(void) interval;
 	if (dev == NULL || buf_vt == NULL
@@ -916,7 +917,7 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 			continue;
 		}
 
-		const usbh_isoc_buf_vtable_t *const vt = strm->buf_vt;
+		const buf_vtable_t *const vt = strm->buf_vt;
 		const bool is_in = (strm->ep_addr & 0x80U) != 0;
 		const uint8_t ep_num = strm->ep_addr & 0x0FU;
 		const uint32_t csize = (uint32_t) vt->cachesize();

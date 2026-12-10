@@ -292,7 +292,7 @@ bool usbh_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t inte
 }
 
 bool usbh_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
-                     uint8_t num_pkts, const usbh_isoc_buf_vtable_t *buf_vt,
+                     uint8_t num_pkts, const buf_vtable_t *buf_vt,
                      usbh_isoc_cb_t cb, void *ctx)
 {
     if (dev == NULL || !dev->connected || buf_vt == NULL)
