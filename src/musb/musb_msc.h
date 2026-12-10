@@ -58,11 +58,7 @@ typedef struct {
     dpcobj_t                 dpcobj;
 } msc_inst_t;
 
-void msc_register(musb_dev_t *dev, uint8_t iface_num, uint8_t ep_in, uint8_t ep_out);
-void msc_init_instance(msc_inst_t *msc, uint8_t iface_num, uint8_t ep_in, uint8_t ep_out);
-void msc_configure_endpoints(uint16_t *addr, void *ctx);
-bool msc_handle_class_request(const usb_setup_t *setup, void *ctx);
-void msc_reset_state(void *ctx);
+void msc_register(musb_dev_t *dev);
 
 #ifdef __cplusplus
 }

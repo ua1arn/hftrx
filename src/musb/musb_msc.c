@@ -381,11 +381,11 @@ static const musb_func_vtable_t g_msc_vtable =
 { .name = "MSC", .configure_endpoints = msc_configure_endpoints,
 		.handle_class_request = msc_handle_class_request, .set_interface = NULL,
 		.reset = msc_reset_state, };
-void msc_register(musb_dev_t *dev, uint8_t iface_num, uint8_t ep_in,
-		uint8_t ep_out)
+
+void msc_register(musb_dev_t *dev)
 {
 	msc_inst_t *const msc = &g_msc_inst_storage;
-	msc_init_instance(msc, iface_num, ep_in, ep_out);
+	msc_init_instance(msc, INTERFACE_MSC_CONTROL, USBD_EP_MSC_IN, USBD_EP_MSC_OUT);
 	musb_register_function(dev, &msc->node, &g_msc_vtable, msc);
 }
 #endif /* WITHUSBDMSC */

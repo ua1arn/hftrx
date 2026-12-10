@@ -1392,13 +1392,13 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 	regs->USB_DMA_INTS = 0xFFFFFFFF;
 
 #if WITHUSBDFU
-	dfu_register(dev, INTERFACE_DFU_CONTROL);
+	dfu_register(dev);
 #endif
 #if WITHUSBCDCACM
 	cdc_register_all(dev);
 #endif
 #if WITHUSBDMSC
-	msc_register(dev, INTERFACE_MSC_CONTROL, USBD_EP_MSC_IN, USBD_EP_MSC_OUT);
+	msc_register(dev);
 #endif
 #if WITHUSBUAC && WITHUAC2
 	uac2_register_all(dev);

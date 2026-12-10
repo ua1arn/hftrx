@@ -72,11 +72,7 @@ typedef struct {
     dpcobj_t          dpcobj;
 } dfu_inst_t;
 
-void dfu_register(musb_dev_t *dev, uint8_t iface_num);
-void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num);
-void dfu_set_interface(dfu_inst_t *dfu, uint8_t alt);
-bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx);
-void dfu_reset_state(void *ctx);
+void dfu_register(musb_dev_t *dev);
 
 #ifdef __cplusplus
 }

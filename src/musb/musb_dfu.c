@@ -4,9 +4,12 @@
  */
 
 #include "hardware.h"
-#include "formats.h"
 #if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 #if WITHUSBDFU
+#include "formats.h"
+#include "src/usb/usbch9.h"
+#include "clocks.h"
+#include "audio.h"
 #include "musb_dfu.h"
 #include <string.h>
 #include <inttypes.h>
@@ -676,11 +679,11 @@ void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 	emmc_flash_init();
 }
 
-void dfu_register(musb_dev_t *dev, uint8_t iface_num)
+void dfu_register(musb_dev_t *dev)
 {
-	dfu_inst_t * const dfu = &g_dfu_inst_storage;
-	dfu_init_instance(dfu, iface_num);
-	musb_register_function(dev, &dfu->node, &g_dfu_vtable, dfu);
+    dfu_inst_t * const dfu = &g_dfu_inst_storage;
+    dfu_init_instance(dfu, INTERFACE_DFU_CONTROL);
+    musb_register_function(dev, &dfu->node, &g_dfu_vtable, dfu);
 }
 
 #endif /* WITHUSBDFU */

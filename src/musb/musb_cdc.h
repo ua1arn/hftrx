@@ -51,10 +51,6 @@ typedef struct {
 
 /* Core API for musb_dev.c */
 void cdc_register_all(musb_dev_t *dev);
-void cdc_init_instance(cdc_acm_inst_t *cdc, unsigned offset);
-void cdc_configure_endpoints(uint16_t *addr, void *ctx);
-bool cdc_handle_class_request(const usb_setup_t *setup, void *ctx);
-void cdc_reset_state(void *ctx);
 
 /* Low-level instance transfer helpers */
 bool cdc_send_data(const void *data, uint32_t len, usb_bulk_tx_cb_t cb, void *ctx);
