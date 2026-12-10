@@ -4,6 +4,9 @@
  */
 
 #include "hardware.h"
+#include "formats.h"
+#include "buffers.h"
+#include "src/usb/usbch9.h"
 
 #if WITHUSBUAC && WITHUAC2
 #include "musb_uac2.h"
@@ -54,6 +57,16 @@ void uac2_set_interface(uac2_inst_t *uac, uint8_t iface_num, uint8_t alt_setting
         if (uac->ep_in != UAC2_EP_NONE && uac->dma_in_ctrl != NULL) {
             uac->dma_in_ctrl(uac->ep_in, active ? 1 : 0);
         }
+#if (WITHRTS96 || WITHRTS192) && WITHUSBUACIN2
+        if (iface_num == INTERFACE_AUDIO_RTS) {
+            buffers_set_uacinrtsalt(alt_setting, uac->ep_in);
+        } else
+#endif
+        {
+#if WITHUSBUACIN
+            buffers_set_uacinalt(alt_setting, uac->ep_in);
+#endif
+        }
     } else if (uac->as_out_iface != UAC2_IFACE_NONE && iface_num == uac->as_out_iface) {
         const bool active = (alt_setting > 0);
         uac->out_streaming = active;
@@ -61,6 +74,9 @@ void uac2_set_interface(uac2_inst_t *uac, uint8_t iface_num, uint8_t alt_setting
         if (uac->ep_out != UAC2_EP_NONE && uac->dma_out_ctrl != NULL) {
             uac->dma_out_ctrl(uac->ep_out, active ? 1 : 0);
         }
+#if WITHUSBUACOUT
+        buffers_set_uacoutalt(alt_setting, uac->ep_out);
+#endif
     }
 }
 
@@ -68,11 +84,29 @@ void uac2_reset_state(void *ctx) {
     uac2_inst_t * const uac = (uac2_inst_t *)ctx;
     if (uac == NULL) return;
 
-    if (uac->in_streaming && uac->ep_in != UAC2_EP_NONE && uac->dma_in_ctrl != NULL) {
-        uac->dma_in_ctrl(uac->ep_in, 0);
+    if (uac->in_streaming) {
+        if (uac->ep_in != UAC2_EP_NONE && uac->dma_in_ctrl != NULL) {
+            uac->dma_in_ctrl(uac->ep_in, 0);
+        }
+#if (WITHRTS96 || WITHRTS192) && WITHUSBUACIN2
+        if (uac->as_in_iface == INTERFACE_AUDIO_RTS) {
+            buffers_set_uacinrtsalt(0, uac->ep_in);
+        } else
+#endif
+        {
+#if WITHUSBUACIN
+            buffers_set_uacinalt(0, uac->ep_in);
+#endif
+        }
     }
-    if (uac->out_streaming && uac->ep_out != UAC2_EP_NONE && uac->dma_out_ctrl != NULL) {
-        uac->dma_out_ctrl(uac->ep_out, 0);
+
+    if (uac->out_streaming) {
+        if (uac->ep_out != UAC2_EP_NONE && uac->dma_out_ctrl != NULL) {
+            uac->dma_out_ctrl(uac->ep_out, 0);
+        }
+#if WITHUSBUACOUT
+        buffers_set_uacoutalt(0, uac->ep_out);
+#endif
     }
 
     uac->in_streaming  = false;
