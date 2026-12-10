@@ -16,7 +16,7 @@
 #include <atomic>
 
 //#define WITHSEQTEST (1 && WITHDEBUG)
-#define WITHBUFFERSDEBUG (1 && WITHDEBUG)
+//#define WITHBUFFERSDEBUG (1 && WITHDEBUG)
 
 #define DBG_PERIOD 100    // ms
 
@@ -4597,7 +4597,7 @@ void buffers_diagnostics(void)
 	usbhostout48.debug();
 #endif
 #if WITHINTEGRATEDDSP
-#if 1
+#if 0
 	//denoise16list.debug();
 #if defined CODEC1_TYPE
 	codec16rx.debug();
@@ -4607,7 +4607,7 @@ void buffers_diagnostics(void)
 	voice32tx.debug();
 	voice32rx.debug();
 #endif
-#if 1
+#if 0
 	// USB
 #if WITHUSBHW && WITHUSBUACOUT && defined (WITHUSBHW_DEVICE) && 1
 	// OUT pipes
