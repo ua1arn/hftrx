@@ -36,6 +36,12 @@ typedef struct {
     bool                    in_running;
     bool                    out_running;
 
+    /* DSP DMA buffer pool bridge state (usbhostin48 / usbhostout48) */
+    uintptr_t               rx_dsp_buf;
+    uint32_t                rx_dsp_pos;
+    uintptr_t               tx_dsp_buf;
+    uint32_t                tx_dsp_pos;
+
     __ALIGNED(DCACHEROWSIZE) usbh_setup_t setup_pkt;
     __ALIGNED(DCACHEROWSIZE) uint8_t      ctrl_buf[DCACHEROWSIZE];
     __ALIGNED(DCACHEROWSIZE) uint8_t      rx_ring[USBH_UAC_RING_PKTS * USBH_UAC_PKT_STRIDE];

@@ -956,6 +956,21 @@ int_fast32_t cachesize_dmabuffereth0io(void); /* parameter for cache manipulatio
 int_fast32_t datasize_dmabuffereth0io(void); /* parameter for DMA Ethernet0 buffers */
 
 //-----------------------
+/* usb audio48 from device (USB Host IN) */
+uintptr_t    allocate_dmabufferusbhostin48(void);
+uintptr_t    getfilled_dmabufferusbhostin48(void);
+void         release_dmabufferusbhostin48(uintptr_t addr);
+void         save_dmabufferusbhostin48(uintptr_t addr);
+int_fast32_t cachesize_dmabufferusbhostin48(void);
+int_fast32_t datasize_dmabufferusbhostin48(void);
+
+/* usb audio48 to device (USB Host OUT) */
+uintptr_t    allocate_dmabufferusbhostout48(void);
+uintptr_t    getfilled_dmabufferusbhostout48(void);
+void         release_dmabufferusbhostout48(uintptr_t addr);
+void         save_dmabufferusbhostout48(uintptr_t addr);
+int_fast32_t cachesize_dmabufferusbhostout48(void);
+int_fast32_t datasize_dmabufferusbhostout48(void);
 
 /* audio samples for recording */
 unsigned takerecordbuffer(void * * dest);
@@ -992,7 +1007,8 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep_no, int start);
 void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start);
 void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start);
 void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start);
-
+void buffers_set_usbhostinalt(uint_fast8_t v, uint_fast8_t ep_no);
+void buffers_set_usbhostoutalt(uint_fast8_t v, uint_fast8_t ep_no);
 
 #define CATPCOUNTSIZE (13)
 #define MSGBUFFERSIZE8 64//(9 + CATPCOUNTSIZE)

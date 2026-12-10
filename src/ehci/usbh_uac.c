@@ -8,6 +8,7 @@
 #include "usbh_uac.h"
 #include "formats.h"
 #include <string.h>
+#include "buffers.h"
 
 /* Audio Class & Subclass codes */
 #define USB_CLASS_AUDIO                 0x01U
@@ -210,6 +211,88 @@ static void uac_parse_descriptors(usbh_uac_inst_t *uac, const uint8_t *cfg_desc,
         pos = (uint16_t)(pos + bLength);
     }
 }
+
+static void uac_rx_push_to_dsp(usbh_uac_inst_t *uac, const uint8_t *pcm, uint32_t bytes)
+{
+    const uint32_t target_size = (uint32_t)datasize_dmabufferusbhostin48();
+    if (target_size == 0)
+    {
+        return;
+    }
+
+    uint32_t offset = 0;
+    while (offset < bytes)
+    {
+        if (uac->rx_dsp_buf == 0)
+        {
+            uac->rx_dsp_buf = allocate_dmabufferusbhostin48();
+            uac->rx_dsp_pos = 0;
+            if (uac->rx_dsp_buf == 0)
+            {
+                return;
+            }
+        }
+
+        const uint32_t space = target_size - uac->rx_dsp_pos;
+        const uint32_t rem   = bytes - offset;
+        const uint32_t chunk = (rem < space) ? rem : space;
+
+        memcpy((uint8_t *)uac->rx_dsp_buf + uac->rx_dsp_pos, pcm + offset, chunk);
+        uac->rx_dsp_pos += chunk;
+        offset          += chunk;
+
+        if (uac->rx_dsp_pos >= target_size)
+        {
+            const uintptr_t full_buf = uac->rx_dsp_buf;
+            uac->rx_dsp_buf = 0;
+            uac->rx_dsp_pos = 0;
+            save_dmabufferusbhostin48(full_buf);
+        }
+    }
+}
+
+static uint32_t uac_tx_pull_from_dsp(usbh_uac_inst_t *uac, uint8_t *pcm, uint32_t req_bytes)
+{
+    const uint32_t src_size = (uint32_t)datasize_dmabufferusbhostout48();
+    if (src_size == 0 || pcm == NULL || req_bytes == 0)
+    {
+        return 0;
+    }
+
+    uint32_t filled = 0;
+    while (filled < req_bytes)
+    {
+        if (uac->tx_dsp_buf == 0)
+        {
+            uac->tx_dsp_buf = getfilled_dmabufferusbhostout48();
+            uac->tx_dsp_pos = 0;
+            if (uac->tx_dsp_buf == 0)
+            {
+                /* Underrun: pad remaining frame bytes with silence */
+                memset(pcm + filled, 0, req_bytes - filled);
+                return req_bytes;
+            }
+        }
+
+        const uint32_t avail = src_size - uac->tx_dsp_pos;
+        const uint32_t need  = req_bytes - filled;
+        const uint32_t chunk = (need < avail) ? need : avail;
+
+        memcpy(pcm + filled, (const uint8_t *)uac->tx_dsp_buf + uac->tx_dsp_pos, chunk);
+        uac->tx_dsp_pos += chunk;
+        filled          += chunk;
+
+        if (uac->tx_dsp_pos >= src_size)
+        {
+            const uintptr_t empty_buf = uac->tx_dsp_buf;
+            uac->tx_dsp_buf = 0;
+            uac->tx_dsp_pos = 0;
+            release_dmabufferusbhostout48(empty_buf);
+        }
+    }
+    return filled;
+}
+
 static void uac_isoc_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
 {
     (void)dev;
@@ -220,6 +303,7 @@ static void uac_isoc_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint3
         return;
     }
 
+    uac_rx_push_to_dsp(uac, buf, actual_len);
     usbh_uac_on_rx_pcm(buf, actual_len, uac->in_cfg.channels, uac->in_cfg.bit_res, uac->in_cfg.sample_rate);
 }
 
@@ -238,7 +322,7 @@ static void uac_isoc_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint3
     const uint32_t req_bytes = (uac->out_cfg.sample_rate / 1000U) * bytes_per_sample;
     const uint32_t frame_bytes = (req_bytes > 0 && req_bytes <= uac->out_cfg.ep_mps) ? req_bytes : uac->out_cfg.ep_mps;
 
-    (void)usbh_uac_on_tx_fill(buf, frame_bytes, uac->out_cfg.channels, uac->out_cfg.bit_res, uac->out_cfg.sample_rate);
+    (void)uac_tx_pull_from_dsp(uac, buf, frame_bytes);
 }
 
 static void uac_start_streams(usbh_uac_inst_t *uac)
@@ -247,6 +331,10 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
 
     if (uac->in_cfg.valid && !uac->in_running)
     {
+        uac->rx_dsp_buf = 0;
+        uac->rx_dsp_pos = 0;
+        buffers_set_usbhostinalt(uac->in_cfg.alt_setting, uac->in_cfg.ep_addr & 0x0FU);
+
         uac->in_running = usbh_isoc_start(uac->dev, uac->in_cfg.ep_addr, uac->in_cfg.ep_mps,
                                           uac->in_cfg.ep_interval, uac->rx_ring,
                                           USBH_UAC_PKT_STRIDE, USBH_UAC_RING_PKTS,
@@ -258,6 +346,10 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
 
     if (uac->out_cfg.valid && !uac->out_running)
     {
+        uac->tx_dsp_buf = 0;
+        uac->tx_dsp_pos = 0;
+        buffers_set_usbhostoutalt(uac->out_cfg.alt_setting, uac->out_cfg.ep_addr & 0x0FU);
+
         /* Pre-fill TX ring buffers with initial audio samples before starting ISO OUT */
         const uint32_t bytes_per_sample = (uint32_t)(uac->out_cfg.bit_res / 8U) * uac->out_cfg.channels;
         const uint32_t req_bytes = (uac->out_cfg.sample_rate / 1000U) * bytes_per_sample;
@@ -266,7 +358,7 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
         for (uint8_t k = 0; k < USBH_UAC_RING_PKTS; k++)
         {
             uint8_t * const pkt = uac->tx_ring + (uint32_t)k * USBH_UAC_PKT_STRIDE;
-            (void)usbh_uac_on_tx_fill(pkt, frame_bytes, uac->out_cfg.channels, uac->out_cfg.bit_res, uac->out_cfg.sample_rate);
+            (void)uac_tx_pull_from_dsp(uac, pkt, frame_bytes);
         }
 
         uac->out_running = usbh_isoc_start(uac->dev, uac->out_cfg.ep_addr, uac->out_cfg.ep_mps,
@@ -277,6 +369,46 @@ static void uac_start_streams(usbh_uac_inst_t *uac)
                (unsigned)uac->out_cfg.ep_addr, (unsigned long)uac->out_cfg.sample_rate,
                (unsigned)uac->out_cfg.channels, (unsigned)uac->out_cfg.bit_res, (int)uac->out_running);
     }
+}
+
+void usbh_uac_disconnect(usbh_dev_t *dev)
+{
+    if (dev == NULL || dev->uac_ctx == NULL)
+    {
+        return;
+    }
+
+    usbh_uac_inst_t * const uac = (usbh_uac_inst_t *)dev->uac_ctx;
+
+    if (uac->in_running && uac->in_cfg.valid)
+    {
+        usbh_isoc_stop(dev, uac->in_cfg.ep_addr);
+        uac->in_running = false;
+        buffers_set_usbhostinalt(0, uac->in_cfg.ep_addr & 0x0FU);
+    }
+    if (uac->out_running && uac->out_cfg.valid)
+    {
+        usbh_isoc_stop(dev, uac->out_cfg.ep_addr);
+        uac->out_running = false;
+        buffers_set_usbhostoutalt(0, uac->out_cfg.ep_addr & 0x0FU);
+    }
+
+    if (uac->rx_dsp_buf != 0)
+    {
+        release_dmabufferusbhostin48(uac->rx_dsp_buf);
+        uac->rx_dsp_buf = 0;
+        uac->rx_dsp_pos = 0;
+    }
+    if (uac->tx_dsp_buf != 0)
+    {
+        release_dmabufferusbhostout48(uac->tx_dsp_buf);
+        uac->tx_dsp_buf = 0;
+        uac->tx_dsp_pos = 0;
+    }
+
+    uac->in_use  = false;
+    uac->dev     = NULL;
+    dev->uac_ctx = NULL;
 }
 
 static void uac_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
@@ -406,29 +538,4 @@ bool usbh_uac_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
     }
 
     return true;
-}
-
-void usbh_uac_disconnect(usbh_dev_t *dev)
-{
-    if (dev == NULL || dev->uac_ctx == NULL)
-    {
-        return;
-    }
-
-    usbh_uac_inst_t * const uac = (usbh_uac_inst_t *)dev->uac_ctx;
-
-    if (uac->in_running && uac->in_cfg.valid)
-    {
-        usbh_isoc_stop(dev, uac->in_cfg.ep_addr);
-        uac->in_running = false;
-    }
-    if (uac->out_running && uac->out_cfg.valid)
-    {
-        usbh_isoc_stop(dev, uac->out_cfg.ep_addr);
-        uac->out_running = false;
-    }
-
-    uac->in_use  = false;
-    uac->dev     = NULL;
-    dev->uac_ctx = NULL;
 }

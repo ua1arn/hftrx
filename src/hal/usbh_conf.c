@@ -21,7 +21,7 @@
 
 #include "hardware.h"
 
-#if WITHUSBHW && defined (WITHUSBHW_HOST)
+#if WITHUSBHW && defined (WITHUSBHW_HOST) && 0
 
 #include "board.h"
 #include "formats.h"
