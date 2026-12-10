@@ -1771,14 +1771,14 @@ uintptr_t allocate_dmabufferuacout48(void)
 	return (uintptr_t) dest->buff;
 }
 
-//// may be zero
-//uintptr_t getfilled_dmabufferuacout48(void)
-//{
-//	uacout48_t * dest;
-//	if (! uacout48.get_readybuffer(& dest))
-//		return 0;
-//	return (uintptr_t) dest->buff;
-//}
+// may be zero
+uintptr_t getfilled_dmabufferuacout48(void)
+{
+	uacout48_t * dest;
+	if (! uacout48.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) dest->buff;
+}
 
 void release_dmabufferuacout48(uintptr_t addr)
 {

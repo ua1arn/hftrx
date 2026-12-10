@@ -19,13 +19,19 @@ typedef struct codechw
 {
 	void (* initialize_rx)(void);	/* инициализация периферии процессора для приёма данных от кодека */
 	void (* initialize_tx)(void);	/* инициализация периферии процессора для передачи данных в кодек */
-	void (* initializedma_rx)(void);	/* инициализация DMA процессора для приёма данных от кодека */
-	void (* initializedma_tx)(void);	/* инициализация DMA процессора для передачи данных в кодек */
+	void (* initializedma_rx)(const buf_vtable_t * vtbl);	/* инициализация DMA процессора для приёма данных от кодека */
+	void (* initializedma_tx)(const buf_vtable_t * vtbl);	/* инициализация DMA процессора для передачи данных в кодек */
 	void (* enable_rx)(uint_fast8_t state);	/* разрешение приёма данных от кодека */
 	void (* enable_tx)(uint_fast8_t state);	/* разрешение передачи данных в кодек */
+	const buf_vtable_t * vtbl_rx;
+	const buf_vtable_t * vtbl_tx;
 	const char * label;
 } codechw_t;
 
+static void hardware_dummy_dma_initialize(const buf_vtable_t * vtbl)
+{
+
+}
 static void hardware_dummy_initialize(void)
 {
 
@@ -186,6 +192,40 @@ static const buf_vtable_t dmabufferuacinrts192_vtable =
 	cachesize_dmabufferuacinrts192,
 	datasize_dmabufferuacinrts192,
 };
+
+static const buf_vtable_t dummy_vtable =
+{
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+};
+
+
+// This memory will now be read via DMA
+static uintptr_t
+dma_invalidate(const buf_vtable_t * vtbl, uintptr_t addr)
+{
+	const int_fast32_t sz = vtbl->cachesize();
+	ASSERT((addr % DCACHEROWSIZE) == 0);
+	ASSERT((sz % DCACHEROWSIZE) == 0);
+	dcache_invalidate(addr, sz);
+	return addr;
+}
+
+// This memory will now be written somewhere via DMA
+// Content will not be needed afterwards
+static uintptr_t
+dma_flush(const buf_vtable_t * vtbl, uintptr_t addr)
+{
+	const int_fast32_t sz = vtbl->cachesize();
+	ASSERT((addr % DCACHEROWSIZE) == 0);
+	ASSERT((sz % DCACHEROWSIZE) == 0);
+	dcache_clean_invalidate(addr, sz);
+	return addr;
+}
 
 // Сейчас в эту память будем читать по DMA
 static uintptr_t 
@@ -3433,6 +3473,8 @@ static const codechw_t fpgacodechw_sai2_a_tx_b_rx_slave =
 	DMA_SAI2_A_TX_initialize_fpga,
 	hardware_sai2_b_enable_fpga,
 	hardware_sai2_a_enable_fpga,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-sai2-slave"
 };
 
@@ -3444,6 +3486,8 @@ static const codechw_t fpgacodechw_sai2_a_tx_b_rx_master =
 	DMA_SAI2_A_TX_initialize_fpga,
 	hardware_sai2_b_enable_fpga,
 	hardware_sai2_a_enable_fpga,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-sai2-master"
 };
 
@@ -3473,6 +3517,8 @@ static const codechw_t fpgacodechw_sai2_a_tx_b_rx_master =
 		DMA_SAI1_A_TX_initialize_fpga,
 		hardware_sai1_b_enable_fpga,
 		hardware_sai1_a_enable_fpga,
+		& dmabuffer32rx_vtable,
+		& dmabuffer32tx_vtable,
 		"fpgacodechw-sai1-master"
 	};
 
@@ -3484,6 +3530,8 @@ static const codechw_t fpgacodechw_sai2_a_tx_b_rx_master =
 		DMA_SAI1_A_TX_initialize_fpga,
 		hardware_sai1_b_enable_fpga,
 		hardware_sai1_a_enable_fpga,
+		& dmabuffer32rx_vtable,
+		& dmabuffer32tx_vtable,
 		"fpgacodechw-sai1-slave"
 	};
 
@@ -3745,32 +3793,23 @@ static void DMAC_NS_IRQHandler(void)
 #endif /* CPUSTYLE_A64 */
 }
 
-typedef struct damc_list_tag
+typedef struct dmac_list_tag
 {
 	//ALIGNX_BEGIN volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	volatile uint32_t (* descr0) [DMAC_DESC_SIZE];
+	const buf_vtable_t * vtbl;
 	unsigned start;
 	unsigned end;
 	unsigned dmach;
-} damc_list_t;
+} dmac_list_t;
 
-void damc_list_initilaize(damc_list_t * dl, volatile uint32_t descr [] [DMAC_DESC_SIZE], unsigned dmach)
+static void dmac_list_initilaize(dmac_list_t * dl, volatile uint32_t descr [] [DMAC_DESC_SIZE], unsigned dmach, const buf_vtable_t * vtbl)
 {
 	dl->descr0 = descr;
+	dl->vtbl = vtbl;
 	dl->dmach = dmach;
 	dl->start = 0;
 	dl->end = DMAC_DESC_SIZE - 1;
-}
-
-// Link=0xFFFFF800 for last
-static uintptr_t damc_list_next(volatile uint32_t descr0 [] [DMAC_DESC_SIZE], unsigned len, unsigned i)
-{
-#if WITHSHORTLIST
-	return 0xFFFFF800;
-#else
-	const unsigned inext = (i + 1) % len;
-	return (uintptr_t) descr0 [inext];
-#endif
 }
 
 // TODO: старшие биты адреса получателя и адреса источника находяться в поле descraddr [DMAC_DESC_PRM]
@@ -3784,7 +3823,7 @@ static uintptr_t damc_list_next(volatile uint32_t descr0 [] [DMAC_DESC_SIZE], un
 // irqbits: 0x04: Queue, 0x02: Pkq, 0x01: half
 static uintptr_t DMAC_swap(void * ctx, unsigned dmach, uintptr_t newaddr, unsigned ix, unsigned irqbits)
 {
-	damc_list_t * const tl = (damc_list_t *) ctx;
+	dmac_list_t * const tl = (dmac_list_t *) ctx;
 #if WITHSHORTLIST
 	volatile uint32_t * const desc = tl->descr0 [0];
 	const uintptr_t descraddr = (uintptr_t) desc;
@@ -3845,6 +3884,41 @@ static uintptr_t DMAC_RX_swap(void * ctx, unsigned dmach, uintptr_t newaddr, uns
 {
 	const unsigned ix = DMAC_DESC_DST;
 	return DMAC_swap(ctx, dmach, newaddr, ix, irqbits);
+}
+
+/* Universal RX DMA completion handler */
+static void DMAC_common_RX_Handler(void * ctx, unsigned dmach, unsigned irqbits)
+{
+	dmac_list_t * const tl = (dmac_list_t *) ctx;
+	const buf_vtable_t * const vtbl = tl->vtbl;
+	const uintptr_t newaddr = dma_invalidate(vtbl, vtbl->allocate());
+	const uintptr_t addr = DMAC_RX_swap(ctx, dmach, newaddr, irqbits);
+
+	/* Enqueue newly received buffer */
+	vtbl->save(addr);
+}
+
+/* Universal TX DMA completion handler */
+static void DMAC_common_TX_Handler(void * ctx, unsigned dmach, unsigned irqbits)
+{
+	dmac_list_t * const tl = (dmac_list_t *) ctx;
+	const buf_vtable_t * const vtbl = tl->vtbl;
+	const uintptr_t newaddr = dma_flush(vtbl, vtbl->getfilled());
+	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
+
+	/* Release just transmitted buffer */
+	vtbl->release(addr);
+}
+
+// Link=0xFFFFF800 for last
+static uintptr_t damc_list_next(volatile uint32_t descr0 [] [DMAC_DESC_SIZE], unsigned len, unsigned i)
+{
+#if WITHSHORTLIST
+	return 0xFFFFF800;
+#else
+	const unsigned inext = (i + 1) % len;
+	return (uintptr_t) descr0 [inext];
+#endif
 }
 
 static void DMAC_SetHandler(unsigned dmach, void * ctx, unsigned flag, void (* handler)(void * ctx, unsigned dmach, unsigned irqbits))
@@ -5450,11 +5524,135 @@ static unsigned I2Sx_TX_DRQ(I2S_PCM_TypeDef * i2s, unsigned ix)
 #endif
 }
 
+/* Universal I2S RX DMAC initialization */
+static void DMAC_I2Sx_RX_initialize(
+	dmac_list_t * dl,
+	volatile uint32_t descr0 [] [DMAC_DESC_SIZE],
+	unsigned dmach,
+	I2S_PCM_TypeDef * i2s,
+	unsigned ix,
+	size_t dw,
+	const buf_vtable_t * vtbl
+	)
+{
+	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
+	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
+	const unsigned NBYTES = vtbl->datasize();
+	const uintptr_t portaddr = I2Sx_RX_portaddr(i2s, ix);
+	const unsigned srcDRQ = I2Sx_RX_DRQ(i2s, ix);
+	const unsigned dsbs = 2;	// DMA Source Block Size
+	const unsigned ddbs = 2;	// DMA Destination Block Size
+
+	const uint_fast32_t parameterDMAC = DMAC_delay | 0;
+	const uint_fast32_t configDMAC =
+		0 * (UINT32_C(1) << 30) |	// BMODE_SEL
+		ddwt * (UINT32_C(1) << 25) |	// DMA Destination Data Width 00: 8-bit 01: 16-bit 10: 32-bit 11: 64-bit
+		0 * (UINT32_C(1) << DMAC_CONFIG_DEST_ADDR_MODE_Pos) |	// DMA Destination Address Mode 0: Linear Mode 1: IO Mode
+		ddbs * (UINT32_C(1) << 22) |	// DMA Destination Block Size
+		DMAC_DstReqDRAM * (UINT32_C(1) << 16) |	// DMA Destination DRQ Type
+		sdwt * (UINT32_C(1) << 9) |	// DMA Source Data Width 00: 8-bit 01: 16-bit 10: 32-bit 11: 64-bit
+		1 * (UINT32_C(1) << DMAC_CONFIG_SRC_ADDR_MODE_Pos) |	// DMA Source Address Mode 0: Linear Mode 1: IO Mode
+		dsbs * (UINT32_C(1) << 6) |	// DMA Source Block Size
+		srcDRQ * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
+		0;
+
+	DMAC_clock_initialize(DMAC);
+	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
+	DMAC->CH [dmach].DMAC_MODE_REGN = 0 * (UINT32_C(1) << 3) | 0 * (UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
+	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
+	dmac_list_initilaize(dl, descr0, dmach, vtbl);
+
+	unsigned i;
+	for (i = 0; i < DMACRINGSTAGES; ++ i)
+	{
+		const uintptr_t linkvalue = damc_list_next(descr0, DMACRINGSTAGES, i);
+		// Six words of DMAC descriptor: (Link=0xFFFFF800 for last)
+		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Configuration
+		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
+		DMAC_desc_set_src(descr0 [i], portaddr);			// Source Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));	// Destination Address
+		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
+		DMAC_desc_set_link(descr0 [i], linkvalue);			// Link to next - also set parameter
+	}
+
+	const uintptr_t descraddr = (uintptr_t) descr0;
+	dcache_clean(descraddr, DMACRINGSTAGES * sizeof descr0 [0]);
+	DMAC_SetLink(dmach, descraddr);
+
+	// 0x04: Queue, 0x02: Pkq, 0x01: half
+	DMAC_SetHandler(dmach, dl, DMAC_IRQ_EN_FLAG_VALUE, DMAC_common_RX_Handler);
+
+	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
+}
+
+/* Universal I2S TX DMAC initialization */
+static void DMAC_I2Sx_TX_initialize(
+	dmac_list_t * dl,
+	volatile uint32_t descr0 [] [DMAC_DESC_SIZE],
+	unsigned dmach,
+	I2S_PCM_TypeDef * i2s,
+	unsigned ix,
+	size_t dw,
+	const buf_vtable_t * vtbl
+	)
+{
+	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
+	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
+	const unsigned NBYTES = vtbl->datasize();
+	const uintptr_t portaddr = I2Sx_TX_portaddr(i2s, ix);
+	const unsigned dstDRQ = I2Sx_TX_DRQ(i2s, ix);
+	const unsigned dsbs = 2;	// DMA Source Block Size
+	const unsigned ddbs = 2;	// DMA Destination Block Size
+
+	const uint_fast32_t parameterDMAC = DMAC_delay | 0;
+	const uint_fast32_t configDMAC =
+		0 * (UINT32_C(1) << 30) |	// BMODE_SEL
+		ddwt * (UINT32_C(1) << 25) |	// DMA Destination Data Width 00: 8-bit 01: 16-bit 10: 32-bit 11: 64-bit
+		1 * (UINT32_C(1) << DMAC_CONFIG_DEST_ADDR_MODE_Pos) |	// DMA Destination Address Mode 0: Linear Mode 1: IO Mode
+		ddbs * (UINT32_C(1) << 22) |	// DMA Destination Block Size
+		dstDRQ * (UINT32_C(1) << 16) |	// DMA Destination DRQ Type
+		sdwt * (UINT32_C(1) << 9) |	// DMA Source Data Width 00: 8-bit 01: 16-bit 10: 32-bit 11: 64-bit
+		0 * (UINT32_C(1) << DMAC_CONFIG_SRC_ADDR_MODE_Pos) |	// DMA Source Address Mode 0: Linear Mode 1: IO Mode
+		dsbs * (UINT32_C(1) << 6) |	// DMA Source Block Size
+		DMAC_SrcReqDRAM * (UINT32_C(1) << 0) |	// DMA Source DRQ Type
+		0;
+
+	DMAC_clock_initialize(DMAC);
+	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
+	DMAC->CH [dmach].DMAC_MODE_REGN = 0 * (UINT32_C(1) << 3) | 0 * (UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
+	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
+	dmac_list_initilaize(dl, descr0, dmach, vtbl);
+
+	unsigned i;
+	for (i = 0; i < DMACRINGSTAGES; ++ i)
+	{
+		const uintptr_t linkvalue = damc_list_next(descr0, DMACRINGSTAGES, i);
+		// Six words of DMAC descriptor: (Link=0xFFFFF800 for last)
+		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Configuration
+		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));	// Source Address
+		DMAC_desc_set_dst(descr0 [i], portaddr);			// Destination Address
+		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
+		DMAC_desc_set_link(descr0 [i], linkvalue);			// Link to next - also set parameter
+	}
+
+	const uintptr_t descraddr = (uintptr_t) descr0;
+	dcache_clean(descraddr, DMACRINGSTAGES * sizeof descr0 [0]);
+	DMAC_SetLink(dmach, descraddr);
+
+	// 0x04: Queue, 0x02: Pkq, 0x01: half
+	DMAC_SetHandler(dmach, dl, DMAC_IRQ_EN_FLAG_VALUE, DMAC_common_TX_Handler);
+
+	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
+}
+
+
+
 #if defined (I2S0) && WITHI2S0HW
 
-static damc_list_t DMAC_I2S0_RX_codec1;
+static dmac_list_t DMAC_I2S0_RX_codec1;
 
-static void DMAC_I2S0_RX_initialize_codec1(void)
+static void DMAC_I2S0_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 0;	// I2S0
 	const size_t dw = sizeof (aubufv_t);
@@ -5485,7 +5683,7 @@ static void DMAC_I2S0_RX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S0_RX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S0_RX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5510,9 +5708,9 @@ static void DMAC_I2S0_RX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static damc_list_t DMAC_I2S0_TX_codec1;
+static dmac_list_t DMAC_I2S0_TX_codec1;
 
-static void DMAC_I2S0_TX_initialize_codec1(void)
+static void DMAC_I2S0_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 0;	// I2S0
 	const size_t dw = sizeof (aubufv_t);
@@ -5543,7 +5741,7 @@ static void DMAC_I2S0_TX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S0_TX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S0_TX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5572,9 +5770,9 @@ static void DMAC_I2S0_TX_initialize_codec1(void)
 
 #if defined (I2S1) && WITHI2S1HW
 
-static damc_list_t DMAC_I2S1_RX_codec1;
+static dmac_list_t DMAC_I2S1_RX_codec1;
 
-static void DMAC_I2S1_RX_initialize_codec1(void)
+static void DMAC_I2S1_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = sizeof (aubufv_t);
@@ -5605,7 +5803,7 @@ static void DMAC_I2S1_RX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S1_RX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S1_RX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5630,9 +5828,9 @@ static void DMAC_I2S1_RX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static damc_list_t DMAC_I2S1_TX_codec1;
+static dmac_list_t DMAC_I2S1_TX_codec1;
 
-static void DMAC_I2S1_TX_initialize_codec1(void)
+static void DMAC_I2S1_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = sizeof (aubufv_t);
@@ -5663,7 +5861,7 @@ static void DMAC_I2S1_TX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S1_TX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S1_TX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5688,9 +5886,9 @@ static void DMAC_I2S1_TX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static damc_list_t DMAC_I2S1_TX_hdmi48;
+static dmac_list_t DMAC_I2S1_TX_hdmi48;
 
-static void DMAC_I2S1_TX_initialize_hdmi48(void)
+static void DMAC_I2S1_TX_initialize_hdmi48(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = sizeof (hdmi48bufv_t);
@@ -5721,7 +5919,7 @@ static void DMAC_I2S1_TX_initialize_hdmi48(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S1_TX_hdmi48, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S1_TX_hdmi48, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5746,9 +5944,9 @@ static void DMAC_I2S1_TX_initialize_hdmi48(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static damc_list_t DMAC_I2S1_RX_codec1_8k;
+static dmac_list_t DMAC_I2S1_RX_codec1_8k;
 
-static void DMAC_I2S1_RX_initialize_codec1_8k(void)
+static void DMAC_I2S1_RX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = sizeof (aubufv_t);
@@ -5779,7 +5977,7 @@ static void DMAC_I2S1_RX_initialize_codec1_8k(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S1_RX_codec1_8k, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S1_RX_codec1_8k, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5804,9 +6002,9 @@ static void DMAC_I2S1_RX_initialize_codec1_8k(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static damc_list_t DMAC_I2S1_TX_codec1_8k;
+static dmac_list_t DMAC_I2S1_TX_codec1_8k;
 
-static void DMAC_I2S1_TX_initialize_codec1_8k(void)
+static void DMAC_I2S1_TX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = sizeof (aubufv_t);
@@ -5837,7 +6035,7 @@ static void DMAC_I2S1_TX_initialize_codec1_8k(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S1_TX_codec1_8k, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S1_TX_codec1_8k, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5866,9 +6064,9 @@ static void DMAC_I2S1_TX_initialize_codec1_8k(void)
 
 #if defined (I2S2) && WITHI2S2HW
 
-static damc_list_t DMAC_I2S2_TX_codec1;
+static dmac_list_t DMAC_I2S2_TX_codec1;
 
-static void DMAC_I2S2_TX_initialize_codec1(void)
+static void DMAC_I2S2_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 2;	// I2S2
 	const size_t dw = sizeof (aubufv_t);
@@ -5899,7 +6097,7 @@ static void DMAC_I2S2_TX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S2_TX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S2_TX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5927,9 +6125,9 @@ static void DMAC_I2S2_TX_initialize_codec1(void)
 
 #if defined (I2S1) && WITHI2S1HW
 
-static damc_list_t DMAC_I2S1_RX_fpga;
+static dmac_list_t DMAC_I2S1_RX_fpga;
 
-static void DMAC_I2S1_RX_initialize_fpga(void)
+static void DMAC_I2S1_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = sizeof (IFADCvalue_t);
@@ -5960,7 +6158,7 @@ static void DMAC_I2S1_RX_initialize_fpga(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S1_RX_fpga, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S1_RX_fpga, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -5992,9 +6190,9 @@ static void DMAC_I2S1_RX_initialize_fpga(void)
 // Allwinner A64 not support RX on I2S2
 #if ! defined (CPUSTYLE_A64) && ! defined (CPUSTYLE_T507)
 
-static damc_list_t DMAC_I2S2_RX_codec1;
+static dmac_list_t DMAC_I2S2_RX_codec1;
 
-static void DMAC_I2S2_RX_initialize_codec1(void)
+static void DMAC_I2S2_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 2;	// I2S2
 	const size_t dw = sizeof (aubufv_t);
@@ -6025,7 +6223,7 @@ static void DMAC_I2S2_RX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S2_RX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S2_RX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -6050,9 +6248,9 @@ static void DMAC_I2S2_RX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static damc_list_t DMAC_I2S2_RX_fpga;
+static dmac_list_t DMAC_I2S2_RX_fpga;
 
-static void DMAC_I2S2_RX_initialize_fpga(void)
+static void DMAC_I2S2_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 2;	// I2S2
 	const size_t dw = sizeof (IFADCvalue_t);
@@ -6083,7 +6281,7 @@ static void DMAC_I2S2_RX_initialize_fpga(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S2_RX_fpga, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S2_RX_fpga, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -6114,9 +6312,9 @@ static void DMAC_I2S2_RX_initialize_fpga(void)
 
 #if WITHI2S1HW
 
-static damc_list_t DMAC_I2S1_TX_fpga;
+static dmac_list_t DMAC_I2S1_TX_fpga;
 
-static void DMAC_I2S1_TX_initialize_fpga(void)
+static void DMAC_I2S1_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = sizeof (IFDACvalue_t);
@@ -6147,7 +6345,7 @@ static void DMAC_I2S1_TX_initialize_fpga(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S1_TX_fpga, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S1_TX_fpga, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -6175,9 +6373,9 @@ static void DMAC_I2S1_TX_initialize_fpga(void)
 
 #if WITHI2S2HW
 
-static damc_list_t DMAC_I2S2_TX_fpga;
+static dmac_list_t DMAC_I2S2_TX_fpga;
 
-static void DMAC_I2S2_TX_initialize_fpga(void)
+static void DMAC_I2S2_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 2;	// I2S2
 	const size_t dw = sizeof (IFDACvalue_t);
@@ -6208,7 +6406,7 @@ static void DMAC_I2S2_TX_initialize_fpga(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S2_TX_fpga, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S2_TX_fpga, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -6243,6 +6441,8 @@ static const codechw_t audiocodechw_i2s0_duplex_master =
 	DMAC_I2S0_TX_initialize_codec1,
 	hardware_i2s0_enable,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s0-duplex-master"
 };
 #endif /* defined(I2S0) && WITHI2S0HW */
@@ -6265,10 +6465,12 @@ static const codechw_t hdmihw_i2s1_duplex_master =
 {
 	hardware_i2s1_master_duplex_initialize_hdmi48,
 	hardware_dummy_initialize,
-	hardware_dummy_initialize,
+	hardware_dummy_dma_initialize,
 	DMAC_I2S1_TX_initialize_hdmi48,
 	hardware_i2s1_enable,
 	hardware_dummy_enable,
+	& dummy_vtable,
+	& dmabufferhdmi48tx_vtable,
 	"hdmihw-i2s1-duplex-master"
 };
 #endif /* defined(I2S1) && WITHI2S1HW */
@@ -6302,7 +6504,7 @@ static void DMAC_USB_RX_handler_UACOUT48(void * ctx, unsigned dmach, unsigned ir
 	save_dmabufferuacout48(addr);
 }
 
-static damc_list_t DMAC_USB_RX_UACOUT48;
+static dmac_list_t DMAC_USB_RX_UACOUT48;
 
 void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 {
@@ -6336,7 +6538,7 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACOUT;
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_USB_RX_UACOUT48, descr0, dmach);
+	dmac_list_initilaize(& DMAC_USB_RX_UACOUT48, descr0, dmach, & dmabufferuacout48_vtable);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -6381,7 +6583,7 @@ static void DMAC_USB_TX_handler_UACIN48(void * ctx, unsigned dmach, unsigned irq
 	release_dmabufferuacin48(addr);
 }
 
-static damc_list_t DMAC_USB_TX_UACIN48;
+static dmac_list_t DMAC_USB_TX_UACIN48;
 
 void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 {
@@ -6415,7 +6617,7 @@ void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_USB_TX_UACIN48, descr0, dmach);
+	dmac_list_initilaize(& DMAC_USB_TX_UACIN48, descr0, dmach, & dmabufferuacin48_vtable);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -6457,7 +6659,7 @@ static void DMAC_USB_TX_handler_UACINRTS96(void * ctx, unsigned dmach, unsigned 
 	release_dmabufferuacinrts96(addr);
 }
 
-static damc_list_t DMAC_USB_TX_UACINRTS96;
+static dmac_list_t DMAC_USB_TX_UACINRTS96;
 
 void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 {
@@ -6491,7 +6693,7 @@ void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_USB_TX_UACINRTS96, descr0, dmach);
+	dmac_list_initilaize(& DMAC_USB_TX_UACINRTS96, descr0, dmach, & dmabufferuacinrts96_vtable);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -6532,7 +6734,7 @@ static void DMAC_USB_TX_handler_UACINRTS192(void * ctx, unsigned dmach, unsigned
 	release_dmabufferuacinrts192(addr);
 }
 
-static damc_list_t DMAC_USB_TX_UACINRTS192;
+static dmac_list_t DMAC_USB_TX_UACINRTS192;
 
 void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 {
@@ -6566,7 +6768,7 @@ void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = DMAC_MODE_REGN_VALUE_UACIN;
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_USB_TX_UACINRTS192, descr0, dmach);
+	dmac_list_initilaize(& DMAC_USB_TX_UACINRTS192, descr0, dmach, & dmabufferuacinrts96_vtable);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -7218,7 +7420,7 @@ static void hardware_AudioCodec_enable_codec1(uint_fast8_t state)
 
 #if (CPUSTYLE_T113 || CPUSTYLE_F133)
 
-static damc_list_t DMAC_AudioCodec_RX_codec1;
+static dmac_list_t DMAC_AudioCodec_RX_codec1;
 
 static void DMAC_AudioCodec_RX_initialize_codec1(void)
 {
@@ -7249,7 +7451,7 @@ static void DMAC_AudioCodec_RX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_AudioCodec_RX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_AudioCodec_RX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -7290,7 +7492,7 @@ static void DMAC_AudioCodec_RX_initialize_codec1(void)
 
 #endif /* (CPUSTYLE_T113 || CPUSTYLE_F133) */
 
-static damc_list_t DMAC_AudioCodec_TX_codec1;
+static dmac_list_t DMAC_AudioCodec_TX_codec1;
 
 static void DMAC_AudioCodec_TX_initialize_codec1(void)
 {
@@ -7321,7 +7523,7 @@ static void DMAC_AudioCodec_TX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_AudioCodec_TX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_AudioCodec_TX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -7463,7 +7665,7 @@ static void hardware_DMIC_enable_codec1(uint_fast8_t state)
 
 #if (CPUSTYLE_T113 || CPUSTYLE_F133)
 
-static damc_list_t DMAC_DMIC_RX_codec1;
+static dmac_list_t DMAC_DMIC_RX_codec1;
 
 static void DMAC_DMIC_RX_initialize_codec1(void)
 {
@@ -7494,7 +7696,7 @@ static void DMAC_DMIC_RX_initialize_codec1(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_DMIC_RX_codec1, descr0, dmach);
+	dmac_list_initilaize(& DMAC_DMIC_RX_codec1, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -7662,6 +7864,8 @@ static const codechw_t audiocodechw_i2s1_duplex_slave =
 	DMAC_I2S1_TX_initialize_codec1,
 	hardware_i2s1_enable,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s1-duplex-slave"
 };
 
@@ -7673,6 +7877,8 @@ static const codechw_t audiocodechw_8k_i2s1_duplex_slave =
 	DMAC_I2S1_TX_initialize_codec1_8k,
 	hardware_i2s1_enable,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw_8k-i2s1-duplex-slave"
 };
 
@@ -7690,6 +7896,8 @@ static const codechw_t audiocodechw_i2s2_duplex_slave =
 	DMAC_I2S2_TX_initialize_codec1,
 	hardware_i2s2_enable,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s2-duplex-slave"
 };
 
@@ -7701,6 +7909,8 @@ static const codechw_t fpgacodechw_i2s2_duplex_master =
 	DMAC_I2S2_TX_initialize_fpga,
 	hardware_i2s2_enable,
 	hardware_dummy_enable,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-i2s2-duplex-master"
 };
 
@@ -7712,6 +7922,8 @@ static const codechw_t fpgacodechw_i2s2_duplex_slave =
 	DMAC_I2S2_TX_initialize_fpga,
 	hardware_i2s2_enable,
 	hardware_dummy_enable,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-i2s2-duplex-slave"
 };
 
@@ -7723,6 +7935,8 @@ static const codechw_t audiocodechw_i2s2_duplex_master =
 	DMAC_I2S2_TX_initialize_codec1,
 	hardware_i2s2_enable,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s2-duplex-master"
 };
 
@@ -7739,6 +7953,8 @@ static const codechw_t fpgacodechw_i2s1_duplex_slave =
 	DMAC_I2S1_TX_initialize_fpga,
 	hardware_i2s1_enable,
 	hardware_dummy_enable,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-i2s1-duplex-slave"
 };
 
@@ -7746,9 +7962,9 @@ static const codechw_t fpgacodechw_i2s1_duplex_slave =
 
 #if defined(I2S0) && WITHI2S0HW
 
-static damc_list_t DMAC_I2S0_RX_fpga;
+static dmac_list_t DMAC_I2S0_RX_fpga;
 
-static void DMAC_I2S0_RX_initialize_fpga(void)
+static void DMAC_I2S0_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	unsigned ix = 0;	// I2S0
 	const size_t dw = sizeof (IFADCvalue_t);
@@ -7779,7 +7995,7 @@ static void DMAC_I2S0_RX_initialize_fpga(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S0_RX_fpga, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S0_RX_fpga, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -7804,9 +8020,9 @@ static void DMAC_I2S0_RX_initialize_fpga(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static damc_list_t DMAC_I2S0_TX_fpga;
+static dmac_list_t DMAC_I2S0_TX_fpga;
 
-static void DMAC_I2S0_TX_initialize_fpga(void)
+static void DMAC_I2S0_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 0;	// I2S0
 	const size_t dw = sizeof (IFDACvalue_t);
@@ -7837,7 +8053,7 @@ static void DMAC_I2S0_TX_initialize_fpga(void)
 	DMAC->CH [dmach].DMAC_EN_REGN = 0;	// 0: Disabled
 	DMAC->CH [dmach].DMAC_MODE_REGN = 0*(UINT32_C(1) << 3) | 0*(UINT32_C(1) << 2);	// mode: DMA_DST_MODE, DMA_SRC_MODE
 	DMAC->CH [dmach].DMAC_PAU_REGN = 0;	// 0: Resume Transferring
-	damc_list_initilaize(& DMAC_I2S0_TX_fpga, descr0, dmach);
+	dmac_list_initilaize(& DMAC_I2S0_TX_fpga, descr0, dmach, vtbl);
 
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(descr0); ++ i)
@@ -7870,6 +8086,8 @@ static const codechw_t fpgacodechw_i2s0_duplex_master =
 	DMAC_I2S0_TX_initialize_fpga,
 	hardware_i2s0_enable,
 	hardware_dummy_enable,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-i2s0-duplex-master"
 };
 
@@ -7881,6 +8099,8 @@ static const codechw_t fpgacodechw_i2s0_duplex_slave =
 	DMAC_I2S0_TX_initialize_fpga,
 	hardware_i2s0_enable,
 	hardware_dummy_enable,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-i2s0-duplex-slave"
 };
 
@@ -8529,6 +8749,8 @@ static const codechw_t fpgacodechw_ssif1_duplex_master =
 	r7s721_ssif1_dmatx_initialize_fpga_tx,
 	r7s721_ssif1_duplex_enable_fpga,
 	hardware_dummy_enable,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-ssif1-duplex-master"
 };
 
@@ -8540,6 +8762,8 @@ static const codechw_t fpgacodechw_ssif1_duplex_slave =
 	r7s721_ssif1_dmatx_initialize_fpga_tx,
 	r7s721_ssif1_duplex_enable_fpga,
 	hardware_dummy_enable,
+	& dmabuffer32rx_vtable,
+	& dmabuffer32tx_vtable,
 	"fpgacodechw-ssif1-duplex-slave"
 };
 
@@ -8742,6 +8966,8 @@ static const codechw_t fpgaspectrumhw_ssif2_rx_slave =
 		xcz_audio_tx_init,
 		xcz_audio_rx_enable,
 		xcz_audio_tx_enable,
+		& dmabuffer16rx_vtable,
+		& dmabuffer16tx_vtable,
 		"ZYNQ audio codec"
 	};
 
@@ -8831,10 +9057,12 @@ static const codechw_t audiocodechw_dummy =
 {
 	hardware_dummy_initialize,
 	hardware_dummy_initialize,
-	hardware_dummy_initialize,
-	hardware_dummy_initialize,
+	hardware_dummy_dma_initialize,
+	hardware_dummy_dma_initialize,
 	hardware_dummy_enable,
 	hardware_dummy_enable,
+	& dummy_vtable,
+	& dummy_vtable,
 	"dummy audio codec"
 };
 
@@ -8842,10 +9070,12 @@ static const codechw_t fpgaiqhw_dummy =
 {
 	hardware_dummy_initialize,
 	hardware_dummy_initialize,
-	hardware_dummy_initialize,
-	hardware_dummy_initialize,
+	hardware_dummy_dma_initialize,
+	hardware_dummy_dma_initialize,
 	hardware_dummy_enable,
 	hardware_dummy_enable,
+	& dummy_vtable,
+	& dummy_vtable,
 	"dummy FPGA I/Q"
 };
 
@@ -8853,10 +9083,12 @@ static const codechw_t fpgaspectrumhw_dummy =
 {
 	hardware_dummy_initialize,
 	hardware_dummy_initialize,
-	hardware_dummy_initialize,
-	hardware_dummy_initialize,
+	hardware_dummy_dma_initialize,
+	hardware_dummy_dma_initialize,
 	hardware_dummy_enable,
 	hardware_dummy_enable,
+	& dummy_vtable,
+	& dummy_vtable,
 	"dummy FPGA spectrum for WFM"
 };
 
@@ -9010,8 +9242,8 @@ void hardware_channels_enable(void)
 		const codechw_t * const p = channels [i];
 		//
 		PRINTF(PSTR("hardware_channels_enable: %s\n"), p->label);
-		p->initializedma_rx();
-		p->initializedma_tx();
+		p->initializedma_rx(p->vtbl_rx);
+		p->initializedma_tx(p->vtbl_tx);
 		p->enable_rx(1);
 		p->enable_tx(1);
 	}
