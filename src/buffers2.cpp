@@ -1154,14 +1154,22 @@ uintptr_t allocate_dmabuffer16rx(void)
 	return (uintptr_t) dest->buff;
 }
 
-//// may be zero
-//uintptr_t getfilled_dmabuffer16rx(void)
-//{
-//	voice16rx_t * dest;
-//	if (! codec16rx.get_readybuffer(& dest))
-//		return 0;
-//	return (uintptr_t) dest->buff;
-//}
+// may be zero
+// open for EHCI
+uintptr_t getfilled_dmabuffer16rx(void)
+{
+	voice16rx_t * dest;
+	if (! codec16rx.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) dest->buff;
+}
+
+// open for EHCI
+void save_dmabuffer16tx(uintptr_t addr)
+{
+	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
+	codec16tx.save_readybuffer(p);
+}
 
 // Возвращает количество элементов буфера, обработанных за вызов
 static unsigned getcbf_dmabuffer16rx(aubufv_t * b, FLOAT_t * dest)
@@ -1251,12 +1259,6 @@ uintptr_t allocate_dmabuffer16tx(void)
 		ASSERT(0);
 	return (uintptr_t) dest->buff;
 }
-
-//void save_dmabuffer16tx(uintptr_t addr)
-//{
-//	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
-//	codec16tx.save_readybuffer(p);
-//}
 
 void release_dmabuffer16tx(uintptr_t addr)
 {

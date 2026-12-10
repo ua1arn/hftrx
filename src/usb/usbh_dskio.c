@@ -13,6 +13,7 @@
 #include <string.h>
 
 #if WITHUSBHW
+#define USB_DEFAULT_BLOCK_SIZE 512
 
 #include "src/fatfs/ff.h"
 #include "src/fatfs/diskio.h"		/* FatFs lower layer API */
@@ -29,9 +30,201 @@
 
 #include "sdcard.h"
 //#include "src/fatfs/ff.h"
-#define USB_DEFAULT_BLOCK_SIZE 512
+#if CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 
-#if WITHTINYUSB && CFG_TUH_ENABLED
+#include "src/ehci/usbh_msc.h"
+// Include FatFs headers (ff.h / diskio.h) as used in your project
+
+//--------------------------------------------------------------------+
+// USB Host Mass Storage Class (MSC) DiskIO Glue
+//--------------------------------------------------------------------+
+
+typedef struct usbh_disk_sync_tag
+{
+	volatile uint_fast8_t done;
+	volatile uint_fast8_t ok;
+} usbh_disk_sync_t;
+
+uint_fast8_t hamradio_get_usbmsc_active(void)
+{
+	return usbh_msc_is_ready(0) ? 1U : 0U;
+}
+
+//--------------------------------------------------------------------+
+// User-mode synchronization primitives (adapt to your RTOS / bare-metal)
+//--------------------------------------------------------------------+
+
+static void usbh_msc_mutex_lock(BYTE pdrv)
+{
+	(void) pdrv;
+	// TODO: acquire mutex/semaphore for pdrv if multiple user threads access FatFs concurrently
+}
+
+static void usbh_msc_mutex_unlock(BYTE pdrv)
+{
+	(void) pdrv;
+	// TODO: release mutex/semaphore for pdrv
+}
+
+static void usbh_msc_wait_io(BYTE pdrv, usbh_disk_sync_t * sync)
+{
+	while (!sync->done && usbh_msc_is_ready(pdrv))
+	{
+		// If USB Host stack runs in polling mode from user mode, pump it here:
+		// usbh_task();
+		// If interrupt-driven with RTOS, wait on semaphore/event or yield:
+		__DMB();
+	}
+}
+
+static void disk_io_complete_cb(usbh_dev_t * dev, bool ok, void * ctx)
+{
+	(void) dev;
+	usbh_disk_sync_t * const sync = (usbh_disk_sync_t *) ctx;
+	sync->ok = ok ? 1U : 0U;
+	__DMB();
+	sync->done = 1U;
+}
+
+//--------------------------------------------------------------------+
+// DiskIO Implementation
+//--------------------------------------------------------------------+
+
+static DSTATUS USB_disk_status(
+	BYTE pdrv		/* Physical drive number to identify the drive */
+)
+{
+	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
+		return STA_NOINIT | STA_NODISK;
+
+	return 0;
+}
+
+static DSTATUS USB_disk_initialize(
+	BYTE pdrv		/* Physical drive number to identify the drive */
+)
+{
+	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
+		return STA_NOINIT | STA_NODISK;
+
+	return 0;
+}
+
+static DRESULT USB_disk_read(
+	BYTE pdrv,		/* Physical drive number to identify the drive */
+	BYTE * buff,	/* Data buffer to store read data */
+	LBA_t sector,	/* Start sector in LBA */
+	UINT count		/* Number of sectors to read */
+)
+{
+	if (pdrv >= USBH_MSC_MAX_INSTANCES || buff == NULL || count == 0)
+		return RES_PARERR;
+
+	if (!usbh_msc_is_ready(pdrv))
+		return RES_NOTRDY;
+
+	usbh_msc_mutex_lock(pdrv);
+
+	usbh_disk_sync_t sync = { 0U, 0U };
+	DRESULT res = RES_ERROR;
+
+	if (usbh_msc_read_sectors(pdrv, (uint32_t) sector, (uint16_t) count, buff, disk_io_complete_cb, & sync))
+	{
+		usbh_msc_wait_io(pdrv, & sync);
+
+		if (!usbh_msc_is_ready(pdrv))
+			res = RES_NOTRDY;
+		else if (sync.done && sync.ok)
+			res = RES_OK;
+	}
+
+	usbh_msc_mutex_unlock(pdrv);
+	return res;
+}
+
+#if FF_FS_READONLY == 0
+
+static DRESULT USB_disk_write(
+	BYTE pdrv,			/* Physical drive number to identify the drive */
+	const BYTE * buff,	/* Data to be written */
+	LBA_t sector,		/* Start sector in LBA */
+	UINT count			/* Number of sectors to write */
+)
+{
+	if (pdrv >= USBH_MSC_MAX_INSTANCES || buff == NULL || count == 0)
+		return RES_PARERR;
+
+	if (!usbh_msc_is_ready(pdrv))
+		return RES_NOTRDY;
+
+	usbh_msc_mutex_lock(pdrv);
+
+	usbh_disk_sync_t sync = { 0U, 0U };
+	DRESULT res = RES_ERROR;
+
+	if (usbh_msc_write_sectors(pdrv, (uint32_t) sector, (uint16_t) count, buff, disk_io_complete_cb, & sync))
+	{
+		usbh_msc_wait_io(pdrv, & sync);
+
+		if (!usbh_msc_is_ready(pdrv))
+			res = RES_NOTRDY;
+		else if (sync.done && sync.ok)
+			res = RES_OK;
+	}
+
+	usbh_msc_mutex_unlock(pdrv);
+	return res;
+}
+
+#endif
+
+/* Flush buffered data to storage media */
+static DRESULT USB_Sync(BYTE pdrv)
+{
+	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
+		return RES_NOTRDY;
+
+	return RES_OK;
+}
+
+// for _USE_MKFS
+static DRESULT USB_Get_Sector_Count(
+	BYTE pdrv,		/* Physical drive number (0..) */
+	LBA_t * buff	/* Data buffer to store sector count */
+)
+{
+	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
+		return RES_NOTRDY;
+
+	* buff = (LBA_t) usbh_msc_get_sector_count(pdrv);
+	return RES_OK;
+}
+
+// for _USE_MKFS
+static DRESULT USB_Get_Block_Size(
+	BYTE pdrv,		/* Physical drive number (0..) */
+	DWORD * buff	/* Data buffer to store erase block size */
+)
+{
+	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
+		return RES_NOTRDY;
+
+	* buff = usbh_msc_get_sector_size(pdrv) / FF_MAX_SS;
+	return RES_OK;
+}
+
+const struct drvfunc USBH_drvfunc =
+{
+	USB_disk_initialize,
+	USB_disk_status,
+	USB_Sync,
+	USB_disk_write,
+	USB_disk_read,
+	USB_Get_Sector_Count,
+	USB_Get_Block_Size,
+};
+
+#elif WITHTINYUSB && CFG_TUH_ENABLED
 
 
 //--------------------------------------------------------------------+
@@ -232,12 +425,12 @@ static DRESULT USB_disk_write (
 //}
 
 static
-DSTATUS USB_Initialize (
+DSTATUS USB_disk_Initialize (
 	BYTE drv				/* Physical drive nmuber (0..) */
 	)
 {
 	  /* CAUTION : USB Host library has to be initialized in the application */
-	//PRINTF(PSTR("USB_Initialize: drv=%d\n"), (int) drv);
+	//PRINTF(PSTR("USB_disk_Initialize: drv=%d\n"), (int) drv);
 	return 0;
 	if (1)
 	{
@@ -286,7 +479,7 @@ DRESULT USB_Get_Block_Size(
 
 const struct drvfunc USBH_drvfunc =
 {
-	USB_Initialize,
+	USB_disk_Initialize,
 	USB_disk_status,
 	USB_Sync,
 	USB_disk_write,
@@ -302,7 +495,7 @@ const struct drvfunc USBH_drvfunc =
 const struct drvfunc USBH_drvfunc;
 /*=
 {
-	USB_Initialize,
+	USB_disk_Initialize,
 	USB_disk_status,
 	USB_Sync,
 	USB_disk_write,
@@ -322,12 +515,12 @@ uint_fast8_t hamradio_get_usbmsc_active(void)
 #include "Class/MSC/Inc/usbh_msc.h"
 
 static
-DSTATUS USB_Initialize (
+DSTATUS USB_disk_Initialize (
 	BYTE drv				/* Physical drive nmuber (0..) */
 	)
 {
 	  /* CAUTION : USB Host library has to be initialized in the application */
-	//PRINTF(PSTR("USB_Initialize: drv=%d\n"), (int) drv);
+	//PRINTF(PSTR("USB_disk_Initialize: drv=%d\n"), (int) drv);
 	return 0;
 	if (1)
 	{
@@ -515,7 +708,7 @@ uint_fast8_t hamradio_get_usbmsc_active(void)
 
 const struct drvfunc USBH_drvfunc =
 {
-	USB_Initialize,
+	USB_disk_Initialize,
 	USB_disk_status,
 	USB_Sync,
 	USB_disk_write,

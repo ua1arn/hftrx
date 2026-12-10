@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if CPUSTYLE_ALLWINNER
 
 #if WITHUSBCDCACM
 #include "board.h"
@@ -371,3 +372,4 @@ void usbd_cdc_tx(void *ctx, uint_fast8_t c)
 	IRQLSPIN_UNLOCK(&catlock, oldIrql);
 }
 #endif /* WITHUSBCDCACM */
+#endif

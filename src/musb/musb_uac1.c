@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if CPUSTYLE_ALLWINNER
 
 #if WITHUSBUAC && !WITHUAC2
 #include "formats.h"
@@ -238,3 +239,4 @@ void uac1_register_all(musb_dev_t *dev)
 
 #endif /* WITHUSBUAC && !WITHUAC2 */
 
+#endif

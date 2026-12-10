@@ -592,7 +592,7 @@ void RAMFUNC_NONILINE DMA1_Stream4_IRQHandler_codec1_tx(void)
 // Инициализация DMA по передаче I2S2
 // Use dcache_clean
 static void 
-DMA_I2S2_TX_initialize_codec1(void)
+DMA_I2S2_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	/* SPI2_TX - Stream4, Channel0 */ 
 	/* DMA для передачи по I2S2*/
@@ -699,7 +699,7 @@ DMA_I2S2ext_rx_init_audio(void)
 
 /* Инициализация DMA для прёма по I2S3 */
 static void 
-DMA_I2S3_RX_initialize_codec1(void)
+DMA_I2S3_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	/* I2S3_RX - DMA1, Stream0, Channel0 */ 
 #if CPUSTYLE_STM32MP1
@@ -758,7 +758,7 @@ DMA_I2S3_RX_initialize_codec1(void)
 
 /* Инициализация DMA для прёма по I2S2 (дуплекс) */
 static void
-DMA_I2S2_RX_initialize_codec1(void)
+DMA_I2S2_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	/* I2S2_RX - DMA1, Stream0, Channel0 */
 #if CPUSTYLE_STM32MP1
@@ -1275,6 +1275,8 @@ static const codechw_t audiocodechw_i2s2_i2s2ext_duplex_master =
 	DMA_I2S2_TX_initialize_codec1,				// DMA по передаче канал 0
 	hardware_i2s2_duplex_enable_codec1,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s2-i2s2ext-duplex-master"
 };
 
@@ -1289,6 +1291,8 @@ static const codechw_t audiocodechw_i2s2_duplex_slave =
 	DMA_I2S2_TX_initialize_codec1,					// DMA по передаче SPI2_TX
 	hardware_i2s2_duplex_enable_codec1,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s2-duplex-slave"
 };
 
@@ -1301,6 +1305,8 @@ static const codechw_t audiocodechw_i2s2_duplex_master =
 	DMA_I2S2_TX_initialize_codec1,					// DMA по передаче SPI2_TX
 	hardware_i2s2_duplex_enable_codec1,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s2-duplex-master"
 };
 
@@ -1310,10 +1316,12 @@ static const codechw_t audiocodechw_i2s2_tx_slave =
 {
 	hardware_dummy_initialize,	/* Интерфейс к НЧ кодеку - микрофон */
 	hardware_i2s2_slave_tx_initialize_codec1,	/* Интерфейс к НЧ кодеку - наушники */
-	hardware_dummy_initialize,					// DMA по приёму SPI3_RX - DMA1, Stream0, Channel0
+	hardware_dummy_dma_initialize,					// DMA по приёму SPI3_RX - DMA1, Stream0, Channel0
 	DMA_I2S2_TX_initialize_codec1,					// DMA по передаче канал 0
 	hardware_dummy_enable,
 	hardware_i2s2_tx_enable_codec1,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s2-tx-slave"
 };
 
@@ -1322,9 +1330,11 @@ static const codechw_t audiocodechw_i2s3_rx_slave =
 	hardware_i2s3_slave_rx_initialize_codec1,	/* Интерфейс к НЧ кодеку - микрофон */
 	hardware_dummy_initialize,	/* Интерфейс к НЧ кодеку - наушники */
 	DMA_I2S3_RX_initialize_codec1,					// DMA по приёму SPI3_RX - DMA1, Stream0, Channel0
-	hardware_dummy_initialize,					// DMA по передаче канал 0
+	hardware_dummy_dma_initialize,					// DMA по передаче канал 0
 	hardware_i2s3_rx_enable_codec1,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s3-rx-slave"
 };
 
@@ -2926,7 +2936,7 @@ static void DMA_SAI2_A_TX_initialize_codec1(void)
 
 // TX	SAI2_A	DMA2	Stream 4	Channel 3
 // Use dcache_clean
-static void DMA_SAI2_A_TX_initialize_fpga(void)
+static void DMA_SAI2_A_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 #if CPUSTYLE_STM32MP1
 	RCC->MP_AHB2ENSETR = RCC_MP_AHB2ENSETR_DMA2EN; // включил DMA2
@@ -3111,7 +3121,7 @@ static void DMA_SAI2_B_RX_initialize_codec1(void)
 
 /* DMA для прёма по SAI_2_B  - инициализация */
 //	RX	SAI2_B	DMA2	Stream7	Channel 0
-static void DMA_SAI2_B_RX_initialize_fpga(void)
+static void DMA_SAI2_B_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 #if CPUSTYLE_STM32MP1
 	RCC->MP_AHB2ENSETR = RCC_MP_AHB2ENSETR_DMA2EN; // включил DMA2
@@ -3448,6 +3458,8 @@ static const codechw_t audiocodechw_sai1_a_tx_b_rx_master =
 	DMA_SAI1_A_TX_initialize_codec1,					// DMA по передаче
 	hardware_sai1_b_enable_codec1,
 	hardware_sai1_a_enable_codec1,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-sai1-a-tx-b-rx-master"
 };
 #endif /* WITHCODEC1_SAI1_A_TX_B_RX_MASTER */
@@ -3461,6 +3473,8 @@ static const codechw_t audiocodechw_sai2_a_tx_b_rx_master =
 	DMA_SAI2_A_TX_initialize_codec1,					// DMA по передаче
 	hardware_sai2_b_enable_codec1,
 	hardware_sai2_a_enable_codec1,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-sai1-a-tx-b-rx-master"
 };
 #endif /* WITHCODEC1_SAI2_A_TX_B_RX_MASTER */
@@ -6456,6 +6470,8 @@ static const codechw_t audiocodechw_i2s1_duplex_master =
 	DMAC_I2S1_TX_initialize_codec1,
 	hardware_i2s1_enable,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-i2s1-duplex-master"
 };
 #endif /* defined(I2S1) && WITHI2S1HW */
@@ -7556,6 +7572,8 @@ static const codechw_t audiocodechw_AudioCodec_duplex_master =
 	DMAC_AudioCodec_TX_initialize_codec1,
 	hardware_AudioCodec_enable_codec1,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"audiocodechw-hwblock-duplex-master"
 };
 
@@ -7745,6 +7763,8 @@ static const codechw_t audiocodechw_DMIC_duplex_master =
 	hardware_dummy_initialize,
 	hardware_DMIC_enable_codec1,
 	hardware_dummy_enable,
+	& dmabuffer16rx_vtable,
+	& dmabuffer16tx_vtable,
 	"dmichw-rx-master"
 };
 

@@ -5312,7 +5312,9 @@ void dsp_fillphones(unsigned nsamples)
 	#endif
 		}
 		elfill_dmabuffer16tx(b.IV, b.QV);
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
 		elfill_dmabufferusbhostout48(b.IV, b.QV);	// recordsampleHOSTUAC
+#endif
 #if WITHHDMITVHW
 		elfill_dmabufferhdmi48tx(b.IV, b.QV);
 #endif /* WITHHDMITVHW */

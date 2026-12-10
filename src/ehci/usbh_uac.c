@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
 #include "clocks.h"
 #include "usbh_uac.h"
 #include "formats.h"
@@ -520,3 +521,4 @@ bool usbh_uac_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
     return true;
 }
 
+#endif

@@ -1,4 +1,5 @@
 #include "hardware.h"
+#if CPUSTYLE_ALLWINNER
 #include "formats.h"
 #include "clocks.h"
 #include "smhc_emmc.h"
@@ -633,3 +634,4 @@ bool emmc_write_blocks(const emmc_t * const emmc, const uint32_t sector,
     /* Poll CMD13 until eMMC internal flash programming finishes and state returns to TRAN */
     return emmc_wait_tran(emmc, 1000U);
 }
+#endif

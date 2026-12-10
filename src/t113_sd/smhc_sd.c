@@ -1,4 +1,5 @@
 #include "hardware.h"
+#if CPUSTYLE_ALLWINNER
 #include "formats.h"
 #include "clocks.h"
 #include "smhc_sd.h"
@@ -680,3 +681,4 @@ bool sd_write_blocks(const sdhci_t * const sdhci, const uint32_t sector,
     /* Poll CMD13 until card internal flash programming finishes and state returns to TRAN */
     return sd_wait_card_tran(sdhci, 1000);
 }
+#endif

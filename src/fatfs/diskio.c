@@ -299,7 +299,8 @@ static const struct drvfunc * const drvfuncs [] =
 	& USBH_drvfunc,
 #endif /* WITHUSEUSBFLASH */
 #if WITHUSESDCARD && WITHSDHCHW
-	& SD_drvfunc,	// SD, eMMC
+	& SD_drvfunc,	// eMMC
+	& EMMC_drvfunc,	// eMMC
 #endif /* WITHUSESDCARD */
 #if WITHUSESDCARD && ! WITHSDHCHW
 	& MMC_drvfunc,

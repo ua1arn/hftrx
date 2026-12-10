@@ -1,4 +1,6 @@
 #include "hardware.h"
+#if WITHUSESDCARD && WITHSDHCHW
+#if CPUSTYLE_ALLWINNER
 #include "formats.h"
 #include "clocks.h"
 #include "smhc_sd.h"
@@ -418,3 +420,5 @@ void sdcardhw_initialize(void)
 	HARDWARE_SDIOSENSE_INITIALIZE();
 	HARDWARE_SDIOPOWER_INITIALIZE();
 }
+#endif
+#endif /* WITHUSESDCARD && WITHSDHCHW */

@@ -56,6 +56,8 @@ void Error_Handler(void);
 #elif WITHCHERRYUSB
 #elif CPUSTYLE_ALLWINNER
 #include "src/ehci/usbh_core.h"
+#elif CPUSTYLE_STM32MP1
+#include "src/ehci/usbh_core.h"
 #else
 	// ST
 	#include "usbh_core.h"
@@ -213,6 +215,7 @@ void MX_USB_DEVICE_DeInit(void)
 
 #elif WITHCHERRYUSB
 #elif CPUSTYLE_ALLWINNER
+#elif CPUSTYLE_STM32MP1
 #else
 // ST
 
@@ -360,14 +363,14 @@ void USBH_HID_EventCallback(USBH_HandleTypeDef *phost)
 
 
 #if defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
-#if CPUSTYLE_ALLWINNER
+#if CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 #include "src/ehci/usbh_core.h"
 usbh_host_t g_usbh_host0;
 #endif
 /* User-mode function */
 void MX_USB_HOST_Init(void)
 {
-#if CPUSTYLE_ALLWINNER
+#if CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 	ohciehci_clk_init();
 	const uintptr_t ehci_base = (uintptr_t)WITHUSBHW_EHCI;
 	const uintptr_t ehci_op_base = ehci_base + 0x10;
@@ -408,7 +411,7 @@ void MX_USB_HOST_DeInit(void)
 //	tuh_deinit(BOARD_TUH_RHPORT);
 //	ohciehci_clk_deinit();
 #elif WITHCHERRYUSB
-#elif CPUSTYLE_ALLWINNER
+#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 #else /* WITHTINYUSB */
 	// ST
 	USBH_DeInit(& hUsbHostHS);
@@ -424,7 +427,7 @@ void MX_USB_HOST_Process(void)
 #if WITHTINYUSB && CFG_TUH_ENABLED
 	tuh_task();
 #elif WITHCHERRYUSB
-#elif CPUSTYLE_ALLWINNER
+#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 	usbh_poll_task(&g_usbh_host0);	// 50 ms need
 #else
 	// ST
@@ -571,7 +574,7 @@ void board_usb_activate(void)
 #if (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI))
 #if WITHTINYUSB
 #elif WITHCHERRYUSB
-#elif CPUSTYLE_ALLWINNER
+#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 #else
 	// ST
 	if (USBH_Start(& hUsbHostHS) != USBH_OK)
@@ -588,7 +591,7 @@ void board_usb_deactivate(void)
 {
 #if WITHTINYUSB
 #elif WITHCHERRYUSB
-#elif CPUSTYLE_ALLWINNER
+#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 #else /* WITHTINYUSB */
 	// ST
 #if WITHUSBHW
