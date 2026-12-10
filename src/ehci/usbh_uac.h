@@ -8,6 +8,7 @@ extern "C" {
 #endif
 
 #define USBH_UAC_MAX_INSTANCES      2U
+#define USBH_UAC_MAX_FU_UNITS       4U
 #define USBH_UAC_RING_PKTS          8U
 #define USBH_UAC_PKT_STRIDE         512U
 #define USBH_UAC_DEFAULT_SR         48000U
@@ -23,12 +24,18 @@ typedef struct {
     uint8_t     bit_res;
     uint32_t    sample_rate;
     bool        is_uac2;
+    bool        has_freq_ctrl;
 } usbh_uac_stream_cfg_t;
 
 typedef struct {
     bool                    in_use;
     usbh_dev_t             *dev;
     uint8_t                 state;
+
+    uint8_t                 ac_iface;
+    uint8_t                 fu_ids[USBH_UAC_MAX_FU_UNITS];
+    uint8_t                 fu_count;
+    uint8_t                 fu_idx;
 
     usbh_uac_stream_cfg_t   in_cfg;
     usbh_uac_stream_cfg_t   out_cfg;

@@ -512,63 +512,49 @@ bool usbh_ehci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 	return true;
 }
 
-static uint32_t ehci_calc_sitd_buf1(uintptr_t pkt_addr, uint32_t xfer_len,
-bool is_in)
+static uint32_t ehci_calc_sitd_buf1(uintptr_t pkt_addr, uint32_t xfer_len, bool is_in)
 {
-	uint32_t buf1 = ((uint32_t) pkt_addr + 0x1000U) & ~0xFFFU;
-	if (!is_in)
-	{
-		uint32_t t_count = (xfer_len + 187U) / 188U;
-		if (t_count == 0)
-			t_count = 1U;
-		if (t_count > 6U)
-			t_count = 6U;
-		const uint32_t tp = (t_count > 1U) ? (1U << 3) : 0U;
-		buf1 |= tp | t_count;
-	}
-	return buf1;
+    const uintptr_t end_addr = (xfer_len > 0) ? (pkt_addr + xfer_len - 1U) : pkt_addr;
+    uint32_t buf1 = (uint32_t)(end_addr & ~(uintptr_t)0xFFFU);
+    if (!is_in)
+    {
+        uint32_t t_count = (xfer_len + 187U) / 188U;
+        if (t_count == 0) t_count = 1U;
+        if (t_count > 6U) t_count = 6U;
+        const uint32_t tp = (t_count > 1U) ? (1U << 3) : 0U;
+        buf1 |= tp | t_count;
+    }
+    return buf1;
 }
 
-static void ehci_unlink_periodic_desc(ehci_priv_t *priv, uint32_t fidx,
-		uint32_t target_phys)
+static void ehci_unlink_periodic_desc(ehci_priv_t *priv, uint32_t fidx, uint32_t target_phys)
 {
-	uint32_t cur = priv->periodic_list[fidx];
-	if (cur == target_phys)
-	{
-		if ((target_phys & 0x06U) == EHCI_LINK_TYPE_ITD)
-		{
-			ehci_itd_t *const itd = (ehci_itd_t*) (uintptr_t) (target_phys
-					& ~0x1FU);
-			priv->periodic_list[fidx] = itd->next_link;
-		}
-		else if ((target_phys & 0x06U) == EHCI_LINK_TYPE_SITD)
-		{
-			ehci_sitd_t *const sitd = (ehci_sitd_t*) (uintptr_t) (target_phys
-					& ~0x1FU);
-			priv->periodic_list[fidx] = sitd->next_link;
-		}
-		return;
-	}
+    uint32_t cur = priv->periodic_list[fidx];
+    if (cur == target_phys)
+    {
+        dcache_invalidate((uintptr_t)(target_phys & ~0x1FU), EHCI_DMA_ALIGN);
+        priv->periodic_list[fidx] = *(volatile uint32_t *)(uintptr_t)(target_phys & ~0x1FU);
+        return;
+    }
 
-	for (uint32_t guard = 0; guard < 16U; guard++)
-	{
-		if ((cur & EHCI_LINK_TERMINATE) || (cur & 0x06U) == EHCI_LINK_TYPE_QH)
-		{
-			return;
-		}
-		volatile uint32_t *const next_ptr =
-				(volatile uint32_t*) (uintptr_t) (cur & ~0x1FU);
-		const uint32_t next_val = *next_ptr;
-		if (next_val == target_phys)
-		{
-			const uint32_t after_target =
-					*(volatile uint32_t*) (uintptr_t) (target_phys & ~0x1FU);
-			*next_ptr = after_target;
-			dcache_clean_invalidate((uintptr_t) next_ptr, EHCI_DMA_ALIGN);
-			return;
-		}
-		cur = next_val;
-	}
+    for (uint32_t guard = 0; guard < 16U; guard++)
+    {
+        if ((cur & EHCI_LINK_TERMINATE) || (cur & 0x06U) == EHCI_LINK_TYPE_QH)
+        {
+            return;
+        }
+        volatile uint32_t * const next_ptr = (volatile uint32_t *)(uintptr_t)(cur & ~0x1FU);
+        dcache_invalidate((uintptr_t)next_ptr, EHCI_DMA_ALIGN);
+        const uint32_t next_val = *next_ptr;
+        if (next_val == target_phys)
+        {
+            dcache_invalidate((uintptr_t)(target_phys & ~0x1FU), EHCI_DMA_ALIGN);
+            *next_ptr = *(volatile uint32_t *)(uintptr_t)(target_phys & ~0x1FU);
+            dcache_clean_invalidate((uintptr_t)next_ptr, EHCI_DMA_ALIGN);
+            return;
+        }
+        cur = next_val;
+    }
 }
 
 bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_t interval,
@@ -643,7 +629,19 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps, uint8_
                              | ((uint32_t)(dev->hub_addr & 0x7FU) << 16)
                              | ((uint32_t)ep_num << 8)
                              | dev->dev_addr;
-            sitd->schedule   = (is_in ? (0x1CU << 8) : 0x00U) | 0x01U;
+
+            if (!is_in)
+            {
+                uint32_t t_count = (strm->mps + 187U) / 188U;
+                if (t_count == 0) t_count = 1U;
+                if (t_count > 6U) t_count = 6U;
+                sitd->schedule = ((1U << t_count) - 1U); /* e.g. 0x03 for 192 bytes (uFrame 0 & 1) */
+            }
+            else
+            {
+                sitd->schedule = (0xF0U << 8) | 0x04U; /* Start-Split in uFrame 2, Complete-Split in uFrames 4,5,6,7 */
+            }
+
             sitd->state      = SITD_IOC | ((uint32_t)strm->mps << 16) | SITD_STS_ACTIVE;
             sitd->buf_ptr[0] = (uint32_t)pkt_addr;
             sitd->buf_ptr[1] = ehci_calc_sitd_buf1(pkt_addr, strm->mps, is_in);
@@ -810,6 +808,110 @@ static void ehci_process_completed_qhs(usbh_host_t *host, ehci_priv_t *priv)
 	}
 }
 
+static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
+{
+    const uint32_t cur_frame = (host->ehci_op->FRINDEX >> 3) & (EHCI_FRAME_LIST_SIZE - 1U);
+
+    for (uint32_t i = 0; i < EHCI_MAX_ISOC_STREAMS; i++)
+    {
+        ehci_isoc_stream_t * const strm = &priv->isoc[i];
+        if (!strm->active)
+        {
+            continue;
+        }
+
+        const bool is_in = (strm->ep_addr & 0x80U) != 0;
+
+        /* Keep strm->next_frame strictly 4..64 frames ahead of hardware cur_frame */
+        const uint32_t ahead = (strm->next_frame - cur_frame) & (EHCI_FRAME_LIST_SIZE - 1U);
+        if (ahead < 4U || ahead > 64U)
+        {
+            strm->next_frame = (cur_frame + 8U) & (EHCI_FRAME_LIST_SIZE - 1U);
+        }
+
+        for (uint8_t step = 0; step < strm->num_pkts; step++)
+        {
+            const uint8_t   k        = strm->tail_idx;
+            uint8_t * const pkt_buf  = strm->ring_buf + (uint32_t)k * strm->pkt_stride;
+            const uintptr_t pkt_addr = (uintptr_t)pkt_buf;
+
+            if (!strm->is_split)
+            {
+                ehci_itd_t * const itd = &strm->itd[k];
+                dcache_invalidate((uintptr_t)itd, sizeof(*itd));
+                const uint32_t xact0 = itd->xact[0];
+                if (xact0 & ITD_XACT_ACTIVE)
+                {
+                    break;
+                }
+
+                const uint32_t actual = (xact0 >> 16) & 0x0FFFU;
+                if (is_in && actual > 0) dcache_invalidate(pkt_addr, actual);
+                if (strm->cb != NULL)    strm->cb(strm->dev, strm->ep_addr, pkt_buf, actual, strm->ctx);
+                if (!is_in)              dcache_clean_invalidate(pkt_addr, strm->mps);
+
+                const uint32_t itd_phys = ((uint32_t)(uintptr_t)itd) | EHCI_LINK_TYPE_ITD;
+                ehci_unlink_periodic_desc(priv, strm->frame_idx[k], itd_phys);
+
+                const uint32_t next_fidx = strm->next_frame & (EHCI_FRAME_LIST_SIZE - 1U);
+                strm->next_frame         = (strm->next_frame + 1U) & (EHCI_FRAME_LIST_SIZE - 1U);
+                strm->frame_idx[k]       = (uint16_t)next_fidx;
+
+                itd->xact[0]   = ITD_XACT_ACTIVE | ((uint32_t)strm->mps << 16) | ITD_XACT_IOC | ((uint32_t)pkt_addr & 0xFFFU);
+                itd->next_link = priv->periodic_list[next_fidx];
+                dcache_clean_invalidate((uintptr_t)itd, sizeof(*itd));
+                priv->periodic_list[next_fidx] = itd_phys;
+            }
+            else
+            {
+                ehci_sitd_t * const sitd = &strm->sitd[k];
+                dcache_invalidate((uintptr_t)sitd, sizeof(*sitd));
+                const uint32_t st = sitd->state;
+                if (st & SITD_STS_ACTIVE)
+                {
+                    break;
+                }
+
+				if (is_in)
+				{
+					static uint8_t dbg_cnt = 0;
+					if (dbg_cnt < 16)
+					{
+						dbg_cnt++;
+						PRINTF("SITD ep=%02X k=%u cur=%lu fidx=%u st=0x%08lX\n",
+							(unsigned)strm->ep_addr, (unsigned)k, (unsigned long)cur_frame,
+							(unsigned)strm->frame_idx[k], (unsigned long)st);
+					}
+				}
+
+                const uint32_t rem    = (st >> 16) & 0x03FFU;
+                const uint32_t actual = (strm->mps >= rem) ? (strm->mps - rem) : 0U;
+                if (is_in && actual > 0) dcache_invalidate(pkt_addr, actual);
+                if (strm->cb != NULL)    strm->cb(strm->dev, strm->ep_addr, pkt_buf, actual, strm->ctx);
+                if (!is_in)              dcache_clean_invalidate(pkt_addr, strm->mps);
+
+                const uint32_t sitd_phys = ((uint32_t)(uintptr_t)sitd) | EHCI_LINK_TYPE_SITD;
+                ehci_unlink_periodic_desc(priv, strm->frame_idx[k], sitd_phys);
+
+                const uint32_t next_fidx = strm->next_frame & (EHCI_FRAME_LIST_SIZE - 1U);
+                strm->next_frame         = (strm->next_frame + 1U) & (EHCI_FRAME_LIST_SIZE - 1U);
+                strm->frame_idx[k]       = (uint16_t)next_fidx;
+
+                sitd->buf_ptr[0] = (uint32_t)pkt_addr;
+                sitd->buf_ptr[1] = ehci_calc_sitd_buf1(pkt_addr, strm->mps, is_in);
+                sitd->state      = SITD_IOC | ((uint32_t)strm->mps << 16) | SITD_STS_ACTIVE;
+                sitd->next_link  = priv->periodic_list[next_fidx];
+                dcache_clean_invalidate((uintptr_t)sitd, sizeof(*sitd));
+                priv->periodic_list[next_fidx] = sitd_phys;
+            }
+
+            strm->tail_idx = (uint8_t)((k + 1U) % strm->num_pkts);
+        }
+        dcache_clean_invalidate((uintptr_t)priv->periodic_list, sizeof(priv->periodic_list));
+    }
+}
+
+static LCLSPINLOCK_t ehcilock;
 void usbh_ehci_poll(usbh_host_t *host)
 {
 	usbh_ehci_op_regs_t *const op = host->ehci_op;
@@ -819,6 +921,14 @@ void usbh_ehci_poll(usbh_host_t *host)
 		return;
 	}
 
+
+	if (host->root_connected)
+	{
+		IRQL_t oldIrql;
+		IRQLSPIN_LOCK_YIELD(&ehcilock, &oldIrql, USBSYS_IRQL);
+		ehci_process_isoc_rings(host, priv);
+		IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
+	}
 	if (!host->root_connected && !priv->port_reset_pending
 			&& host->root_owner == USBH_HCD_EHCI)
 	{
@@ -885,97 +995,6 @@ void usbh_ehci_poll(usbh_host_t *host)
 	{
 		usbh_hcd_handover_to_ohci(host);
 	}
-}
-
-static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
-{
-    const uint32_t cur_frame = (host->ehci_op->FRINDEX >> 3) & (EHCI_FRAME_LIST_SIZE - 1U);
-
-    for (uint32_t i = 0; i < EHCI_MAX_ISOC_STREAMS; i++)
-    {
-        ehci_isoc_stream_t * const strm = &priv->isoc[i];
-        if (!strm->active)
-        {
-            continue;
-        }
-
-        const bool is_in = (strm->ep_addr & 0x80U) != 0;
-
-        /* Keep strm->next_frame strictly 4..64 frames ahead of hardware cur_frame */
-        const uint32_t ahead = (strm->next_frame - cur_frame) & (EHCI_FRAME_LIST_SIZE - 1U);
-        if (ahead < 4U || ahead > 64U)
-        {
-            strm->next_frame = (cur_frame + 8U) & (EHCI_FRAME_LIST_SIZE - 1U);
-        }
-
-        for (uint8_t step = 0; step < strm->num_pkts; step++)
-        {
-            const uint8_t   k        = strm->tail_idx;
-            uint8_t * const pkt_buf  = strm->ring_buf + (uint32_t)k * strm->pkt_stride;
-            const uintptr_t pkt_addr = (uintptr_t)pkt_buf;
-
-            if (!strm->is_split)
-            {
-                ehci_itd_t * const itd = &strm->itd[k];
-                dcache_invalidate((uintptr_t)itd, sizeof(*itd));
-                const uint32_t xact0 = itd->xact[0];
-                if (xact0 & ITD_XACT_ACTIVE)
-                {
-                    break;
-                }
-
-                const uint32_t actual = (xact0 >> 16) & 0x0FFFU;
-                if (is_in && actual > 0) dcache_invalidate(pkt_addr, actual);
-                if (strm->cb != NULL)    strm->cb(strm->dev, strm->ep_addr, pkt_buf, actual, strm->ctx);
-                if (!is_in)              dcache_clean_invalidate(pkt_addr, strm->mps);
-
-                const uint32_t itd_phys = ((uint32_t)(uintptr_t)itd) | EHCI_LINK_TYPE_ITD;
-                ehci_unlink_periodic_desc(priv, strm->frame_idx[k], itd_phys);
-
-                const uint32_t next_fidx = strm->next_frame & (EHCI_FRAME_LIST_SIZE - 1U);
-                strm->next_frame         = (strm->next_frame + 1U) & (EHCI_FRAME_LIST_SIZE - 1U);
-                strm->frame_idx[k]       = (uint16_t)next_fidx;
-
-                itd->xact[0]   = ITD_XACT_ACTIVE | ((uint32_t)strm->mps << 16) | ITD_XACT_IOC | ((uint32_t)pkt_addr & 0xFFFU);
-                itd->next_link = priv->periodic_list[next_fidx];
-                dcache_clean_invalidate((uintptr_t)itd, sizeof(*itd));
-                priv->periodic_list[next_fidx] = itd_phys;
-            }
-            else
-            {
-                ehci_sitd_t * const sitd = &strm->sitd[k];
-                dcache_invalidate((uintptr_t)sitd, sizeof(*sitd));
-                const uint32_t st = sitd->state;
-                if (st & SITD_STS_ACTIVE)
-                {
-                    break;
-                }
-
-                const uint32_t rem    = (st >> 16) & 0x03FFU;
-                const uint32_t actual = (strm->mps >= rem) ? (strm->mps - rem) : 0U;
-                if (is_in && actual > 0) dcache_invalidate(pkt_addr, actual);
-                if (strm->cb != NULL)    strm->cb(strm->dev, strm->ep_addr, pkt_buf, actual, strm->ctx);
-                if (!is_in)              dcache_clean_invalidate(pkt_addr, strm->mps);
-
-                const uint32_t sitd_phys = ((uint32_t)(uintptr_t)sitd) | EHCI_LINK_TYPE_SITD;
-                ehci_unlink_periodic_desc(priv, strm->frame_idx[k], sitd_phys);
-
-                const uint32_t next_fidx = strm->next_frame & (EHCI_FRAME_LIST_SIZE - 1U);
-                strm->next_frame         = (strm->next_frame + 1U) & (EHCI_FRAME_LIST_SIZE - 1U);
-                strm->frame_idx[k]       = (uint16_t)next_fidx;
-
-                sitd->buf_ptr[0] = (uint32_t)pkt_addr;
-                sitd->buf_ptr[1] = ehci_calc_sitd_buf1(pkt_addr, strm->mps, is_in);
-                sitd->state      = SITD_IOC | ((uint32_t)strm->mps << 16) | SITD_STS_ACTIVE;
-                sitd->next_link  = priv->periodic_list[next_fidx];
-                dcache_clean_invalidate((uintptr_t)sitd, sizeof(*sitd));
-                priv->periodic_list[next_fidx] = sitd_phys;
-            }
-
-            strm->tail_idx = (uint8_t)((k + 1U) % strm->num_pkts);
-        }
-        dcache_clean_invalidate((uintptr_t)priv->periodic_list, sizeof(priv->periodic_list));
-    }
 }
 
 void usbh_ehci_irq(usbh_host_t *host)
