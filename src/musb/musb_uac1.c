@@ -4,11 +4,13 @@
  */
 
 #include "hardware.h"
-#include "formats.h"
-#include "buffers.h"
-#include "src/usb/usbch9.h"
 
 #if WITHUSBUAC && !WITHUAC2
+#include "formats.h"
+#include "src/usb/usbch9.h"
+#include "buffers.h"
+#include "audio.h"
+
 #include "musb_uac1.h"
 #include "musb_uac1_topo.h"
 #include <string.h>
@@ -188,6 +190,50 @@ void uac1_register(musb_dev_t *dev,
                        as_in_iface,  ep_in,  ep_in_mps,  get_in_sr,  dma_in_ctrl,
                        as_out_iface, ep_out, ep_out_mps, get_out_sr, dma_out_ctrl);
     musb_register_function(dev, &uac->node, &g_uac1_vtable, uac);
+}
+static uint32_t uac1_get_sr_audio48_in(void)
+{
+    return (uint32_t)dsp_get_samplerateuacin_audio48();
+}
+
+static uint32_t uac1_get_sr_audio48_out(void)
+{
+    return (uint32_t)dsp_get_samplerateuacout();
+}
+
+#if WITHUSBUACIN2
+static uint32_t uac1_get_sr_rts_in(void)
+{
+    return (uint32_t)dsp_get_samplerateuacin_rts();
+}
+#endif
+
+void uac1_register_all(musb_dev_t *dev)
+{
+    g_uac1_inst_count = 0;
+
+    uac1_inst_t * const voice = &g_uac1_instances[g_uac1_inst_count++];
+    uac1_init_instance(voice,
+                       INTERFACE_AUDIO_CONTROL_MIKE,
+                       INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,  uac1_get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
+                       INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC, uac1_get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
+    musb_register_function(dev, &voice->node, &g_uac1_vtable, voice);
+
+#if WITHUSBUACIN2
+    uac1_inst_t * const rts = &g_uac1_instances[g_uac1_inst_count++];
+    uac1_init_instance(rts,
+                       INTERFACE_AUDIO_CONTROL_RTS,
+                       INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
+#if WITHRTS96
+                       uac1_get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
+#elif WITHRTS192
+                       uac1_get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
+#else
+                       uac1_get_sr_rts_in, NULL,
+#endif
+                       UAC1_IFACE_NONE, UAC1_EP_NONE, 0, NULL, NULL);
+    musb_register_function(dev, &rts->node, &g_uac1_vtable, rts);
+#endif
 }
 
 #endif /* WITHUSBUAC && !WITHUAC2 */

@@ -48,12 +48,7 @@ typedef struct uac1_inst {
     uint8_t                  ep0_buf[UAC1_EP0_BUF_SIZE];
 } uac1_inst_t;
 
-void uac1_register(musb_dev_t *dev,
-                   uint8_t ac_iface,
-                   uint8_t as_in_iface,  uint8_t ep_in,  uint16_t ep_in_mps,
-                   uac1_get_samplerate_cb_t get_in_sr,  uac1_dma_ctrl_cb_t dma_in_ctrl,
-                   uint8_t as_out_iface, uint8_t ep_out, uint16_t ep_out_mps,
-                   uac1_get_samplerate_cb_t get_out_sr, uac1_dma_ctrl_cb_t dma_out_ctrl);
+void uac1_register_all(musb_dev_t *dev);
 
 void uac1_init_instance(uac1_inst_t *uac,
                         uint8_t ac_iface,

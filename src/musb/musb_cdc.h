@@ -9,6 +9,8 @@
 #include "musb_dev.h"
 #include "usbd_def.h"
 #include <stddef.h>
+#include "src/usb/usbch9.h"
+#include "buffers.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -7,9 +7,8 @@
 
 #if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
 
-#include "src/usb/usbch9.h"
 #include "formats.h"
-#include "buffers.h"
+#include "src/usb/usbch9.h"
 #include "clocks.h"
 #include "audio.h"
 #include "usbd_def.h"
@@ -1402,45 +1401,11 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 	msc_register(dev, INTERFACE_MSC_CONTROL, USBD_EP_MSC_IN, USBD_EP_MSC_OUT);
 #endif
 #if WITHUSBUAC && WITHUAC2
-	uac2_register(dev,
-	              INTERFACE_AUDIO_CONTROL_MIKE,
-	              INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,  get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
-	              INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
-#if WITHUSBUACIN2
-	uac2_register(dev,
-	              INTERFACE_AUDIO_CONTROL_RTS,
-	              INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-#if WITHRTS96
-	              get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
-#elif WITHRTS192
-	              get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
-#else
-	              get_sr_rts_in, NULL,
+	uac2_register_all(dev);
 #endif
-	              UAC2_IFACE_NONE, UAC2_EP_NONE, 0, NULL, NULL);
-#endif /* WITHUSBUACIN2 */
-#endif /* WITHUSBUAC && WITHUAC2 */
-
 #if WITHUSBUAC && !WITHUAC2
-	uac1_register(dev,
-	              INTERFACE_AUDIO_CONTROL_MIKE,
-	              INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,  get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
-	              INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
-#if WITHUSBUACIN2
-	uac1_register(dev,
-	              INTERFACE_AUDIO_CONTROL_RTS,
-	              INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-#if WITHRTS96
-	              get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
-#elif WITHRTS192
-	              get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
-#else
-	              get_sr_rts_in, NULL,
+	uac1_register_all(dev);
 #endif
-	              UAC1_IFACE_NONE, UAC1_EP_NONE, 0, NULL, NULL);
-#endif /* WITHUSBUACIN2 */
-#endif /* WITHUSBUAC && !WITHUAC2 */
-
 #if WITHUSBCDCNCM
 	ncm_register(dev, INTERFACE_CDCNCM_CONTROL, INTERFACE_CDCNCM_DATA,
 	             USBD_EP_CDCNCM_IN, USBD_EP_CDCNCM_OUT, USBD_EP_CDCNCM_NOTIFY);
