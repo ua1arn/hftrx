@@ -646,6 +646,10 @@ void InitializeIrql(IRQL_t newIRQL);
 #include "gui_user_ext.h"
 #endif /* WITHTOUCHGUI */
 
+#define FATFSAUDIORECDISK_NAME ""	// префикс имени файла для f_open - диск используемый для хранения аудиоданных или оригиналов файлов для записи на диск загрузчика
+#define FATFSBOOTDISK_NAME ""	// префикс имени файла для f_open - диск используемый для хранения файлов, используемый загрузчиком
+#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

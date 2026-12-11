@@ -319,7 +319,7 @@ void bootloader_fatfs_mainloop(void * ctx)
 	}
 	f_mount(& Fatfs, "", 0);		/* Register volume work area (never fails) */
 	// чтение файла
-	rc = f_open(& Fil, IMAGENAME, FA_READ);
+	rc = f_open(& Fil, FATFSBOOTDISK_NAME IMAGENAME, FA_READ);
 	if (rc != FR_OK)
 	{
 		PRINTF("Can not open file '%s'\n", IMAGENAME);
@@ -528,8 +528,6 @@ void bootloader_mainloop(void * ctx)
 #endif /* BOOTLOADER_RAMSIZE && defined (BOARD_IS_USERBOOT) */
 
 #if WITHISBOOTLOADERRAWDISK
-	// чтение application с предопределённого смещения на накопителе
-	// WITHISBOOTLOADERRAWDISK_DEV
 
 	do
 	{
@@ -537,6 +535,8 @@ void bootloader_mainloop(void * ctx)
 		if (BOARD_IS_USERBOOT())
 			break;		// к dfu
 #endif
+		// чтение application с предопределённого смещения на накопителе
+		// WITHISBOOTLOADERRAWDISK_DEV
 		PRINTF("bootloader_mainloop: boot from offset 0x%08X at disk %d\n", (unsigned) BOOTLOADER_SELFSIZE, (int) WITHISBOOTLOADERRAWDISK_DEV);
 		uintptr_t drambase = DRAM_SPACE_BASE;
 		BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;

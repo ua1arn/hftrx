@@ -43,11 +43,8 @@ extern bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_
 extern bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
 
 static dfu_inst_t g_dfu_inst_storage;
-#if defined WITHISBOOTLOADERRAWDISK_DEV
+
 static const BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;
-#else
-static const BYTE targetDEV = 0x00;
-#endif
 
 uint32_t emmc_flash_init(void)
 {

@@ -8562,12 +8562,12 @@ static const struct paramdefdef xgskipfilteraf =
 	static uint_fast8_t loopticks;
 	static const char * const loopnames [] =
 	{
-			"none",
-			"1.wav",
-			"2.wav",
-			"3.wav",
-			"4.wav",
-			"5.wav",
+			FATFSAUDIORECDISK_NAME "none",
+			FATFSAUDIORECDISK_NAME "1.wav",
+			FATFSAUDIORECDISK_NAME "2.wav",
+			FATFSAUDIORECDISK_NAME "3.wav",
+			FATFSAUDIORECDISK_NAME "4.wav",
+			FATFSAUDIORECDISK_NAME "5.wav",
 	};
 
 	static uint8_t gloopmsg;
@@ -22876,7 +22876,7 @@ static void keyspoolprocess(void * ctx)
 #if WITHWAVPLAYER || WITHSENDWAV
 		case 'p':
 			PRINTF(PSTR("Play test file\n"));
-			playwavfile("1.wav");
+			playwavfile(FATFSAUDIORECDISK_NAME "1.wav");
 			break;
 #endif /* WITHWAVPLAYER */
 		}

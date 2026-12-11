@@ -220,7 +220,7 @@
 
 	#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через eMMC
 	#define WITHISBOOTLOADERRAWDISK	1	// чтение application с предопределённого смещения на накопителе
-	#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio
+	
 
 	//#define WITHFUSBDFS 1	/* USB DEVICE FS c*/
 
@@ -345,7 +345,7 @@
 	#endif
 	#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через eMMC
 	#define WITHISBOOTLOADERRAWDISK	1	// чтение application с предопределённого смещения на накопителе
-	#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio
+	
 
 	#define WITHUSEUSBFLASH		1	// Включение поддержки USB memory stick
 	//#define WITHUSERAMDISK			1			// создание FATFS диска в озу
