@@ -261,24 +261,6 @@ static void uac_parse_descriptors(usbh_uac_inst_t *uac, const uint8_t *cfg_desc,
 	}
 }
 
-static const buf_vtable_t g_uac_host_in48_vt = {
-    .allocate  = allocate_dmabufferusbhostin48,
-    .getfilled = getfilled_dmabufferusbhostin48,
-    .release   = release_dmabufferusbhostin48,
-    .save      = save_dmabufferusbhostin48,
-    .cachesize = cachesize_dmabufferusbhostin48,
-    .datasize  = datasize_dmabufferusbhostin48,
-};
-
-static const buf_vtable_t g_uac_host_out48_vt = {
-    .allocate  = allocate_dmabufferusbhostout48,
-    .getfilled = getfilled_dmabufferusbhostout48,
-    .release   = release_dmabufferusbhostout48,
-    .save      = save_dmabufferusbhostout48,
-    .cachesize = cachesize_dmabufferusbhostout48,
-    .datasize  = datasize_dmabufferusbhostout48,
-};
-
 static void uac_isoc_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
 {
     (void)dev;

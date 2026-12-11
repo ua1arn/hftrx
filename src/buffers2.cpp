@@ -5070,3 +5070,154 @@ void buffers_set_usbhostoutalt(uint_fast8_t v, uint_fast8_t ep_no)
 #endif
 }
 
+#if WITHINTEGRATEDDSP
+
+const buf_vtable_t g_uac_host_in48_vt = {
+    .allocate  = allocate_dmabufferusbhostin48,
+    .getfilled = getfilled_dmabufferusbhostin48,
+    .release   = release_dmabufferusbhostin48,
+    .save      = save_dmabufferusbhostin48,
+    .cachesize = cachesize_dmabufferusbhostin48,
+    .datasize  = datasize_dmabufferusbhostin48,
+};
+
+const buf_vtable_t g_uac_host_out48_vt = {
+    .allocate  = allocate_dmabufferusbhostout48,
+    .getfilled = getfilled_dmabufferusbhostout48,
+    .release   = release_dmabufferusbhostout48,
+    .save      = save_dmabufferusbhostout48,
+    .cachesize = cachesize_dmabufferusbhostout48,
+    .datasize  = datasize_dmabufferusbhostout48,
+};
+
+const buf_vtable_t dmabuffer16rx_vtable =
+{
+	allocate_dmabuffer16rx,
+	getfilled_dmabuffer16rx,
+	release_dmabuffer16rx,
+	save_dmabuffer16rx,
+	cachesize_dmabuffer16rx,
+	datasize_dmabuffer16rx,
+};
+
+const buf_vtable_t dmabuffer16tx_vtable =
+{
+	allocate_dmabuffer16tx,
+	getfilled_dmabuffer16tx,
+	release_dmabuffer16tx,
+	save_dmabuffer16tx,
+	cachesize_dmabuffer16tx,
+	datasize_dmabuffer16tx,
+};
+
+const buf_vtable_t dmabufferhdmi48tx_vtable =
+{
+	allocate_dmabufferhdmi48tx,
+	getfilled_dmabufferhdmi48tx,
+	release_dmabufferhdmi48tx,
+	save_dmabufferhdmi48tx,
+	cachesize_dmabufferhdmi48tx,
+	datasize_dmabufferhdmi48tx,
+};
+
+const buf_vtable_t dmabuffer16rx8k_vtable =
+{
+	allocate_dmabuffer16rx8k,
+	getfilled_dmabuffer16rx8k,
+	release_dmabuffer16rx8k,
+	save_dmabuffer16rx8k,
+	cachesize_dmabuffer16rx8k,
+	datasize_dmabuffer16rx8k,
+};
+
+const buf_vtable_t dmabuffer16tx8k_vtable =
+{
+	allocate_dmabuffer16tx8k,
+	getfilled_dmabuffer16tx8k,
+	release_dmabuffer16tx8k,
+	save_dmabuffer16tx8k,
+	cachesize_dmabuffer16tx8k,
+	datasize_dmabuffer16tx8k,
+};
+
+const buf_vtable_t dmabuffer32rx_vtable =
+{
+	allocate_dmabuffer32rx,
+	getfilled_dmabuffer32rx,
+	release_dmabuffer32rx,
+	save_dmabuffer32rx,
+	cachesize_dmabuffer32rx,
+	datasize_dmabuffer32rx,
+};
+
+const buf_vtable_t dmabuffer32tx_vtable =
+{
+	allocate_dmabuffer32tx,
+	getfilled_dmabuffer32tx,
+	release_dmabuffer32tx,
+	save_dmabuffer32tx,
+	cachesize_dmabuffer32tx,
+	datasize_dmabuffer32tx,
+};
+
+const buf_vtable_t dmabuffer32tx_sub_vtable =
+{
+	allocate_dmabuffer32tx_sub,
+	getfilled_dmabuffer32tx_sub,
+	release_dmabuffer32tx_sub,
+	save_dmabuffer32tx_sub,
+	cachesize_dmabuffer32tx_sub,
+	datasize_dmabuffer32tx_sub,
+};
+
+const buf_vtable_t dmabufferuacout48_vtable =
+{
+	allocate_dmabufferuacout48,
+	getfilled_dmabufferuacout48,
+	release_dmabufferuacout48,
+	save_dmabufferuacout48,
+	cachesize_dmabufferuacout48,
+	datasize_dmabufferuacout48,
+};
+
+const buf_vtable_t dmabufferuacin48_vtable =
+{
+	allocate_dmabufferuacin48,
+	getfilled_dmabufferuacin48,
+	release_dmabufferuacin48,
+	save_dmabufferuacin48,
+	cachesize_dmabufferuacin48,
+	datasize_dmabufferuacin48,
+};
+
+const buf_vtable_t dmabufferuacinrts96_vtable =
+{
+	allocate_dmabufferuacinrts96,
+	getfilled_dmabufferuacinrts96,
+	release_dmabufferuacinrts96,
+	save_dmabufferuacinrts96,
+	cachesize_dmabufferuacinrts96,
+	datasize_dmabufferuacinrts96,
+};
+
+const buf_vtable_t dmabufferuacinrts192_vtable =
+{
+	allocate_dmabufferuacinrts192,
+	getfilled_dmabufferuacinrts192,
+	release_dmabufferuacinrts192,
+	save_dmabufferuacinrts192,
+	cachesize_dmabufferuacinrts192,
+	datasize_dmabufferuacinrts192,
+};
+
+//const buf_vtable_t dmabuffer32rts192_vtable =
+//{
+//	allocate_dmabuffer32rts192,
+//	getfilled_dmabuffer32rts192,
+//	release_dmabuffer32rts192,
+//	save_dmabuffer32rts192,
+//	cachesize_dmabuffer32rts192,
+//	datasize_dmabuffer32rts192,
+//};
+#endif
+
