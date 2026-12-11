@@ -19742,7 +19742,7 @@ static void dpc_1s_timer_fn(void * arg)
 
 
 #if WITHTX && (WITHSWRMTR || WITHSHOWSWRPWR)
-
+// swr10 = 0..30 for swr 1..4
 uint_fast16_t get_swr(uint_fast16_t swr_fullscale)
 {
 	uint_fast16_t swr10; 		// swr10 = 0..30 for swr 1..4
