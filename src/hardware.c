@@ -1990,6 +1990,9 @@ SystemInit(void)
 	sysinit_cache_L2_initialize();	// L2 cache, SCU initialize
 	sysinit_ttbr_initialize();		/* Загрузка TTBR, инвалидация кеш памяти и включение MMU */
 	sysinit_dsu_initialize();
+#if WITHSDHCHW
+	hardware_sdhost_initialize();	/* если есть аппаратный контрлллер SD CARD */
+#endif /* WITHSDHCHW */
 }
 
 /* Функция, вызываемая для инициализации DDR памяти из XFEL */

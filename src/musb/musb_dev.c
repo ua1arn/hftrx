@@ -5,32 +5,36 @@
 
 #include "hardware.h"
 
-#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE)
 
-#include "src/usb/usbch9.h"
 #include "formats.h"
-#include "buffers.h"
+#include "src/usb/usbch9.h"
 #include "clocks.h"
 #include "audio.h"
 #include "usbd_def.h"
 
 #include "musb_dev.h"
+#include "musb_dev.h"
 
-#if WITHUSBDFU
-#include "musb_dfu.h"
-#endif
 #if WITHUSBCDCACM
 #include "musb_cdc.h"
 #endif
 #if WITHUSBDMSC
 #include "musb_msc.h"
 #endif
-#if WITHUSBUAC && WITHUAC2
-#include "musb_uac2.h"
+#if WITHUSBDFU
+#include "musb_dfu.h"
 #endif
 #if WITHUSBUAC && !WITHUAC2
 #include "musb_uac1.h"
 #endif
+#if WITHUSBUAC && WITHUAC2
+#include "musb_uac2.h"
+#endif
+#if WITHUSBCDCNCM
+#include "musb_ncm.h"
+#endif
+
 
 #include <string.h>
 
@@ -61,6 +65,17 @@
 #define POWER_HSENAB        (1U << 5)
 #define POWER_SOFTCONN      (1U << 6)
 #define POWER_ISOUPDATE     (1U << 7)
+
+// USB_GCS bits
+//#define	MUSB2_REG_POWER 0x0001		/* power register */
+#define	USB_GCS_SUSPM_ENA 	(UINT32_C(1) << 0)	// 0 SuspendMEn
+#define	USB_GCS_SUSPMODE 	(UINT32_C(1) << 1)	// 1 SuspendM
+#define	USB_GCS_RESUME 		(UINT32_C(1) << 2)	// 2 Resume
+#define	USB_GCS_RESET 		(UINT32_C(1) << 3)	// 3 Reset
+#define	USB_GCS_HSMODE 		(UINT32_C(1) << 4)	// 4 HSFLAG
+#define	USB_GCS_HSENAB 		(UINT32_C(1) << 5)	// 5 HSEN
+#define	USB_GCS_SOFTC 		(UINT32_C(1) << 6)	// 6 SoftConn
+#define	USB_GCS_ISOUPD 		(UINT32_C(1) << 7)	// 7 IsoUpdateEn
 
 /* USB_INTUSB / USB_INTUSBE bits */
 #define INTUSB_SUSPEND      (1U << 0)
@@ -126,55 +141,36 @@ typedef struct
 } bulk_rx_state_t;
 
 /* Unified USB Device controller context structure */
-struct musb_dev
-{
-	USBOTG_TypeDef *regs;
+struct musb_dev {
+    USBOTG_TypeDef   *regs;
+    uint8_t           pending_dev_addr;
+    uint8_t           current_config;
+    uint8_t           connect_hs;
+    uint8_t           alt_settings[INTERFACE_count];
 
-	/* Bus and EP0 state */
-	uint8_t ep0_ctrl_buf[8];
-	uint8_t current_config;
-	uint8_t alt_settings[INTERFACE_count];
-	ep0_state_t ep0_state;
-	const uint8_t *ep0_tx_ptr;
-	uint8_t *ep0_rx_ptr;
-	uint16_t ep0_xfer_len;
-	bool ep0_need_zlp;
-	uint8_t pending_dev_addr;
-	int connect_hs;
+    /* EP0 state machine */
+    ep0_state_t       ep0_state;
+    const uint8_t    *ep0_tx_ptr;
+    uint8_t          *ep0_rx_ptr;
+    uint16_t          ep0_xfer_len;
+    uint16_t          ep0_rx_total;
+    uint16_t          ep0_deferred_wlength;
+    bool              ep0_need_zlp;
+    ep0_rx_done_cb_t  ep0_rx_done_cb;
+    void             *ep0_rx_done_ctx;
+    uint8_t           ep0_ctrl_buf[64];
 
-	ep0_rx_done_cb_t ep0_rx_done_cb;
-	void *ep0_rx_done_ctx;
-	uint16_t ep0_rx_total;
+    /* Endpoints state */
+    bulk_tx_state_t   bulk_tx[MUSB_MAX_EPS];
+    bulk_rx_state_t   bulk_rx[MUSB_MAX_EPS];
+    uint8_t           ep_tx_type[MUSB_MAX_EPS];
+    uint8_t           ep_rx_type[MUSB_MAX_EPS];
+    uint8_t           ep_tx_dma_ch[MUSB_MAX_EPS];
+    uint8_t           ep_rx_dma_ch[MUSB_MAX_EPS];
 
-	/* Endpoints EP1..EP7 */
-	bulk_tx_state_t bulk_tx[MUSB_MAX_EPS];
-	bulk_rx_state_t bulk_rx[MUSB_MAX_EPS];
-	uint8_t ep_tx_type[MUSB_MAX_EPS];
-	uint8_t ep_rx_type[MUSB_MAX_EPS];
-
-	uint8_t ep_tx_dma_ch[MUSB_MAX_EPS]; /* 0..7 = USB_DMA channel, 0xFF = PIO */
-	uint8_t ep_rx_dma_ch[MUSB_MAX_EPS]; /* 0..7 = USB_DMA channel, 0xFF = PIO */
-
-	uint16_t ep0_deferred_wlength;
-
-	/* Class instances */
-#if WITHUSBDFU
-	dfu_inst_t dfu_inst;
-#endif
-#if WITHUSBCDCACM
-	cdc_acm_inst_t cdc_instances[WITHUSBCDCACM_N];
-#endif
-#if WITHUSBDMSC
-	msc_inst_t msc_inst;
-#endif
-#if WITHUSBUAC && WITHUAC2
-	uac2_inst_t uac2_voice;
-	uac2_inst_t uac2_rts;
-#endif
-#if WITHUSBUAC && !WITHUAC2
-	uac1_inst_t uac1_voice;
-	uac1_inst_t uac1_rts;
-#endif
+    /* Intrusive linked list of registered USB functions */
+    musb_func_node_t *func_list_head;
+    musb_func_node_t *func_list_tail;
 };
 
 /* Default static instance and active context pointer */
@@ -199,6 +195,91 @@ uint8_t musb_get_current_config(void)
 bool musb_is_high_speed(void)
 {
 	return g_active_dev->connect_hs != 0;
+}
+
+void musb_register_function(musb_dev_t *dev, musb_func_node_t *node,
+                            const musb_func_vtable_t *vtable, void *ctx)
+{
+    if (dev == NULL || node == NULL || vtable == NULL)
+    {
+        return;
+    }
+
+    /* Prevent duplicate insertion if re-initialized */
+    for (const musb_func_node_t *cur = dev->func_list_head; cur != NULL; cur = cur->next)
+    {
+        if (cur == node)
+        {
+            node->vtable = vtable;
+            node->ctx    = ctx;
+            return;
+        }
+    }
+
+    node->vtable = vtable;
+    node->ctx    = ctx;
+    node->next   = NULL;
+
+    if (dev->func_list_tail != NULL)
+    {
+        dev->func_list_tail->next = node;
+    }
+    else
+    {
+        dev->func_list_head = node;
+    }
+    dev->func_list_tail = node;
+}
+
+static void usb_configure_all_endpoints(musb_dev_t *dev)
+{
+    uint16_t fifo_addr = EP0_MAX_PACKET_SIZE; /* Start after EP0 FIFO (64 bytes) */
+
+    for (musb_func_node_t *node = dev->func_list_head; node != NULL; node = node->next)
+    {
+        if (node->vtable != NULL && node->vtable->configure_endpoints != NULL)
+        {
+            node->vtable->configure_endpoints(&fifo_addr, node->ctx);
+        }
+    }
+    PRINTF("usb_configure_all_endpoints: total fifo_addr = %u\n", (unsigned)fifo_addr);
+}
+
+static void usb_notify_all_set_interface(musb_dev_t *dev, uint8_t iface_num, uint8_t alt_setting)
+{
+    for (musb_func_node_t *node = dev->func_list_head; node != NULL; node = node->next)
+    {
+        if (node->vtable != NULL && node->vtable->set_interface != NULL)
+        {
+            node->vtable->set_interface(iface_num, alt_setting, node->ctx);
+        }
+    }
+}
+
+static bool usb_dispatch_class_request(musb_dev_t *dev, const usb_setup_t *setup)
+{
+    for (musb_func_node_t *node = dev->func_list_head; node != NULL; node = node->next)
+    {
+        if (node->vtable != NULL && node->vtable->handle_class_request != NULL)
+        {
+            if (node->vtable->handle_class_request(setup, node->ctx))
+            {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static void usb_reset_all_functions(musb_dev_t *dev)
+{
+    for (musb_func_node_t *node = dev->func_list_head; node != NULL; node = node->next)
+    {
+        if (node->vtable != NULL && node->vtable->reset != NULL)
+        {
+            node->vtable->reset(node->ctx);
+        }
+    }
 }
 
 uint8_t musb_get_alt_setting(uint8_t iface_num)
@@ -857,13 +938,26 @@ bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len,
 
 bool usb_bulk_tx_busy(uint8_t ep_num)
 {
-	return (ep_num < MUSB_MAX_EPS) ? g_active_dev->bulk_tx[ep_num].busy : false;
+    musb_dev_t * const dev = g_active_dev;
+    const uint8_t ep = ep_num & 0x0FU;
+    if (dev == NULL || ep == 0 || ep >= MUSB_MAX_EPS)
+    {
+        return false;
+    }
+    return dev->bulk_tx[ep].busy;
 }
 
 bool usb_bulk_rx_busy(uint8_t ep_num)
 {
-	return (ep_num < MUSB_MAX_EPS) ? g_active_dev->bulk_rx[ep_num].busy : false;
+    musb_dev_t * const dev = g_active_dev;
+    const uint8_t ep = ep_num & 0x0FU;
+    if (dev == NULL || ep == 0 || ep >= MUSB_MAX_EPS)
+    {
+        return false;
+    }
+    return dev->bulk_rx[ep].busy;
 }
+
 bool usb_ep_send_packet(uint8_t ep_num, const void *data, uint16_t len)
 {
 	musb_dev_t * const dev = g_active_dev;
@@ -914,302 +1008,227 @@ uint16_t usb_ep_recv_packet(uint8_t ep_num, void *buf, uint16_t max_len)
 	usb_select_ep(dev, saved_ep);
 	return read_len;
 }
-
-static void usb_configure_all_endpoints(musb_dev_t *dev)
-{
-	uint16_t addr = 64;
-#if WITHUSBCDCACM
-	for (unsigned offset = 0; offset < WITHUSBCDCACM_N; ++offset)
-	{
-		cdc_configure_endpoints(&addr, &dev->cdc_instances[offset]);
-	}
-#endif
-#if WITHUSBDMSC
-	msc_configure_endpoints(&addr, &dev->msc_inst);
-#endif
-#if WITHUSBUAC && WITHUAC2
-	uac2_configure_endpoints(&addr, &dev->uac2_voice);
-#if WITHUSBUACIN2
-	uac2_configure_endpoints(&addr, &dev->uac2_rts);
-#endif
-#endif
-#if WITHUSBUAC && !WITHUAC2
-	uac1_configure_endpoints(&addr, &dev->uac1_voice);
-#if WITHUSBUACIN2
-	uac1_configure_endpoints(&addr, &dev->uac1_rts);
-#endif
-#endif
-}
-
 static bool handle_setup_request(musb_dev_t *dev, const usb_setup_t *setup)
 {
-	USBOTG_TypeDef * const regs = dev->regs;
-	const uint8_t req_type  = setup->bmRequestType & 0x60;
-	const uint8_t recipient = setup->bmRequestType & 0x1F;
-	if (req_type == 0x00)
-	{
-		switch (setup->bRequest)
-		{
-		case 0x00: /* GET_STATUS */
-			dev->ep0_ctrl_buf[0] = 0x00;
-			dev->ep0_ctrl_buf[1] = 0x00;
-			return ep0_start_tx(setup, dev->ep0_ctrl_buf, 2);
+    const uint8_t req_type  = setup->bmRequestType & 0x60U;
+    const uint8_t recipient = setup->bmRequestType & 0x1FU;
+    const bool    dir_in    = (setup->bmRequestType & 0x80U) != 0;
 
-		case 0x01: /* CLEAR_FEATURE */
-			if (recipient == 2 && setup->wValue == 0)
-			{
-				const uint8_t ep_num = setup->wIndex & 0x0F;
-				const bool    is_in  = (setup->wIndex & 0x80) != 0;
-				if (ep_num > 0 && ep_num < MUSB_MAX_EPS)
-				{
-					usb_select_ep(dev, ep_num);
-					if (is_in)
-					{
-						bulk_tx_state_t * const tx = &dev->bulk_tx[ep_num];
-						tx->busy     = false;
-						tx->rem_len  = 0;
-						tx->need_zlp = false;
+    /* 1. Standard Device / Interface / Endpoint Requests */
+    if (req_type == 0x00U)
+    {
+        switch (setup->bRequest)
+        {
+            case USB_REQ_GET_STATUS:
+            {
+                static uint16_t status_resp;
+                status_resp = 0x0001U; /* Self-powered */
+                if (recipient == 0x02U) /* Endpoint */
+                {
+                    const uint8_t ep_addr = (uint8_t)(setup->wIndex & 0xFFU);
+                    const uint8_t ep_num  = ep_addr & 0x0FU;
+                    if (ep_num > 0 && ep_num < MUSB_MAX_EPS)
+                    {
+                        USBOTG_TypeDef * const regs = dev->regs;
+                        const uint8_t saved_ep = usb_get_ep(dev);
+                        usb_select_ep(dev, ep_num);
+                        const bool halted = (ep_addr & 0x80U)
+                                          ? ((regs->USB_TXCSRHI & TXCSR_SENDSTALL) != 0)
+                                          : ((regs->USB_RXCSRHI & RXCSR_SENDSTALL) != 0);
+                        usb_select_ep(dev, saved_ep);
+                        status_resp = halted ? 0x0001U : 0x0000U;
+                    }
+                }
+                return ep0_start_tx(setup, &status_resp, 2U);
+            }
 
-						uint16_t csr = regs->USB_TXCSRHI;
-						csr &= ~(TXCSR_SENDSTALL | TXCSR_SENTSTALL | TXCSR_UNDERRUN);
-						csr |= TXCSR_MODE | TXCSR_CLRDATATOG;
-						regs->USB_TXCSRHI = csr;
+            case USB_REQ_CLEAR_FEATURE:
+                if (recipient == 0x02U && setup->wValue == 0x0000U) /* ENDPOINT_HALT */
+                {
+                    const uint8_t ep_addr = (uint8_t)(setup->wIndex & 0xFFU);
+                    const uint8_t ep_num  = ep_addr & 0x0FU;
+                    if (ep_num > 0 && ep_num < MUSB_MAX_EPS)
+                    {
+                        USBOTG_TypeDef * const regs = dev->regs;
+                        const uint8_t saved_ep = usb_get_ep(dev);
+                        usb_select_ep(dev, ep_num);
+                        if (ep_addr & 0x80U)
+                        {
+                            regs->USB_TXCSRHI = (regs->USB_TXCSRHI & ~(TXCSR_SENDSTALL | TXCSR_SENTSTALL)) | TXCSR_CLRDATATOG;
+                            bulk_tx_state_t * const tx = &dev->bulk_tx[ep_num];
+                            if (tx->unstall_cb != NULL)
+                            {
+                                const usb_ep_unstall_cb_t cb  = tx->unstall_cb;
+                                void * const              ctx = tx->unstall_ctx;
+                                tx->unstall_cb  = NULL;
+                                tx->unstall_ctx = NULL;
+                                cb(ep_num, ctx);
+                            }
+                        }
+                        else
+                        {
+                            regs->USB_RXCSRHI = (regs->USB_RXCSRHI & ~(RXCSR_SENDSTALL | RXCSR_SENTSTALL)) | RXCSR_CLRDATATOG;
+                        }
+                        usb_select_ep(dev, saved_ep);
+                        return true;
+                    }
+                }
+                return false;
 
-						usb_ep_unstall_cb_t const cb  = tx->unstall_cb;
-						void * const              ctx = tx->unstall_ctx;
-						tx->unstall_cb  = NULL;
-						tx->unstall_ctx = NULL;
+            case USB_REQ_SET_FEATURE:
+                if (recipient == 0x02U && setup->wValue == 0x0000U) /* ENDPOINT_HALT */
+                {
+                    const uint8_t ep_addr = (uint8_t)(setup->wIndex & 0xFFU);
+                    const uint8_t ep_num  = ep_addr & 0x0FU;
+                    if (ep_num > 0 && ep_num < MUSB_MAX_EPS)
+                    {
+                        USBOTG_TypeDef * const regs = dev->regs;
+                        const uint8_t saved_ep = usb_get_ep(dev);
+                        usb_select_ep(dev, ep_num);
+                        if (ep_addr & 0x80U)
+                        {
+                            regs->USB_TXCSRHI |= TXCSR_SENDSTALL;
+                        }
+                        else
+                        {
+                            regs->USB_RXCSRHI |= RXCSR_SENDSTALL;
+                        }
+                        usb_select_ep(dev, saved_ep);
+                        return true;
+                    }
+                }
+                return false;
 
-						if (cb != NULL)
-						{
-							cb(ep_num, ctx);
-						}
-					}
-					else
-					{
-						uint16_t csr = regs->USB_RXCSRHI;
-						csr &= ~(RXCSR_SENDSTALL | RXCSR_SENTSTALL | RXCSR_OVERRUN);
-						csr |= RXCSR_CLRDATATOG;
-						regs->USB_RXCSRHI = csr;
-					}
-					usb_select_ep(dev, 0);
-				}
-			}
-			return true;
+            case USB_REQ_SET_ADDRESS:
+                dev->pending_dev_addr = (uint8_t)(setup->wValue & 0x7FU);
+                return true;
 
-		case 0x03: /* SET_FEATURE */
-			return true;
+            case USB_REQ_GET_DESCRIPTOR:
+            {
+                const uint8_t desc_type = (uint8_t)(setup->wValue >> 8);
+                const uint8_t desc_idx  = (uint8_t)(setup->wValue & 0xFFU);
 
-		case 0x05: /* SET_ADDRESS */
-			dev->pending_dev_addr = (uint8_t)(setup->wValue & 0x7F);
-			return true;
+                switch (desc_type)
+                {
+                    case USB_DESC_TYPE_DEVICE:
+                        return ep0_start_tx(setup, DeviceDescrTbl[0].data, DeviceDescrTbl[0].size);
 
-		case 0x06: /* GET_DESCRIPTOR */
-		{
-			const uint8_t desc_type  = (uint8_t)(setup->wValue >> 8);
-			const uint8_t desc_index = (uint8_t)(setup->wValue & 0xFF);
-			switch (desc_type)
-			{
-			case 0x01:
-				return ep0_start_tx(setup, DeviceDescrTbl[0].data,
-						DeviceDescrTbl[0].size);
-			case 0x02:
-				if (desc_index < USBD_CONFIGCOUNT)
-				{
-					return ep0_start_tx(setup, ConfigDescrTbl[desc_index].data,
-							ConfigDescrTbl[desc_index].size);
-				}
-				return false;
-			case 0x03:
-				if (desc_index == 0xEE && MsftStringDescr[0].size != 0)
-				{
-					return ep0_start_tx(setup, MsftStringDescr[0].data,
-							MsftStringDescr[0].size);
-				}
-				else if (desc_index < usbd_get_stringsdesc_count())
-				{
-					return ep0_start_tx(setup, StringDescrTbl[desc_index].data,
-							StringDescrTbl[desc_index].size);
-				}
-				return false;
-			case 0x06:
-				return ep0_start_tx(setup, DeviceQualifierTbl[0].data,
-						DeviceQualifierTbl[0].size);
-			case 0x0F:
-				if (BinaryDeviceObjectStoreTbl[0].size != 0)
-				{
-					return ep0_start_tx(setup,
-							BinaryDeviceObjectStoreTbl[0].data,
-							BinaryDeviceObjectStoreTbl[0].size);
-				}
-				return false;
-			default:
-				return false;
-			}
-		}
+                    case USB_DESC_TYPE_CONFIGURATION:
+                        if (desc_idx < USBD_CONFIGCOUNT && ConfigDescrTbl[desc_idx].data != NULL)
+                        {
+                            return ep0_start_tx(setup, ConfigDescrTbl[desc_idx].data, ConfigDescrTbl[desc_idx].size);
+                        }
+                        return false;
 
-		case 0x08: /* GET_CONFIGURATION */
-			return ep0_send_u8(setup, dev->current_config);
+                    case USB_DESC_TYPE_STRING:
+                        if (desc_idx == 0xEEU && MsftStringDescr[0].data != NULL)
+                        {
+                            return ep0_start_tx(setup, MsftStringDescr[0].data, MsftStringDescr[0].size);
+                        }
+                        if (desc_idx < usbd_get_stringsdesc_count() && StringDescrTbl[desc_idx].data != NULL)
+                        {
+                            return ep0_start_tx(setup, StringDescrTbl[desc_idx].data, StringDescrTbl[desc_idx].size);
+                        }
+                        return false;
 
-		case 0x09: /* SET_CONFIGURATION */
-			dev->current_config = (uint8_t)(setup->wValue & 0xFF);
-			regs->USB_EPINTE = (1U << 0);
-			for (uint8_t i = 1; i < MUSB_MAX_EPS; i++)
-			{
-				dev->bulk_tx[i].busy       = false;
-				dev->bulk_tx[i].unstall_cb = NULL;
-				dev->bulk_rx[i].busy       = false;
-			}
-			if (dev->current_config == 1)
-			{
-				usb_configure_all_endpoints(dev);
-			}
-			usb_select_ep(dev, 0);
-			alt_settings_reset(dev);
-			return true;
+                    case USB_DESC_TYPE_DEVICE_QUALIFIER:
+                        if (DeviceQualifierTbl[0].data != NULL && DeviceQualifierTbl[0].size > 0)
+                        {
+                            return ep0_start_tx(setup, DeviceQualifierTbl[0].data, DeviceQualifierTbl[0].size);
+                        }
+                        return false;
 
-		case 0x0A: /* GET_INTERFACE */
-		{
-			const unsigned ifc = setup->wIndex & 0xFF;
-			return ep0_send_u8(setup,
-					(ifc < INTERFACE_count) ? dev->alt_settings[ifc] : 0);
-		}
+                    case USB_DESC_TYPE_BOS:
+                        if (BinaryDeviceObjectStoreTbl[0].data != NULL && BinaryDeviceObjectStoreTbl[0].size > 0)
+                        {
+                            return ep0_start_tx(setup, BinaryDeviceObjectStoreTbl[0].data, BinaryDeviceObjectStoreTbl[0].size);
+                        }
+                        return false;
 
-		case 0x0B: /* SET_INTERFACE */
-		{
-			const unsigned ifc         = setup->wIndex & 0xFF;
-			const uint8_t  alt_setting = (uint8_t)(setup->wValue & 0xFF);
-			if (ifc < INTERFACE_count)
-			{
-				dev->alt_settings[ifc] = alt_setting;
-			}
-#if WITHUSBDFU
-			if (ifc == dev->dfu_inst.iface_num)
-			{
-				dfu_set_interface(&dev->dfu_inst, alt_setting);
-			}
-#endif
-#if WITHUSBUAC && WITHUAC2
-			uac2_set_interface(&dev->uac2_voice, (uint8_t)ifc, alt_setting);
-#if WITHUSBUACIN2
-			uac2_set_interface(&dev->uac2_rts, (uint8_t)ifc, alt_setting);
-#endif
-#endif
-#if WITHUSBUAC && !WITHUAC2
-			uac1_set_interface(&dev->uac1_voice, (uint8_t)ifc, alt_setting);
-#if WITHUSBUACIN2
-			uac1_set_interface(&dev->uac1_rts, (uint8_t)ifc, alt_setting);
-#endif
-#endif
-			switch (ifc)
-			{
-#if (WITHRTS96 || WITHRTS192) && WITHUSBUACIN2
-			case INTERFACE_AUDIO_RTS:
-				buffers_set_uacinrtsalt(alt_setting, USBD_EP_RTS_IN & 0x0F);
-				break;
-#endif
-			case INTERFACE_AUDIO_MIKE:
-				buffers_set_uacinalt(alt_setting, USBD_EP_AUDIO_IN & 0x0F);
-				break;
-			case INTERFACE_AUDIO_SPK:
-				buffers_set_uacoutalt(alt_setting, USBD_EP_AUDIO_OUT & 0x0F);
-				break;
-			}
-			return true;
-		}
-		} /* switch */
-	}
+                    case 0x22U: /* HID Report Descriptor */
+                        if (HIDReportDescrTbl[0].data != NULL && HIDReportDescrTbl[0].size > 0)
+                        {
+                            return ep0_start_tx(setup, HIDReportDescrTbl[0].data, HIDReportDescrTbl[0].size);
+                        }
+                        return false;
 
-	if (req_type == 0x20)
-	{
-		const uint8_t ifc = (uint8_t)(setup->wIndex & 0xFF);
-#if WITHUSBDFU
-		if (ifc == dev->dfu_inst.iface_num)
-		{
-			return dfu_handle_class_request(setup, &dev->dfu_inst);
-		}
-#endif
-#if WITHUSBCDCACM
-		for (unsigned offset = 0; offset < WITHUSBCDCACM_N; ++offset)
-		{
-			if (ifc == dev->cdc_instances[offset].ctrl_iface
-					|| ifc == dev->cdc_instances[offset].data_iface)
-			{
-				return cdc_handle_class_request(setup, &dev->cdc_instances[offset]);
-			}
-		}
-#endif
-#if WITHUSBDMSC
-		if (ifc == dev->msc_inst.iface_num)
-		{
-			return msc_handle_class_request(setup, &dev->msc_inst);
-		}
-#endif
-#if WITHUSBUAC && WITHUAC2
-		if (uac2_handle_class_request(setup, &dev->uac2_voice))
-		{
-			return true;
-		}
-#if WITHUSBUACIN2
-		if (uac2_handle_class_request(setup, &dev->uac2_rts))
-		{
-			return true;
-		}
-#endif
-#endif
-#if WITHUSBUAC && !WITHUAC2
-		if (uac1_handle_class_request(setup, &dev->uac1_voice))
-		{
-			return true;
-		}
-#if WITHUSBUACIN2
-		if (uac1_handle_class_request(setup, &dev->uac1_rts))
-		{
-			return true;
-		}
-#endif
-#endif
-		return false;
-	}
+                    default:
+                        return false;
+                }
+            }
 
-	if (req_type == 0x40 && MsftStringDescr[0].size >= 18)
-	{
-		const uint8_t vendor_code = MsftStringDescr[0].data[16];
-		if (setup->bRequest == vendor_code)
-		{
-			if (setup->wIndex == 0x0004 && MsftCompFeatureDescr[0].size != 0)
-			{
-				return ep0_start_tx(setup, MsftCompFeatureDescr[0].data,
-						MsftCompFeatureDescr[0].size);
-			}
-			if (setup->wIndex == 0x0005 && ExtOsPropDescTbl[0].size != 0)
-			{
-				return ep0_start_tx(setup, ExtOsPropDescTbl[0].data,
-						ExtOsPropDescTbl[0].size);
-			}
-		}
-	}
+            case USB_REQ_GET_CONFIGURATION:
+                return ep0_start_tx(setup, &dev->current_config, 1U);
 
-	if (req_type == 0x40 && setup->bRequest == 0x20)
-	{
-		if (setup->wIndex == 0x0004)
-		{
-			return ep0_start_tx(setup, MsftCompFeatureDescr[0].data,
-					MsftCompFeatureDescr[0].size);
-		}
-		if (setup->wIndex == 0x0005)
-		{
-			const uint_fast8_t ifc = setup->wValue & 0xFF;
-			if (ifc < ARRAY_SIZE(ExtOsPropDescTbl)
-					&& ExtOsPropDescTbl[ifc].size != 0)
-			{
-				return ep0_start_tx(setup, ExtOsPropDescTbl[ifc].data,
-						ExtOsPropDescTbl[ifc].size);
-			}
-			return false;
-		}
-	}
-	return false;
+            case USB_REQ_SET_CONFIGURATION:
+            {
+                const uint8_t cfg = (uint8_t)(setup->wValue & 0xFFU);
+                dev->current_config = cfg;
+                alt_settings_reset(dev);
+
+                if (cfg == 0)
+                {
+                    usb_reset_all_functions(dev);
+                }
+                else
+                {
+                    usb_configure_all_endpoints(dev);
+                }
+                return true;
+            }
+
+            case USB_REQ_GET_INTERFACE:
+            {
+                const uint16_t ifc = setup->wIndex;
+                if (ifc < INTERFACE_count)
+                {
+                    return ep0_start_tx(setup, &dev->alt_settings[ifc], 1U);
+                }
+                return false;
+            }
+
+            case USB_REQ_SET_INTERFACE:
+            {
+                const uint16_t ifc = setup->wIndex;
+                const uint8_t  alt = (uint8_t)(setup->wValue & 0xFFU);
+                if (ifc < INTERFACE_count)
+                {
+                    dev->alt_settings[ifc] = alt;
+                    usb_notify_all_set_interface(dev, (uint8_t)ifc, alt);
+                    return true;
+                }
+                return false;
+            }
+
+            default:
+                return false;
+        }
+    }
+
+    /* 2. Class-Specific Requests (dispatched across registered functions) */
+    if (req_type == 0x20U)
+    {
+        return usb_dispatch_class_request(dev, setup);
+    }
+
+    /* 3. Vendor Requests (Microsoft WCID OS Descriptors) */
+    if (req_type == 0x40U && dir_in && setup->bRequest == USBD_WCID_VENDOR_CODE)
+    {
+        if (setup->wIndex == 0x0004U && MsftCompFeatureDescr[0].data != NULL)
+        {
+            return ep0_start_tx(setup, MsftCompFeatureDescr[0].data, MsftCompFeatureDescr[0].size);
+        }
+        if (setup->wIndex == 0x0005U)
+        {
+            const uint8_t ifc = (uint8_t)(setup->wValue & 0xFFU);
+            if (ifc < 32U && ExtOsPropDescTbl[ifc].data != NULL)
+            {
+                return ep0_start_tx(setup, ExtOsPropDescTbl[ifc].data, ExtOsPropDescTbl[ifc].size);
+            }
+        }
+    }
+
+    return false;
 }
 
 static void usb_ep0_irq_handler(musb_dev_t *dev)
@@ -1330,6 +1349,7 @@ static void usb_ep0_irq_handler(musb_dev_t *dev)
 	}
 }
 
+#if WITHUSBUAC
 static uint32_t get_sr_audio48_in(void)
 {
 	return (uint32_t)dsp_get_samplerateuacin_audio48();
@@ -1340,10 +1360,14 @@ static uint32_t get_sr_audio48_out(void)
 	return (uint32_t)dsp_get_samplerateuacout();
 }
 
+#if WITHUSBUACIN2
 static uint32_t get_sr_rts_in(void)
 {
 	return (uint32_t)dsp_get_samplerateuacin_rts();
 }
+#endif /* WITHUSBUACIN2 */
+#endif /* WITHUSBUAC */
+
 static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 {
 	memset(dev, 0, sizeof(*dev));
@@ -1368,62 +1392,24 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 	regs->USB_DMA_INTS = 0xFFFFFFFF;
 
 #if WITHUSBDFU
-	dfu_init_instance(&dev->dfu_inst, INTERFACE_DFU_CONTROL);
+	dfu_register(dev);
 #endif
 #if WITHUSBCDCACM
-	for (unsigned offset = 0; offset < WITHUSBCDCACM_N; ++offset)
-	{
-		cdc_init_instance(&dev->cdc_instances[offset], offset);
-	}
+	cdc_register_all(dev);
 #endif
 #if WITHUSBDMSC
-	msc_init_instance(&dev->msc_inst, INTERFACE_MSC_CONTROL, USBD_EP_MSC_IN,
-			USBD_EP_MSC_OUT);
+	msc_register(dev);
 #endif
 #if WITHUSBUAC && WITHUAC2
-	uac2_init_instance(&dev->uac2_voice, INTERFACE_AUDIO_CONTROL_MIKE,
-			INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN, UACIN_AUDIO48_DATASIZE_DMAC,
-			get_sr_audio48_in, DMAC_USB_TX_initialize_UACIN48,
-			INTERFACE_AUDIO_SPK, USBD_EP_AUDIO_OUT,
-			UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out,
-			DMAC_USB_RX_initialize_UACOUT48);
-	#if WITHUSBUACIN2
-		uac2_init_instance(&dev->uac2_rts, INTERFACE_AUDIO_CONTROL_RTS,
-				INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-	#if WITHRTS96
-				get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
-	#elif WITHRTS192
-				get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
-	#else
-				get_sr_rts_in, NULL,
-	#endif
-				UAC2_IFACE_NONE, UAC2_EP_NONE, 0, NULL, NULL);
-	#endif
+	uac2_register_all(dev);
 #endif
 #if WITHUSBUAC && !WITHUAC2
-	uac1_init_instance(&dev->uac1_voice,
-			INTERFACE_AUDIO_CONTROL_MIKE,
-			INTERFACE_AUDIO_MIKE, USBD_EP_AUDIO_IN,  UACIN_AUDIO48_DATASIZE_DMAC,  get_sr_audio48_in,  DMAC_USB_TX_initialize_UACIN48,
-			INTERFACE_AUDIO_SPK,  USBD_EP_AUDIO_OUT, UACOUT_AUDIO48_DATASIZE_DMAC, get_sr_audio48_out, DMAC_USB_RX_initialize_UACOUT48);
-	#if WITHUSBUACIN2
-		uac1_init_instance(&dev->uac1_rts,
-				INTERFACE_AUDIO_CONTROL_RTS,
-				INTERFACE_AUDIO_RTS, USBD_EP_RTS_IN, UACIN_RTS96_DATASIZE_DMAC,
-		#if WITHRTS96
-				get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS96,
-		#elif WITHRTS192
-				get_sr_rts_in, DMAC_USB_TX_initialize_UACINRTS192,
-		#else
-				get_sr_rts_in, NULL,
-		#endif
-				UAC1_IFACE_NONE, UAC1_EP_NONE, 0, NULL, NULL);
-	#endif
+	uac1_register_all(dev);
 #endif
-}
-
-void musb_device_init(void)
-{
-	musb_device_init_instance(&g_musb_dev0, WITHUSBHW_DEVICE);
+#if WITHUSBCDCNCM
+	ncm_register(dev, INTERFACE_CDCNCM_CONTROL, INTERFACE_CDCNCM_DATA,
+	             USBD_EP_CDCNCM_IN, USBD_EP_CDCNCM_OUT, USBD_EP_CDCNCM_NOTIFY);
+#endif
 }
 
 void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
@@ -1468,18 +1454,7 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 
 		alt_settings_reset(dev);
 		dev->connect_hs = (POWER_HSMODE & MUSB_POWER(regs));
-#if WITHUSBUAC && WITHUAC2
-		uac2_reset_state(&dev->uac2_voice);
-#if WITHUSBUACIN2
-		uac2_reset_state(&dev->uac2_rts);
-#endif
-#endif
-#if WITHUSBUAC && !WITHUAC2
-		uac1_reset_state(&dev->uac1_voice);
-#if WITHUSBUACIN2
-		uac1_reset_state(&dev->uac1_rts);
-#endif
-#endif
+		usb_reset_all_functions(dev);
 	}
 
 	/* Handle embedded USB DMA interrupts (0x504) */
@@ -1595,26 +1570,26 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 
 void usbd_pipes_initialize(USBD_HandleTypeDef *pdev)
 {
-	(void)pdev;
+	musb_dev_t * const dev = (musb_dev_t *)pdev;
 }
 
 HAL_StatusTypeDef HAL_PCD_EP_SetStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	return HAL_OK;
 }
 
 HAL_StatusTypeDef HAL_PCD_EP_ClrStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	return HAL_OK;
 }
 
 HAL_StatusTypeDef HAL_PCD_EP_Flush(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	return HAL_OK;
 }
@@ -1663,18 +1638,8 @@ HAL_StatusTypeDef HAL_PCD_Init(PCD_HandleTypeDef *hpcd)
 
 HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	return HAL_OK;
-}
-
-static void usb_high_speed_enable(USBOTG_TypeDef *USBx)
-{
-	USBx->USB_GCS |= (UINT32_C(1) << 5);
-}
-
-static void usb_high_speed_disable(USBOTG_TypeDef *USBx)
-{
-	USBx->USB_GCS &= ~(UINT32_C(1) << 5);
 }
 
 HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
@@ -1684,9 +1649,9 @@ HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
 					(musb_dev_t *)hpcd->pData : g_active_dev;
 	USBOTG_TypeDef * const USBx = dev->regs;
 #if WITHUSBDEV_HSDESC
-	usb_high_speed_enable(USBx);
+	USBx->USB_GCS |= POWER_HSENAB;
 #else
-	usb_high_speed_disable(USBx);
+	USBx->USB_GCS &= ~ POWER_HSENAB;
 #endif
 	USB_DevConnect(USBx);
 	return HAL_OK;
@@ -1694,14 +1659,14 @@ HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
 
 HAL_StatusTypeDef HAL_PCD_Stop(PCD_HandleTypeDef *hpcd)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	return HAL_OK;
 }
 
 HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 		uint16_t ep_mps, uint8_t ep_type)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	(void)ep_mps;
 	(void)ep_type;
@@ -1710,7 +1675,7 @@ HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 
 HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	return HAL_OK;
 }
@@ -1718,7 +1683,7 @@ HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 HAL_StatusTypeDef HAL_PCD_EP_Receive(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 		uint8_t *pBuf, uint32_t len)
 {
-	(void)hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void)ep_addr;
 	(void)pBuf;
 	(void)len;
@@ -1728,7 +1693,7 @@ HAL_StatusTypeDef HAL_PCD_EP_Receive(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 HAL_StatusTypeDef HAL_PCD_EP_Transmit(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 		const uint8_t *pBuf, uint32_t len)
 {
-	(void) hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void) ep_addr;
 	(void) pBuf;
 	(void) len;
@@ -1736,14 +1701,16 @@ HAL_StatusTypeDef HAL_PCD_EP_Transmit(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
 }
 uint32_t HAL_PCD_EP_GetRxCount(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
 {
-	(void) hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void) ep_addr;
 	return 0;
 }
 HAL_StatusTypeDef HAL_PCD_SetAddress(PCD_HandleTypeDef *hpcd, uint8_t address)
 {
-	(void) hpcd;
+	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
 	(void) address;
 	return HAL_OK;
 }
 #endif
+
+

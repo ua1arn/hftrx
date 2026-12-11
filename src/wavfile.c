@@ -364,7 +364,8 @@ static uint_fast8_t wave_startrecording(void)
 	board_rtc_cached_getdatetime(& year, & month, & day, & hour, & minute, & seconds);
 
 	local_snprintf_P(fname, sizeof fname / sizeof fname [0],
-		PSTR("rec_%lu_%04d-%02d-%02d_%02d%02d%02d_%u.wav"),
+		PSTR("%srec_%lu_%04d-%02d-%02d_%02d%02d%02d_%u.wav"),
+		FATFSAUDIORECDISK_NAME,
 		(hamradio_get_freq_rx() + 500) / 1000uL,	// частота с точностью до килогерц
 		year, month, day,
 		hour, minute, seconds,
@@ -696,7 +697,8 @@ static uint_fast8_t screenshot_startrecording(void)
 	board_rtc_cached_getdatetime(& year, & month, & day, & hour, & minute, & seconds);
 
 	local_snprintf_P(fname, sizeof fname / sizeof fname [0],
-		PSTR("scr_%04d-%02d-%02d_%02d%02d%02d_%u.bmp"),
+		PSTR("%sscr_%04d-%02d-%02d_%02d%02d%02d_%u.bmp"),
+		FATFSAUDIORECDISK_NAME,
 		year, month, day,
 		hour, minute, seconds,
 		++ ver

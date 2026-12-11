@@ -34,13 +34,6 @@
 #define STB_TRUETYPE_IMPLEMENTATION
 #include "stb_truetype.h"
 
-typedef struct hftrx_TTFfont_tag
-{
-	const uint8_t * data;   /* Pointer to compiled .ttf binary array */
-	size_t size;            /* Binary array size in bytes */
-	float pixel_height;     /* Desired font height in pixels */
-} hftrx_TTFfont_t;
-
 typedef struct ttffont_data_tag
 {
 	uint8_t initialized;

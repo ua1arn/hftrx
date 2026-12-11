@@ -211,17 +211,8 @@
 //	#define WITHUSBDEV_HIGHSPEEDPHYC	1	// UTMI -> USB0_DP & USB0_DM
 //	#define WITHUSBHOST_DMAENABLE 1
 
-	//#define WITHCHERRYUSB 1
+	
 
-	#define WITHTINYUSB 1
-	
-	
-	#if WITHTINYUSB
-		#define BOARD_TUH_RHPORT 1
-		#define CFG_TUH_ENABLED 1
-		//#define TUP_USBIP_OHCI 1
-		#define TUP_USBIP_EHCI 1
-	#endif /* WITHTINYUSB */
 
 	#if 1
 		// USB3-DP & USB3-DM used
@@ -489,7 +480,7 @@
 	// CAT функции работают через UART5
 	// Вызывается из user-mode программы
 	#define HARDWARE_CAT_INITIALIZE() do { \
-			hardware_uart5_initialize(0, DEBUGSPEED, 8, 0, 0, 0); \
+			hardware_uart5_initialize(0, 9600, 8, 0, 0, 0); \
 		} while (0)
 	// Вызывается из user-mode программы
 	#define HARDWARE_CAT_SET_SPEED(baudrate) do { \
@@ -1575,7 +1566,7 @@
 #define	HARDWARE_INITIALIZE() do { \
 	arm_hardware_pioh_outputs(UINT32_C(1) << 4, 0 * UINT32_C(1) << 4); /* PH4 - BT-RST-N		- pin 34 (tied to +3.3) - from host */ \
 	/* HARDWARE_FPGA_RESET(); */ \
-	BOARD_SDCARD_DISCONNECT(); \
+	/*BOARD_SDCARD_DISCONNECT();*/ \
 	BOARD_BLINK_INITIALIZE(); \
 	HARDWARE_KBD_INITIALIZE(); \
 	/*HARDWARE_DAC_INITIALIZE(); */\

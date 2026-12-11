@@ -38,6 +38,7 @@ struct drvfunc
 };
 
 extern const struct drvfunc SD_drvfunc;
+extern const struct drvfunc EMMC_drvfunc;
 extern const struct drvfunc MMC_drvfunc;
 extern const struct drvfunc USBH_drvfunc;
 

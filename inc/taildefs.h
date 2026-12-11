@@ -646,6 +646,16 @@ void InitializeIrql(IRQL_t newIRQL);
 #include "gui_user_ext.h"
 #endif /* WITHTOUCHGUI */
 
+#define FATFSAUDIORECDISK_NAME ""	// префикс имени файла для f_open - диск используемый для хранения аудиоданных или оригиналов файлов для записи на диск загрузчика
+#define FATFSBOOTDISK_NAME ""	// префикс имени файла для f_open - диск используемый для хранения файлов, используемый загрузчиком
+#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком
+#define WITHISUF2RAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком UF2 для записи прошивки
+
+//	#define USBD_DFU_FLASH_XFER_SIZE 512	// match to (Q)SPI FLASH MEMORY page size
+//	#define USBD_DFU_FLASHNAME "SDCARD"
+	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
+	#define USBD_DFU_FLASHNAME "W25Q128JV"
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

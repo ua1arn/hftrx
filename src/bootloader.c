@@ -294,7 +294,7 @@ void bootloader_deffereddetach(void * arg)
 
 void bootloader_fatfs_mainloop(void * ctx)
 {
-	static const char IMAGENAME [] = WITHISBOOTLOADERIMAGE;
+	static const char IMAGENAME [] = FATFSBOOTDISK_NAME  WITHISBOOTLOADERIMAGE;
 	static FATFSALIGN_BEGIN BYTE header [sizeof (struct stm32_header)] FATFSALIGN_END;
 	static __NO_INIT FATFS Fatfs;		/* File system object  - нельзя располагать в Cortex-M4 CCM */
 	static __NO_INIT FIL Fil;			/* Описатель открытого файла - нельзя располагать в Cortex-M4 CCM */
@@ -319,7 +319,7 @@ void bootloader_fatfs_mainloop(void * ctx)
 	}
 	f_mount(& Fatfs, "", 0);		/* Register volume work area (never fails) */
 	// чтение файла
-	rc = f_open(& Fil, IMAGENAME, FA_READ);
+	rc = f_open(& Fil, FATFSBOOTDISK_NAME IMAGENAME, FA_READ);
 	if (rc != FR_OK)
 	{
 		PRINTF("Can not open file '%s'\n", IMAGENAME);
@@ -425,56 +425,119 @@ void bootloader0_mainloop(void)
 
 #endif
 
+#if defined (BOARD_BLINK_SETSTATE)
+// Non-RTOS function
+static void blinktest(void * ctx)
+{
+	static uint_fast8_t state;
+	state = ! state;
+	BOARD_BLINK_SETSTATE(state);
+}
+
+// RTOS thread
+static int blinktest2(void * ctx)
+{
+#if WITHISBOOTLOADER
+	const unsigned thalf = 100;	// Toggle every 100 ms
+#else /* WITHISBOOTLOADER */
+	const unsigned thalf = 500;	// Toggle every 500 ms
+#endif /* WITHISBOOTLOADER */
+	for (;;)
+	{
+		BOARD_BLINK_SETSTATE(1);
+		local_delay_ms(thalf);
+		BOARD_BLINK_SETSTATE(0);
+		local_delay_ms(thalf);
+	}
+	return 0;
+}
+#endif /* defined (BOARD_BLINK_SETSTATE) */
+
+#include <limits.h>
+//#include "clocks.h"
 void bootloader_mainloop(void * ctx)
 {
 	(void) ctx;
 	PRINTF("bootloader_mainloop: wait user/USB loop [%p]\n", bootloader_mainloop);
 	PRINTF("bootloader_mainloop: user user/USB loop, CPU_FREQ=%u MHz\n", (unsigned) (CPU_FREQ / 1000 / 1000));
+#if defined (BOARD_BLINK_SETSTATE)
+#if WITHRTOS
+	{
+		static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t blinktaskram [8 * 1024];
+		VERIFY(thread_create_user(blinktest2, NULL, blinktaskram, sizeof blinktaskram, TASK_AFFINITY_ALL, "blinktest2"));
+	}
+#else	/* WITHRTOS */
+	if (1)
+	{
+	#if WITHISBOOTLOADER
+		const unsigned thalf = 100;	// Toggle every 100 ms
+	#else /* WITHISBOOTLOADER */
+		const unsigned thalf = 500;	// Toggle every 500 ms
+	#endif /* WITHISBOOTLOADER */
+		static ticker_t ticker_blinks;
+		static dpcobj_t dpcobj;	// 1s
+		dpcobj_initialize(& dpcobj, blinktest, NULL, "blink");
+		ticker_initialize_user(& ticker_blinks, thalf, & dpcobj, "blink");
+		ticker_add(& ticker_blinks);
+	}
+	else
+	{
+	#if WITHISBOOTLOADER
+		const unsigned thalf = 100;	// Toggle every 100 ms
+	#else /* WITHISBOOTLOADER */
+		const unsigned thalf = 500;	// Toggle every 500 ms
+	#endif /* WITHISBOOTLOADER */
+		static ticker_t ticker_blinks;
+		ticker_initialize(& ticker_blinks, thalf, blinktest, NULL, "blink");
+		ticker_add(& ticker_blinks);
+	}
+#endif /* WITHRTOS */
+#endif /* defined (BOARD_BLINK_SETSTATE) */
 
 #if WITHLCDBACKLIGHT
 	board_set_bglight(1, WITHLCDBACKLIGHTMIN);	// выключить подсветку
 	board_update();
 #endif /* WITHLCDBACKLIGHT */
 
-#if BOOTLOADER_RAMSIZE && defined (BOARD_IS_USERBOOT) && ! WITHISBOOTLOADERRAWDISK
-
-	if (BOARD_IS_USERBOOT() == 0)
+#if BOOTLOADER_RAMSIZE && ! WITHISBOOTLOADERRAWDISK
+	do
 	{
-		PRINTF("bootloader_mainloop: user boot button released\n");
+#if defined (BOARD_IS_USERBOOT)
+		if (BOARD_IS_USERBOOT())
+			break;		// к dfu
+#endif
 		/* Нет запроса на вход в режим загрузчика - грузим с QSPI FLASH */
-		do
+		PRINTF("bootloader_mainloop: user boot button released\n");
+		uintptr_t ip = 0xDEADBEEF;
+		uint_fast8_t x64bit;
+		if (bootloader_copyapp(BOOTLOADER_SELFSIZE, & ip, & x64bit) != 0)	/* копирование исполняемого образа (если есть) в требуемое место */
 		{
-			uintptr_t ip = 0xDEADBEEF;
-			uint_fast8_t x64bit;
-			if (bootloader_copyapp(BOOTLOADER_SELFSIZE, & ip, & x64bit) != 0)	/* копирование исполняемого образа (если есть) в требуемое место */
-			{
-				PRINTF("bootloader_mainloop: No application image at offset 0x%08X\n", (unsigned) BOOTLOADER_SELFSIZE);
-				break;
-			}
+			PRINTF("bootloader_mainloop: No application image at offset 0x%08X\n", (unsigned) BOOTLOADER_SELFSIZE);
+			break;
+		}
 #if WITHUSBHW
-			if (bootloader_withusb())
-				board_usb_deactivate();
-			if (bootloader_withusb())
-				board_usb_deinitialize();
+		if (bootloader_withusb())
+			board_usb_deactivate();
+		if (bootloader_withusb())
+			board_usb_deinitialize();
 #endif /* WITHUSBHW */
-			PRINTF("bootloader_mainloop: ip=%08X\n", (unsigned) ip);
-			bootloader_launch_app(ip, x64bit);
+		PRINTF("bootloader_mainloop: ip=%08X\n", (unsigned) ip);
+		bootloader_launch_app(ip, x64bit);
 
-		} while (0);
-	}
-	else
-	{
-		PRINTF("bootloader_mainloop: user boot button holded\n");
-	}
+	} while (0);
 #endif /* BOOTLOADER_RAMSIZE && defined (BOARD_IS_USERBOOT) */
 
 #if WITHISBOOTLOADERRAWDISK
-	// чтение application с предопределённого смещения на накопителе
-	// WITHISBOOTLOADERRAWDISK_DEV
-	PRINTF("bootloader_mainloop: boot from offset 0x%08X at disk %d\n", (unsigned) BOOTLOADER_SELFSIZE, (int) WITHISBOOTLOADERRAWDISK_DEV);
 
 	do
 	{
+#if defined (BOARD_IS_USERBOOT)
+		if (BOARD_IS_USERBOOT())
+			break;		// к dfu
+#endif
+		// чтение application с предопределённого смещения на накопителе
+		// WITHISBOOTLOADERRAWDISK_DEV
+		PRINTF("bootloader_mainloop: boot from offset 0x%08X at disk %d\n", (unsigned) BOOTLOADER_SELFSIZE, (int) WITHISBOOTLOADERRAWDISK_DEV);
 		uintptr_t drambase = DRAM_SPACE_BASE;
 		BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;
 		DRESULT dc;
@@ -527,6 +590,11 @@ void bootloader_mainloop(void * ctx)
 
 #endif /* WITHISBOOTLOADERRAWDISK */
 
+	PRINTF("bootloader_mainloop: user boot button holded or no app images\n");
+#if WITHUSBHW
+	if (bootloader_withusb())
+		board_usb_activate();		// USB device and host start
+#endif /* WITHUSBHW */
 	/* Обеспечение работы USB DFU */
 	for (;;)
 	{

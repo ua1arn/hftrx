@@ -641,9 +641,25 @@ extern "C" {
 #endif /* WITHUAC2 */
 
 
+// USB HOST UAC definitions
+#define USBHOUTSAMPLES_AUDIO48	48 /* количество сэмплов за милисекунду в UAC IN/OUT */
+#define USBHUACOUT_AUDIO48_SAMPLEBYTES 2
+#define USBHUACIN_AUDIO48_SAMPLEBYTES 2
+
+#define USBHUACOUT_AUDIO48_DATASIZE		UAC_DATASIZE(USBHOUTSAMPLES_AUDIO48 + 0, \
+										USBHUACOUT_AUDIO48_SAMPLEBYTES, USBHUACOUT_FMT_CHANNELS_AUDIO48)
+#define USBHUACOUT_AUDIO48_DATASIZE_DMAC EPUF_Adj(UAC_DATASIZE(USBHOUTSAMPLES_AUDIO48 + 0, \
+										USBHUACOUT_AUDIO48_SAMPLEBYTES, USBHUACOUT_FMT_CHANNELS_AUDIO48))
+
+#define USBHUACIN_AUDIO48_DATASIZE 		UAC_DATASIZE(USBHOUTSAMPLES_AUDIO48 + 0, \
+										USBHUACIN_AUDIO48_SAMPLEBYTES, USBHUACIN_FMT_CHANNELS_AUDIO48)
+#define USBHUACIN_AUDIO48_DATASIZE_DMAC EPUF_Adj(UAC_DATASIZE(USBHOUTSAMPLES_AUDIO48 + 0, \
+										USBHUACIN_AUDIO48_SAMPLEBYTES, USBHUACIN_FMT_CHANNELS_AUDIO48))
+
+#define USBHUAC_GROUPING_DMAC 1
 
 #if WITHUSBDMSC
-	#if WITHUSBDEV_HSDESC && CPUSTYLE_ALLWINNER && 0
+	#if WITHUSBDEV_HSDESC && CPUSTYLE_ALLWINNER && 1
 		#define MSC_DATA_MAX_PACKET_SIZE_HS 512
 		#define MSC_DATA_MAX_PACKET_SIZE_FS 64
 		#define MSC_DATA_MAX_PACKET_SIZE			MSC_DATA_MAX_PACKET_SIZE_HS
@@ -762,6 +778,7 @@ void release_dmabufferuacinX(uintptr_t addr);	/* освободить буфер
 uintptr_t getfilled_dmabufferuacinrtsX(uint_fast16_t * sizep);	/* получить буфер одного из типов, которые могут использоваться для передаяи аудиоданных в компьютер по USB */
 void release_dmabufferuacinX(uintptr_t addr);	/* освободить буфер одного из типов, которые могут использоваться для передаяи аудиоданных в компьютер по USB */
 
+#if 1
 //+++++++++++++++++++++
 /* FPGA to CPU */
 uintptr_t allocate_dmabuffer32rx(void); /* take free buffer FPGA to CPU */
@@ -868,12 +885,12 @@ int_fast32_t cachesize_dmabufferuacout48(void); /* parameter for cache manipulat
 int_fast32_t datasize_dmabufferuacout48(void); /* parameter for DMA usb audio48 from host */
 
 /* BT audio to radio, sample rate 8000 */
-uintptr_t allocate_dmabufferbtout8k(void); /* take free buffer BT audio to radio, sample rate 8000 */
-uintptr_t getfilled_dmabufferbtout8k(void); /* take from queue BT audio to radio, sample rate 8000 */
-void release_dmabufferbtout8k(uintptr_t addr);  /* release BT audio to radio, sample rate 8000 */
-void save_dmabufferbtout8k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 8000 */
-int_fast32_t cachesize_dmabufferbtout8k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 8000 */
-int_fast32_t datasize_dmabufferbtout8k(void); /* parameter for DMA BT audio to radio, sample rate 8000 */
+//uintptr_t allocate_dmabufferbtout8k(void); /* take free buffer BT audio to radio, sample rate 8000 */
+//uintptr_t getfilled_dmabufferbtout8k(void); /* take from queue BT audio to radio, sample rate 8000 */
+//void release_dmabufferbtout8k(uintptr_t addr);  /* release BT audio to radio, sample rate 8000 */
+//void save_dmabufferbtout8k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 8000 */
+//int_fast32_t cachesize_dmabufferbtout8k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 8000 */
+//int_fast32_t datasize_dmabufferbtout8k(void); /* parameter for DMA BT audio to radio, sample rate 8000 */
 
 /* BT audio to radio, sample rate 16000 */
 uintptr_t allocate_dmabufferbtout16k(void); /* take free buffer BT audio to radio, sample rate 16000 */
@@ -900,12 +917,12 @@ int_fast32_t cachesize_dmabufferbtout44p1k(void); /* parameter for cache manipul
 int_fast32_t datasize_dmabufferbtout44p1k(void); /* parameter for DMA BT audio to radio, sample rate 44100 */
 
 /* BT audio from radio, sample rate 8000 */
-uintptr_t allocate_dmabufferbtin8k(void); /* take free buffer BT audio from radio, sample rate 8000 */
-uintptr_t getfilled_dmabufferbtin8k(void); /* take from queue BT audio from radio, sample rate 8000 */
-void release_dmabufferbtin8k(uintptr_t addr);  /* release BT audio from radio, sample rate 8000 */
-void save_dmabufferbtin8k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 8000 */
-int_fast32_t cachesize_dmabufferbtin8k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 8000 */
-int_fast32_t datasize_dmabufferbtin8k(void); /* parameter for DMA BT audio from radio, sample rate 8000 */
+//uintptr_t allocate_dmabufferbtin8k(void); /* take free buffer BT audio from radio, sample rate 8000 */
+//uintptr_t getfilled_dmabufferbtin8k(void); /* take from queue BT audio from radio, sample rate 8000 */
+//void release_dmabufferbtin8k(uintptr_t addr);  /* release BT audio from radio, sample rate 8000 */
+//void save_dmabufferbtin8k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 8000 */
+//int_fast32_t cachesize_dmabufferbtin8k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 8000 */
+//int_fast32_t datasize_dmabufferbtin8k(void); /* parameter for DMA BT audio from radio, sample rate 8000 */
 
 /* BT audio from radio, sample rate 16000 */
 uintptr_t allocate_dmabufferbtin16k(void); /* take free buffer BT audio from radio, sample rate 16000 */
@@ -956,6 +973,50 @@ int_fast32_t cachesize_dmabuffereth0io(void); /* parameter for cache manipulatio
 int_fast32_t datasize_dmabuffereth0io(void); /* parameter for DMA Ethernet0 buffers */
 
 //-----------------------
+/* usb audio48 from device (USB Host IN) */
+//uintptr_t    allocate_dmabufferusbhostin48(void);
+//uintptr_t    getfilled_dmabufferusbhostin48(void);
+//void         release_dmabufferusbhostin48(uintptr_t addr);
+//void         save_dmabufferusbhostin48(uintptr_t addr);
+//int_fast32_t cachesize_dmabufferusbhostin48(void);
+//int_fast32_t datasize_dmabufferusbhostin48(void);
+//
+///* usb audio48 to device (USB Host OUT) */
+//uintptr_t    allocate_dmabufferusbhostout48(void);
+//uintptr_t    getfilled_dmabufferusbhostout48(void);
+//void         release_dmabufferusbhostout48(uintptr_t addr);
+//void         save_dmabufferusbhostout48(uintptr_t addr);
+//int_fast32_t cachesize_dmabufferusbhostout48(void);
+//int_fast32_t datasize_dmabufferusbhostout48(void);
+#endif
+
+/* Zero-Copy DMA buffer pool virtual table for Isochronous streams */
+typedef struct buf_vtable_tag {
+    uintptr_t    (*allocate)(void);
+    uintptr_t    (*getfilled)(void);
+    void         (*release)(uintptr_t addr);
+    void         (*save)(uintptr_t addr);
+    int_fast32_t (*cachesize)(void);
+    int_fast32_t (*datasize)(void);
+} buf_vtable_t;
+
+extern const buf_vtable_t g_uac_host_in48_vt;
+extern const buf_vtable_t g_uac_host_out48_vt;
+extern const buf_vtable_t dmabuffer16rx_vtable;
+extern const buf_vtable_t dmabuffer16tx_vtable;
+extern const buf_vtable_t dmabufferhdmi48tx_vtable;
+extern const buf_vtable_t dmabuffer16rx8k_vtable;
+extern const buf_vtable_t dmabuffer16tx8k_vtable;
+extern const buf_vtable_t dmabuffer32rx_vtable;
+extern const buf_vtable_t dmabuffer32tx_vtable;
+extern const buf_vtable_t dmabuffer32tx_sub_vtable;
+extern const buf_vtable_t dmabufferuacout48_vtable;
+extern const buf_vtable_t dmabufferuacin48_vtable;
+extern const buf_vtable_t dmabufferuacinrts96_vtable;
+extern const buf_vtable_t dmabufferuacinrts192_vtable;
+extern const buf_vtable_t dmabuffer32rts192_vtable;
+extern const buf_vtable_t g_bt_sco_out8k_vt;
+extern const buf_vtable_t g_bt_sco_in8k_vt;
 
 /* audio samples for recording */
 unsigned takerecordbuffer(void * * dest);
@@ -992,7 +1053,8 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep_no, int start);
 void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start);
 void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start);
 void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start);
-
+void buffers_set_usbhostinalt(uint_fast8_t v, uint_fast8_t ep_no);
+void buffers_set_usbhostoutalt(uint_fast8_t v, uint_fast8_t ep_no);
 
 #define CATPCOUNTSIZE (13)
 #define MSGBUFFERSIZE8 64//(9 + CATPCOUNTSIZE)
@@ -1009,6 +1071,7 @@ messagetypes_t takemsgready(uint8_t * * dest);	// Буферы с приняты
 void releasemsgbuffer(uint8_t * dest);	// Освобождение обработанного буфера сообщения
 size_t takemsgbufferfree(uint8_t * * dest);	// Буфер для формирования сообщения
 void placesemsgbuffer(messagetypes_t type, uint8_t * dest);	// поместить сообщение в очередь к исполнению
+#define NIC_MTU 1536  // MTU value
 
 #ifdef __cplusplus
 }

@@ -236,6 +236,8 @@ local_format(void * param, int (* putsub)(void *, int), const FLASHMEM char * pf
 			cp = uconvert((uintptr_t) u.pval, 16, s + TMP_S_SIZE, ucase);
 			fillc = '0';
 			width = (sizeof (void *)) * 2;
+//			* -- cp = 'x';
+//			* -- cp = '0';
 			break;
 		case 'e': case 'f': case 'E': case 'g':
 			/* .... */
@@ -255,11 +257,13 @@ havelen:
 		if (i > maxwidth)
 			i = maxwidth;
 		if (rj)
+		{
 			while (width -- > i)
 			{	if ((* putsub)(param, fillc) == EOF)
 					return -1;
 				++ len;
 			}
+		}
 		{
 			int k;
 			for (k = 0; * cp != '\0' && k < (int) maxwidth; ++ k)

@@ -4,10 +4,18 @@
  */
 
 #include "hardware.h"
+#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE)
 #include "formats.h"
-#if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE) && ! (WITHTINYUSB && CFG_TUD_ENABLED)
+
 #if WITHUSBDFU
+#include "src/usb/usbch9.h"
+#include "clocks.h"
+#include "bootloader.h"
+#include "spi.h"
+#include "src/fatfs/ff.h"
+#include "src/fatfs/diskio.h"
 #include "musb_dfu.h"
+
 #include <string.h>
 #include <inttypes.h>
 
@@ -30,149 +38,246 @@
 #define FLASH_BOOT_BASE_ADDR        0x30000000UL
 #define FLASH_BOOT_SIZE             (64UL * 4096UL)
 
-#include "src/fatfs/ff.h"
-#include "src/fatfs/diskio.h"
 
-extern bool target_media_erase_sector_4k(uint32_t addr);
-extern bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len);
-extern bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
+#if WIHSPIDFHW || WIHSPIDFSW
+// flash memory
 
-static BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;
-
-uint32_t emmc_flash_init(void)
+uint32_t bootimage_flash_init(void)
 {
-	PRINTF("emmc_flash_init: \n");
-#if WITHSDHCHW
-	hardware_sdhost_initialize();	/* если есть аппаратный контрлллер SD CARD */
-#endif /* WITHSDHCHW */
+	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
+	return 0;
+}
+
+uint32_t bootimage_flash_sector_size(void)
+{
+	return sectorsizeDATAFLASH();
+}
+
+uint32_t bootimage_flash_erase(uint64_t addr)
+{
+	sectoreraseDATAFLASH(addr);
+	return 0;
+}
+
+// 0 - ok
+// 1 - error
+uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uint8_t *buff)
+{
+	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
+	writeDATAFLASH(addr, buff, size);
+	return 0;
+}
+
+// 0 - ok
+// 1 - error
+uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *buff)
+{
+	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
+	readDATAFLASH(addr, buff, size);
+	return 0;
+}
+
+#else
+// sd card/emmc
+
+
+
+uint32_t bootimage_flash_init(void)
+{
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
 	if (disk_initialize(targetDEV) != 0)
 	{
-		PRINTF("emmc_flash_init: No targed device\n");
 		return 1;
 	}
-	PRINTF("emmc_flash_init: okay\n");
 	return 0;
 }
 
-uint32_t emmc_flash_sector_size(void)
+uint32_t bootimage_flash_sector_size(void)
 {
-	return 512;
+	ASSERT(512 == USBD_DFU_FLASH_XFER_SIZE);
+	return USBD_DFU_FLASH_XFER_SIZE;
 }
 
-uint32_t emmc_flash_erase(uint64_t addr)
+uint32_t bootimage_flash_erase(uint64_t addr)
 {
-	//PRINTF("emmc_flash_erase: addr=0x%016" PRIX64 "\n", addr);
+	(void)addr;
 	return 0;
 }
-uint32_t emmc_flash_read(uint64_t addr, uint64_t size, uint8_t * buff)
+
+uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *buff)
 {
-	//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 "\n", addr, size);
-	//memset(buff, 0x55, size);
-	if (RES_OK != disk_read(targetDEV, buff, addr / 512, size / 512)) {
-		//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " error\n", addr, size);
-		return 1;
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
+	static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t sec_buf[USBD_DFU_FLASH_XFER_SIZE];
+	uint64_t cur_addr = addr;
+	uint64_t rem      = size;
+	uint8_t *dst      = buff;
+
+	while (rem > 0)
+	{
+		const uint32_t sector = (uint32_t)(cur_addr / USBD_DFU_FLASH_XFER_SIZE);
+		const uint32_t offset = (uint32_t)(cur_addr % USBD_DFU_FLASH_XFER_SIZE);
+		const uint32_t space  = USBD_DFU_FLASH_XFER_SIZE - offset;
+		const uint32_t chunk  = (rem < space) ? (uint32_t)rem : space;
+
+		if (offset == 0 && chunk == USBD_DFU_FLASH_XFER_SIZE)
+		{
+			/* Full 512-byte aligned sector: read directly into destination buffer */
+			if (RES_OK != disk_read(targetDEV, dst, sector, 1))
+			{
+				return 1;
+			}
+		}
+		else
+		{
+			/* Partial sector (unaligned start or trailing bytes < 512) */
+			if (RES_OK != disk_read(targetDEV, sec_buf, sector, 1))
+			{
+				return 1;
+			}
+			memcpy(dst, sec_buf + offset, chunk);
+		}
+
+		cur_addr += chunk;
+		dst      += chunk;
+		rem      -= chunk;
 	}
-	//PRINTF("emmc_flash_read: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " okay\n", addr, size);
 
 	return 0;
 }
-uint32_t emmc_flash_write(uint64_t addr, uint64_t size, const uint8_t * buff)
+
+uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uint8_t *buff)
 {
-	//PRINTF("emmc_flash_write: addr=0x%016" PRIX64 " size=0x%016" PRIX64 "\n", addr, size);
-	//memset(buff, 0x55, size);
-	if (RES_OK != disk_write(targetDEV, buff, addr / 512, size / 512)) {
-		//PRINTF("emmc_flash_write: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " error\n", addr, size);
-		return 1;
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
+	static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t sec_buf[USBD_DFU_FLASH_XFER_SIZE];
+	uint64_t cur_addr = addr;
+	uint64_t rem      = size;
+	const uint8_t *src = buff;
+
+	while (rem > 0)
+	{
+		const uint32_t sector     = (uint32_t)(cur_addr / USBD_DFU_FLASH_XFER_SIZE);
+		const uint32_t offset     = (uint32_t)(cur_addr % USBD_DFU_FLASH_XFER_SIZE);
+		const uint32_t space      = USBD_DFU_FLASH_XFER_SIZE - offset;
+		const uint32_t chunk      = (rem < space) ? (uint32_t)rem : space;
+
+		if (offset == 0 && chunk == USBD_DFU_FLASH_XFER_SIZE)
+		{
+			/* Полный выровненный сектор 512 байт — пишем напрямую */
+			if (RES_OK != disk_write(targetDEV, src, sector, 1))
+			{
+				return 1;
+			}
+		}
+		else
+		{
+			/* Частичный сектор (начало не кратно 512 или последний некратный хвост):
+			   читаем текущий сектор, накладываем наши байты и записываем обратно */
+			if (RES_OK != disk_read(targetDEV, sec_buf, sector, 1))
+			{
+				memset(sec_buf, 0xFF, USBD_DFU_FLASH_XFER_SIZE);
+			}
+			memcpy(sec_buf + offset, src, chunk);
+			if (RES_OK != disk_write(targetDEV, sec_buf, sector, 1))
+			{
+				return 1;
+			}
+		}
+
+		cur_addr += chunk;
+		src      += chunk;
+		rem      -= chunk;
 	}
-	//PRINTF("emmc_flash_write: addr=0x%016" PRIX64 " size=0x%016" PRIX64 " okay\n", addr, size);
 
 	return 0;
 }
 
-uint64_t emmc_flash_size(void)
+uint64_t bootimage_flash_size(void)
 {
 	return 8 * 1024 * 1024;	//8 MB
 }
-#define sBOOTLOADER_APPSIZE (emmc_flash_size() - BOOTLOADER_SELFSIZE)	// 2048 - 128
+#define sBOOTLOADER_APPSIZE (bootimage_flash_size() - BOOTLOADER_SELFSIZE)	// 2048 - 128
+
+#endif
 
 bool target_media_erase_sector_4k(uint32_t addr)
 {
-#if WITHSDHCHW
 #if BOOTLOADER_SELFSIZE
-	if (addr >= BOOTLOADER_SELFBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
+	if (addr >= BOOTLOADER_SELFBASE && (addr + bootimage_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
 	{
-		// физическое выполненеие записи
 		uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_erase(base))
+		if (bootimage_flash_erase(base))
 			return false;
 	}
 #endif /* BOOTLOADER_SELFSIZE */
 #if defined(sBOOTLOADER_APPSIZE)
-	else if (addr >= BOOTLOADER_APPBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
+	else if (addr >= BOOTLOADER_APPBASE && (addr + bootimage_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
 	{
-		// физическое выполненеие записи
 		uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_erase(base))
+		if (bootimage_flash_erase(base))
 			return false;
 	}
 #endif /* BOOTLOADER_APPSIZE */
-#endif
 	(void)addr;
 	return true;
 }
 
 bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 {
-#if WITHSDHCHW
 #if BOOTLOADER_SELFSIZE
-	if (addr >= BOOTLOADER_SELFBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
+	if (addr >= BOOTLOADER_SELFBASE && (addr + len) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
 	{
-		// физическое выполненеие записи
-		uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_write(base, len, data))
+		/* Physical write to bootloader region */
+		const uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (bootimage_flash_write(base, len, data))
+		{
 			return false;
+		}
+		return true;
 	}
 #endif /* BOOTLOADER_SELFSIZE */
 #if defined(sBOOTLOADER_APPSIZE)
-	else if (addr >= BOOTLOADER_APPBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
+	if (addr >= BOOTLOADER_APPBASE && (addr + len) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
 	{
-		// физическое выполненеие записи
-		uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_write(base, len, data))
+		/* Physical write to application region */
+		const uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (bootimage_flash_write(base, len, data))
+		{
 			return false;
+		}
+		return true;
 	}
-#endif /* BOOTLOADER_APPSIZE */
-#endif
-	(void)addr;
-	return true;
+#endif /* sBOOTLOADER_APPSIZE */
+	return false;
 }
 
 bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 {
-#if WITHSDHCHW
 #if BOOTLOADER_SELFSIZE
-	if (addr >= BOOTLOADER_SELFBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
+	if (addr >= BOOTLOADER_SELFBASE && (addr + len) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
 	{
-		// физическое выполненеие записи
-		uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_read(base, len, data))
+		/* Physical read from bootloader region */
+		const uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (bootimage_flash_read(base, len, data))
+		{
 			return false;
+		}
+		return true;
 	}
 #endif /* BOOTLOADER_SELFSIZE */
 #if defined(sBOOTLOADER_APPSIZE)
-	else if (addr >= BOOTLOADER_APPBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
+	if (addr >= BOOTLOADER_APPBASE && (addr + len) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
 	{
-		// физическое выполненеие записи
-		uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_read(base, len, data))
+		/* Physical read from application region */
+		const uint32_t base = addr - BOOTLOADER_SELFBASE;
+		if (bootimage_flash_read(base, len, data))
+		{
 			return false;
+		}
+		return true;
 	}
-#endif /* BOOTLOADER_APPSIZE */
-#endif
-	(void)addr;
-	return true;
+#endif /* sBOOTLOADER_APPSIZE */
+	return false;
 }
-
 static inline uint32_t read_u32_le(const uint8_t *p)
 {
 	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16)
@@ -314,8 +419,15 @@ static uint16_t target_dfu_read_block(dfu_inst_t *dfu, uint8_t alt_setting,
 
 static bool target_dfu_manifest(dfu_inst_t *dfu, uint8_t alt_setting)
 {
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
 	(void)dfu;
 	(void)alt_setting;
+#if WITHSDHCHW
+	if (RES_OK != disk_ioctl(targetDEV, CTRL_SYNC, NULL))
+	{
+		return false;
+	}
+#endif
 	return true;
 }
 
@@ -354,6 +466,17 @@ static void dfu_poll_task(void *ctx)
 		dfu->write_pending = false;
 	}
 
+	if (dfu->manifest_pending)
+	{
+		const uint8_t alt = musb_get_alt_setting(dfu->iface_num);
+		if (!target_dfu_manifest(dfu, alt))
+		{
+			dfu->status = DFU_STATUS_ERR_FIRMWARE;
+			dfu->state  = STATE_DFU_ERROR;
+		}
+		dfu->manifest_pending = false;
+	}
+
 	if (dfu->read_pending)
 	{
 		const uint8_t  alt      = musb_get_alt_setting(dfu->iface_num);
@@ -366,17 +489,19 @@ static void dfu_poll_task(void *ctx)
 		ep0_complete_deferred_tx(dfu->xfer_buf, read_len);
 	}
 }
-
 void dfu_set_interface(dfu_inst_t *dfu, uint8_t alt)
 {
 	if (dfu == NULL)
 	{
 		return;
 	}
-	dfu->address_ptr   = (alt == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
-	dfu->state         = STATE_DFU_IDLE;
-	dfu->status        = DFU_STATUS_OK;
-	dfu->write_pending = false;
+	dfu->address_ptr          = (alt == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+	dfu->state                = STATE_DFU_IDLE;
+	dfu->status               = DFU_STATUS_OK;
+	dfu->write_pending        = false;
+	dfu->read_pending         = false;
+	dfu->manifest_pending     = false;
+	dfu->first_status_pending = false;
 }
 
 bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
@@ -398,7 +523,9 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 		}
 		if (setup->wLength == 0)
 		{
-			dfu->state = STATE_DFU_MANIFEST_SYNC;
+			dfu->manifest_pending     = true;
+			dfu->first_status_pending = true;
+			dfu->state                = STATE_DFU_MANIFEST_SYNC;
 			return true;
 		}
 		dfu->pending_block = setup->wValue;
@@ -468,14 +595,26 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 			break;
 
 		case STATE_DFU_MANIFEST_SYNC:
-			if (target_dfu_manifest(dfu, musb_get_alt_setting(dfu->iface_num)))
+			if (dfu->manifest_pending || dfu->first_status_pending)
 			{
-				dfu->state = STATE_DFU_IDLE;
+				dfu->first_status_pending = false;
+				dfu->state                = STATE_DFU_MANIFEST;
+				poll_timeout_ms           = 10;
 			}
 			else
 			{
-				dfu->state  = STATE_DFU_ERROR;
-				dfu->status = DFU_STATUS_ERR_FIRMWARE;
+				dfu->state = STATE_DFU_IDLE;
+			}
+			break;
+
+		case STATE_DFU_MANIFEST:
+			if (dfu->manifest_pending)
+			{
+				poll_timeout_ms = 10;
+			}
+			else
+			{
+				dfu->state = STATE_DFU_IDLE;
 			}
 			break;
 
@@ -506,9 +645,12 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 		return ep0_send_u8(setup, (uint8_t)dfu->state);
 
 	case DFU_ABORT:
-		dfu->write_pending = false;
-		dfu->state         = STATE_DFU_IDLE;
-		dfu->status        = DFU_STATUS_OK;
+		dfu->state                = STATE_DFU_IDLE;
+		dfu->status               = DFU_STATUS_OK;
+		dfu->write_pending        = false;
+		dfu->read_pending         = false;
+		dfu->manifest_pending     = false;
+		dfu->first_status_pending = false;
 		return true;
 
 	case DFU_DETACH:
@@ -518,6 +660,39 @@ bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx)
 		return false;
 	}
 }
+
+void dfu_reset_state(void *ctx)
+{
+	dfu_inst_t * const dfu = (dfu_inst_t *)ctx;
+	if (dfu == NULL)
+	{
+		return;
+	}
+	dfu->address_ptr          = FLASH_APP_BASE_ADDR;
+	dfu->state                = STATE_DFU_IDLE;
+	dfu->status               = DFU_STATUS_OK;
+	dfu->write_pending        = false;
+	dfu->read_pending         = false;
+	dfu->manifest_pending     = false;
+	dfu->first_status_pending = false;
+}
+
+static void dfu_set_interface_cb(uint8_t iface_num, uint8_t alt_setting, void *ctx)
+{
+	dfu_inst_t * const dfu = (dfu_inst_t *)ctx;
+	if (dfu != NULL && iface_num == dfu->iface_num)
+	{
+		dfu_set_interface(dfu, alt_setting);
+	}
+}
+
+static const musb_func_vtable_t g_dfu_vtable = {
+	.name                 = "DFU",
+	.configure_endpoints  = NULL,
+	.handle_class_request = dfu_handle_class_request,
+	.set_interface        = dfu_set_interface_cb,
+	.reset                = dfu_reset_state,
+};
 
 void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 {
@@ -529,7 +704,16 @@ void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 	dpcobj_initialize(&dfu->dpcobj, dfu_poll_task, dfu, "dfu_poll_task");
 	board_dpc_addentry(&dfu->dpcobj, board_dpc_coreid());
 
-	emmc_flash_init();
+	bootimage_flash_init();
+}
+
+static dfu_inst_t g_dfu_inst_storage;
+
+void dfu_register(musb_dev_t *dev)
+{
+    dfu_inst_t * const dfu = &g_dfu_inst_storage;
+    dfu_init_instance(dfu, INTERFACE_DFU_CONTROL);
+    musb_register_function(dev, &dfu->node, &g_dfu_vtable, dfu);
 }
 
 #endif /* WITHUSBDFU */

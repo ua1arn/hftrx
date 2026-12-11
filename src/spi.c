@@ -4368,7 +4368,7 @@ static void readFlashID(uint8_t * buff, unsigned size)
 /* чтение параметра с требуемым индексом
  *
  */
-static void readSFDPDATAFLASH(QSPI_t * const qspi, unsigned long flashoffset, uint8_t * buff, unsigned size)
+static void readSFDPDATAFLASH(QSPI_t * const qspi, uint_fast64_t flashoffset, uint8_t * buff, unsigned size)
 {
 	ASSERT(flashoffset < 256 && (flashoffset + size) <= 256);
 	//PRINTF("readSFDPDATAFLASH: flashoffset=%08lX\n", flashoffset);
@@ -4678,7 +4678,7 @@ unsigned long chipsizeDATAFLASH(void)
 	return chipSize;
 }
 
-int sectoreraseDATAFLASH(unsigned long flashoffset)
+int sectoreraseDATAFLASH(uint_fast64_t flashoffset)
 {
 	QSPI_t * const qspi = SPIDFHARD_PTR;
 	//PRINTF(PSTR(" Erase sector at address %08lX\n"), flashoffset);
@@ -4702,7 +4702,7 @@ int sectoreraseDATAFLASH(unsigned long flashoffset)
 	return rv != 0;
 }
 
-int writesinglepageDATAFLASH(unsigned long flashoffset, const unsigned char * data, unsigned long len)
+int writesinglepageDATAFLASH(uint_fast64_t flashoffset, const unsigned char * data, unsigned long len)
 {
 	QSPI_t * const qspi = SPIDFHARD_PTR;
 	//PRINTF(PSTR(" Prog to address %08lX %02X\n"), flashoffset, len);
@@ -4730,7 +4730,7 @@ int writesinglepageDATAFLASH(unsigned long flashoffset, const unsigned char * da
 	return rv != 0;
 }
 
-int writeDATAFLASH(unsigned long flashoffset, const uint8_t * data, unsigned long len)
+int writeDATAFLASH(uint_fast64_t flashoffset, const uint8_t * data, unsigned long len)
 {
 	//PRINTF(PSTR("Write to address %08lX %02X\n"), flashoffset, len);
 	while (len != 0)
@@ -4752,7 +4752,7 @@ int writeDATAFLASH(unsigned long flashoffset, const uint8_t * data, unsigned lon
 // Возвращает код ширниы шины для следующей операции обмена
 // SPDFIO_1WIRE, SPDFIO_2WIRE, SPDFIO_4WIRE
 static uint_fast8_t
-spdif_iostartread(QSPI_t * qspi, unsigned long len, unsigned long flashoffset, IRQL_t * oldspidfcsIRQL)
+spdif_iostartread(QSPI_t * qspi, unsigned long len, uint_fast64_t flashoffset, IRQL_t * oldspidfcsIRQL)
 {
 	if (0)
 	{
@@ -4778,7 +4778,7 @@ spdif_iostartread(QSPI_t * qspi, unsigned long len, unsigned long flashoffset, I
 	}
 }
 
-int verifyDATAFLASH(unsigned long flashoffset, const uint8_t * data, unsigned long len)
+int verifyDATAFLASH(uint_fast64_t flashoffset, const uint8_t * data, unsigned long len)
 {
 	QSPI_t * const qspi = SPIDFHARD_PTR;
 	unsigned long err = 0;
@@ -4812,7 +4812,7 @@ int verifyDATAFLASH(unsigned long flashoffset, const uint8_t * data, unsigned lo
 	return err;
 }
 
-int readDATAFLASH(unsigned long flashoffset, uint8_t * data, unsigned long len)
+int readDATAFLASH(uint_fast64_t flashoffset, uint8_t * data, unsigned long len)
 {
 	QSPI_t * const qspi = SPIDFHARD_PTR;
 	//PRINTF("readDATAFLASH start, data=%p, len=%lu\n", data, len);
@@ -4853,13 +4853,13 @@ int readDATAFLASH(unsigned long flashoffset, uint8_t * data, unsigned long len)
 }
 
 
-void bootloader_readimage(unsigned long flashoffset, uint8_t * dest, unsigned Len)
+void bootloader_readimage(uint_fast64_t flashoffset, uint8_t * dest, unsigned Len)
 {
 	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
 	readDATAFLASH(flashoffset, dest, Len);
 }
 
-void bootloader_verifyimage(unsigned long flashoffset, const uint8_t * dest, unsigned Len)
+void bootloader_verifyimage(uint_fast64_t flashoffset, const uint8_t * dest, unsigned Len)
 {
 	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
 	if (verifyDATAFLASH(flashoffset, dest, Len))
@@ -4880,7 +4880,7 @@ void bootloader_chiperase(void)
 
 #else /* WIHSPIDFHW || WIHSPIDFSW */
 
-void bootloader_readimage(unsigned long flashoffset, uint8_t * dest, unsigned Len)
+void bootloader_readimage(uint_fast64_t flashoffset, uint8_t * dest, unsigned Len)
 {
 }
 

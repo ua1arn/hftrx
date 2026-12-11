@@ -75,6 +75,13 @@ static const unsigned SKIPSAMPLES_NOSLIPPING = 5;	//
 
 #define AUDIOREC_CAPACITY (18 * BUFOVERSIZE)
 
+// usb host for audio
+#define USBHUACOUT_FMT_CHANNELS_AUDIO48 2
+#define USBHUACIN_FMT_CHANNELS_AUDIO48 2
+
+#define USBHOSTIN48_CAPACITY  ((48 / USBHOUTSAMPLES_AUDIO48) * 32 * BUFOVERSIZE)
+#define USBHOSTOUT48_CAPACITY ((48 / USBHOUTSAMPLES_AUDIO48) * 32 * BUFOVERSIZE)
+
 
 #define BTIN48_CAPACITY 8
 #define BTOUT48_CAPACITY 8
@@ -151,6 +158,14 @@ static const uint_fast8_t uacoutalt = 0;
 
 #endif /* WITHUSBHW && WITHUSBUAC */
 
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+
+static volatile uint_fast8_t usbhostinalt  = 0;
+static volatile uint_fast8_t usbhostoutalt = 0;
+#else
+static const uint_fast8_t    usbhostinalt  = 0;
+static const uint_fast8_t    usbhostoutalt = 0;
+#endif
 
 #if WITHRTS192 || WITHRTS96
 
@@ -1142,14 +1157,22 @@ uintptr_t allocate_dmabuffer16rx(void)
 	return (uintptr_t) dest->buff;
 }
 
-//// may be zero
-//uintptr_t getfilled_dmabuffer16rx(void)
-//{
-//	voice16rx_t * dest;
-//	if (! codec16rx.get_readybuffer(& dest))
-//		return 0;
-//	return (uintptr_t) dest->buff;
-//}
+// may be zero
+// open for EHCI
+uintptr_t getfilled_dmabuffer16rx(void)
+{
+	voice16rx_t * dest;
+	if (! codec16rx.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) dest->buff;
+}
+
+// open for EHCI
+void save_dmabuffer16tx(uintptr_t addr)
+{
+	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
+	codec16tx.save_readybuffer(p);
+}
 
 // Возвращает количество элементов буфера, обработанных за вызов
 static unsigned getcbf_dmabuffer16rx(aubufv_t * b, FLOAT_t * dest)
@@ -1239,12 +1262,6 @@ uintptr_t allocate_dmabuffer16tx(void)
 		ASSERT(0);
 	return (uintptr_t) dest->buff;
 }
-
-//void save_dmabuffer16tx(uintptr_t addr)
-//{
-//	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
-//	codec16tx.save_readybuffer(p);
-//}
 
 void release_dmabuffer16tx(uintptr_t addr)
 {
@@ -1759,14 +1776,14 @@ uintptr_t allocate_dmabufferuacout48(void)
 	return (uintptr_t) dest->buff;
 }
 
-//// may be zero
-//uintptr_t getfilled_dmabufferuacout48(void)
-//{
-//	uacout48_t * dest;
-//	if (! uacout48.get_readybuffer(& dest))
-//		return 0;
-//	return (uintptr_t) dest->buff;
-//}
+// may be zero
+uintptr_t getfilled_dmabufferuacout48(void)
+{
+	uacout48_t * dest;
+	if (! uacout48.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) dest->buff;
+}
 
 void release_dmabufferuacout48(uintptr_t addr)
 {
@@ -1869,6 +1886,168 @@ int_fast32_t datasize_dmabuffereth0io(void) /* parameter for DMA Ethernet0 buffe
 }
 
 #endif
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+
+// USB HOST AUDIO OUT (Host DSP -> Device)
+
+typedef struct
+{
+	ALIGNX_BEGIN  uint8_t buff [USBHUAC_GROUPING_DMAC * USBHUACIN_AUDIO48_DATASIZE_DMAC] ALIGNX_END;
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	enum { ss = USBHUACIN_AUDIO48_SAMPLEBYTES, nch = USBHUACIN_FMT_CHANNELS_AUDIO48 };
+} usbhostout48_t;
+
+typedef buffitem<usbhostout48_t> usbhostout48buf_t;
+
+static RAMNCTX usbhostout48buf_t usbhostout48buf [USBHOSTOUT48_CAPACITY];
+
+typedef dmahandle<FLOAT_t, usbhostout48buf_t, 1, 1, SKIPSAMPLES_USB> usbhostout48dma_t;
+
+typedef adapters<FLOAT_t, (int) USBHUACIN_AUDIO48_SAMPLEBYTES, (int) USBHUACIN_FMT_CHANNELS_AUDIO48> usbhostout48adpt_t;
+
+static usbhostout48adpt_t usbhostout48adpt(USBHUACIN_AUDIO48_SAMPLEBYTES * 8, 0, "uhout48");
+
+static usbhostout48dma_t usbhostout48(IRQL_REALTIME, "uhout48", usbhostout48buf, ARRAY_SIZE(usbhostout48buf));
+
+// Возвращает количество элементов буфера, обработанных за вызов
+static unsigned usbhostout48_putcbf(uint8_t * b, FLOAT_t ch0, FLOAT_t ch1, int32_t v3)
+{
+	return usbhostout48adpt.poke_LE(b, ch0, ch1);
+}
+
+int_fast32_t cachesize_dmabufferusbhostout48(void)
+{
+	return usbhostout48.get_cachesize();
+}
+
+int_fast32_t datasize_dmabufferusbhostout48(void)
+{
+	return usbhostout48.get_datasize();
+}
+
+void elfill_dmabufferusbhostout48(FLOAT_t ch0, FLOAT_t ch1)
+{
+	usbhostout48.savedata(ch0, ch1, 0, usbhostout48_putcbf);
+}
+
+// can not be zero
+uintptr_t allocate_dmabufferusbhostout48(void)
+{
+	usbhostout48_t * dest;
+	while (! usbhostout48.get_freebufferforced(& dest))
+		ASSERT(0);
+	return (uintptr_t) dest->buff;
+}
+
+/* may be zero (returns 0 when queue is empty so uac_tx_pull_from_dsp pads silence without starving DSP) */
+uintptr_t getfilled_dmabufferusbhostout48(void)
+{
+	usbhostout48_t * dest;
+	if (! usbhostout48.get_readybuffer(& dest))
+	{
+		return 0;
+	}
+	return (uintptr_t) dest->buff;
+}
+
+void save_dmabufferusbhostout48(uintptr_t addr)
+{
+	usbhostout48_t * const p = CONTAINING_RECORD(addr, usbhostout48_t, buff);
+	usbhostout48.save_readybuffer(p);
+}
+
+void release_dmabufferusbhostout48(uintptr_t addr)
+{
+	usbhostout48_t * const p = CONTAINING_RECORD(addr, usbhostout48_t, buff);
+	usbhostout48.release_buffer(p);
+}
+
+#endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+
+// USB HOST AUDIO IN (Device -> Host DSP)
+
+typedef struct
+{
+	ALIGNX_BEGIN  uint8_t buff [USBHUAC_GROUPING_DMAC * USBHUACOUT_AUDIO48_DATASIZE_DMAC] ALIGNX_END;
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	enum { ss = USBHUACOUT_AUDIO48_SAMPLEBYTES, nch = USBHUACOUT_FMT_CHANNELS_AUDIO48 };	// sample slipping support
+} usbhostin48_t;
+
+typedef buffitem<usbhostin48_t> usbhostin48buf_t;
+
+static RAMNCRX usbhostin48buf_t usbhostin48buf [USBHOSTIN48_CAPACITY];
+
+typedef dmahandle<FLOAT_t, usbhostin48buf_t, 1, 1, SKIPSAMPLES_USB> usbhostin48dma_t;
+
+typedef adapters<FLOAT_t, (int) USBHUACOUT_AUDIO48_SAMPLEBYTES, (int) USBHUACOUT_FMT_CHANNELS_AUDIO48> usbhostin48adpt_t;
+
+static usbhostin48dma_t usbhostin48(IRQL_REALTIME, "uhin48", usbhostin48buf, ARRAY_SIZE(usbhostin48buf));
+
+static usbhostin48adpt_t usbhostin48adpt(USBHUACOUT_AUDIO48_SAMPLEBYTES * 8, 0, "uhin48");
+
+int_fast32_t cachesize_dmabufferusbhostin48(void)
+{
+	return usbhostin48.get_cachesize();
+}
+
+int_fast32_t datasize_dmabufferusbhostin48(void)
+{
+	return usbhostin48.get_datasize();
+}
+
+// can not be zero
+uintptr_t allocate_dmabufferusbhostin48(void)
+{
+	usbhostin48_t * dest;
+	while (! usbhostin48.get_freebufferforced(& dest))
+		ASSERT(0);
+	return (uintptr_t) dest->buff;
+}
+
+// may be zero
+uintptr_t getfilled_dmabufferusbhostin48(void)
+{
+	usbhostin48_t * dest;
+	if (! usbhostin48.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) dest->buff;
+}
+
+void release_dmabufferusbhostin48(uintptr_t addr)
+{
+	usbhostin48_t * const p = CONTAINING_RECORD(addr, usbhostin48_t, buff);
+	usbhostin48.release_buffer(p);
+}
+
+void save_dmabufferusbhostin48(uintptr_t addr)
+{
+	usbhostin48_t * const p = CONTAINING_RECORD(addr, usbhostin48_t, buff);
+	if (usbhostinalt == 0)
+	{
+		usbhostin48.release_buffer(p);
+		return;
+	}
+	usbhostin48.save_readybuffer(p);
+}
+
+// Возвращает количество элементов буфера, обработанных за вызов
+static unsigned getcbf_dmabufferusbhostin48(uint8_t * b, FLOAT_t * dest)
+{
+	return usbhostin48adpt.peek_LE(b, dest);
+}
+
+// Возвращает не-ноль если данные есть
+uint_fast8_t elfetch_dmabufferusbhostin48(FLOAT_t * dest)
+{
+	if (usbhostin48.fetchdata(dest, getcbf_dmabufferusbhostin48))
+	{
+		return 1;
+	}
+	return 0;
+}
+
+#endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
 
 /**
  * @brief Instance structure for the floating-point transposed direct form II Biquad cascade filter.
@@ -2186,7 +2365,7 @@ ARM_DSP_ATTRIBUTE void arm_biquad_cascade_stereo_df2T_f64(
 typedef struct
 {
 	ALIGNX_BEGIN  FLOAT_t buff [BTSSCALE * 480 * 2] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (FLOAT_t), nch = 2 };	// sample slipping support
 } btio48k_t;
 
@@ -2195,7 +2374,7 @@ typedef struct
 typedef struct
 {
 	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 441 * BTIO44P1_CHANNELS] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (int16_t), nch = BTIO44P1_CHANNELS };	// sample slipping support
 } btio44p1k_t;
 
@@ -2203,7 +2382,7 @@ typedef struct
 typedef struct
 {
 	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 320 * BTIO32_CHANNELS] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (int16_t), nch = BTIO32_CHANNELS };	// sample slipping support
 } btio32k_t;
 
@@ -2211,7 +2390,7 @@ typedef struct
 typedef struct
 {
 	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 160 * BTIO16_CHANNELS] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (int16_t), nch = BTIO16_CHANNELS };	// sample slipping support
 } btio16k_t;
 
@@ -2219,7 +2398,7 @@ typedef struct
 typedef struct
 {
 	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 80 * BTIO8_CHANNELS] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (int16_t), nch = BTIO8_CHANNELS };	// sample slipping support
 } btio8k_t;
 
@@ -2804,6 +2983,15 @@ uintptr_t allocate_dmabufferbtout8k(void)
 		ASSERT(0);
 	return (uintptr_t) & dest->buff;
 }
+// can be zero
+/* take from queue BT audio from radio, sample rate 8000 */
+uintptr_t getfilled_dmabufferbtout8k(void)
+{
+	btio8k_t * dest;
+	if (! btout8k.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) & dest->buff;
+}
 
 //void release_dmabufferbttout16(uintptr_t addr);
 void save_dmabufferbtout8k(uintptr_t addr)
@@ -2812,9 +3000,20 @@ void save_dmabufferbtout8k(uintptr_t addr)
 	btout8k.save_readybuffer(p);
 }
 
+void release_dmabufferbtout8k(uintptr_t addr)
+{
+	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
+	btout8k.release_buffer(p);
+}
+
 int_fast32_t datasize_dmabufferbtout8k(void)
 {
 	return btout8k.get_datasize();
+}
+
+int_fast32_t cachesize_dmabufferbtout8k(void)
+{
+	return btout8k.get_cachesize();
 }
 
 ///
@@ -2862,6 +3061,11 @@ int_fast32_t datasize_dmabufferbtin32k(void)
 {
 	return btin32k.get_datasize();
 }
+
+int_fast32_t cachesize_dmabufferbtin32k(void)
+{
+	return btin32k.get_cachesize();
+}
 /////////////
 ///
 
@@ -2897,15 +3101,35 @@ uintptr_t getfilled_dmabufferbtin8k(void)
 	return (uintptr_t) & dest->buff;
 }
 
+uintptr_t allocate_dmabufferbtin8k(void)
+{
+	btio8k_t * dest;
+	while (! btin8k.get_freebufferforced(& dest))
+		ASSERT(0);
+	return (uintptr_t) & dest->buff;
+}
+
 void release_dmabufferbtin8k(uintptr_t addr)
 {
 	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
 	btin8k.release_buffer(p);
 }
 
+//void release_dmabufferbttout16(uintptr_t addr);
+void save_dmabufferbtin8k(uintptr_t addr)
+{
+	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
+	btin8k.save_readybuffer(p);
+}
+
 int_fast32_t datasize_dmabufferbtin8k(void)
 {
 	return btin8k.get_datasize();
+}
+
+int_fast32_t cachesize_dmabufferbtin8k(void)
+{
+	return btin8k.get_cachesize();
 }
 
 // Возвращает количество элементов буфера, обработанных за вызов
@@ -3217,19 +3441,48 @@ void release_dmabufferuacinX(uintptr_t addr)
 }
 #endif /* WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE) */
 
-// Выдача в USB UAC
+// Выдача в USB UAC (Device)
 void recordsampleUAC(FLOAT_t left, FLOAT_t right)
 {
+#if 0
+	// test tone for all audio outputs
+	left = get_lout();
+	right = get_rout();
+#endif
 #if WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE)
-	// WITHUSBUACIN test
-//	left = get_lout();
-//	right = get_rout();
-
 	if (uacinalt == UACINALT_AUDIO48)
 	{
 		elfill_dmabufferuacin48(left, right);
 	}
 #endif /* WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE) */
+}
+
+// Выдача в USB UAC (Host)
+void recordsampleHOSTUAC(FLOAT_t left, FLOAT_t right)
+{
+#if 0
+	// test tone for all audio outputs
+	left = get_lout();
+	right = get_rout();
+#endif
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+	if (usbhostoutalt != 0)
+	{
+		elfill_dmabufferusbhostout48(left, right);
+	}
+#endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
+}
+
+// Поэлементное чтение буфера UAC OUT / USB Host IN
+uint_fast8_t getsampmleusb(FLOAT32P_t * v)
+{
+#if WITHUSBHW && WITHUSBUACOUT && defined (WITHUSBHW_DEVICE)
+	if (elfetch_dmabufferuacout48(v->ivqv))
+	{
+		return 1;
+	}
+#endif
+	return 0;
 }
 
 //////////////////////////////////////////
@@ -3242,18 +3495,17 @@ uint_fast8_t getsampmlemike(FLOAT32P_t * v)
 	return elfetch_dmabuffer16rx(v->ivqv);
 }
 
-//////////////////////////////////////////
-// Поэлементное чтение буфера UAC OUT
-
-// в паре значений, возвращаемых данной функцией, vi получает значение от микрофона. vq зарезервированно для работы ISB (две независимых боковых)
-// При отсутствии данных в очереди - возвращаем 0
-uint_fast8_t getsampmleusb(FLOAT32P_t * v)
+uint_fast8_t getsampmleusbmike(FLOAT32P_t * v)
 {
-#if WITHUSBHW && WITHUSBUACOUT && defined (WITHUSBHW_DEVICE)
-	return elfetch_dmabufferuacout48(v->ivqv);
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+	if (elfetch_dmabufferusbhostin48(v->ivqv))
+	{
+		return 1;
+	}
 #endif
 	return 0;
 }
+
 
 // в паре значений, возвращаемых данной функцией, vi получает значение от микрофона. vq зарезервированно для работы ISB (две независимых боковых)
 // При отсутствии данных в очереди - возвращаем 0
@@ -4406,8 +4658,12 @@ void buffers_diagnostics(void)
 	btout16k.debug();
 	btout8k.debug();
 #endif
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+	usbhostin48.debug();
+	usbhostout48.debug();
+#endif
 #if WITHINTEGRATEDDSP
-#if 1
+#if 0
 	//denoise16list.debug();
 #if defined CODEC1_TYPE
 	codec16rx.debug();
@@ -4417,7 +4673,7 @@ void buffers_diagnostics(void)
 	voice32tx.debug();
 	voice32rx.debug();
 #endif
-#if 1
+#if 0
 	// USB
 #if WITHUSBHW && WITHUSBUACOUT && defined (WITHUSBHW_DEVICE) && 1
 	// OUT pipes
@@ -4461,6 +4717,11 @@ static void buffers_spool(void * ctx)
 	btout32k.spool100ms();
 	btout16k.spool100ms();
 	btout8k.spool100ms();
+#endif
+
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+	usbhostin48.spool100ms();
+	usbhostout48.spool100ms();
 #endif
 #if WITHINTEGRATEDDSP
 	// internal sources/targets
@@ -4836,4 +5097,197 @@ buffers_set_uacoutalt(uint_fast8_t v, uint_fast8_t ep)	/* выбор альте�
 	uacoutalt = v;
 #endif /* WITHINTEGRATEDDSP */
 }
+
+void buffers_set_usbhostinalt(uint_fast8_t v, uint_fast8_t ep_no)
+{
+	(void) ep_no;
+#if WITHUSBHW && defined (WITHUSBHW_HOST) && WITHINTEGRATEDDSP
+	PRINTF("buffers_set_usbhostinalt: state=%d, ep=0x%02X\n", v, ep_no);
+	usbhostinalt = v;
+#else
+	(void) v;
+#endif
+}
+
+void buffers_set_usbhostoutalt(uint_fast8_t v, uint_fast8_t ep_no)
+{
+	(void) ep_no;
+#if WITHUSBHW && defined (WITHUSBHW_HOST) && WITHINTEGRATEDDSP
+	PRINTF("buffers_set_usbhostoutalt: state=%d, ep=0x%02X\n", v, ep_no);
+	usbhostoutalt = v;
+#else
+	(void) v;
+#endif
+}
+
+#if WITHINTEGRATEDDSP
+
+const buf_vtable_t g_uac_host_in48_vt = {
+    .allocate  = allocate_dmabufferusbhostin48,
+    .getfilled = getfilled_dmabufferusbhostin48,
+    .release   = release_dmabufferusbhostin48,
+    .save      = save_dmabufferusbhostin48,
+    .cachesize = cachesize_dmabufferusbhostin48,
+    .datasize  = datasize_dmabufferusbhostin48,
+};
+
+const buf_vtable_t g_uac_host_out48_vt = {
+    .allocate  = allocate_dmabufferusbhostout48,
+    .getfilled = getfilled_dmabufferusbhostout48,
+    .release   = release_dmabufferusbhostout48,
+    .save      = save_dmabufferusbhostout48,
+    .cachesize = cachesize_dmabufferusbhostout48,
+    .datasize  = datasize_dmabufferusbhostout48,
+};
+
+const buf_vtable_t dmabuffer16rx_vtable =
+{
+	allocate_dmabuffer16rx,
+	getfilled_dmabuffer16rx,
+	release_dmabuffer16rx,
+	save_dmabuffer16rx,
+	cachesize_dmabuffer16rx,
+	datasize_dmabuffer16rx,
+};
+
+const buf_vtable_t dmabuffer16tx_vtable =
+{
+	allocate_dmabuffer16tx,
+	getfilled_dmabuffer16tx,
+	release_dmabuffer16tx,
+	save_dmabuffer16tx,
+	cachesize_dmabuffer16tx,
+	datasize_dmabuffer16tx,
+};
+
+const buf_vtable_t dmabufferhdmi48tx_vtable =
+{
+	allocate_dmabufferhdmi48tx,
+	getfilled_dmabufferhdmi48tx,
+	release_dmabufferhdmi48tx,
+	save_dmabufferhdmi48tx,
+	cachesize_dmabufferhdmi48tx,
+	datasize_dmabufferhdmi48tx,
+};
+
+const buf_vtable_t dmabuffer16rx8k_vtable =
+{
+	allocate_dmabuffer16rx8k,
+	getfilled_dmabuffer16rx8k,
+	release_dmabuffer16rx8k,
+	save_dmabuffer16rx8k,
+	cachesize_dmabuffer16rx8k,
+	datasize_dmabuffer16rx8k,
+};
+
+const buf_vtable_t dmabuffer16tx8k_vtable =
+{
+	allocate_dmabuffer16tx8k,
+	getfilled_dmabuffer16tx8k,
+	release_dmabuffer16tx8k,
+	save_dmabuffer16tx8k,
+	cachesize_dmabuffer16tx8k,
+	datasize_dmabuffer16tx8k,
+};
+
+const buf_vtable_t dmabuffer32rx_vtable =
+{
+	allocate_dmabuffer32rx,
+	getfilled_dmabuffer32rx,
+	release_dmabuffer32rx,
+	save_dmabuffer32rx,
+	cachesize_dmabuffer32rx,
+	datasize_dmabuffer32rx,
+};
+
+const buf_vtable_t dmabuffer32tx_vtable =
+{
+	allocate_dmabuffer32tx,
+	getfilled_dmabuffer32tx,
+	release_dmabuffer32tx,
+	save_dmabuffer32tx,
+	cachesize_dmabuffer32tx,
+	datasize_dmabuffer32tx,
+};
+
+const buf_vtable_t dmabuffer32tx_sub_vtable =
+{
+	allocate_dmabuffer32tx_sub,
+	getfilled_dmabuffer32tx_sub,
+	release_dmabuffer32tx_sub,
+	save_dmabuffer32tx_sub,
+	cachesize_dmabuffer32tx_sub,
+	datasize_dmabuffer32tx_sub,
+};
+
+const buf_vtable_t dmabufferuacout48_vtable =
+{
+	allocate_dmabufferuacout48,
+	getfilled_dmabufferuacout48,
+	release_dmabufferuacout48,
+	save_dmabufferuacout48,
+	cachesize_dmabufferuacout48,
+	datasize_dmabufferuacout48,
+};
+
+const buf_vtable_t dmabufferuacin48_vtable =
+{
+	allocate_dmabufferuacin48,
+	getfilled_dmabufferuacin48,
+	release_dmabufferuacin48,
+	save_dmabufferuacin48,
+	cachesize_dmabufferuacin48,
+	datasize_dmabufferuacin48,
+};
+
+const buf_vtable_t dmabufferuacinrts96_vtable =
+{
+	allocate_dmabufferuacinrts96,
+	getfilled_dmabufferuacinrts96,
+	release_dmabufferuacinrts96,
+	save_dmabufferuacinrts96,
+	cachesize_dmabufferuacinrts96,
+	datasize_dmabufferuacinrts96,
+};
+
+const buf_vtable_t dmabufferuacinrts192_vtable =
+{
+	allocate_dmabufferuacinrts192,
+	getfilled_dmabufferuacinrts192,
+	release_dmabufferuacinrts192,
+	save_dmabufferuacinrts192,
+	cachesize_dmabufferuacinrts192,
+	datasize_dmabufferuacinrts192,
+};
+
+//const buf_vtable_t dmabuffer32rts192_vtable =
+//{
+//	allocate_dmabuffer32rts192,
+//	getfilled_dmabuffer32rts192,
+//	release_dmabuffer32rts192,
+//	save_dmabuffer32rts192,
+//	cachesize_dmabuffer32rts192,
+//	datasize_dmabuffer32rts192,
+//};
+
+const buf_vtable_t g_bt_sco_in8k_vt = {
+    .allocate  = allocate_dmabufferbtin8k,
+    .getfilled = getfilled_dmabufferbtin8k,
+    .release   = release_dmabufferbtin8k,
+    .save      = save_dmabufferbtin8k,
+    .cachesize = cachesize_dmabufferbtin8k,
+    .datasize  = datasize_dmabufferbtin8k,
+};
+
+const buf_vtable_t g_bt_sco_out8k_vt = {
+    .allocate  = allocate_dmabufferbtout8k,
+    .getfilled = getfilled_dmabufferbtout8k,
+    .release   = release_dmabufferbtout8k,
+    .save      = save_dmabufferbtout8k,
+    .cachesize = cachesize_dmabufferbtout8k,
+    .datasize  = datasize_dmabufferbtout8k,
+};
+
+
+#endif
 

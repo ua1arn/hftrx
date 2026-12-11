@@ -93,16 +93,6 @@
 	#define WITHUSBHOST_HIGHSPEEDPHYC	1	// UTMI -> USB_DP2 & USB_DM2
 	#define WITHUSBHOST_DMAENABLE 1
 
-	//	#define WITHTINYUSB 1
-	//
-	//
-	#if WITHTINYUSB
-		#define BOARD_TUH_RHPORT 1
-		#define CFG_TUH_ENABLED 1
-		//#define TUP_USBIP_OHCI 1
-		#define TUP_USBIP_EHCI 1
-	#endif /* WITHTINYUSB */
-
 	//#define WITHUSBHW_EHCI		USB1_EHCI
 	//#define WITHUSBHW_EHCI_IRQ	USB1_EHCI_IRQn
 	//#define WITHUSBHW_EHCI_IX	1
@@ -215,17 +205,7 @@
 //	#define WITHUSBDEV_HIGHSPEEDPHYC	1	// UTMI -> USB0_DP & USB0_DM
 //	#define WITHUSBHOST_DMAENABLE 1
 
-	//#define WITHCHERRYUSB 1
-
-	#define WITHTINYUSB 1
 	
-	
-	#if WITHTINYUSB
-		#define BOARD_TUH_RHPORT 1
-		#define CFG_TUH_ENABLED 1
-		//#define TUP_USBIP_OHCI 1
-		#define TUP_USBIP_EHCI 1
-	#endif /* WITHTINYUSB */
 
 	#if 1
 		#define WITHUSBHW_EHCI		USB1_EHCI
@@ -245,7 +225,12 @@
 //	#define WITHMODEM_CDC	1
 
 	#if WITHINTEGRATEDDSP
-		#if WITHUSBDEV_HSDESC
+		#if WITHLWIP && ! WITHETHHW
+			//#define WITHUSBCDCEEM	1	/* EEM использовать Ethernet Emulation Model на USB соединении */
+			//#define WITHUSBCDCECM	1	/* ECM использовать Ethernet Control Model на USB соединении */
+			//#define WITHUSBRNDIS	1	/* RNDIS использовать Remote NDIS на USB соединении */
+			#define WITHUSBCDCNCM	1	/* Network Control Model - NCM */
+		#elif WITHUSBDEV_HSDESC
 
 			#define WITHUAC2		1	/* UAC2 support */
 			#define UACOUT_AUDIO48_SAMPLEBYTES	3	/* должны быть 2, 3 или 4 */
@@ -492,7 +477,7 @@
 	// CAT функции работают через UART2
 	// Вызывается из user-mode программы
 	#define HARDWARE_CAT_INITIALIZE() do { \
-			hardware_uart2_initialize(0, DEBUGSPEED, 8, 0, 0, CATSTOPEXT); \
+			hardware_uart2_initialize(0, 9600, 8, 0, 0, CATSTOPEXT); \
 		} while (0)
 	// Вызывается из user-mode программы
 	#define HARDWARE_CAT_SET_SPEED(baudrate) do { \
@@ -1510,7 +1495,7 @@
 } while (0)
 
 /* запрос на вход в режим загрузчика */
-#define BOARD_IS_USERBOOT() (board_getadc_unfiltered_u8(KI5, 0, 15) == 0)	/* проверка нажатия кнопки дополнительного валкодера */
+#define BOARD_IS_USERBOOT() (board_getadc_unfiltered_u8(KI0, 0, 15) == 0)	/* проверка нажатия кнопки ATT/PRE */
 
 #if WITHETHHW
 	#define RTL8211F_PHY_ADDR           1  // Зависит от аппаратной схемы (обычно 1)
@@ -1563,7 +1548,7 @@
 #define	HARDWARE_INITIALIZE() do { \
 	arm_hardware_pioh_outputs(UINT32_C(1) << 4, 0 * UINT32_C(1) << 4); /* PH4 - BT-RST-N		- pin 34 (tied to +3.3) - from host */ \
 	/* HARDWARE_FPGA_RESET(); */ \
-	BOARD_SDCARD_DISCONNECT(); \
+	/*BOARD_SDCARD_DISCONNECT(); */\
 	BOARD_BLINK_INITIALIZE(); \
 	HARDWARE_KBD_INITIALIZE(); \
 	/*HARDWARE_DAC_INITIALIZE(); */\

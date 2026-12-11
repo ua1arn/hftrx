@@ -469,6 +469,7 @@ static FLOAT_t shapeCWSSBEnvelopStep(hftxpath_t * const txpath);	// 0..1
 static uint_fast8_t getTxShapeNotComplete(hftxpath_t * const txpath);
 
 static FLOAT32P_t getsampmlemike2(void);
+static FLOAT32P_t getsampmleusbmike2(void);
 static FLOAT32P_t getsampmleusb2(void);
 static FLOAT32P_t getsampmlebt2(void);
 
@@ -4112,11 +4113,12 @@ static FLOAT_t mikeinmux(
 	const uint_fast8_t digitx = (dspmode == DSPCTL_MODE_TX_DIGI);
 	const FLOAT_t txlevelXXX = (digitx || istxreplacedusbactive() || istxreplacedbtactive()) ? txlevelfenceDIGI : txlevelfenceSSB;
 	const FLOAT32P_t vi0airpmike = getsampmlemike2();	// с микрофона (или 0, если ещё не запустился) */
+	const FLOAT32P_t vi0usbmike = getsampmleusbmike2();
 	const FLOAT32P_t vi0pairusb = getsampmleusb2();	// с usb (или 0, если ещё не запустился) */
 	const FLOAT32P_t vi0pairbt = getsampmlebt2();	// с BT (или 0, если ещё не запустился) */
 
 	// Цепочка обработки сигнала с микрофона - работает всегда
-	FLOAT_t vi0fmike = vi0airpmike.IV;
+	FLOAT_t vi0fmike = glob_txaudio == BOARD_TXAUDIO_USBMIKE ? vi0usbmike.IV : vi0airpmike.IV;
 	vi0fmike = txmikeagc(txpath, vi0fmike * txlevelXXX);	// АРУ
 	if (glob_mikecomp)
 	{
@@ -4161,6 +4163,7 @@ static FLOAT_t mikeinmux(
 		{
 		default:
 			// источник - LINE IN
+		case BOARD_TXAUDIO_USBMIKE:
 		case BOARD_TXAUDIO_LINE:
 		case BOARD_TXAUDIO_MIKE:
 			if (istxreplacedusbactive())
@@ -5013,6 +5016,17 @@ static FLOAT32P_t getsampmlemike2(void)
 	}
 	return v;
 }
+/* получить очередной оцифрованый сэмпл с USB микрофона. */
+static FLOAT32P_t getsampmleusbmike2(void)
+{
+	FLOAT32P_t v;
+	if (getsampmleusbmike(& v) == 0)
+	{
+		v.IV = 0;
+		v.QV = 0;
+	}
+	return v;
+}
 
 /* получить очередной оцифрованый сэмпл с USB AUDIO канала. */
 static FLOAT32P_t getsampmleusb2(void)
@@ -5306,11 +5320,18 @@ void dsp_fillphones(unsigned nsamples)
 			}
 	#endif /*  */
 	#if 0
+			// test tone for all audio outputs
 			b.IV = get_lout();
 			b.QV = get_rout();
 	#endif
 		}
 		elfill_dmabuffer16tx(b.IV, b.QV);
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+		elfill_dmabufferusbhostout48(b.IV, b.QV);	// recordsampleHOSTUAC
+//		FLOAT_t vl = get_lout() / 3;
+//		FLOAT_t vr = get_rout() / 3;
+//		elfill_dmabufferusbhostout48(vl, vr);    // recordsampleHOSTUAC
+#endif
 #if WITHHDMITVHW
 		elfill_dmabufferhdmi48tx(b.IV, b.QV);
 #endif /* WITHHDMITVHW */

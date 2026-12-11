@@ -1720,6 +1720,9 @@ static const struct {
 }  txaudiosrcs [] =
 {
 	{ BOARD_TXAUDIO_MIKE, 	"MIKE", },
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+	{ BOARD_TXAUDIO_USBMIKE, "U_MIKE", },
+#endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
 #if WITHAFCODEC1HAVELINEINLEVEL	/* кодек имеет управление усилением с линейного входа */
 	{ BOARD_TXAUDIO_LINE, 	"LINE", },
 #endif /* WITHAFCODEC1HAVELINEINLEVEL */
@@ -7188,6 +7191,9 @@ enum
 			if (param_setvalue(& xgmikeequalizer, state))
 				updateboard();
 		}
+#else
+		uint_fast8_t hamradio_get_ft8cn(void) { return 0; }
+
 #endif /* WITHIF4DSP */
 
 
@@ -8559,12 +8565,12 @@ static const struct paramdefdef xgskipfilteraf =
 	static uint_fast8_t loopticks;
 	static const char * const loopnames [] =
 	{
-			"none",
-			"1.wav",
-			"2.wav",
-			"3.wav",
-			"4.wav",
-			"5.wav",
+			FATFSAUDIORECDISK_NAME "none",
+			FATFSAUDIORECDISK_NAME "1.wav",
+			FATFSAUDIORECDISK_NAME "2.wav",
+			FATFSAUDIORECDISK_NAME "3.wav",
+			FATFSAUDIORECDISK_NAME "4.wav",
+			FATFSAUDIORECDISK_NAME "5.wav",
 	};
 
 	static uint8_t gloopmsg;
@@ -19739,7 +19745,7 @@ static void dpc_1s_timer_fn(void * arg)
 
 
 #if WITHTX && (WITHSWRMTR || WITHSHOWSWRPWR)
-
+// swr10 = 0..30 for swr 1..4
 uint_fast16_t get_swr(uint_fast16_t swr_fullscale)
 {
 	uint_fast16_t swr10; 		// swr10 = 0..30 for swr 1..4
@@ -22274,7 +22280,7 @@ applowinitialize(void)
 	seq_initialize();
 	vox_initialize();		/* подготовка работы задержек переключения приём-передача */
 #if WITHSDHCHW
-	hardware_sdhost_initialize();	/* если есть аппаратный контрлллер SD CARD */
+	//hardware_sdhost_initialize();	/* если есть аппаратный контрлллер SD CARD */
 #endif /* WITHSDHCHW */
 
 #if WITHDEBUG
@@ -22873,7 +22879,7 @@ static void keyspoolprocess(void * ctx)
 #if WITHWAVPLAYER || WITHSENDWAV
 		case 'p':
 			PRINTF(PSTR("Play test file\n"));
-			playwavfile("1.wav");
+			playwavfile(FATFSAUDIORECDISK_NAME "1.wav");
 			break;
 #endif /* WITHWAVPLAYER */
 		}
@@ -25182,7 +25188,7 @@ application_initialize(void)
 	board_init_chips();	// программирование всех микросхем на плате - синтезатора, кодеков
 
 #if WITHUSESDCARD
-	sdcardhw_initialize();
+	//sdcardhw_initialize();
 #endif /* WITHUSESDCARD */
 #if WITHCAT
 	cat_initialize();

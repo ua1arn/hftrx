@@ -56,6 +56,7 @@ typedef struct __attribute__((packed)) {
 } dfu_status_resp_t;
 
 typedef struct {
+    musb_func_node_t  node;
     uint8_t           iface_num;
     dfu_state_t       state;
     dfu_status_t      status;
@@ -64,15 +65,14 @@ typedef struct {
     dfu_status_resp_t status_resp;
     volatile bool     write_pending;
     volatile bool     read_pending;
+    volatile bool     manifest_pending;
     volatile bool     first_status_pending;
     volatile uint16_t pending_block;
     volatile uint16_t pending_len;
     dpcobj_t          dpcobj;
 } dfu_inst_t;
 
-void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num);
-void dfu_set_interface(dfu_inst_t *dfu, uint8_t alt);
-bool dfu_handle_class_request(const usb_setup_t *setup, void *ctx);
+void dfu_register(musb_dev_t *dev);
 
 #ifdef __cplusplus
 }
