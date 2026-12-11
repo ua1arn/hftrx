@@ -41,12 +41,27 @@ static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
 		usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
 static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok);
 
-static bool msc_submit_scsi(usbh_msc_inst_t *msc, const uint8_t *cdb,
-		uint8_t cdb_len,
-		bool dir_in, void *data, uint32_t data_len)
+/* Helper to atomically acquire BOT state machine under critical section */
+static bool msc_try_acquire_bot(usbh_msc_inst_t *msc)
 {
-	if (msc == NULL || msc->dev == NULL || !msc->dev->connected
-			|| msc->bot_phase != BOT_PHASE_IDLE)
+	bool acquired = false;
+	IRQL_t old_irql;
+	RiseIrql(IRQL_SYSTEM, &old_irql); // Use your project's IRQ lock macro/function
+	if (msc != NULL && msc->in_use && msc->dev != NULL && msc->dev->connected
+			&& msc->bot_phase == BOT_PHASE_IDLE)
+	{
+		msc->bot_phase = BOT_PHASE_CBW;
+		acquired = true;
+	}
+	LowerIrql(old_irql);
+	return acquired;
+}
+
+static bool msc_submit_scsi(usbh_msc_inst_t *msc, const uint8_t *cdb,
+		uint8_t cdb_len, bool dir_in, void *data, uint32_t data_len,
+		usbh_msc_io_cb_t cb, void *ctx)
+{
+	if (!msc_try_acquire_bot(msc))
 	{
 		return false;
 	}
@@ -63,29 +78,47 @@ static bool msc_submit_scsi(usbh_msc_inst_t *msc, const uint8_t *cdb,
 	msc->active_data_buf = data;
 	msc->active_data_len = data_len;
 	msc->active_dir_in = dir_in;
-	msc->bot_phase = BOT_PHASE_CBW;
+	msc->user_cb = cb;
+	msc->user_ctx = ctx;
 
-	return usbh_bulk_xfer(msc->dev, msc->ep_out, &msc->cbw, sizeof(msc->cbw),
-			msc_bot_step_cb, msc);
+	__DMB();
+
+	if (!usbh_bulk_xfer(msc->dev, msc->ep_out, &msc->cbw, sizeof(msc->cbw),
+			msc_bot_step_cb, msc))
+	{
+		/* Rollback state on immediate submission failure */
+		msc->user_cb = NULL;
+		msc->user_ctx = NULL;
+		msc->bot_phase = BOT_PHASE_IDLE;
+		return false;
+	}
+
+	return true;
 }
 
 static void msc_bot_finish(usbh_msc_inst_t *msc, bool ok)
 {
+	const usbh_msc_io_cb_t cb = msc->user_cb;
+	void *const ctx = msc->user_ctx;
+	usbh_dev_t *const dev = msc->dev;
+
+	msc->user_cb = NULL;
+	msc->user_ctx = NULL;
+	__DMB();
 	msc->bot_phase = BOT_PHASE_IDLE;
 
 	if (!msc->ready)
 	{
-		msc_init_fsm_next(msc, ok);
+		if (msc->in_use && dev != NULL && dev->connected)
+		{
+			msc_init_fsm_next(msc, ok);
+		}
 		return;
 	}
 
-	if (msc->user_cb != NULL)
+	if (cb != NULL)
 	{
-		const usbh_msc_io_cb_t cb = msc->user_cb;
-		void *const ctx = msc->user_ctx;
-		msc->user_cb = NULL;
-		msc->user_ctx = NULL;
-		cb(msc->dev, ok, ctx);
+		cb(dev, ok, ctx);
 	}
 }
 
@@ -95,39 +128,40 @@ static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
 	(void) ep_addr;
 	(void) actual_len;
 	usbh_msc_inst_t *const msc = (usbh_msc_inst_t*) ctx;
-	if (msc == NULL || !msc->in_use || dev == NULL || !dev->connected)
+	if (msc == NULL || !msc->in_use)
 	{
 		return;
 	}
 
-	if (status != USBH_XFER_OK)
+	if (dev == NULL || !dev->connected || status != USBH_XFER_OK)
 	{
-		PRINTF("USBH MSC: BOT error at phase %u (status=%u)\n",
+		PRINTF("USBH MSC: BOT abort/error at phase %u (status=%u)\n",
 				(unsigned) msc->bot_phase, (unsigned) status);
 		msc_bot_finish(msc, false);
 		return;
 	}
 
+	bool xfer_ok = false;
 	if (msc->bot_phase == BOT_PHASE_CBW)
 	{
 		if (msc->active_data_len > 0 && msc->active_data_buf != NULL)
 		{
 			msc->bot_phase = BOT_PHASE_DATA;
 			const uint8_t ep = msc->active_dir_in ? msc->ep_in : msc->ep_out;
-			usbh_bulk_xfer(dev, ep, msc->active_data_buf, msc->active_data_len,
-					msc_bot_step_cb, msc);
+			xfer_ok = usbh_bulk_xfer(dev, ep, msc->active_data_buf,
+					msc->active_data_len, msc_bot_step_cb, msc);
 		}
 		else
 		{
 			msc->bot_phase = BOT_PHASE_CSW;
-			usbh_bulk_xfer(dev, msc->ep_in, &msc->csw, sizeof(msc->csw),
-					msc_bot_step_cb, msc);
+			xfer_ok = usbh_bulk_xfer(dev, msc->ep_in, &msc->csw,
+					sizeof(msc->csw), msc_bot_step_cb, msc);
 		}
 	}
 	else if (msc->bot_phase == BOT_PHASE_DATA)
 	{
 		msc->bot_phase = BOT_PHASE_CSW;
-		usbh_bulk_xfer(dev, msc->ep_in, &msc->csw, sizeof(msc->csw),
+		xfer_ok = usbh_bulk_xfer(dev, msc->ep_in, &msc->csw, sizeof(msc->csw),
 				msc_bot_step_cb, msc);
 	}
 	else if (msc->bot_phase == BOT_PHASE_CSW)
@@ -141,8 +175,15 @@ static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
 					(unsigned long) msc->csw.dSignature);
 		}
 		msc_bot_finish(msc, csw_ok);
+		return;
+	}
+
+	if (!xfer_ok)
+	{
+		msc_bot_finish(msc, false);
 	}
 }
+
 static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 {
 	uint8_t cdb[16];
@@ -156,7 +197,7 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 		msc->init_step = MSC_INIT_INQUIRY;
 		cdb[0] = 0x12U; /* INQUIRY */
 		cdb[4] = 36U;
-		msc_submit_scsi(msc, cdb, 6U, true, msc->scratch, 36U);
+		msc_submit_scsi(msc, cdb, 6U, true, msc->scratch, 36U, NULL, NULL);
 		break;
 
 	case MSC_INIT_INQUIRY:
@@ -175,7 +216,7 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 		msc->retry_cnt = 0;
 		msc->init_step = MSC_INIT_TEST_UNIT_READY;
 		cdb[0] = 0x00U; /* TEST UNIT READY */
-		msc_submit_scsi(msc, cdb, 6U, false, NULL, 0U);
+		msc_submit_scsi(msc, cdb, 6U, false, NULL, 0U, NULL, NULL);
 		break;
 
 	case MSC_INIT_TEST_UNIT_READY:
@@ -185,12 +226,12 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 			msc->init_step = MSC_INIT_REQUEST_SENSE;
 			cdb[0] = 0x03U; /* REQUEST SENSE */
 			cdb[4] = 18U;
-			msc_submit_scsi(msc, cdb, 6U, true, msc->scratch, 18U);
+			msc_submit_scsi(msc, cdb, 6U, true, msc->scratch, 18U, NULL, NULL);
 			return;
 		}
 		msc->init_step = MSC_INIT_READ_CAPACITY;
 		cdb[0] = 0x25U; /* READ CAPACITY (10) */
-		msc_submit_scsi(msc, cdb, 10U, true, msc->scratch, 8U);
+		msc_submit_scsi(msc, cdb, 10U, true, msc->scratch, 8U, NULL, NULL);
 		break;
 
 	case MSC_INIT_REQUEST_SENSE:
@@ -204,7 +245,7 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 		{
 			msc->init_step = MSC_INIT_TEST_UNIT_READY;
 			cdb[0] = 0x00U; /* Retry TEST UNIT READY */
-			msc_submit_scsi(msc, cdb, 6U, false, NULL, 0U);
+			msc_submit_scsi(msc, cdb, 6U, false, NULL, 0U, NULL, NULL);
 		}
 		else
 		{
@@ -242,7 +283,7 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 		cdb[0] = 0x28U; /* READ (10) */
 		cdb[8] = 1U; /* 1 sector */
 		msc_submit_scsi(msc, cdb, 10U, true, msc->scratch,
-				USBH_MSC_SECTOR_SIZE);
+				USBH_MSC_SECTOR_SIZE, NULL, NULL);
 		break;
 
 	case MSC_INIT_TEST_READ_LBA0:
@@ -408,10 +449,27 @@ void usbh_msc_disconnect(usbh_dev_t *dev)
 	usbh_msc_inst_t *const msc = (usbh_msc_inst_t*) dev->msc_ctx;
 	PRINTF("USBH MSC: Disconnected addr=%u\n", (unsigned) dev->dev_addr);
 
+	IRQL_t old_irql;
+	RiseIrql(IRQL_SYSTEM, &old_irql);
+
 	msc->ready = false;
 	msc->in_use = false;
 	msc->dev = NULL;
 	dev->msc_ctx = NULL;
+
+	const usbh_msc_io_cb_t cb = msc->user_cb;
+	void *const ctx = msc->user_ctx;
+	msc->user_cb = NULL;
+	msc->user_ctx = NULL;
+	msc->bot_phase = BOT_PHASE_IDLE;
+
+	LowerIrql(old_irql);
+
+	/* Wake up any blocked user-mode caller immediately */
+	if (cb != NULL)
+	{
+		cb(dev, false, ctx);
+	}
 }
 
 /* ============================================================================
@@ -435,6 +493,7 @@ uint32_t usbh_msc_get_sector_size(uint8_t lun_idx)
 			g_msc_pool[lun_idx].block_size : USBH_MSC_SECTOR_SIZE;
 }
 
+
 bool usbh_msc_read_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
 		void *buf, usbh_msc_io_cb_t cb, void *ctx)
 {
@@ -444,10 +503,6 @@ bool usbh_msc_read_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
 	}
 
 	usbh_msc_inst_t *const msc = &g_msc_pool[lun_idx];
-	if (msc->bot_phase != BOT_PHASE_IDLE)
-	{
-		return false;
-	}
 
 	uint8_t cdb[16];
 	memset(cdb, 0, sizeof(cdb));
@@ -459,12 +514,10 @@ bool usbh_msc_read_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
 	cdb[7] = (uint8_t) (count >> 8);
 	cdb[8] = (uint8_t) (count);
 
-	msc->user_cb = cb;
-	msc->user_ctx = ctx;
-
 	return msc_submit_scsi(msc, cdb, 10U, true, buf,
-			(uint32_t) count * msc->block_size);
+			(uint32_t) count * msc->block_size, cb, ctx);
 }
+
 bool usbh_msc_write_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
 		const void *buf, usbh_msc_io_cb_t cb, void *ctx)
 {
@@ -472,11 +525,9 @@ bool usbh_msc_write_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
 	{
 		return false;
 	}
+
 	usbh_msc_inst_t *const msc = &g_msc_pool[lun_idx];
-	if (msc->bot_phase != BOT_PHASE_IDLE)
-	{
-		return false;
-	}
+
 	uint8_t cdb[16];
 	memset(cdb, 0, sizeof(cdb));
 	cdb[0] = 0x2AU; /* WRITE (10) */
@@ -486,8 +537,7 @@ bool usbh_msc_write_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
 	cdb[5] = (uint8_t) (lba);
 	cdb[7] = (uint8_t) (count >> 8);
 	cdb[8] = (uint8_t) (count);
-	msc->user_cb = cb;
-	msc->user_ctx = ctx;
+
 	return msc_submit_scsi(msc, cdb, 10U, false, (void*) buf,
-			(uint32_t) count * msc->block_size);
+			(uint32_t) count * msc->block_size, cb, ctx);
 }

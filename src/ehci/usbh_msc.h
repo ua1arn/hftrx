@@ -35,9 +35,9 @@ typedef struct __attribute__((packed)) {
 typedef void (*usbh_msc_io_cb_t)(usbh_dev_t *dev, bool ok, void *ctx);
 
 typedef struct {
-    bool                in_use;
-    bool                ready;
-    usbh_dev_t         *dev;
+    volatile bool       in_use;
+    volatile bool       ready;
+    usbh_dev_t * volatile dev;
     uint8_t             iface_num;
     uint8_t             ep_in;
     uint8_t             ep_out;
@@ -45,7 +45,7 @@ typedef struct {
 
     uint32_t            cbw_tag;
     uint8_t             init_step;
-    uint8_t             bot_phase;
+    volatile uint8_t             bot_phase;
     uint8_t             retry_cnt;
 
     /* Disk geometry */
