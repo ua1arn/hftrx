@@ -145,11 +145,7 @@ uint_fast64_t handle_sectors_count(void)
 
 UF2_State_t gUF2_State;
 
-size_t handle_disk_size(void)
-{
-	return (size_t) FLASH_NUM_SECTORS * FF_MAX_SS;
-}
-
+#if 0
 // for _USE_MKFS
 static
 DRESULT U2FDISK_Get_Block_Size (
@@ -243,6 +239,12 @@ const struct drvfunc U2FDISK_drvfunc =
 	U2FDISK_Get_Sector_Count,
 	U2FDISK_Get_Block_Size,
 };
+#endif
+
+size_t handle_disk_size(void)
+{
+	return (size_t) FLASH_NUM_SECTORS * FF_MAX_SS;
+}
 
 // device-mode virtual disk access
 bool handle_block_read(uint_fast64_t start,unsigned int nblock,void *pBuffer)
@@ -298,7 +300,7 @@ static const struct drvfunc * const drvfuncs [] =
 #if WITHUSEUSBFLASH
 	& USBH_drvfunc,
 #endif /* WITHUSEUSBFLASH */
-#if WITHUSESDCARD && WITHSDHCHW && 0
+#if WITHUSESDCARD && WITHSDHCHW
 	& SD_drvfunc,	// eMMC
 	& EMMC_drvfunc,	// eMMC
 #endif /* WITHUSESDCARD */
@@ -309,7 +311,7 @@ static const struct drvfunc * const drvfuncs [] =
 	& RAMDISK_drvfunc,
 #endif /* WITHUSERAMDISK */
 #if WITHUSEUF2DISK
-	& U2FDISK_drvfunc,
+	//& U2FDISK_drvfunc,
 #endif /* WITHUSEUF2DISK */
 };
 /*

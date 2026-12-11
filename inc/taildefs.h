@@ -649,6 +649,7 @@ void InitializeIrql(IRQL_t newIRQL);
 #define FATFSAUDIORECDISK_NAME ""	// префикс имени файла для f_open - диск используемый для хранения аудиоданных или оригиналов файлов для записи на диск загрузчика
 #define FATFSBOOTDISK_NAME ""	// префикс имени файла для f_open - диск используемый для хранения файлов, используемый загрузчиком
 #define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком
+#define WITHISUF2RAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком UF2 для записи прошивки
 
 #ifdef __cplusplus
 }

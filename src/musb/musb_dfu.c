@@ -38,16 +38,12 @@
 
 #define EMMC_SECTOR_SIZE 512U
 
-extern bool target_media_erase_sector_4k(uint32_t addr);
-extern bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len);
-extern bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len);
-
 static dfu_inst_t g_dfu_inst_storage;
 
-static const BYTE targetDEV = WITHISBOOTLOADERRAWDISK_DEV;
 
-uint32_t emmc_flash_init(void)
+uint32_t bootimage_flash_init(void)
 {
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
 	if (disk_initialize(targetDEV) != 0)
 	{
 		return 1;
@@ -55,19 +51,20 @@ uint32_t emmc_flash_init(void)
 	return 0;
 }
 
-uint32_t emmc_flash_sector_size(void)
+uint32_t bootimage_flash_sector_size(void)
 {
 	return EMMC_SECTOR_SIZE;
 }
 
-uint32_t emmc_flash_erase(uint64_t addr)
+uint32_t bootimage_flash_erase(uint64_t addr)
 {
 	(void)addr;
 	return 0;
 }
 
-uint32_t emmc_flash_read(uint64_t addr, uint64_t size, uint8_t *buff)
+uint32_t bootimage_flash_read(uint64_t addr, uint64_t size, uint8_t *buff)
 {
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
 	static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t sec_buf[EMMC_SECTOR_SIZE];
 	uint64_t cur_addr = addr;
 	uint64_t rem      = size;
@@ -106,8 +103,9 @@ uint32_t emmc_flash_read(uint64_t addr, uint64_t size, uint8_t *buff)
 	return 0;
 }
 
-uint32_t emmc_flash_write(uint64_t addr, uint64_t size, const uint8_t *buff)
+uint32_t bootimage_flash_write(uint64_t addr, uint64_t size, const uint8_t *buff)
 {
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
 	static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t sec_buf[EMMC_SECTOR_SIZE];
 	uint64_t cur_addr = addr;
 	uint64_t rem      = size;
@@ -151,28 +149,28 @@ uint32_t emmc_flash_write(uint64_t addr, uint64_t size, const uint8_t *buff)
 	return 0;
 }
 
-uint64_t emmc_flash_size(void)
+uint64_t bootimage_flash_size(void)
 {
 	return 8 * 1024 * 1024;	//8 MB
 }
-#define sBOOTLOADER_APPSIZE (emmc_flash_size() - BOOTLOADER_SELFSIZE)	// 2048 - 128
+#define sBOOTLOADER_APPSIZE (bootimage_flash_size() - BOOTLOADER_SELFSIZE)	// 2048 - 128
 
 bool target_media_erase_sector_4k(uint32_t addr)
 {
 #if WITHSDHCHW
 #if BOOTLOADER_SELFSIZE
-	if (addr >= BOOTLOADER_SELFBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
+	if (addr >= BOOTLOADER_SELFBASE && (addr + bootimage_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
 	{
 		uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_erase(base))
+		if (bootimage_flash_erase(base))
 			return false;
 	}
 #endif /* BOOTLOADER_SELFSIZE */
 #if defined(sBOOTLOADER_APPSIZE)
-	else if (addr >= BOOTLOADER_APPBASE && (addr + emmc_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
+	else if (addr >= BOOTLOADER_APPBASE && (addr + bootimage_flash_sector_size()) <= (BOOTLOADER_APPBASE + sBOOTLOADER_APPSIZE))
 	{
 		uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_erase(base))
+		if (bootimage_flash_erase(base))
 			return false;
 	}
 #endif /* BOOTLOADER_APPSIZE */
@@ -189,7 +187,7 @@ bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 	{
 		/* Physical write to bootloader region */
 		const uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_write(base, len, data))
+		if (bootimage_flash_write(base, len, data))
 		{
 			return false;
 		}
@@ -201,7 +199,7 @@ bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 	{
 		/* Physical write to application region */
 		const uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_write(base, len, data))
+		if (bootimage_flash_write(base, len, data))
 		{
 			return false;
 		}
@@ -225,7 +223,7 @@ bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 	{
 		/* Physical read from bootloader region */
 		const uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_read(base, len, data))
+		if (bootimage_flash_read(base, len, data))
 		{
 			return false;
 		}
@@ -237,7 +235,7 @@ bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 	{
 		/* Physical read from application region */
 		const uint32_t base = addr - BOOTLOADER_SELFBASE;
-		if (emmc_flash_read(base, len, data))
+		if (bootimage_flash_read(base, len, data))
 		{
 			return false;
 		}
@@ -393,6 +391,7 @@ static uint16_t target_dfu_read_block(dfu_inst_t *dfu, uint8_t alt_setting,
 
 static bool target_dfu_manifest(dfu_inst_t *dfu, uint8_t alt_setting)
 {
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
 	(void)dfu;
 	(void)alt_setting;
 #if WITHSDHCHW
@@ -677,7 +676,7 @@ void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 	dpcobj_initialize(&dfu->dpcobj, dfu_poll_task, dfu, "dfu_poll_task");
 	board_dpc_addentry(&dfu->dpcobj, board_dpc_coreid());
 
-	emmc_flash_init();
+	bootimage_flash_init();
 }
 
 void dfu_register(musb_dev_t *dev)
