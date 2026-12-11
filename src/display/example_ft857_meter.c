@@ -262,7 +262,7 @@ void ft857_meter_render_frame(
 	if (swr_deg > SWR_ANGLE_START + 0.3f)
 	{
 		const float r_inner = 168.5f;          /* Inner radius of sector band in pixels */
-		const float r_outer = 173.5f;          /* Outer radius of sector band in pixels */
+		const float r_outer = 178.5f;          /* Outer radius of sector band in pixels */
 		const float green_end = (swr_deg < 0.0f) ? swr_deg : 0.0f;
 		if (green_end > SWR_ANGLE_START + 0.2f)
 		{
@@ -373,7 +373,7 @@ display2_sm_ft857_draw(
 			x0pix, y0pix,	// получатель - позиция
 			& smbg,
 			tx ? power_angle : signal_angle, smeter_dbm_to_angle(agcfence10 / 10.0f),
-			power_angle, swrV / 10.f);
+			power_angle, (swrV + 10) / 10.f);
 }
 
 #include "gx_gradient.h"
