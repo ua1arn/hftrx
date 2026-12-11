@@ -95,7 +95,7 @@ dma_flush(const buf_vtable_t * vtbl, uintptr_t addr)
 	dcache_clean_invalidate(addr, sz);
 	return addr;
 }
-
+#if 0
 // Сейчас в эту память будем читать по DMA
 static uintptr_t 
 dma_invalidate16rx(uintptr_t addr)
@@ -188,6 +188,7 @@ static uintptr_t dma_flush32tx_sub(uintptr_t addr)
 	dcache_clean_invalidate(addr, cachesize_dmabuffer32tx_sub());
 	return addr;
 }
+#endif
 
 #if CPUSTYLE_STM32F || CPUSTYLE_STM32MP1
 
@@ -393,6 +394,7 @@ static portholder_t stm32xxx_i2scfgr_afcodec(void)
 // Обработчик прерывания DMA по приему I2S - I2S2_EXT
 void RAMFUNC_NONILINE DMA1_Stream3_IRQHandler_codec1_rx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer16rx_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA1->LISR & DMA_LISR_TCIF3) != 0)
 	{
@@ -401,11 +403,11 @@ void RAMFUNC_NONILINE DMA1_Stream3_IRQHandler_codec1_rx(void)
 		const uint_fast8_t b = (DMA1_Stream3->CR & DMA_SxCR_CT) != 0;
 		if (b != 0)
 		{
-			save_dmabuffer16rx(stm32_dmaswap(& DMA1_Stream3->M0AR, dma_invalidate16rx(allocate_dmabuffer16rx())));
+			save_dmabuffer16rx(stm32_dmaswap(& DMA1_Stream3->M0AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 		else
 		{
-			save_dmabuffer16rx(stm32_dmaswap(& DMA1_Stream3->M1AR, dma_invalidate16rx(allocate_dmabuffer16rx())));
+			save_dmabuffer16rx(stm32_dmaswap(& DMA1_Stream3->M1AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 	}
 
@@ -416,6 +418,7 @@ void RAMFUNC_NONILINE DMA1_Stream3_IRQHandler_codec1_rx(void)
 // Обработчик прерывания DMA по приему I2S - I2S3
 void RAMFUNC_NONILINE DMA1_Stream0_IRQHandler_codec1_rx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer16rx_vtable;
 	if ((DMA1->LISR & DMA_LISR_TCIF0) != 0)
 	{
 		DMA1->LIFCR = DMA_LIFCR_CTCIF0;	// Clear TC interrupt flag
@@ -423,11 +426,11 @@ void RAMFUNC_NONILINE DMA1_Stream0_IRQHandler_codec1_rx(void)
 		const uint_fast8_t b = (DMA1_Stream0->CR & DMA_SxCR_CT) != 0;
 		if (b != 0)
 		{
-			save_dmabuffer16rx(stm32_dmaswap(& DMA1_Stream0->M0AR, dma_invalidate16rx(allocate_dmabuffer16rx())));
+			vtbl->save(stm32_dmaswap(& DMA1_Stream0->M0AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 		else
 		{
-			save_dmabuffer16rx(stm32_dmaswap(& DMA1_Stream0->M1AR, dma_invalidate16rx(allocate_dmabuffer16rx())));
+			vtbl->save(stm32_dmaswap(& DMA1_Stream0->M1AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 	}
 
@@ -439,6 +442,7 @@ void RAMFUNC_NONILINE DMA1_Stream0_IRQHandler_codec1_rx(void)
 // Use dcache_clean
 void RAMFUNC_NONILINE DMA1_Stream4_IRQHandler_codec1_tx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer16tx_vtable;
 	if ((DMA1->HISR & DMA_HISR_TCIF4) != 0)
 	{
 		DMA1->HIFCR = DMA_HIFCR_CTCIF4;	// Clear TC interrupt flag соответствующий stream
@@ -446,11 +450,11 @@ void RAMFUNC_NONILINE DMA1_Stream4_IRQHandler_codec1_tx(void)
 		const uint_fast8_t b = (DMA1_Stream4->CR & DMA_SxCR_CT) != 0;
 		if (b != 0)
 		{
-			release_dmabuffer16tx(stm32_dmaswap(& DMA1_Stream4->M0AR, dma_flush16tx(getfilled_dmabuffer16tx())));
+			vtbl->release(stm32_dmaswap(& DMA1_Stream4->M0AR, dma_flush(vtbl, vtbl->getfilled())));
 		}
 		else
 		{
-			release_dmabuffer16tx(stm32_dmaswap(& DMA1_Stream4->M1AR, dma_flush16tx(getfilled_dmabuffer16tx())));
+			vtbl->release(stm32_dmaswap(& DMA1_Stream4->M1AR, dma_flush(vtbl, vtbl->getfilled())));
 		}
 	}
 
@@ -494,8 +498,8 @@ DMA_I2S2_TX_initialize_codec1(const buf_vtable_t * vtbl)
 #endif /* CPUSTYLE_STM32MP1 */
 
 	ASSERT((DMA1_Stream4->CR & DMA_SxCR_EN) == 0);
-	DMA1_Stream4->M0AR = dma_flush16tx(allocate_dmabuffer16tx());
-    DMA1_Stream4->M1AR = dma_flush16tx(allocate_dmabuffer16tx());
+	DMA1_Stream4->M0AR = dma_flush(vtbl, vtbl->allocate());
+    DMA1_Stream4->M1AR = dma_flush(vtbl, vtbl->allocate());
 	DMA1_Stream4->NDTR = (DMA1_Stream4->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE16TX * DMA_SxNDT_0);
 	DMA1_Stream4->FCR &= ~ (DMA_SxFCR_FEIE_Msk | DMA_SxFCR_DMDIS_Msk);	// use direct mode
@@ -537,8 +541,8 @@ DMA_I2S2ext_rx_init_audio(void)
 	(void) RCC->AHB1ENR;
 	DMA1_Stream3->PAR = (uintptr_t) & I2S2ext->DR;
 
-    DMA1_Stream3->M0AR = dma_invalidate16rx(allocate_dmabuffer16rx());
-    DMA1_Stream3->M1AR = dma_invalidate16rx(allocate_dmabuffer16rx());
+    DMA1_Stream3->M0AR = dma_invalidate(vtbl, vtbl->allocate()));
+    DMA1_Stream3->M1AR = dma_invalidate(vtbl, vtbl->allocate()));
 	DMA1_Stream3->NDTR = (DMA1_Stream3->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE16RX * DMA_SxNDT_0);
 
@@ -591,8 +595,8 @@ DMA_I2S3_RX_initialize_codec1(const buf_vtable_t * vtbl)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-    DMA1_Stream0->M0AR = dma_invalidate16rx(allocate_dmabuffer16rx());
-    DMA1_Stream0->M1AR = dma_invalidate16rx(allocate_dmabuffer16rx());
+    DMA1_Stream0->M0AR = dma_invalidate(vtbl, vtbl->allocate());
+    DMA1_Stream0->M1AR = dma_invalidate(vtbl, vtbl->allocate());
 	DMA1_Stream0->NDTR = (DMA1_Stream0->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE16RX * DMA_SxNDT_0);
 
@@ -654,8 +658,8 @@ DMA_I2S2_RX_initialize_codec1(const buf_vtable_t * vtbl)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-    DMA1_Stream0->M0AR = dma_invalidate16rx(allocate_dmabuffer16rx());
-    DMA1_Stream0->M1AR = dma_invalidate16rx(allocate_dmabuffer16rx());
+    DMA1_Stream0->M0AR = dma_invalidate(vtbl, vtbl->allocate());
+    DMA1_Stream0->M1AR = dma_invalidate(vtbl, vtbl->allocate());
 	DMA1_Stream0->NDTR = (DMA1_Stream0->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE16RX * DMA_SxNDT_0);
 
@@ -1891,6 +1895,7 @@ static void hardware_sai2_b_enable_codec1(uint_fast8_t state)		/* разреше
 // SAI1_B_RX
 void RAMFUNC_NONILINE DMA2_Stream5_IRQHandler_fpga_rx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer32rx_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA2->HISR & DMA_HISR_TCIF5) != 0)
 	{
@@ -1899,11 +1904,11 @@ void RAMFUNC_NONILINE DMA2_Stream5_IRQHandler_fpga_rx(void)
 		const uint_fast8_t b = (DMA2_Stream5->CR & DMA_SxCR_CT) != 0;
 		if (b != 0)
 		{
-			save_dmabuffer32rx(stm32_dmaswap(& DMA2_Stream5->M0AR, dma_invalidate32rx(allocate_dmabuffer32rx())));
+			save_dmabuffer32rx(stm32_dmaswap(& DMA2_Stream5->M0AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 		else
 		{
-			save_dmabuffer32rx(stm32_dmaswap(& DMA2_Stream5->M1AR, dma_invalidate32rx(allocate_dmabuffer32rx())));
+			save_dmabuffer32rx(stm32_dmaswap(& DMA2_Stream5->M1AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 	}
 
@@ -1916,6 +1921,7 @@ void RAMFUNC_NONILINE DMA2_Stream5_IRQHandler_fpga_rx(void)
 // Use dcache_clean
 void DMA2_Stream1_IRQHandler_fpga_tx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer32tx_vtable;
 	if ((DMA2->LISR & DMA_LISR_TCIF1) != 0)
 	{
 		DMA2->LIFCR = DMA_LIFCR_CTCIF1;	// Clear TC interrupt flag
@@ -2028,8 +2034,8 @@ static void DMA_SAI1_B_RX_initialize_fpga(void)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream5->M0AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
-	DMA2_Stream5->M1AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+	DMA2_Stream5->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
+	DMA2_Stream5->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 	DMA2_Stream5->NDTR = (DMA2_Stream5->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE32RX * DMA_SxNDT_0);
 
@@ -2484,6 +2490,7 @@ static void hardware_sai1_b_enable_fpga(uint_fast8_t state)		/* разрешен
 // RX	SAI2_B	DMA2	Stream7	Channel 3
 void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_codec1_rx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer16rx_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA2->HISR & DMA_HISR_TCIF7) != 0)
 	{
@@ -2495,13 +2502,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_codec1_rx(void)
 		if (b != 0)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
-			DMA2_Stream7->M0AR = dma_invalidate16rx(allocate_dmabuffer16rx());
+			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());
 			save_dmabuffer16rx(addr);		// помещается в очередь
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
-			DMA2_Stream7->M1AR = dma_invalidate16rx(allocate_dmabuffer16rx());
+			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());
 			save_dmabuffer16rx(addr);
 		}
 	}
@@ -2514,6 +2521,7 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_codec1_rx(void)
 // RX	SAI2_B	DMA2	Stream7	Channel 3
 void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer32rx_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA2->HISR & DMA_HISR_TCIF7) != 0)
 	{
@@ -2523,13 +2531,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rx(void)
 		if (b != 0)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
-			DMA2_Stream7->M0AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 			save_dmabuffer32rx(addr);
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
-			DMA2_Stream7->M1AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 			save_dmabuffer32rx(addr);
 		}
 	}
@@ -2542,6 +2550,7 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rx(void)
 // RX	SAI2_B	DMA2	Stream7	Channel 3
 void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rts192_rx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabufferuacinrts192_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA2->HISR & DMA_HISR_TCIF7) != 0)
 	{
@@ -2551,13 +2560,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rts192_rx(void)
 		if (b != 0)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
-			DMA2_Stream7->M0AR = dma_invalidate32rts192(allocate_dmabuffer32rts192());
+			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());
 			save_dmabuffer32rts192(addr);
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
-			DMA2_Stream7->M1AR = dma_invalidate32rts192(allocate_dmabuffer32rts192());
+			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());
 			save_dmabuffer32rts192(addr);
 		}
 	}
@@ -2570,6 +2579,7 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rts192_rx(void)
 // RX	SAI2_B	DMA2	Stream7	Channel 3
 void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_wfm_rx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabufferuacinrts192_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA2->HISR & DMA_HISR_TCIF7) != 0)
 	{
@@ -2581,13 +2591,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_wfm_rx(void)
 		if (b != 0)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
-			DMA2_Stream7->M0AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 			save_dmabuffer32rx(addr);
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
-			DMA2_Stream7->M1AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 			save_dmabuffer32rx(addr);
 		}
 	}
@@ -2600,6 +2610,7 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_wfm_rx(void)
 // Use dcache_clean
 void DMA2_Stream4_IRQHandler_codec1_tx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer16tx_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA2->HISR & DMA_HISR_TCIF4) != 0)
 	{
@@ -2611,12 +2622,12 @@ void DMA2_Stream4_IRQHandler_codec1_tx(void)
 		if (b != 0)
 		{
 			release_dmabuffer16tx(DMA2_Stream4->M0AR);
-			DMA2_Stream4->M0AR = dma_flush16tx(getfilled_dmabuffer16tx());
+			DMA2_Stream4->M0AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 		else
 		{
 			release_dmabuffer16tx(DMA2_Stream4->M1AR);
-			DMA2_Stream4->M1AR = dma_flush16tx(getfilled_dmabuffer16tx());
+			DMA2_Stream4->M1AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 	}
 
@@ -2628,6 +2639,7 @@ void DMA2_Stream4_IRQHandler_codec1_tx(void)
 // Use dcache_clean
 void DMA2_Stream4_IRQHandler_fpga_tx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer32tx_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA2->HISR & DMA_HISR_TCIF4) != 0)
 	{
@@ -2639,12 +2651,12 @@ void DMA2_Stream4_IRQHandler_fpga_tx(void)
 		if (b != 0)
 		{
 			release_dmabuffer32tx(DMA2_Stream4->M0AR);
-			DMA2_Stream4->M0AR = dma_flush32tx(getfilled_dmabuffer32tx());
+			DMA2_Stream4->M0AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 		else
 		{
 			release_dmabuffer32tx(DMA2_Stream4->M1AR);
-			DMA2_Stream4->M1AR =  dma_flush32tx(getfilled_dmabuffer32tx());
+			DMA2_Stream4->M1AR =  dma_flush(vtbl, vtbl->getfilled());
 		}
 	}
 
@@ -2656,6 +2668,7 @@ void DMA2_Stream4_IRQHandler_fpga_tx(void)
 // Use dcache_clean
 void DMA2_Stream4_IRQHandler_32tx_sub(void)
 {
+	const buf_vtable_t * const vtbl = & dmabuffer32tx_vtable;
 	// проверка условия может потребоваться при добавлении обработчика ошибки
 	if ((DMA2->HISR & DMA_HISR_TCIF4) != 0)
 	{
@@ -2667,12 +2680,12 @@ void DMA2_Stream4_IRQHandler_32tx_sub(void)
 		if (b != 0)
 		{
 			release_dmabuffer32tx_sub(DMA2_Stream4->M0AR);
-			DMA2_Stream4->M0AR = dma_flush32tx_sub(getfilled_dmabuffer32tx_sub());
+			DMA2_Stream4->M0AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 		else
 		{
 			release_dmabuffer32tx_sub(DMA2_Stream4->M1AR);
-			DMA2_Stream4->M1AR = dma_flush32tx_sub(getfilled_dmabuffer32tx_sub());
+			DMA2_Stream4->M1AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 	}
 
@@ -2682,7 +2695,7 @@ void DMA2_Stream4_IRQHandler_32tx_sub(void)
 
 // TX	SAI2_A	DMA2	Stream 4	Channel 3
 // Use dcache_clean
-static void DMA_SAI2_A_TX_initialize_32TXSUB(void)
+static void DMA_SAI2_A_TX_initialize_32TXSUB(const buf_vtable_t * vtbl)
 {
 
 #if CPUSTYLE_STM32MP1
@@ -2707,8 +2720,8 @@ static void DMA_SAI2_A_TX_initialize_32TXSUB(void)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream4->M0AR = dma_flush32tx_sub(allocate_dmabuffer32tx_sub());
-	DMA2_Stream4->M1AR = dma_flush32tx_sub(allocate_dmabuffer32tx_sub());
+	DMA2_Stream4->M0AR = dma_flush(vtbl, vtbl->allocate());
+	DMA2_Stream4->M1AR = dma_flush(vtbl, vtbl->allocate());
 	DMA2_Stream4->NDTR = (DMA2_Stream4->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE32TXSUB * DMA_SxNDT_0);
 
@@ -2744,7 +2757,7 @@ static void DMA_SAI2_A_TX_initialize_32TXSUB(void)
 
 // TX	SAI2_A	DMA2	Stream 4	Channel 3
 // Use dcache_clean
-static void DMA_SAI2_A_TX_initialize_codec1(void)
+static void DMA_SAI2_A_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 #if CPUSTYLE_STM32MP1
 	RCC->MP_AHB2ENSETR = RCC_MP_AHB2ENSETR_DMA2EN; // включил DMA2
@@ -2768,8 +2781,8 @@ static void DMA_SAI2_A_TX_initialize_codec1(void)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream4->M0AR = dma_flush16tx(allocate_dmabuffer16tx());
-	DMA2_Stream4->M1AR = dma_flush16tx(allocate_dmabuffer16tx());
+	DMA2_Stream4->M0AR = dma_flush(vtbl, vtbl->allocate());
+	DMA2_Stream4->M1AR = dma_flush(vtbl, vtbl->allocate());
 	DMA2_Stream4->NDTR = (DMA2_Stream4->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE16TX * DMA_SxNDT_0);
 
@@ -2829,8 +2842,8 @@ static void DMA_SAI2_A_TX_initialize_fpga(const buf_vtable_t * vtbl)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream4->M0AR =  dma_flush32tx(allocate_dmabuffer32tx());
-	DMA2_Stream4->M1AR =  dma_flush32tx(allocate_dmabuffer32tx());
+	DMA2_Stream4->M0AR =  dma_flush(vtbl, vtbl->allocate());
+	DMA2_Stream4->M1AR =  dma_flush(vtbl, vtbl->allocate());
 	DMA2_Stream4->NDTR = (DMA2_Stream4->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE32TX * DMA_SxNDT_0);
 
@@ -2866,7 +2879,7 @@ static void DMA_SAI2_A_TX_initialize_fpga(const buf_vtable_t * vtbl)
 
 /* DMA для прёма по SAI_2_B  - инициализация */
 //	RX	SAI2_B	DMA2	Stream7	Channel 0	
-static void DMA_SAI2_B_RX_initialize_RTS192(void)
+static void DMA_SAI2_B_RX_initialize_RTS192(const buf_vtable_t * vtbl)
 {
 #if CPUSTYLE_STM32MP1
 	RCC->MP_AHB2ENSETR = RCC_MP_AHB2ENSETR_DMA2EN; // включил DMA2
@@ -2891,8 +2904,8 @@ static void DMA_SAI2_B_RX_initialize_RTS192(void)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream7->M0AR = dma_invalidate32rts192(allocate_dmabuffer32rts192());
-	DMA2_Stream7->M1AR = dma_invalidate32rts192(allocate_dmabuffer32rts192());
+	DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());
+	DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());
 	DMA2_Stream7->NDTR = (DMA2_Stream7->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE32RTS192 * DMA_SxNDT_0);
 
@@ -2928,7 +2941,7 @@ static void DMA_SAI2_B_RX_initialize_RTS192(void)
 
 /* DMA для прёма по SAI_2_B  - инициализация */
 //	RX	SAI2_B	DMA2	Stream7	Channel 0	
-static void DMA_SAI2_B_RX_initialize_codec1(void)
+static void DMA_SAI2_B_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 #if CPUSTYLE_STM32MP1
 	RCC->MP_AHB2ENSETR = RCC_MP_AHB2ENSETR_DMA2EN; // включил DMA2
@@ -2953,8 +2966,8 @@ static void DMA_SAI2_B_RX_initialize_codec1(void)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream7->M0AR = dma_invalidate16rx(allocate_dmabuffer16rx());
-	DMA2_Stream7->M1AR = dma_invalidate16rx(allocate_dmabuffer16rx());
+	DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());
+	DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());
 	DMA2_Stream7->NDTR = (DMA2_Stream4->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE16RX * DMA_SxNDT_0);
 
@@ -3015,8 +3028,8 @@ static void DMA_SAI2_B_RX_initialize_fpga(const buf_vtable_t * vtbl)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream7->M0AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
-	DMA2_Stream7->M1AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+	DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
+	DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 	DMA2_Stream7->NDTR = (DMA2_Stream4->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE32RX * DMA_SxNDT_0);
 
@@ -3207,7 +3220,7 @@ static void hardware_sai2_b_enable_WFM(uint_fast8_t state)		/* разрешен�
 
 /* DMA для прёма по SAI_2_B  - инициализация */
 //	RX	SAI2_B	DMA2	Stream7	Channel 0	
-static void DMA_SAI2_B_RX_initializeWFM(void)
+static void DMA_SAI2_B_RX_initializeWFM(const buf_vtable_t * vtbl)
 {
 	PRINTF(PSTR("DMA_SAI2_B_RX_initializeWFM start.\n"));
 
@@ -3234,8 +3247,8 @@ static void DMA_SAI2_B_RX_initializeWFM(void)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream7->M0AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
-	DMA2_Stream7->M1AR = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+	DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
+	DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 	DMA2_Stream7->NDTR = (DMA2_Stream7->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE32RX * DMA_SxNDT_0);
 
@@ -5280,97 +5293,6 @@ static uint_fast32_t dmac_desc_datawidth(unsigned width)
 	}
 }
 
-/* Приём от кодека */
-/* от встроенного в процессор или подключенного по I2S */
-static void DMA_I2Sx_AudioCodec_RX_Handler_codec1(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_invalidate16rx(allocate_dmabuffer16rx());
-	const uintptr_t addr = DMAC_RX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что принятыми данными */
-	save_dmabuffer16rx(addr);
-}
-
-
-/* Передача в кодек */
-/* на встроенный в процессор или подключенный по I2S */
-static void DMA_I2Sx_AudioCodec_TX_Handler_codec1(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_flush16tx(getfilled_dmabuffer16tx());
-	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что передаными данными */
-	release_dmabuffer16tx(addr);
-}
-
-
-/* Передача звука в HDMI */
-static void DMA_I2Sx_AudioCodec_TX_Handler_hdmi48(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_flushhdmi48tx(getfilled_dmabufferhdmi48tx());
-	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что передаными данными */
-	release_dmabufferhdmi48tx(addr);
-}
-
-/* Приём от кодека на скорости 8000 */
-/* от встроенного в процессор или подключенного по I2S */
-static void DMA_I2Sx_AudioCodec_RX_Handler_codec1_8k(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_invalidate16rx8k(allocate_dmabuffer16rx8k());
-	const uintptr_t addr = DMAC_RX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что принятыми данными */
-	save_dmabuffer16rx8k(addr);
-}
-
-
-/* Передача в кодек на скорости 8000 */
-/* на встроенный в процессор или подключенный по I2S */
-static void DMA_I2Sx_AudioCodec_TX_Handler_codec1_8k(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_flush16tx8k(getfilled_dmabuffer16tx8k());
-	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что передаными данными */
-	release_dmabuffer16tx8k(addr);
-}
-
-/* Приём от FPGA */
-static void DMA_I2Sx_RX_Handler_fpga(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
-	const uintptr_t addr = DMAC_RX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что принятыми данными */
-	save_dmabuffer32rx(addr);
-}
-
-/* Передача в FPGA */
-static void DMA_I2Sx_TX_Handler_fpga(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_flush32tx(getfilled_dmabuffer32tx());
-	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что передаными данными */
-	release_dmabuffer32tx(addr);
-}
-
 static uintptr_t I2Sx_RX_portaddr(I2S_PCM_TypeDef * i2s, unsigned ix)
 {
 #if defined (AHUB) && CPUSTYLE_T507
@@ -5590,7 +5512,7 @@ static void DMAC_I2S0_RX_initialize_codec1(const buf_vtable_t * vtbl)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate16rx(allocate_dmabuffer16rx()));				// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -5647,7 +5569,7 @@ static void DMAC_I2S0_TX_initialize_codec1(const buf_vtable_t * vtbl)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flush16tx(allocate_dmabuffer16tx()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -5710,7 +5632,7 @@ static void DMAC_I2S1_RX_initialize_codec1(const buf_vtable_t * vtbl)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate16rx(allocate_dmabuffer16rx()));				// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -5767,7 +5689,7 @@ static void DMAC_I2S1_TX_initialize_codec1(const buf_vtable_t * vtbl)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flush16tx(allocate_dmabuffer16tx()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -5825,7 +5747,7 @@ static void DMAC_I2S1_TX_initialize_hdmi48(const buf_vtable_t * vtbl)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flushhdmi48tx(allocate_dmabufferhdmi48tx()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -5884,7 +5806,7 @@ static void DMAC_I2S1_RX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate16rx8k(allocate_dmabuffer16rx8k()));				// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -5941,7 +5863,7 @@ static void DMAC_I2S1_TX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flush16tx8k(allocate_dmabuffer16tx8k()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -6003,7 +5925,7 @@ static void DMAC_I2S2_TX_initialize_codec1(const buf_vtable_t * vtbl)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flush16tx(allocate_dmabuffer16tx()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -6065,7 +5987,7 @@ static void DMAC_I2S1_RX_initialize_fpga(const buf_vtable_t * vtbl)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate32rx(allocate_dmabuffer32rx()));		// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));		// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -6130,7 +6052,7 @@ static void DMAC_I2S2_RX_initialize_codec1(const buf_vtable_t * vtbl)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate16rx(allocate_dmabuffer16rx()));				// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -6188,7 +6110,7 @@ static void DMAC_I2S2_RX_initialize_fpga(const buf_vtable_t * vtbl)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate32rx(allocate_dmabuffer32rx()));		// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));		// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -6251,7 +6173,7 @@ static void DMAC_I2S1_TX_initialize_fpga(const buf_vtable_t * vtbl)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flush32tx(allocate_dmabuffer32tx()));				// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));				// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -6312,7 +6234,7 @@ static void DMAC_I2S2_TX_initialize_fpga(const buf_vtable_t * vtbl)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flush32tx(allocate_dmabuffer32tx()));				// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));				// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -6448,7 +6370,7 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidateuacout48(allocate_dmabufferuacout48()));				// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -6529,7 +6451,7 @@ void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flushuacin48(allocate_dmabufferuacin48()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -6608,7 +6530,7 @@ void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flushuacinrts96(allocate_dmabufferuacinrts96()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -6686,7 +6608,7 @@ void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flushuacinrts192(allocate_dmabufferuacinrts192()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -7370,7 +7292,7 @@ static void DMAC_AudioCodec_RX_initialize_codec1(void)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate16rx(allocate_dmabuffer16rx()));				// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate());				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -7441,7 +7363,7 @@ static void DMAC_AudioCodec_TX_initialize_codec1(void)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flush16tx(allocate_dmabuffer16tx()));			// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));			// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -7617,7 +7539,7 @@ static void DMAC_DMIC_RX_initialize_codec1(void)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate16rx(allocate_dmabuffer16rx()));				// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate());				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -7918,7 +7840,7 @@ static void DMAC_I2S0_RX_initialize_fpga(const buf_vtable_t * vtbl)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
 		DMAC_desc_set_src(descr0 [i], portaddr);				// Source Address
-		DMAC_desc_set_dst(descr0 [i], dma_invalidate32rx(allocate_dmabuffer32rx()));		// Destination Address
+		DMAC_desc_set_dst(descr0 [i], dma_invalidate(vtbl, vtbl->allocate()));		// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
 	}
@@ -7975,7 +7897,7 @@ static void DMAC_I2S0_TX_initialize_fpga(const buf_vtable_t * vtbl)
 		// Six words of DMAC sescriptor: (Link=0xFFFFF800 for last)
 		descr0 [i] [DMAC_DESC_CFG] = configDMAC;			// Cofigurarion
 		descr0 [i] [DMAC_DESC_PRM] = parameterDMAC;			// Parameter
-		DMAC_desc_set_src(descr0 [i], dma_flush32tx(allocate_dmabuffer32tx()));				// Source Address
+		DMAC_desc_set_src(descr0 [i], dma_flush(vtbl, vtbl->allocate()));				// Source Address
 		DMAC_desc_set_dst(descr0 [i], portaddr);				// Destination Address
 		descr0 [i] [DMAC_DESC_LEN] = NBYTES;				// Byte Counter
 		DMAC_desc_set_link(descr0 [i], linkvalue);	// Link to next - also set parameter
@@ -8110,6 +8032,7 @@ static unsigned get_ssif_dwl(unsigned datalength)
 
 static RAMFUNC_NONILINE void r7s721_ssif0_rxdma_audiorx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabufferXXrx_vtable;
 
 	// SR (bt 7)
 	// Indicates the register set currently selected in register mode.
@@ -8119,14 +8042,14 @@ static RAMFUNC_NONILINE void r7s721_ssif0_rxdma_audiorx(void)
 	if (b != 0)
 	{
 		const uintptr_t addr = DMAC0.N0DA_n;
-		DMAC0.N0DA_n = dma_invalidate16rx(allocate_dmabuffer16rx());
+		DMAC0.N0DA_n = dma_invalidate(vtbl, vtbl->allocate()));
 		DMAC0.CHCFG_n |= DMAC0_CHCFG_n_REN;	// REN bit
 		save_dmabuffer16rx(addr);
 	}
 	else
 	{
 		const uintptr_t addr = DMAC0.N1DA_n;
-		DMAC0.N1DA_n = dma_invalidate16rx(allocate_dmabuffer16rx());
+		DMAC0.N1DA_n = dma_invalidate(vtbl, vtbl->allocate()));
 		DMAC0.CHCFG_n |= DMAC0_CHCFG_n_REN;	// REN bit
 		save_dmabuffer16rx(addr);
 	}
@@ -8138,6 +8061,7 @@ static RAMFUNC_NONILINE void r7s721_ssif0_rxdma_audiorx(void)
 
 static void r7s721_ssif0_txdma_audio(void)
 {
+	const buf_vtable_t * const vtbl = & dmabufferXXtx_vtable;
 
 	// SR (bt 7)
 	// Indicates the register set currently selected in register mode.
@@ -8147,14 +8071,14 @@ static void r7s721_ssif0_txdma_audio(void)
 	if (b != 0)
 	{
 		const uintptr_t addr = DMAC1.N0SA_n;
-		DMAC1.N0SA_n = dma_flush16tx(getfilled_dmabuffer16tx());
+		DMAC1.N0SA_n = dma_flush(vtbl, getfilled_dmabuffer16tx());
 		DMAC1.CHCFG_n |= DMAC1_CHCFG_n_REN;	// REN bit
 		release_dmabuffer16tx(addr);
 	}
 	else
 	{
 		const uintptr_t addr = DMAC1.N1SA_n;
-		DMAC1.N1SA_n = dma_flush16tx(getfilled_dmabuffer16tx());
+		DMAC1.N1SA_n = dma_flush(vtbl, getfilled_dmabuffer16tx());
 		DMAC1.CHCFG_n |= DMAC1_CHCFG_n_REN;	// REN bit
 		release_dmabuffer16tx(addr);
 	}
@@ -8173,8 +8097,8 @@ static void r7s721_ssif0_dmarx_initialize_codec1_rx(void)
     DMAC0.N1SA_n = (uintptr_t) & SSIF0.SSIFRDR;	// Fixed source address
 
     /* Set Destination Start Address */
-	DMAC0.N0DA_n = dma_invalidate16rx(allocate_dmabuffer16rx());
-	DMAC0.N1DA_n = dma_invalidate16rx(allocate_dmabuffer16rx());
+	DMAC0.N0DA_n = dma_invalidate(vtbl, vtbl->allocate()));
+	DMAC0.N1DA_n = dma_invalidate(vtbl, vtbl->allocate()));
 
     /* Set Transfer Size */
     DMAC0.N0TB_n = DMABUFFSIZE16RX * sizeof (aubufv_t);	// размер в байтах
@@ -8235,8 +8159,8 @@ static void r7s721_ssif0_dmatx_initialize_codec1_tx(void)
 	enum { id = 1 };	// 1: DMAC1
 	// DMAC1
 	/* Set Source Start Address */
-	DMAC1.N0SA_n = dma_flush16tx(allocate_dmabuffer16tx());
-	DMAC1.N1SA_n = dma_flush16tx(allocate_dmabuffer16tx());
+	DMAC1.N0SA_n = dma_flush(vtbl, vtbl->allocate());
+	DMAC1.N1SA_n = dma_flush(vtbl, vtbl->allocate());
 
     /* Set Destination Start Address */
     DMAC1.N0DA_n = (uintptr_t) & SSIF0.SSIFTDR;	// Fixed destination address
@@ -8404,6 +8328,7 @@ static const codechw_t audiocodec_ssif0_duplex_slave =
 
 static void r7s721_ssif1_txdma_fpgatx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabufferXXtx_vtable;
 
 	// SR (bt 7)
 	// Indicates the register set currently selected in register mode.
@@ -8432,6 +8357,7 @@ static void r7s721_ssif1_txdma_fpgatx(void)
 
 static RAMFUNC_NONILINE void r7s721_ssif1_rxdma_fpgarx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabufferXXrx_vtable;
 
 	// SR (bt 7)
 	// Indicates the register set currently selected in register mode.
@@ -8441,14 +8367,14 @@ static RAMFUNC_NONILINE void r7s721_ssif1_rxdma_fpgarx(void)
 	if (b != 0)
 	{
 		const uintptr_t addr = DMAC2.N0DA_n;
-		DMAC2.N0DA_n = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+		DMAC2.N0DA_n = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 		DMAC2.CHCFG_n |= DMAC2_CHCFG_n_REN;	// REN bit
 		save_dmabuffer32rx(addr);
 	}
 	else
 	{
 		const uintptr_t addr = DMAC2.N1DA_n;
-		DMAC2.N1DA_n = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+		DMAC2.N1DA_n = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 		DMAC2.CHCFG_n |= DMAC2_CHCFG_n_REN;	// REN bit
 		save_dmabuffer32rx(addr);
 	}
@@ -8467,8 +8393,8 @@ static void r7s721_ssif1_dmarx_initialize_fpga_rx(void)
     DMAC2.N1SA_n = (uintptr_t) & SSIF1.SSIFRDR;	// Fixed source address
 
     /* Set Destination Start Address */
-	DMAC2.N0DA_n = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
-	DMAC2.N1DA_n = dma_invalidate32rx(allocate_dmabuffer32rx());		// Destination Address
+	DMAC2.N0DA_n = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
+	DMAC2.N1DA_n = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
 
 	/* Set Transfer Size */
 	DMAC2.N0TB_n = DMABUFFSIZE32RX * sizeof (IFADCvalue_t);	// размер в байтах
@@ -8689,6 +8615,7 @@ static const codechw_t fpgacodechw_ssif1_duplex_slave =
 
 static RAMFUNC_NONILINE void r7s721_ssif2_rxdma_WFMrx(void)
 {
+	const buf_vtable_t * const vtbl = & dmabufferXXrx_vtable;
 
 	DMAC4.CHCFG_n |= DMAC4_CHCFG_n_REN;	// REN bit
 	// SR (bt 7)

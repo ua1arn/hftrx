@@ -1962,7 +1962,16 @@ void release_dmabufferusbhostout48(uintptr_t addr)
 	usbhostout48.release_buffer(p);
 }
 
-#endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
+const buf_vtable_t g_uac_host_out48_vt = {
+    .allocate  = allocate_dmabufferusbhostout48,
+    .getfilled = getfilled_dmabufferusbhostout48,
+    .release   = release_dmabufferusbhostout48,
+    .save      = save_dmabufferusbhostout48,
+    .cachesize = cachesize_dmabufferusbhostout48,
+    .datasize  = datasize_dmabufferusbhostout48,
+};
+#endif
+
 #if WITHUSBHW && defined (WITHUSBHW_HOST)
 
 // USB HOST AUDIO IN (Device -> Host DSP)
@@ -2046,6 +2055,15 @@ uint_fast8_t elfetch_dmabufferusbhostin48(FLOAT_t * dest)
 	}
 	return 0;
 }
+
+const buf_vtable_t g_uac_host_in48_vt = {
+    .allocate  = allocate_dmabufferusbhostin48,
+    .getfilled = getfilled_dmabufferusbhostin48,
+    .release   = release_dmabufferusbhostin48,
+    .save      = save_dmabufferusbhostin48,
+    .cachesize = cachesize_dmabufferusbhostin48,
+    .datasize  = datasize_dmabufferusbhostin48,
+};
 
 #endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
 
@@ -5122,23 +5140,6 @@ void buffers_set_usbhostoutalt(uint_fast8_t v, uint_fast8_t ep_no)
 
 #if WITHINTEGRATEDDSP
 
-const buf_vtable_t g_uac_host_in48_vt = {
-    .allocate  = allocate_dmabufferusbhostin48,
-    .getfilled = getfilled_dmabufferusbhostin48,
-    .release   = release_dmabufferusbhostin48,
-    .save      = save_dmabufferusbhostin48,
-    .cachesize = cachesize_dmabufferusbhostin48,
-    .datasize  = datasize_dmabufferusbhostin48,
-};
-
-const buf_vtable_t g_uac_host_out48_vt = {
-    .allocate  = allocate_dmabufferusbhostout48,
-    .getfilled = getfilled_dmabufferusbhostout48,
-    .release   = release_dmabufferusbhostout48,
-    .save      = save_dmabufferusbhostout48,
-    .cachesize = cachesize_dmabufferusbhostout48,
-    .datasize  = datasize_dmabufferusbhostout48,
-};
 
 const buf_vtable_t dmabuffer16rx_vtable =
 {
