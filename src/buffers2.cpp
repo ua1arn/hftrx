@@ -3482,12 +3482,6 @@ uint_fast8_t getsampmleusb(FLOAT32P_t * v)
 		return 1;
 	}
 #endif
-#if WITHUSBHW && defined (WITHUSBHW_HOST)
-	if (elfetch_dmabufferusbhostin48(v->ivqv))
-	{
-		return 1;
-	}
-#endif
 	return 0;
 }
 
@@ -3499,6 +3493,17 @@ uint_fast8_t getsampmleusb(FLOAT32P_t * v)
 uint_fast8_t getsampmlemike(FLOAT32P_t * v)
 {
 	return elfetch_dmabuffer16rx(v->ivqv);
+}
+
+uint_fast8_t getsampmleusbmike(FLOAT32P_t * v)
+{
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+	if (elfetch_dmabufferusbhostin48(v->ivqv))
+	{
+		return 1;
+	}
+#endif
+	return 0;
 }
 
 

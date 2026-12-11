@@ -770,13 +770,15 @@ static uintptr_t ehci_isoc_acquire_buf(const buf_vtable_t *vt,
 	}
 }
 
+static LCLSPINLOCK_t ehcilock;
+
 bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 		uint8_t interval, uint8_t num_pkts,
 		const buf_vtable_t *buf_vt, usbh_isoc_cb_t cb, void *ctx)
 {
 	(void) interval;
 	if (dev == NULL || buf_vt == NULL
-			|| num_pkts == 0|| num_pkts > EHCI_MAX_ISOC_DESCS)
+			|| num_pkts == 0 || num_pkts > EHCI_MAX_ISOC_DESCS)
 	{
 		return false;
 	}
@@ -796,6 +798,9 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 		return false;
 	}
 
+	IRQL_t oldIrql;
+	IRQLSPIN_LOCK_YIELD(&ehcilock, &oldIrql, USBSYS_IRQL);
+
 	memset(strm, 0, sizeof(*strm));
 	strm->is_split = (dev->hub_addr != 0 && dev->speed != USBH_SPEED_HIGH);
 	strm->dev = dev;
@@ -808,9 +813,6 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 
 	const uint8_t ep_num = ep_addr & 0x0FU;
 	const bool is_in = (ep_addr & 0x80U) != 0;
-	const uint32_t cur_frame = (dev->host->ehci_op->FRINDEX >> 3)
-			& (EHCI_FRAME_LIST_SIZE - 1U);
-	strm->tail_idx = (uint8_t) ((cur_frame + 2U) % num_pkts);
 
 	for (uint8_t k = 0; k < num_pkts; k++)
 	{
@@ -824,6 +826,7 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 					buf_vt->release(strm->pkt_bufs[j]);
 				}
 			}
+			IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
 			return false;
 		}
 		strm->pkt_bufs[k] = pkt_addr;
@@ -833,11 +836,14 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 			ehci_itd_t *const itd = &strm->itd[k];
 			memset(itd, 0, sizeof(*itd));
 			itd->buf_ptr[0] = ((uint32_t) pkt_addr & ~0xFFFU)
+
 					| ((uint32_t) ep_num << 8) | dev->dev_addr;
 			itd->buf_ptr[1] = (((uint32_t) pkt_addr + 0x1000U) & ~0xFFFU)
+
 					| (is_in ? (1U << 11) : 0U) | strm->mps;
 			itd->buf_ptr[2] = 1U;
 			itd->xact[0] = ITD_XACT_ACTIVE | ((uint32_t) strm->mps << 16)
+
 					| ITD_XACT_IOC | ((uint32_t) pkt_addr & 0xFFFU);
 		}
 		else
@@ -847,6 +853,7 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 			sitd->ep_char = (is_in ? (1U << 31) : 0U)
 					| ((uint32_t) (dev->hub_port & 0x7FU) << 24)
 					| ((uint32_t) (dev->hub_addr & 0x7FU) << 16)
+
 					| ((uint32_t) ep_num << 8) | dev->dev_addr;
 
 			if (!is_in)
@@ -863,16 +870,21 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 				sitd->schedule = (0xF0U << 8) | 0x04U;
 			}
 
-			sitd->state = SITD_IOC | ((uint32_t) strm->mps << 16)
-					| SITD_STS_ACTIVE;
 			sitd->buf_ptr[0] = (uint32_t) pkt_addr;
 			sitd->buf_ptr[1] = ehci_calc_sitd_buf1(pkt_addr, strm->mps, is_in);
 			sitd->back_link = EHCI_LINK_TERMINATE;
+			sitd->state = SITD_IOC | ((uint32_t) strm->mps << 16)
+					| SITD_STS_ACTIVE;
 		}
 	}
 
+	const uint32_t cur_frame = (dev->host->ehci_op->FRINDEX >> 3)
+			& (EHCI_FRAME_LIST_SIZE - 1U);
+	strm->tail_idx = (uint8_t) ((cur_frame + 1U) % num_pkts);
 	strm->active = true;
+
 	ehci_rebuild_periodic_list(priv);
+	IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
 	return true;
 }
 
@@ -881,6 +893,9 @@ void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 	if (dev == NULL || dev->host == NULL)
 		return;
 	ehci_priv_t *const priv = (ehci_priv_t*) dev->host->ehci_priv;
+
+	IRQL_t oldIrql;
+	IRQLSPIN_LOCK_YIELD(&ehcilock, &oldIrql, USBSYS_IRQL);
 
 	for (uint32_t i = 0; i < EHCI_MAX_ISOC_STREAMS; i++)
 	{
@@ -903,11 +918,14 @@ void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 			}
 		}
 	}
+
+	IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
 }
 
 static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 {
-	(void) host;
+	const uint32_t cur_frame = (host->ehci_op->FRINDEX >> 3)
+			& (EHCI_FRAME_LIST_SIZE - 1U);
 
 	for (uint32_t i = 0; i < EHCI_MAX_ISOC_STREAMS; i++)
 	{
@@ -922,10 +940,18 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 		const uint8_t ep_num = strm->ep_addr & 0x0FU;
 		const uint32_t csize = (uint32_t) vt->cachesize();
 		const uint32_t min_valid = (uint32_t) vt->datasize();
+		const uint8_t hw_slot = (uint8_t) (cur_frame % strm->num_pkts);
 
 		for (uint8_t step = 0; step < strm->num_pkts; step++)
 		{
 			const uint8_t k = strm->tail_idx;
+
+			/* Do not touch the descriptor slot currently being executed by EHCI */
+			if (k == hw_slot)
+			{
+				break;
+			}
+
 			const uintptr_t old_addr = strm->pkt_bufs[k];
 			uintptr_t next_addr = old_addr;
 
@@ -967,10 +993,14 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 
 				strm->pkt_bufs[k] = next_addr;
 				itd->buf_ptr[0] = ((uint32_t) next_addr & ~0xFFFU)
+
 						| ((uint32_t) ep_num << 8) | strm->dev->dev_addr;
 				itd->buf_ptr[1] = (((uint32_t) next_addr + 0x1000U) & ~0xFFFU)
+
 						| (is_in ? (1U << 11) : 0U) | strm->mps;
+				__DMB();
 				itd->xact[0] = ITD_XACT_ACTIVE | ((uint32_t) strm->mps << 16)
+
 						| ITD_XACT_IOC | ((uint32_t) next_addr & 0xFFFU);
 				dcache_clean_invalidate((uintptr_t) itd, sizeof(*itd));
 			}
@@ -1016,6 +1046,7 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 				sitd->buf_ptr[0] = (uint32_t) next_addr;
 				sitd->buf_ptr[1] = ehci_calc_sitd_buf1(next_addr, strm->mps,
 						is_in);
+				__DMB();
 				sitd->state = SITD_IOC | ((uint32_t) strm->mps << 16)
 						| SITD_STS_ACTIVE;
 				dcache_clean_invalidate((uintptr_t) sitd, sizeof(*sitd));
@@ -1025,7 +1056,6 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 	}
 }
 
-static LCLSPINLOCK_t ehcilock;
 void usbh_ehci_poll(usbh_host_t *host)
 {
 	usbh_ehci_op_regs_t *const op = host->ehci_op;
@@ -1035,13 +1065,13 @@ void usbh_ehci_poll(usbh_host_t *host)
 		return;
 	}
 
-	if (host->root_connected)
-	{
-		IRQL_t oldIrql;
-		IRQLSPIN_LOCK_YIELD(&ehcilock, &oldIrql, USBSYS_IRQL);
-		ehci_process_isoc_rings(host, priv);
-		IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
-	}
+//	if (host->root_connected)
+//	{
+//		IRQL_t oldIrql;
+//		IRQLSPIN_LOCK_YIELD(&ehcilock, &oldIrql, USBSYS_IRQL);
+//		ehci_process_isoc_rings(host, priv);
+//		IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
+//	}
 	if (!host->root_connected && !priv->port_reset_pending
 			&& host->root_owner == USBH_HCD_EHCI)
 	{

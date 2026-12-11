@@ -1720,6 +1720,9 @@ static const struct {
 }  txaudiosrcs [] =
 {
 	{ BOARD_TXAUDIO_MIKE, 	"MIKE", },
+#if WITHUSBHW && defined (WITHUSBHW_HOST)
+	{ BOARD_TXAUDIO_USBMIKE, "U_MIKE", },
+#endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
 #if WITHAFCODEC1HAVELINEINLEVEL	/* кодек имеет управление усилением с линейного входа */
 	{ BOARD_TXAUDIO_LINE, 	"LINE", },
 #endif /* WITHAFCODEC1HAVELINEINLEVEL */
