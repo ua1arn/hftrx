@@ -778,6 +778,7 @@ void release_dmabufferuacinX(uintptr_t addr);	/* освободить буфер
 uintptr_t getfilled_dmabufferuacinrtsX(uint_fast16_t * sizep);	/* получить буфер одного из типов, которые могут использоваться для передаяи аудиоданных в компьютер по USB */
 void release_dmabufferuacinX(uintptr_t addr);	/* освободить буфер одного из типов, которые могут использоваться для передаяи аудиоданных в компьютер по USB */
 
+#if 1
 //+++++++++++++++++++++
 /* FPGA to CPU */
 uintptr_t allocate_dmabuffer32rx(void); /* take free buffer FPGA to CPU */
@@ -987,7 +988,7 @@ void         release_dmabufferusbhostout48(uintptr_t addr);
 void         save_dmabufferusbhostout48(uintptr_t addr);
 int_fast32_t cachesize_dmabufferusbhostout48(void);
 int_fast32_t datasize_dmabufferusbhostout48(void);
-
+#endif
 
 /* Zero-Copy DMA buffer pool virtual table for Isochronous streams */
 typedef struct buf_vtable_tag {
@@ -1014,6 +1015,8 @@ extern const buf_vtable_t dmabufferuacin48_vtable;
 extern const buf_vtable_t dmabufferuacinrts96_vtable;
 extern const buf_vtable_t dmabufferuacinrts192_vtable;
 extern const buf_vtable_t dmabuffer32rts192_vtable;
+extern const buf_vtable_t g_bt_sco_out8k_vt;
+extern const buf_vtable_t g_bt_sco_in8k_vt;
 
 /* audio samples for recording */
 unsigned takerecordbuffer(void * * dest);

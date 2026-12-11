@@ -5219,5 +5219,25 @@ const buf_vtable_t dmabufferuacinrts192_vtable =
 //	cachesize_dmabuffer32rts192,
 //	datasize_dmabuffer32rts192,
 //};
+
+const buf_vtable_t g_bt_sco_in8k_vt = {
+    .allocate  = allocate_dmabufferbtin8k,
+    .getfilled = getfilled_dmabufferbtin8k,
+    .release   = release_dmabufferbtin8k,
+    .save      = save_dmabufferbtin8k,
+    .cachesize = cachesize_dmabufferbtin8k,
+    .datasize  = datasize_dmabufferbtin8k,
+};
+
+const buf_vtable_t g_bt_sco_out8k_vt = {
+    .allocate  = allocate_dmabufferbtout8k,
+    .getfilled = getfilled_dmabufferbtout8k,
+    .release   = release_dmabufferbtout8k,
+    .save      = save_dmabufferbtout8k,
+    .cachesize = cachesize_dmabufferbtout8k,
+    .datasize  = datasize_dmabufferbtout8k,
+};
+
+
 #endif
 

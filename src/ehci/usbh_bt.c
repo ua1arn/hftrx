@@ -210,23 +210,6 @@ static void bt_sco_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_
         }
     }
 }
-static const buf_vtable_t g_bt_sco_in8k_vt = {
-    .allocate  = allocate_dmabufferbtin8k,
-    .getfilled = getfilled_dmabufferbtin8k,
-    .release   = release_dmabufferbtin8k,
-    .save      = save_dmabufferbtin8k,
-    .cachesize = cachesize_dmabufferbtin8k,
-    .datasize  = datasize_dmabufferbtin8k,
-};
-
-static const buf_vtable_t g_bt_sco_out8k_vt = {
-    .allocate  = allocate_dmabufferbtout8k,
-    .getfilled = getfilled_dmabufferbtout8k,
-    .release   = release_dmabufferbtout8k,
-    .save      = save_dmabufferbtout8k,
-    .cachesize = cachesize_dmabufferbtout8k,
-    .datasize  = datasize_dmabufferbtout8k,
-};
 
 static void bt_sco_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
 {
