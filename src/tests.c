@@ -1349,7 +1349,7 @@ static int spiwriteDisableDATAFLASH(void)
 }
 
 
-static int writesinglepageDATAFLASH(unsigned long flashoffset, const unsigned char * data, unsigned long len)
+static int writesinglepageDATAFLASH(uint_fast64_t flashoffset, const unsigned char * data, unsigned long len)
 {
 	spitarget_t target = targetdataflash;	/* addressing to chip */
 
@@ -1384,7 +1384,7 @@ static int writesinglepageDATAFLASH(unsigned long flashoffset, const unsigned ch
 	return 0;
 }
 
-static int spiwriteDATAFLASH(void * ctx, unsigned long flashoffset, const unsigned char * data, unsigned long len)
+static int spiwriteDATAFLASH(void * ctx, uint_fast64_t flashoffset, const unsigned char * data, unsigned long len)
 {
 	//PRINTF(PSTR("Write to address %08lX %02X\n"), flashoffset, len);
 	while (len != 0)
@@ -1402,7 +1402,7 @@ static int spiwriteDATAFLASH(void * ctx, unsigned long flashoffset, const unsign
 	return 0;
 }
 
-static int spiverifyDATAFLASH(void * ctx, unsigned long flashoffset, const unsigned char * data, unsigned long len)
+static int spiverifyDATAFLASH(void * ctx, uint_fast64_t flashoffset, const unsigned char * data, unsigned long len)
 {
 	unsigned long count;
 	unsigned long err = 0;

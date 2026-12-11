@@ -215,18 +215,18 @@ int timed_dataflash_read_status(void);
 int largetimed_dataflash_read_status(void);	// infinity waiting
 int testchipDATAFLASH(void);
 int prepareDATAFLASH(void);
-int sectoreraseDATAFLASH(unsigned long flashoffset);
-int writeDATAFLASH(unsigned long flashoffset, const uint8_t * data, unsigned long len);
-int verifyDATAFLASH(unsigned long flashoffset, const uint8_t * data, unsigned long len);
-int readDATAFLASH(unsigned long flashoffset, uint8_t * data, unsigned long len);
+int sectoreraseDATAFLASH(uint_fast64_t flashoffset);
+int writeDATAFLASH(uint_fast64_t flashoffset, const uint8_t * data, unsigned long len);
+int verifyDATAFLASH(uint_fast64_t flashoffset, const uint8_t * data, unsigned long len);
+int readDATAFLASH(uint_fast64_t flashoffset, uint8_t * data, unsigned long len);
 int fullEraseDATAFLASH(void);
 void hangoffDATAFLASH(void);	// Отключить процессор от SERIAL FLASH
 unsigned long sectorsizeDATAFLASH(void);
 unsigned long chipsizeDATAFLASH(void);
 extern char nameDATAFLASH [64];
 
-void bootloader_readimage(unsigned long flashoffset, uint8_t * dest, unsigned Len);
-void bootloader_verifyimage(unsigned long flashoffset, const uint8_t * dest, unsigned Len);
+void bootloader_readimage(uint_fast64_t flashoffset, uint8_t * dest, unsigned Len);
+void bootloader_verifyimage(uint_fast64_t flashoffset, const uint8_t * dest, unsigned Len);
 void bootloader_chiperase(void);
 
 void nand_initialize(void);

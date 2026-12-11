@@ -19,6 +19,16 @@ void bootloader_mainloop(void * ctx);
 void bootloader0_mainloop(void * ctx);
 void ctlboardt507_mainloop(void * ctx);
 
+uint32_t bootimage_flash_init(void);
+uint32_t bootimage_flash_sector_size(void);
+uint32_t bootimage_flash_erase(uint_fast64_t addr);
+// 0 - ok
+// 1 - error
+uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uint8_t *buff);
+// 0 - ok
+// 1 - error
+uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *buff);
+
 #if CPUSTYLE_STM32MP1
 	// Bootloader parameters
 	#if WITHSDRAMHW
@@ -35,8 +45,6 @@ void ctlboardt507_mainloop(void * ctx);
 
 	#define BOOTLOADER_APPBASE (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE)	/* Воображаемый адрес, адрес где лежит во FLASH образ application */
 	#define BOOTLOADER_APPSIZE (chipsizeDATAFLASH() - BOOTLOADER_SELFSIZE)	// 2048 - 128
-	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "W25Q128JV"
 
 	#define APPFIRSTOFFSET	(4400uL + BOOTLOADER_SELFSIZE)		// начальное смещение расположения образа applicaton
 	#define USERFIRSTOFFSET	(APPFIRSTOFFSET + BOOTLOADER_FLASHSIZE)	// начальное смещение области для создания хранилища данных
@@ -64,8 +72,6 @@ void ctlboardt507_mainloop(void * ctx);
 	#define BOOTLOADER_APPSIZE (chipsizeDATAFLASH() - BOOTLOADER_SELFSIZE)	// 2048 - 128
 
 	//#define BOOTLOADER_PAGESIZE (1024uL * 64)	// M25Px with 64 KB pages
-	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "M25P16"
 
 #endif /* CPUSTYLE_R7S721 */
 
@@ -88,9 +94,6 @@ void ctlboardt507_mainloop(void * ctx);
 	#define BOOTLOADER_APPSIZE (chipsizeDATAFLASH() - BOOTLOADER_SELFSIZE)	// 2048 - 128
 
 	//#define BOOTLOADER_PAGESIZE (1024uL * 64)	// W25Q32FV with 64 KB pages
-
-	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "W25Q128JV"
 
 #endif /* CPUSTYLE_XC7Z */
 
@@ -120,9 +123,6 @@ void ctlboardt507_mainloop(void * ctx);
 
 	//#define BOOTLOADER_PAGESIZE (1024uL * 64)	// W25Q32FV with 64 KB pages
 
-	#define USBD_DFU_FLASH_XFER_SIZE 512	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "SDCARD"
-
 #endif /* CPUSTYLE_ALLWINNER */
 
 #if CPUSTYLE_ROCKCHIP
@@ -146,9 +146,6 @@ void ctlboardt507_mainloop(void * ctx);
 	#define BOOTLOADER_APPSIZE (chipsizeDATAFLASH() - BOOTLOADER_SELFSIZE)	// 2048 - 128
 
 	//#define BOOTLOADER_PAGESIZE (1024uL * 64)	// W25Q32FV with 64 KB pages
-
-	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "W25Q128JV"
 
 #endif /* CPUSTYLE_ALLWINNER */
 

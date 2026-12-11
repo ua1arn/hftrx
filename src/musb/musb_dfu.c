@@ -5,12 +5,17 @@
 
 #include "hardware.h"
 #if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE)
-#if WITHUSBDFU
 #include "formats.h"
+
+#if WITHUSBDFU
 #include "src/usb/usbch9.h"
 #include "clocks.h"
-#include "audio.h"
+#include "bootloader.h"
+#include "spi.h"
+#include "src/fatfs/ff.h"
+#include "src/fatfs/diskio.h"
 #include "musb_dfu.h"
+
 #include <string.h>
 #include <inttypes.h>
 
@@ -33,12 +38,48 @@
 #define FLASH_BOOT_BASE_ADDR        0x30000000UL
 #define FLASH_BOOT_SIZE             (64UL * 4096UL)
 
-#include "src/fatfs/ff.h"
-#include "src/fatfs/diskio.h"
 
-#define EMMC_SECTOR_SIZE 512U
+#if WIHSPIDFHW || WIHSPIDFSW
+// flash memory
 
-static dfu_inst_t g_dfu_inst_storage;
+uint32_t bootimage_flash_init(void)
+{
+	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
+	return 0;
+}
+
+uint32_t bootimage_flash_sector_size(void)
+{
+	return sectorsizeDATAFLASH();
+}
+
+uint32_t bootimage_flash_erase(uint64_t addr)
+{
+	sectoreraseDATAFLASH(addr);
+	return 0;
+}
+
+// 0 - ok
+// 1 - error
+uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uint8_t *buff)
+{
+	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
+	writeDATAFLASH(addr, buff, size);
+	return 0;
+}
+
+// 0 - ok
+// 1 - error
+uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *buff)
+{
+	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
+	readDATAFLASH(addr, buff, size);
+	return 0;
+}
+
+#else
+// sd card/emmc
+
 
 
 uint32_t bootimage_flash_init(void)
@@ -53,7 +94,8 @@ uint32_t bootimage_flash_init(void)
 
 uint32_t bootimage_flash_sector_size(void)
 {
-	return EMMC_SECTOR_SIZE;
+	ASSERT(512 == USBD_DFU_FLASH_XFER_SIZE);
+	return USBD_DFU_FLASH_XFER_SIZE;
 }
 
 uint32_t bootimage_flash_erase(uint64_t addr)
@@ -62,22 +104,22 @@ uint32_t bootimage_flash_erase(uint64_t addr)
 	return 0;
 }
 
-uint32_t bootimage_flash_read(uint64_t addr, uint64_t size, uint8_t *buff)
+uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *buff)
 {
 	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
-	static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t sec_buf[EMMC_SECTOR_SIZE];
+	static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t sec_buf[USBD_DFU_FLASH_XFER_SIZE];
 	uint64_t cur_addr = addr;
 	uint64_t rem      = size;
 	uint8_t *dst      = buff;
 
 	while (rem > 0)
 	{
-		const uint32_t sector = (uint32_t)(cur_addr / EMMC_SECTOR_SIZE);
-		const uint32_t offset = (uint32_t)(cur_addr % EMMC_SECTOR_SIZE);
-		const uint32_t space  = EMMC_SECTOR_SIZE - offset;
+		const uint32_t sector = (uint32_t)(cur_addr / USBD_DFU_FLASH_XFER_SIZE);
+		const uint32_t offset = (uint32_t)(cur_addr % USBD_DFU_FLASH_XFER_SIZE);
+		const uint32_t space  = USBD_DFU_FLASH_XFER_SIZE - offset;
 		const uint32_t chunk  = (rem < space) ? (uint32_t)rem : space;
 
-		if (offset == 0 && chunk == EMMC_SECTOR_SIZE)
+		if (offset == 0 && chunk == USBD_DFU_FLASH_XFER_SIZE)
 		{
 			/* Full 512-byte aligned sector: read directly into destination buffer */
 			if (RES_OK != disk_read(targetDEV, dst, sector, 1))
@@ -103,22 +145,22 @@ uint32_t bootimage_flash_read(uint64_t addr, uint64_t size, uint8_t *buff)
 	return 0;
 }
 
-uint32_t bootimage_flash_write(uint64_t addr, uint64_t size, const uint8_t *buff)
+uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uint8_t *buff)
 {
 	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
-	static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t sec_buf[EMMC_SECTOR_SIZE];
+	static __NO_INIT __ALIGNED(DCACHEROWSIZE) uint8_t sec_buf[USBD_DFU_FLASH_XFER_SIZE];
 	uint64_t cur_addr = addr;
 	uint64_t rem      = size;
 	const uint8_t *src = buff;
 
 	while (rem > 0)
 	{
-		const uint32_t sector     = (uint32_t)(cur_addr / EMMC_SECTOR_SIZE);
-		const uint32_t offset     = (uint32_t)(cur_addr % EMMC_SECTOR_SIZE);
-		const uint32_t space      = EMMC_SECTOR_SIZE - offset;
+		const uint32_t sector     = (uint32_t)(cur_addr / USBD_DFU_FLASH_XFER_SIZE);
+		const uint32_t offset     = (uint32_t)(cur_addr % USBD_DFU_FLASH_XFER_SIZE);
+		const uint32_t space      = USBD_DFU_FLASH_XFER_SIZE - offset;
 		const uint32_t chunk      = (rem < space) ? (uint32_t)rem : space;
 
-		if (offset == 0 && chunk == EMMC_SECTOR_SIZE)
+		if (offset == 0 && chunk == USBD_DFU_FLASH_XFER_SIZE)
 		{
 			/* Полный выровненный сектор 512 байт — пишем напрямую */
 			if (RES_OK != disk_write(targetDEV, src, sector, 1))
@@ -132,7 +174,7 @@ uint32_t bootimage_flash_write(uint64_t addr, uint64_t size, const uint8_t *buff
 			   читаем текущий сектор, накладываем наши байты и записываем обратно */
 			if (RES_OK != disk_read(targetDEV, sec_buf, sector, 1))
 			{
-				memset(sec_buf, 0xFF, EMMC_SECTOR_SIZE);
+				memset(sec_buf, 0xFF, USBD_DFU_FLASH_XFER_SIZE);
 			}
 			memcpy(sec_buf + offset, src, chunk);
 			if (RES_OK != disk_write(targetDEV, sec_buf, sector, 1))
@@ -155,9 +197,10 @@ uint64_t bootimage_flash_size(void)
 }
 #define sBOOTLOADER_APPSIZE (bootimage_flash_size() - BOOTLOADER_SELFSIZE)	// 2048 - 128
 
+#endif
+
 bool target_media_erase_sector_4k(uint32_t addr)
 {
-#if WITHSDHCHW
 #if BOOTLOADER_SELFSIZE
 	if (addr >= BOOTLOADER_SELFBASE && (addr + bootimage_flash_sector_size()) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
 	{
@@ -174,14 +217,12 @@ bool target_media_erase_sector_4k(uint32_t addr)
 			return false;
 	}
 #endif /* BOOTLOADER_APPSIZE */
-#endif
 	(void)addr;
 	return true;
 }
 
 bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 {
-#if WITHSDHCHW
 #if BOOTLOADER_SELFSIZE
 	if (addr >= BOOTLOADER_SELFBASE && (addr + len) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
 	{
@@ -207,17 +248,10 @@ bool target_media_write_bytes(uint32_t addr, const uint8_t *data, uint32_t len)
 	}
 #endif /* sBOOTLOADER_APPSIZE */
 	return false;
-#else
-	(void)addr;
-	(void)data;
-	(void)len;
-	return true;
-#endif
 }
 
 bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 {
-#if WITHSDHCHW
 #if BOOTLOADER_SELFSIZE
 	if (addr >= BOOTLOADER_SELFBASE && (addr + len) <= (BOOTLOADER_SELFBASE + BOOTLOADER_SELFSIZE))
 	{
@@ -243,12 +277,6 @@ bool target_media_read_bytes(uint32_t addr, uint8_t *data, uint32_t len)
 	}
 #endif /* sBOOTLOADER_APPSIZE */
 	return false;
-#else
-	(void)addr;
-	(void)data;
-	(void)len;
-	return true;
-#endif
 }
 static inline uint32_t read_u32_le(const uint8_t *p)
 {
@@ -678,6 +706,8 @@ void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 
 	bootimage_flash_init();
 }
+
+static dfu_inst_t g_dfu_inst_storage;
 
 void dfu_register(musb_dev_t *dev)
 {

@@ -61,6 +61,16 @@ static void hardware_dummy_enable(uint_fast8_t state)
 #endif /* HARDWARE_I2S3HW_USEDMA */
 
 
+static const buf_vtable_t dummy_vtable =
+{
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+	NULL,
+};
+
 #if WITHINTEGRATEDDSP
 
 static const buf_vtable_t dmabuffer16rx_vtable =
@@ -191,16 +201,6 @@ static const buf_vtable_t dmabufferuacinrts192_vtable =
 	save_dmabufferuacinrts192,
 	cachesize_dmabufferuacinrts192,
 	datasize_dmabufferuacinrts192,
-};
-
-static const buf_vtable_t dummy_vtable =
-{
-	NULL,
-	NULL,
-	NULL,
-	NULL,
-	NULL,
-	NULL,
 };
 
 

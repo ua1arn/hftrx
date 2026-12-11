@@ -294,7 +294,7 @@ void bootloader_deffereddetach(void * arg)
 
 void bootloader_fatfs_mainloop(void * ctx)
 {
-	static const char IMAGENAME [] = WITHISBOOTLOADERIMAGE;
+	static const char IMAGENAME [] = FATFSBOOTDISK_NAME  WITHISBOOTLOADERIMAGE;
 	static FATFSALIGN_BEGIN BYTE header [sizeof (struct stm32_header)] FATFSALIGN_END;
 	static __NO_INIT FATFS Fatfs;		/* File system object  - нельзя располагать в Cortex-M4 CCM */
 	static __NO_INIT FIL Fil;			/* Описатель открытого файла - нельзя располагать в Cortex-M4 CCM */
