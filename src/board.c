@@ -555,14 +555,14 @@ void nmeatuner_initialize(void)
 	static char nmeabuff [NMEA_PARAMS * NMEA_CHARSSMALL];
 	nmeaparser_initialize(& nmeatuner, NMEA_PARAMS, NMEA_CHARSSMALL, nmeabuff);
 
-	hardware_uart2_initialize(0, baudrate, 8, 0, 0);
+	hardware_uart2_initialize(0, baudrate, 8, 0, 0, 0);
 	hardware_uart2_set_speed(baudrate);
 	hardware_uart2_enablerx(1);
 	hardware_uart2_enabletx(0);
 
 	dpcobj_initialize(& dpc_ua1ceituner, uart2_dpc_spool, NULL, "dpc_ua1ceituner");
 	dpcobj_initialize(& uart2_dpc_timed, uart2_dpc_spool, NULL, "uart2_dpc_timed");
-	ticker_initialize_user(& uart2_ticker, 1000, & uart2_dpc_timed);
+	ticker_initialize_user(& uart2_ticker, 1000, & uart2_dpc_timed, "uart2_dpc_timed");
 	ticker_add(& uart2_ticker);
 }
 

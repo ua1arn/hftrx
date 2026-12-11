@@ -4985,8 +4985,6 @@ static int_fast32_t getagcfencebase(void)
 
 #endif /* WITHENCODER */
 
-#if WITHMENU
-
 /* переменные, вынесенные из главной функции - определяют текущий тежим рботы
    и частоту настройки
    */
@@ -5020,6 +5018,7 @@ static uint_fast8_t gvfosplit [VFOS_COUNT];	// At index 0: RX VFO A or B, at ind
 // На эти параметры ориентируемся при работе кнопками управления, переклбчения фильтров и так далее.
 static uint_fast8_t gsubmode;		/* код текущего режима */
 static uint_fast8_t gmode;		/* текущий код группы режимов */
+#if WITHMENU
 
 static unsigned nvramoffsselector_mode(unsigned * count, unsigned bi)
 {
@@ -5046,10 +5045,13 @@ static ptrdiff_t valueoffs_mode(unsigned mode)
 {
 	return mode;
 }
+#endif
 
 #if ! WITHAGCMODENONE
 static uint_fast8_t gagcmode;
 #endif /* ! WITHAGCMODENONE */
+
+#if WITHMENU
 
 
 #if WITHIF4DSP
@@ -5780,65 +5782,6 @@ static const struct paramdefdef xgethmacaddr =
 		return base + RMT_PAMPBG3_BASE(bp, ant, rxant) - RMT_PAMPBG3_BASE(0, ant, rxant);
 	}
 
-#if WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX
-
-/* управление выбраной антенной (зависит от диапазона) */
-static const struct paramdefdef xgantenna =
-{
-	QLABEL3("ANT", "ANTENNA", "ANTENNA"), 0, RJ_UNSIGNED,	ISTEP1,
-	ITEM_VALUE,
-	0, ANTMODE_COUNT - 1,
-	OFFSETOF(struct nvmap, bandprops [0].ant),
-	getselector_bandprops, nvramoffs_bandprops, valueoffs0,
-	NULL,
-	& gantenna,
-	getzerobase, /* складывается со смещением и отображается */
-	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
-};
-
-/* управление приёмной антенной (зависит от диапазона) */
-static const struct paramdefdef xgrxantenna =
-{
-	QLABEL3("RXANT", "RX ANT", "RX ANT"), 0, RJ_UNSIGNED,	ISTEP1,
-	ITEM_VALUE,
-	0, RXANTMODE_COUNT - 1,
-	OFFSETOF(struct nvmap, bandprops [0].rxant),
-	getselector_bandprops, nvramoffs_bandprops, valueoffs0,
-	NULL,
-	& grxantenna,
-	getzerobase, /* складывается со смещением и отображается */
-	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
-};
-#endif /*  WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX */
-
-/* управление аттенюатором (зависит от номера антенны) */
-static const struct paramdefdef xgatt =
-{
-	QLABEL3("RXANT", "RX ANTENNA", "RX ANTENNA"), 0, RJ_UNSIGNED,	ISTEP1,
-	ITEM_VALUE,
-	0, ATTMODE_COUNT - 1,
-	OFFSETOF(struct nvmap, bandprops [0].orxants [0].att),
-	getselector_bandprops, nvramoffs_bandprops_rxants, valueoffs0,
-	NULL,
-	& gatt,
-	getzerobase, /* складывается со смещением и отображается */
-	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
-};
-
-/* управление предусилителем (зависит от номера антенны) */
-static const struct paramdefdef xgpamp =
-{
-	QLABEL3("PREAMP", "RX PREAMP", "RX PREAMP"), 0, RJ_UNSIGNED,	ISTEP1,
-	ITEM_VALUE,
-	0, PREAMPMODE_COUNT - 1,
-	OFFSETOF(struct nvmap, bandprops [0].orxants [0].pamp),
-	getselector_bandprops, nvramoffs_bandprops_rxants, valueoffs0,
-	NULL,
-	& gpamp,
-	getzerobase, /* складывается со смещением и отображается */
-	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
-};
-
 static const char * const view_types [VIEW_count] =
 {
 	"LINE",
@@ -6073,6 +6016,65 @@ void hamradio_set_spectrumpart(uint8_t v)
 #endif
 
 #endif /* WITHSPECTRUMWF */
+
+#if WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX
+
+/* управление выбраной антенной (зависит от диапазона) */
+static const struct paramdefdef xgantenna =
+{
+	QLABEL3("ANT", "ANTENNA", "ANTENNA"), 0, RJ_UNSIGNED,	ISTEP1,
+	ITEM_VALUE,
+	0, ANTMODE_COUNT - 1,
+	OFFSETOF(struct nvmap, bandprops [0].ant),
+	getselector_bandprops, nvramoffs_bandprops, valueoffs0,
+	NULL,
+	& gantenna,
+	getzerobase, /* складывается со смещением и отображается */
+	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+};
+
+/* управление приёмной антенной (зависит от диапазона) */
+static const struct paramdefdef xgrxantenna =
+{
+	QLABEL3("RXANT", "RX ANT", "RX ANT"), 0, RJ_UNSIGNED,	ISTEP1,
+	ITEM_VALUE,
+	0, RXANTMODE_COUNT - 1,
+	OFFSETOF(struct nvmap, bandprops [0].rxant),
+	getselector_bandprops, nvramoffs_bandprops, valueoffs0,
+	NULL,
+	& grxantenna,
+	getzerobase, /* складывается со смещением и отображается */
+	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+};
+#endif /*  WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX */
+
+/* управление аттенюатором (зависит от номера антенны) */
+static const struct paramdefdef xgatt =
+{
+	QLABEL3("RXANT", "RX ANTENNA", "RX ANTENNA"), 0, RJ_UNSIGNED,	ISTEP1,
+	ITEM_VALUE,
+	0, ATTMODE_COUNT - 1,
+	OFFSETOF(struct nvmap, bandprops [0].orxants [0].att),
+	getselector_bandprops, nvramoffs_bandprops_rxants, valueoffs0,
+	NULL,
+	& gatt,
+	getzerobase, /* складывается со смещением и отображается */
+	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+};
+
+/* управление предусилителем (зависит от номера антенны) */
+static const struct paramdefdef xgpamp =
+{
+	QLABEL3("PREAMP", "RX PREAMP", "RX PREAMP"), 0, RJ_UNSIGNED,	ISTEP1,
+	ITEM_VALUE,
+	0, PREAMPMODE_COUNT - 1,
+	OFFSETOF(struct nvmap, bandprops [0].orxants [0].pamp),
+	getselector_bandprops, nvramoffs_bandprops_rxants, valueoffs0,
+	NULL,
+	& gpamp,
+	getzerobase, /* складывается со смещением и отображается */
+	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+};
 
 #if WITHLCDBACKLIGHT
 	#if WITHISBOOTLOADER

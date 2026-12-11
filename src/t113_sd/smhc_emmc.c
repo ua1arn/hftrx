@@ -330,14 +330,14 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     instance->SMHC_RINTSTS = 0xFFFFFFFF;
     instance->SMHC_INTMASK = 0;
     instance->SMHC_FIFOTH = 0x300F00F0;
-
+#if defined SMHC2
     if (instance == SMHC2)
     {
         instance->SMHC_THLD = 0x02000004;
         instance->SMHC_SFC = (3U << 1) | (1U << 0);
         instance->SMHC_CSDC = 0x00000006;
     }
-
+#endif
     /* Set identification clock frequency to 400 kHz */
     if (!emmc_set_clock(emmc, 400000U))
     {
