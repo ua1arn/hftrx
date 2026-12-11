@@ -885,12 +885,12 @@ int_fast32_t cachesize_dmabufferuacout48(void); /* parameter for cache manipulat
 int_fast32_t datasize_dmabufferuacout48(void); /* parameter for DMA usb audio48 from host */
 
 /* BT audio to radio, sample rate 8000 */
-uintptr_t allocate_dmabufferbtout8k(void); /* take free buffer BT audio to radio, sample rate 8000 */
-uintptr_t getfilled_dmabufferbtout8k(void); /* take from queue BT audio to radio, sample rate 8000 */
-void release_dmabufferbtout8k(uintptr_t addr);  /* release BT audio to radio, sample rate 8000 */
-void save_dmabufferbtout8k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 8000 */
-int_fast32_t cachesize_dmabufferbtout8k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 8000 */
-int_fast32_t datasize_dmabufferbtout8k(void); /* parameter for DMA BT audio to radio, sample rate 8000 */
+//uintptr_t allocate_dmabufferbtout8k(void); /* take free buffer BT audio to radio, sample rate 8000 */
+//uintptr_t getfilled_dmabufferbtout8k(void); /* take from queue BT audio to radio, sample rate 8000 */
+//void release_dmabufferbtout8k(uintptr_t addr);  /* release BT audio to radio, sample rate 8000 */
+//void save_dmabufferbtout8k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 8000 */
+//int_fast32_t cachesize_dmabufferbtout8k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 8000 */
+//int_fast32_t datasize_dmabufferbtout8k(void); /* parameter for DMA BT audio to radio, sample rate 8000 */
 
 /* BT audio to radio, sample rate 16000 */
 uintptr_t allocate_dmabufferbtout16k(void); /* take free buffer BT audio to radio, sample rate 16000 */
@@ -917,12 +917,12 @@ int_fast32_t cachesize_dmabufferbtout44p1k(void); /* parameter for cache manipul
 int_fast32_t datasize_dmabufferbtout44p1k(void); /* parameter for DMA BT audio to radio, sample rate 44100 */
 
 /* BT audio from radio, sample rate 8000 */
-uintptr_t allocate_dmabufferbtin8k(void); /* take free buffer BT audio from radio, sample rate 8000 */
-uintptr_t getfilled_dmabufferbtin8k(void); /* take from queue BT audio from radio, sample rate 8000 */
-void release_dmabufferbtin8k(uintptr_t addr);  /* release BT audio from radio, sample rate 8000 */
-void save_dmabufferbtin8k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 8000 */
-int_fast32_t cachesize_dmabufferbtin8k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 8000 */
-int_fast32_t datasize_dmabufferbtin8k(void); /* parameter for DMA BT audio from radio, sample rate 8000 */
+//uintptr_t allocate_dmabufferbtin8k(void); /* take free buffer BT audio from radio, sample rate 8000 */
+//uintptr_t getfilled_dmabufferbtin8k(void); /* take from queue BT audio from radio, sample rate 8000 */
+//void release_dmabufferbtin8k(uintptr_t addr);  /* release BT audio from radio, sample rate 8000 */
+//void save_dmabufferbtin8k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 8000 */
+//int_fast32_t cachesize_dmabufferbtin8k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 8000 */
+//int_fast32_t datasize_dmabufferbtin8k(void); /* parameter for DMA BT audio from radio, sample rate 8000 */
 
 /* BT audio from radio, sample rate 16000 */
 uintptr_t allocate_dmabufferbtin16k(void); /* take free buffer BT audio from radio, sample rate 16000 */
@@ -974,20 +974,20 @@ int_fast32_t datasize_dmabuffereth0io(void); /* parameter for DMA Ethernet0 buff
 
 //-----------------------
 /* usb audio48 from device (USB Host IN) */
-uintptr_t    allocate_dmabufferusbhostin48(void);
-uintptr_t    getfilled_dmabufferusbhostin48(void);
-void         release_dmabufferusbhostin48(uintptr_t addr);
-void         save_dmabufferusbhostin48(uintptr_t addr);
-int_fast32_t cachesize_dmabufferusbhostin48(void);
-int_fast32_t datasize_dmabufferusbhostin48(void);
-
-/* usb audio48 to device (USB Host OUT) */
-uintptr_t    allocate_dmabufferusbhostout48(void);
-uintptr_t    getfilled_dmabufferusbhostout48(void);
-void         release_dmabufferusbhostout48(uintptr_t addr);
-void         save_dmabufferusbhostout48(uintptr_t addr);
-int_fast32_t cachesize_dmabufferusbhostout48(void);
-int_fast32_t datasize_dmabufferusbhostout48(void);
+//uintptr_t    allocate_dmabufferusbhostin48(void);
+//uintptr_t    getfilled_dmabufferusbhostin48(void);
+//void         release_dmabufferusbhostin48(uintptr_t addr);
+//void         save_dmabufferusbhostin48(uintptr_t addr);
+//int_fast32_t cachesize_dmabufferusbhostin48(void);
+//int_fast32_t datasize_dmabufferusbhostin48(void);
+//
+///* usb audio48 to device (USB Host OUT) */
+//uintptr_t    allocate_dmabufferusbhostout48(void);
+//uintptr_t    getfilled_dmabufferusbhostout48(void);
+//void         release_dmabufferusbhostout48(uintptr_t addr);
+//void         save_dmabufferusbhostout48(uintptr_t addr);
+//int_fast32_t cachesize_dmabufferusbhostout48(void);
+//int_fast32_t datasize_dmabufferusbhostout48(void);
 #endif
 
 /* Zero-Copy DMA buffer pool virtual table for Isochronous streams */

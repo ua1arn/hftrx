@@ -2365,7 +2365,7 @@ ARM_DSP_ATTRIBUTE void arm_biquad_cascade_stereo_df2T_f64(
 typedef struct
 {
 	ALIGNX_BEGIN  FLOAT_t buff [BTSSCALE * 480 * 2] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (FLOAT_t), nch = 2 };	// sample slipping support
 } btio48k_t;
 
@@ -2374,7 +2374,7 @@ typedef struct
 typedef struct
 {
 	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 441 * BTIO44P1_CHANNELS] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (int16_t), nch = BTIO44P1_CHANNELS };	// sample slipping support
 } btio44p1k_t;
 
@@ -2382,7 +2382,7 @@ typedef struct
 typedef struct
 {
 	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 320 * BTIO32_CHANNELS] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (int16_t), nch = BTIO32_CHANNELS };	// sample slipping support
 } btio32k_t;
 
@@ -2390,7 +2390,7 @@ typedef struct
 typedef struct
 {
 	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 160 * BTIO16_CHANNELS] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (int16_t), nch = BTIO16_CHANNELS };	// sample slipping support
 } btio16k_t;
 
@@ -2398,7 +2398,7 @@ typedef struct
 typedef struct
 {
 	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 80 * BTIO8_CHANNELS] ALIGNX_END;
-	//ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
 	enum { ss = sizeof (int16_t), nch = BTIO8_CHANNELS };	// sample slipping support
 } btio8k_t;
 
@@ -2983,6 +2983,15 @@ uintptr_t allocate_dmabufferbtout8k(void)
 		ASSERT(0);
 	return (uintptr_t) & dest->buff;
 }
+// can be zero
+/* take from queue BT audio from radio, sample rate 8000 */
+uintptr_t getfilled_dmabufferbtout8k(void)
+{
+	btio8k_t * dest;
+	if (! btout8k.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) & dest->buff;
+}
 
 //void release_dmabufferbttout16(uintptr_t addr);
 void save_dmabufferbtout8k(uintptr_t addr)
@@ -2991,9 +3000,20 @@ void save_dmabufferbtout8k(uintptr_t addr)
 	btout8k.save_readybuffer(p);
 }
 
+void release_dmabufferbtout8k(uintptr_t addr)
+{
+	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
+	btout8k.release_buffer(p);
+}
+
 int_fast32_t datasize_dmabufferbtout8k(void)
 {
 	return btout8k.get_datasize();
+}
+
+int_fast32_t cachesize_dmabufferbtout8k(void)
+{
+	return btout8k.get_cachesize();
 }
 
 ///
@@ -3041,6 +3061,11 @@ int_fast32_t datasize_dmabufferbtin32k(void)
 {
 	return btin32k.get_datasize();
 }
+
+int_fast32_t cachesize_dmabufferbtin32k(void)
+{
+	return btin32k.get_cachesize();
+}
 /////////////
 ///
 
@@ -3076,15 +3101,35 @@ uintptr_t getfilled_dmabufferbtin8k(void)
 	return (uintptr_t) & dest->buff;
 }
 
+uintptr_t allocate_dmabufferbtin8k(void)
+{
+	btio8k_t * dest;
+	while (! btin8k.get_freebufferforced(& dest))
+		ASSERT(0);
+	return (uintptr_t) & dest->buff;
+}
+
 void release_dmabufferbtin8k(uintptr_t addr)
 {
 	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
 	btin8k.release_buffer(p);
 }
 
+//void release_dmabufferbttout16(uintptr_t addr);
+void save_dmabufferbtin8k(uintptr_t addr)
+{
+	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
+	btin8k.save_readybuffer(p);
+}
+
 int_fast32_t datasize_dmabufferbtin8k(void)
 {
 	return btin8k.get_datasize();
+}
+
+int_fast32_t cachesize_dmabufferbtin8k(void)
+{
+	return btin8k.get_cachesize();
 }
 
 // Возвращает количество элементов буфера, обработанных за вызов
