@@ -40,7 +40,7 @@
 #include "hardware.h"
 #include "formats.h"
 
-#if WITHUSBHW && WITHUSEUSBBT && ! WITHTINYUSB
+#if 0 && WITHUSBHW && WITHUSEUSBBT && ! WITHTINYUSB
 
 #include "bluetooth.h"
 #include "btstack_debug.h"

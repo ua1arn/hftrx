@@ -64,6 +64,7 @@
 #include "hci_transport_h2_stm32.h"
 #include "hci_transport_h2_tinyusb.h"
 #include "hci_transport_h2_cherryusb.h"
+#include "hci_transport_h2_usbh.h"
 
 #ifdef ENABLE_SEGGER_RTT
 #include "SEGGER_RTT.h"
@@ -567,6 +568,8 @@ void tuh_bth_mount_cb(uint8_t idx)
     // init HCI
 #if WITHTINYUSB
     hci_init(hci_transport_h2_tinyusb_instance(idx), NULL);
+#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
+    hci_init(hci_transport_h2_usbh_instance(), NULL);
 #else /* WITHTINYUSB */
     hci_init(hci_transport_h2_stm32_instance(), NULL);
 #endif /* WITHTINYUSB */

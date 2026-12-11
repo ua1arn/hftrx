@@ -15,12 +15,22 @@
 #define USB_SUBCLASS_RF             0x01U
 #define USB_PROTO_BLUETOOTH         0x01U
 
+#define HCI_SCO_HDR_SIZE            3U
+
 static usbh_bt_inst_t g_bt_pool[USBH_BT_MAX_INSTANCES];
 static usbh_bt_inst_t * volatile g_active_bt = NULL;
+
+/* Context for active SCO stream framing (3-byte HCI header <-> raw PCM) */
+static uintptr_t g_sco_pcm_tx_cur   = 0;
+static uint32_t  g_sco_pcm_tx_off   = 0;
+static uintptr_t g_sco_pcm_rx_cur   = 0;
+static uint32_t  g_sco_pcm_rx_off   = 0;
 
 /* Weak upper Bluetooth stack callbacks */
 __attribute__((weak)) void usbh_bt_on_attached(usbh_dev_t *dev) { (void)dev; }
 __attribute__((weak)) void usbh_bt_on_detached(void) {}
+__attribute__((weak)) void usbh_bt_on_cmd_sent(void) {}
+__attribute__((weak)) void usbh_bt_on_acl_sent(void) {}
 __attribute__((weak)) void usbh_bt_on_hci_event(const uint8_t *evt, uint32_t len) { (void)evt; (void)len; }
 __attribute__((weak)) void usbh_bt_on_acl_rx(const uint8_t *acl, uint32_t len) { (void)acl; (void)len; }
 __attribute__((weak)) void usbh_bt_on_sco_rx(const uint8_t *pcm, uint32_t len) { (void)pcm; (void)len; }
@@ -32,6 +42,226 @@ __attribute__((weak)) uint32_t usbh_bt_on_sco_tx_fill(uint8_t *pcm, uint32_t req
     }
     return req_len;
 }
+
+static void bt_sco_reset_framing(void)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    const bool is_16k = (bt != NULL && bt->sco_sample_rate >= 16000U);
+
+    if (g_sco_pcm_tx_cur != 0)
+    {
+        if (is_16k) release_dmabufferbtout16k(g_sco_pcm_tx_cur);
+        else        release_dmabufferbtout8k(g_sco_pcm_tx_cur);
+        g_sco_pcm_tx_cur = 0;
+    }
+    g_sco_pcm_tx_off = 0;
+
+    if (g_sco_pcm_rx_cur != 0)
+    {
+        if (is_16k) release_dmabufferbtin16k(g_sco_pcm_rx_cur);
+        else        release_dmabufferbtin8k(g_sco_pcm_rx_cur);
+        g_sco_pcm_rx_cur = 0;
+    }
+    g_sco_pcm_rx_off = 0;
+}
+
+/* --- SCO OUT (DSP raw PCM -> 3-byte HCI SCO header + PCM -> EHCI DMA) --- */
+
+static int_fast32_t bt_sco_out_cachesize(void)
+{
+    return DCACHEROWSIZE;
+}
+
+static int_fast32_t bt_sco_out_datasize(void)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    if (bt != NULL && bt->active_sco_alt < USBH_BT_MAX_SCO_ALTS)
+    {
+        return bt->sco_alts[bt->active_sco_alt].out_mps;
+    }
+    return 19; /* Default: 3B header + 16B PCM (8kHz 1ms) */
+}
+
+static uintptr_t bt_sco_out_allocate(void)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    if (bt == NULL)
+    {
+        return 0;
+    }
+
+    const uint8_t idx = bt->sco_tx_ring_idx;
+    bt->sco_tx_ring_idx = (uint8_t)((idx + 1U) % USBH_BT_SCO_RING_PKTS);
+    uint8_t * const pkt = bt->sco_tx_dma[idx];
+    memset(pkt, 0, DCACHEROWSIZE);
+    return (uintptr_t)pkt;
+}
+
+static uintptr_t bt_sco_out_getfilled(void)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    if (bt == NULL || bt->active_sco_alt >= USBH_BT_MAX_SCO_ALTS)
+    {
+        return 0;
+    }
+
+    const uint16_t mps = bt->sco_alts[bt->active_sco_alt].out_mps;
+    if (mps <= HCI_SCO_HDR_SIZE)
+    {
+        return 0;
+    }
+
+    const uint32_t pcm_req = (uint32_t)(mps - HCI_SCO_HDR_SIZE);
+    const bool is_16k = (bt->sco_sample_rate >= 16000U);
+    const uint32_t dsp_buf_bytes = (uint32_t)(is_16k ? datasize_dmabufferbtout16k() : datasize_dmabufferbtout8k());
+
+    uint8_t * const pkt = (uint8_t *)bt_sco_out_allocate();
+    if (pkt == NULL)
+    {
+        return 0;
+    }
+
+    /* 1. Prepend 3-byte HCI Synchronous Data Packet header */
+    const uint16_t handle = bt->sco_handle & 0x0FFFU;
+    pkt[0] = (uint8_t)(handle & 0xFFU);
+    pkt[1] = (uint8_t)((handle >> 8) & 0x0FU);
+    pkt[2] = (uint8_t)pcm_req;
+
+    /* 2. Fill PCM payload from DSP buffers */
+    uint32_t written = 0;
+    while (written < pcm_req)
+    {
+        if (g_sco_pcm_tx_cur == 0)
+        {
+            g_sco_pcm_tx_cur = is_16k ? getfilled_dmabufferbtout16k() : getfilled_dmabufferbtout8k();
+            g_sco_pcm_tx_off = 0;
+            if (g_sco_pcm_tx_cur == 0)
+            {
+                /* Underrun: pad remaining bytes with silence */
+                memset(pkt + HCI_SCO_HDR_SIZE + written, 0, pcm_req - written);
+                break;
+            }
+        }
+
+        const uint32_t avail = dsp_buf_bytes - g_sco_pcm_tx_off;
+        const uint32_t chunk = (avail < (pcm_req - written)) ? avail : (pcm_req - written);
+        memcpy(pkt + HCI_SCO_HDR_SIZE + written, (const uint8_t *)g_sco_pcm_tx_cur + g_sco_pcm_tx_off, chunk);
+
+        written += chunk;
+        g_sco_pcm_tx_off += chunk;
+
+        if (g_sco_pcm_tx_off >= dsp_buf_bytes)
+        {
+            if (is_16k) release_dmabufferbtout16k(g_sco_pcm_tx_cur);
+            else        release_dmabufferbtout8k(g_sco_pcm_tx_cur);
+            g_sco_pcm_tx_cur = 0;
+            g_sco_pcm_tx_off = 0;
+        }
+    }
+
+    return (uintptr_t)pkt;
+}
+
+static void bt_sco_out_release(uintptr_t addr) { (void)addr; }
+static void bt_sco_out_save(uintptr_t addr)    { (void)addr; }
+
+static const buf_vtable_t g_bt_sco_out_framed_vt =
+{
+    bt_sco_out_allocate,
+    bt_sco_out_getfilled,
+    bt_sco_out_release,
+    bt_sco_out_save,
+    bt_sco_out_cachesize,
+    bt_sco_out_datasize,
+};
+/* --- SCO IN (EHCI DMA -> strip 3-byte HCI SCO header -> DSP raw PCM) --- */
+
+static int_fast32_t bt_sco_in_cachesize(void)
+{
+    return DCACHEROWSIZE;
+}
+
+static int_fast32_t bt_sco_in_datasize(void)
+{
+    return HCI_SCO_HDR_SIZE + 1U;
+}
+
+static uintptr_t bt_sco_in_allocate(void)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    if (bt == NULL)
+    {
+        return 0;
+    }
+
+    const uint8_t idx = bt->sco_rx_ring_idx;
+    bt->sco_rx_ring_idx = (uint8_t)((idx + 1U) % USBH_BT_SCO_RING_PKTS);
+    return (uintptr_t)bt->sco_rx_dma[idx];
+}
+
+static void bt_sco_in_save(uintptr_t addr)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    if (bt == NULL || addr == 0)
+    {
+        return;
+    }
+
+    const uint8_t * const pkt = (const uint8_t *)addr;
+    const uint8_t pcm_len = pkt[2];
+    if (pcm_len == 0 || (HCI_SCO_HDR_SIZE + pcm_len) > DCACHEROWSIZE)
+    {
+        return;
+    }
+
+    const bool is_16k = (bt->sco_sample_rate >= 16000U);
+    const uint32_t dsp_buf_bytes = (uint32_t)(is_16k ? datasize_dmabufferbtin16k() : datasize_dmabufferbtin8k());
+
+    uint32_t read_off = 0;
+    while (read_off < pcm_len)
+    {
+        if (g_sco_pcm_rx_cur == 0)
+        {
+            g_sco_pcm_rx_cur = is_16k ? allocate_dmabufferbtin16k() : allocate_dmabufferbtin8k();
+            g_sco_pcm_rx_off = 0;
+            if (g_sco_pcm_rx_cur == 0)
+            {
+                /* DSP RX queue full: drop packet */
+                return;
+            }
+        }
+
+        const uint32_t space = dsp_buf_bytes - g_sco_pcm_rx_off;
+        const uint32_t chunk = (space < (pcm_len - read_off)) ? space : (pcm_len - read_off);
+        memcpy((uint8_t *)g_sco_pcm_rx_cur + g_sco_pcm_rx_off, pkt + HCI_SCO_HDR_SIZE + read_off, chunk);
+
+        read_off += chunk;
+        g_sco_pcm_rx_off += chunk;
+
+        if (g_sco_pcm_rx_off >= dsp_buf_bytes)
+        {
+            if (is_16k) save_dmabufferbtin16k(g_sco_pcm_rx_cur);
+            else        save_dmabufferbtin8k(g_sco_pcm_rx_cur);
+            g_sco_pcm_rx_cur = 0;
+            g_sco_pcm_rx_off = 0;
+        }
+    }
+}
+
+static uintptr_t bt_sco_in_getfilled(void)      { return 0; }
+static void      bt_sco_in_release(uintptr_t a) { (void)a; }
+
+static const buf_vtable_t g_bt_sco_in_framed_vt =
+{
+    bt_sco_in_allocate,
+    bt_sco_in_getfilled,
+    bt_sco_in_release,
+    bt_sco_in_save,
+    bt_sco_in_cachesize,
+    bt_sco_in_datasize,
+};
+
+/* --- Descriptor Parser & Transfer Callbacks --- */
 
 static bool bt_parse_descriptors(usbh_bt_inst_t *bt, const uint8_t *cfg_desc, uint16_t cfg_len)
 {
@@ -169,6 +399,7 @@ static void bt_acl_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t st
     /* Re-arm ACL Bulk IN reception */
     usbh_bulk_xfer(dev, bt->bulk_in_ep, bt->acl_rx_buf, (uint32_t)sizeof(bt->acl_rx_buf), bt_acl_rx_cb, bt);
 }
+
 static void bt_cmd_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
     (void)dev;
@@ -179,6 +410,7 @@ static void bt_cmd_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t st
     if (bt != NULL)
     {
         bt->cmd_busy = false;
+        usbh_bt_on_cmd_sent();
     }
 }
 
@@ -192,33 +424,17 @@ static void bt_acl_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t st
     if (bt != NULL)
     {
         bt->acl_tx_busy = false;
+        usbh_bt_on_acl_sent();
     }
 }
-
-static void bt_sco_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
-{
-    (void)dev;
-    (void)ep_addr;
-    (void)actual_len;
-    usbh_bt_inst_t * const bt = (usbh_bt_inst_t *)ctx;
-    if (bt != NULL && bt->sco_running && bt->active_sco_alt < USBH_BT_MAX_SCO_ALTS)
-    {
-        const uint16_t mps = bt->sco_alts[bt->active_sco_alt].out_mps;
-        if (mps > 0)
-        {
-            (void)usbh_bt_on_sco_tx_fill(buf, mps);
-        }
-    }
-}
-
 static void bt_sco_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, uint8_t *buf, uint32_t actual_len, void *ctx)
 {
     (void)dev;
     (void)ep_addr;
     usbh_bt_inst_t * const bt = (usbh_bt_inst_t *)ctx;
-    if (bt != NULL && bt->sco_running && actual_len > 0)
+    if (bt != NULL && bt->sco_running && actual_len > HCI_SCO_HDR_SIZE)
     {
-        usbh_bt_on_sco_rx(buf, actual_len);
+        usbh_bt_on_sco_rx(buf + HCI_SCO_HDR_SIZE, actual_len - HCI_SCO_HDR_SIZE);
     }
 }
 
@@ -238,23 +454,28 @@ static void bt_set_sco_alt_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status
     if (alt > 0 && alt < USBH_BT_MAX_SCO_ALTS && bt->sco_alts[alt].valid)
     {
         const usbh_bt_sco_alt_t * const scfg = &bt->sco_alts[alt];
-        bt->sco_running = true;
+        bt_sco_reset_framing();
+        bt->sco_tx_ring_idx = 0U;
+        bt->sco_rx_ring_idx = 0U;
+        bt->sco_running     = true;
 
-        if (bt->sco_in_ep != 0 && scfg->in_mps > 0 && scfg->in_mps <= USBH_BT_SCO_PKT_STRIDE)
+        if (bt->sco_in_ep != 0 && scfg->in_mps > HCI_SCO_HDR_SIZE && scfg->in_mps <= USBH_BT_SCO_PKT_STRIDE)
         {
             usbh_isoc_start(dev, bt->sco_in_ep, scfg->in_mps, scfg->interval,
-                            USBH_BT_SCO_RING_PKTS, &g_bt_sco_in8k_vt,
+                            USBH_BT_SCO_RING_PKTS, &g_bt_sco_in_framed_vt,
                             bt_sco_rx_cb, bt);
         }
 
-        if (bt->sco_out_ep != 0 && scfg->out_mps > 0 && scfg->out_mps <= USBH_BT_SCO_PKT_STRIDE)
+        if (bt->sco_out_ep != 0 && scfg->out_mps > HCI_SCO_HDR_SIZE && scfg->out_mps <= USBH_BT_SCO_PKT_STRIDE)
         {
             usbh_isoc_start(dev, bt->sco_out_ep, scfg->out_mps, scfg->interval,
-                            USBH_BT_SCO_RING_PKTS, &g_bt_sco_out8k_vt,
+                            USBH_BT_SCO_RING_PKTS, &g_bt_sco_out_framed_vt,
                             NULL, bt);
         }
-        PRINTF("USBH BT SCO: active alt=%u (in_mps=%u out_mps=%u)\n",
-               (unsigned)alt, (unsigned)scfg->in_mps, (unsigned)scfg->out_mps);
+
+        PRINTF("USBH BT SCO: active alt=%u handle=0x%04X sr=%lu (in_mps=%u out_mps=%u)\n",
+               (unsigned)alt, (unsigned)bt->sco_handle, (unsigned long)bt->sco_sample_rate,
+               (unsigned)scfg->in_mps, (unsigned)scfg->out_mps);
     }
 }
 
@@ -264,10 +485,16 @@ bool usbh_bt_is_ready(void)
     return (bt != NULL && bt->in_use && bt->dev != NULL && bt->dev->connected);
 }
 
+bool usbh_bt_can_send_cmd(void)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    return (usbh_bt_is_ready() && !bt->cmd_busy);
+}
+
 bool usbh_bt_send_cmd(const uint8_t *cmd, uint16_t len)
 {
     usbh_bt_inst_t * const bt = g_active_bt;
-    if (!usbh_bt_is_ready() || cmd == NULL || len == 0 || len > sizeof(bt->cmd_buf) || bt->cmd_busy)
+    if (!usbh_bt_can_send_cmd() || cmd == NULL || len == 0 || len > sizeof(bt->cmd_buf))
     {
         return false;
     }
@@ -313,7 +540,7 @@ bool usbh_bt_send_acl(const uint8_t *acl, uint16_t len)
     return true;
 }
 
-bool usbh_bt_set_sco_alt(uint8_t alt_setting)
+bool usbh_bt_set_sco_alt(uint8_t alt_setting, uint32_t sample_rate)
 {
     usbh_bt_inst_t * const bt = g_active_bt;
     if (!usbh_bt_is_ready() || alt_setting >= USBH_BT_MAX_SCO_ALTS)
@@ -326,8 +553,15 @@ bool usbh_bt_set_sco_alt(uint8_t alt_setting)
         if (bt->sco_in_ep != 0)  usbh_isoc_stop(bt->dev, bt->sco_in_ep);
         if (bt->sco_out_ep != 0) usbh_isoc_stop(bt->dev, bt->sco_out_ep);
         bt->sco_running = false;
+        bt_sco_reset_framing();
     }
 
+    if (alt_setting == 0 && bt->active_sco_alt == 0)
+    {
+        return true;
+    }
+
+    bt->sco_sample_rate         = (sample_rate >= 16000U) ? 16000U : 8000U;
     bt->pending_sco_alt         = alt_setting;
     bt->setup_pkt.bmRequestType = 0x01U; /* Host-to-Device, Standard, Interface */
     bt->setup_pkt.bRequest      = 0x0BU; /* SET_INTERFACE */
@@ -336,6 +570,69 @@ bool usbh_bt_set_sco_alt(uint8_t alt_setting)
     bt->setup_pkt.wLength       = 0U;
 
     return usbh_control_xfer(bt->dev, &bt->setup_pkt, NULL, 0U, bt_set_sco_alt_cb, bt);
+}
+
+bool usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, uint8_t num_connections)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    if (!usbh_bt_is_ready())
+    {
+        return false;
+    }
+
+    if (num_connections == 0)
+    {
+        bt->sco_handle = 0U;
+        return usbh_bt_set_sco_alt(0U, sample_rate);
+    }
+
+    if (sco_handle != 0U)
+    {
+        bt->sco_handle = sco_handle & 0x0FFFU;
+    }
+
+    /* Select best matching AltSetting according to Bluetooth USB H2 specification:
+     * 8 kHz (16-bit mono -> 16B/ms + 3B HCI header = 19B, or Alt 2 MPS=17/24B)
+     * 16 kHz mSBC (60B packet -> Alt 3 MPS=25/33B or Alt 5 MPS=49/60B) */
+    const uint16_t min_mps = (sample_rate >= 16000U) ? 33U : 17U;
+    uint8_t best_alt = 0;
+
+    for (uint8_t alt = 1U; alt < USBH_BT_MAX_SCO_ALTS; alt++)
+    {
+        if (bt->sco_alts[alt].valid &&
+            bt->sco_alts[alt].out_mps >= min_mps &&
+            bt->sco_alts[alt].out_mps <= USBH_BT_SCO_PKT_STRIDE)
+        {
+            best_alt = alt;
+            break;
+        }
+    }
+
+    if (best_alt == 0)
+    {
+        /* Fallback to highest valid AltSetting within stride */
+        for (uint8_t alt = USBH_BT_MAX_SCO_ALTS - 1U; alt >= 1U; alt--)
+        {
+            if (bt->sco_alts[alt].valid && bt->sco_alts[alt].out_mps > HCI_SCO_HDR_SIZE &&
+                bt->sco_alts[alt].out_mps <= USBH_BT_SCO_PKT_STRIDE)
+            {
+                best_alt = alt;
+                break;
+            }
+        }
+    }
+
+    return (best_alt > 0) ? usbh_bt_set_sco_alt(best_alt, sample_rate) : false;
+}
+
+void usbh_bt_on_handle_disconnected(uint16_t handle)
+{
+    usbh_bt_inst_t * const bt = g_active_bt;
+    if (bt != NULL && bt->sco_running && (handle & 0x0FFFU) == bt->sco_handle)
+    {
+        bt->sco_handle = 0U;
+        usbh_bt_set_sco_alt(0U, bt->sco_sample_rate);
+    }
 }
 
 bool usbh_bt_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
@@ -399,6 +696,7 @@ void usbh_bt_disconnect(usbh_dev_t *dev)
         if (bt->sco_in_ep != 0)  usbh_isoc_stop(dev, bt->sco_in_ep);
         if (bt->sco_out_ep != 0) usbh_isoc_stop(dev, bt->sco_out_ep);
         bt->sco_running = false;
+        bt_sco_reset_framing();
     }
 
     if (g_active_bt == bt)

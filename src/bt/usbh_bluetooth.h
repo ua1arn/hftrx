@@ -49,7 +49,7 @@
 
 #include <stdint.h>
 
-#if WITHUSBHW && ! WITHTINYUSB
+#if 0 && WITHUSBHW && ! WITHTINYUSB
 #include "usbh_core.h"
 
 /* Bluetooth Class Codes */

@@ -2990,6 +2990,23 @@ int_fast32_t datasize_dmabufferbtout16k(void)
 {
 	return btout16k.get_datasize();
 }
+
+void release_dmabufferbtout16k(uintptr_t addr)
+{
+	btio16k_t * const p = CONTAINING_RECORD(addr, btio16k_t, buff);
+	btout16k.release_buffer(p);
+}
+
+// can be zero
+/* take from queue BT audio from radio, sample rate 8000 */
+uintptr_t getfilled_dmabufferbtout16k(void)
+{
+	btio16k_t * dest;
+	if (! btout16k.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) & dest->buff;
+}
+
 /////////////
 ///
 
@@ -3127,6 +3144,14 @@ uintptr_t allocate_dmabufferbtin8k(void)
 	return (uintptr_t) & dest->buff;
 }
 
+uintptr_t allocate_dmabufferbtin16k(void)
+{
+	btio16k_t * dest;
+	while (! btin16k.get_freebufferforced(& dest))
+		ASSERT(0);
+	return (uintptr_t) & dest->buff;
+}
+
 void release_dmabufferbtin8k(uintptr_t addr)
 {
 	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
@@ -3138,6 +3163,13 @@ void save_dmabufferbtin8k(uintptr_t addr)
 {
 	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
 	btin8k.save_readybuffer(p);
+}
+
+//void release_dmabufferbttout16(uintptr_t addr);
+void save_dmabufferbtin16k(uintptr_t addr)
+{
+	btio16k_t * const p = CONTAINING_RECORD(addr, btio16k_t, buff);
+	btin16k.save_readybuffer(p);
 }
 
 int_fast32_t datasize_dmabufferbtin8k(void)
