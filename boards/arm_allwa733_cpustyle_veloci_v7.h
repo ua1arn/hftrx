@@ -477,7 +477,7 @@
 	// CAT функции работают через UART2
 	// Вызывается из user-mode программы
 	#define HARDWARE_CAT_INITIALIZE() do { \
-			hardware_uart2_initialize(0, DEBUGSPEED, 8, 0, 0, CATSTOPEXT); \
+			hardware_uart2_initialize(0, 9600, 8, 0, 0, CATSTOPEXT); \
 		} while (0)
 	// Вызывается из user-mode программы
 	#define HARDWARE_CAT_SET_SPEED(baudrate) do { \
