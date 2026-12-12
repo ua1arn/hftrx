@@ -30,6 +30,12 @@ void btstack_baremetal_init(void);
  */
 void btstack_hftrx_app_init(void);
 
+/**
+ * @brief Deinitialize BTstack, close HCI transport, remove run loop data sources,
+ *        and reset application state upon USB Bluetooth dongle detachment.
+ */
+void btstack_baremetal_deinit(void);
+
 /* ============================================================================
  * SCO AUDIO STATUS (DIRECT ZERO-COPY DMA VIA hci_transport_h2_usbh / usbh_bt)
  * ============================================================================ */

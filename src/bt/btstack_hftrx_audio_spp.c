@@ -351,9 +351,39 @@ void btstack_hftrx_app_init(void) {
     /* 6. Power on Bluetooth controller */
     hci_power_control(HCI_POWER_ON);
 }
+static volatile uint8_t btstack_initialized = 0u;
+
+void btstack_baremetal_deinit(void) {
+    if (!btstack_initialized) {
+        return;
+    }
+
+    /* 1. Reset application-level connection states immediately */
+    bt_sco_active  = 0u;
+    bt_hsp_active  = 0u;
+    sco_con_handle = HCI_CON_HANDLE_INVALID;
+    spp_rfcomm_cid = 0u;
+    spp_tx_reset();
+
+    /* 2. Power off HCI state machine and close USBH transport (removes run_loop data source) */
+    hci_power_control(HCI_POWER_OFF);
+    hci_close();
+
+    /* 3. Deinitialize protocol layers so linked lists are cleanly reset for next attach */
+    sdp_deinit();
+    rfcomm_deinit();
+    l2cap_deinit();
+    hci_deinit();
+
+    btstack_initialized = 0u;
+}
 
 #include  "btstack_run_loop_embedded.h"
 void btstack_baremetal_init(void) {
+    if (btstack_initialized) {
+        btstack_baremetal_deinit();
+    }
+
     btstack_memory_init();
     btstack_run_loop_init(btstack_run_loop_embedded_get_instance());
 
@@ -361,11 +391,5 @@ void btstack_baremetal_init(void) {
     hci_init(hci_transport_h2_usbh_instance(), NULL);
 
     btstack_hftrx_app_init();
-}
-
-int btstack_main(int argc, const char *argv[]) {
-    (void)argc;
-    (void)argv;
-    btstack_hftrx_app_init();
-    return 0;
+    btstack_initialized = 1u;
 }

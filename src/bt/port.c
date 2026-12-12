@@ -624,40 +624,54 @@ uint_fast8_t buffers_get_btoutactive(void)
 	return bt_audio_is_connected();
 }
 
-//void tuh_bth_umount_cb(uint8_t idx)
-//{
-//	PRINTF("tuh_bth_umount_cb: idx=%u\n", idx);
-//	if (btactive)
-//	{
-//	    btactive = 0;
-//
-//	    rfcomm_deinit();
-//	    l2cap_deinit();
-//	    sdp_deinit();
-//	    //hci_power_control(HCI_POWER_OFF);
-//		hci_remove_event_handler(&hci_event_callback_registration);
-////		hci_deinit();
-//		btstack_run_loop_deinit();
-//		btstack_memory_deinit();
-//	//	ASSERT(0);
-//	}
-//}
 
 static void dpc_0p01_s_timer_fn(void * ctx)
 {
 	btstack_run_loop_embedded_execute_once();
 }
+static dpcobj_t dpcobspooij;
+
+static void dpc_bt_init_fn(void * ctx)
+{
+	TP();
+	btstack_baremetal_init();
+
+	dpcobj_initialize(& dpcobspooij, dpc_0p01_s_timer_fn, NULL, "dpc_0p01_s_timer_fn");
+	board_dpc_addentry(& dpcobspooij, board_dpc_coreid());
+	TP();
+}
+
+static void dpc_bt_deinit_fn(void * ctx)
+{
+	TP();
+	board_dpc_delentry(& dpcobspooij);
+	btstack_baremetal_deinit();
+	TP();
+}
+
+static dpcobj_t dpcobjinit;
+static dpcobj_t dpcobjdeinit;
+
+void usbh_bt_on_attached(struct usbh_dev *dev)
+{
+
+	(void)dev;
+
+	dpcobj_initialize(& dpcobjinit, dpc_bt_init_fn, NULL, "dpc_init_fn");
+	board_dpc_call(& dpcobjinit, board_dpc_coreid());
+
+}
+void     usbh_bt_on_detached(void)
+{
+	dpcobj_initialize(& dpcobjdeinit, dpc_bt_deinit_fn, NULL, "dpc_bt_deinit_fn");
+	board_dpc_call(& dpcobjdeinit, board_dpc_coreid());
+
+}
 
 /* Bluetooth initialize */
 void bt_initialize(void)
 {
-	static dpcobj_t dpcobj;
-
 	PRINTF("bt_initialize start\n");
-
-	btstack_hftrx_app_init();
-	dpcobj_initialize(& dpcobj, dpc_0p01_s_timer_fn, NULL, "dpc_0p01_s_timer_fn");
-	board_dpc_addentry(& dpcobj, board_dpc_coreid());
 
 	PRINTF("bt_initialize done\n");
 }
