@@ -50,16 +50,16 @@ static void bt_sco_reset_framing(void)
 
     if (g_sco_pcm_tx_cur != 0)
     {
-        if (is_16k) release_dmabufferbtout16k(g_sco_pcm_tx_cur);
-        else        release_dmabufferbtout8k(g_sco_pcm_tx_cur);
+        if (is_16k) release_dmabufferbtin16k(g_sco_pcm_tx_cur);
+        else        release_dmabufferbtin8k(g_sco_pcm_tx_cur);
         g_sco_pcm_tx_cur = 0;
     }
     g_sco_pcm_tx_off = 0;
 
     if (g_sco_pcm_rx_cur != 0)
     {
-        if (is_16k) release_dmabufferbtin16k(g_sco_pcm_rx_cur);
-        else        release_dmabufferbtin8k(g_sco_pcm_rx_cur);
+        if (is_16k) release_dmabufferbtout16k(g_sco_pcm_rx_cur);
+        else        release_dmabufferbtout8k(g_sco_pcm_rx_cur);
         g_sco_pcm_rx_cur = 0;
     }
     g_sco_pcm_rx_off = 0;
@@ -70,7 +70,7 @@ static void bt_sco_build_next_hci_packet(usbh_bt_inst_t *bt)
 {
     const bool is_16k = (bt->sco_sample_rate >= 16000U);
     const uint8_t pcm_req = is_16k ? HCI_SCO_16K_PAYLOAD_BYTES : HCI_SCO_8K_PAYLOAD_BYTES;
-    const uint32_t dsp_buf_bytes = (uint32_t)(is_16k ? datasize_dmabufferbtout16k() : datasize_dmabufferbtout8k());
+    const uint32_t dsp_buf_bytes = (uint32_t)(is_16k ? datasize_dmabufferbtin16k() : datasize_dmabufferbtin8k());
 
     uint8_t * const hci = bt->tx_hci_pkt;
     const uint16_t handle = bt->sco_handle & 0x0FFFU;
@@ -84,7 +84,7 @@ static void bt_sco_build_next_hci_packet(usbh_bt_inst_t *bt)
     {
         if (g_sco_pcm_tx_cur == 0)
         {
-            g_sco_pcm_tx_cur = is_16k ? getfilled_dmabufferbtout16k() : getfilled_dmabufferbtout8k();
+            g_sco_pcm_tx_cur = is_16k ? getfilled_dmabufferbtin16k() : getfilled_dmabufferbtin8k();
             g_sco_pcm_tx_off = 0;
             if (g_sco_pcm_tx_cur == 0)
             {
@@ -103,8 +103,8 @@ static void bt_sco_build_next_hci_packet(usbh_bt_inst_t *bt)
 
         if (g_sco_pcm_tx_off >= dsp_buf_bytes)
         {
-            if (is_16k) release_dmabufferbtout16k(g_sco_pcm_tx_cur);
-            else        release_dmabufferbtout8k(g_sco_pcm_tx_cur);
+            if (is_16k) release_dmabufferbtin16k(g_sco_pcm_tx_cur);
+            else        release_dmabufferbtin8k(g_sco_pcm_tx_cur);
             g_sco_pcm_tx_cur = 0;
             g_sco_pcm_tx_off = 0;
         }
@@ -123,14 +123,14 @@ static void bt_sco_push_pcm_to_dsp(const usbh_bt_inst_t *bt, const uint8_t *pcm,
     }
 
     const bool is_16k = (bt->sco_sample_rate >= 16000U);
-    const uint32_t dsp_buf_bytes = (uint32_t)(is_16k ? datasize_dmabufferbtin16k() : datasize_dmabufferbtin8k());
+    const uint32_t dsp_buf_bytes = (uint32_t)(is_16k ? datasize_dmabufferbtout16k() : datasize_dmabufferbtout8k());
 
     uint32_t read_off = 0;
     while (read_off < pcm_len)
     {
         if (g_sco_pcm_rx_cur == 0)
         {
-            g_sco_pcm_rx_cur = is_16k ? allocate_dmabufferbtin16k() : allocate_dmabufferbtin8k();
+            g_sco_pcm_rx_cur = is_16k ? allocate_dmabufferbtout16k() : allocate_dmabufferbtout8k();
             g_sco_pcm_rx_off = 0;
             if (g_sco_pcm_rx_cur == 0)
             {
@@ -148,8 +148,8 @@ static void bt_sco_push_pcm_to_dsp(const usbh_bt_inst_t *bt, const uint8_t *pcm,
 
         if (g_sco_pcm_rx_off >= dsp_buf_bytes)
         {
-            if (is_16k) save_dmabufferbtin16k(g_sco_pcm_rx_cur);
-            else        save_dmabufferbtin8k(g_sco_pcm_rx_cur);
+            if (is_16k) save_dmabufferbtout16k(g_sco_pcm_rx_cur);
+            else        save_dmabufferbtout8k(g_sco_pcm_rx_cur);
             g_sco_pcm_rx_cur = 0;
             g_sco_pcm_rx_off = 0;
         }
@@ -188,6 +188,7 @@ static uintptr_t bt_sco_out_allocate(void)
     return (uintptr_t)pkt;
 }
 
+// блоки sco в USB BT адаптер
 static uintptr_t bt_sco_out_getfilled(void)
 {
     usbh_bt_inst_t * const bt = g_active_bt;
@@ -208,6 +209,7 @@ static uintptr_t bt_sco_out_getfilled(void)
         return 0;
     }
 
+    //dbg_putchar('o');
     uint16_t frame_off = 0;
     while (frame_off < mps)
     {
@@ -231,6 +233,7 @@ static uintptr_t bt_sco_out_getfilled(void)
 static void bt_sco_out_release(uintptr_t addr) { (void)addr; }
 static void bt_sco_out_save(uintptr_t addr)    { (void)addr; }
 
+// блоки sco в USB BT адаптер
 static const buf_vtable_t g_bt_sco_out_framed_vt =
 {
     bt_sco_out_allocate,
@@ -281,7 +284,6 @@ static void bt_sco_in_save(uintptr_t addr)
     {
         return;
     }
-
     const uint8_t * const frag = (const uint8_t *)addr;
     uint16_t pos = 0;
 
@@ -340,6 +342,7 @@ static void bt_sco_in_save(uintptr_t addr)
 static uintptr_t bt_sco_in_getfilled(void)      { return 0; }
 static void      bt_sco_in_release(uintptr_t a) { (void)a; }
 
+// блоки sco приянтые от USB BT адаптера
 static const buf_vtable_t g_bt_sco_in_framed_vt =
 {
     bt_sco_in_allocate,
