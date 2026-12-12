@@ -101,6 +101,11 @@ uint32_t hftrx_bt_nvm_read(void *dst, uint32_t max_len);
  */
 int hftrx_bt_nvm_write(const void *src, uint32_t len);
 
+
+void btspp_tx(void * ctx, uint_fast8_t c);            /* передача символа после прерывания о готовности передатчика - вызывается из HARDWARE_CDC_ONTXCHAR */
+void btspp_enabletx(uint_fast8_t state);    /* вызывается из обработчика прерываний */
+void btspp_enablerx(uint_fast8_t state);    /* вызывается из обработчика прерываний */
+
 #ifdef __cplusplus
 }
 #endif

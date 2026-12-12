@@ -75,19 +75,6 @@
 #include "hci_dump_embedded_stdout.h"
 #endif
 
-#if 0
-static int btactive;
-
-
-static btstack_packet_callback_registration_t hci_event_callback_registration;
-static btstack_tlv_flash_bank_t btstack_tlv_flash_bank_context;
-//static hal_flash_bank_stm32_t   hal_flash_bank_context;
-
-//// hal_time_ms.h
-//#include "hal_time_ms.h"
-//uint32_t hal_time_ms(void){
-//    return HAL_GetTick();
-//}
 
 // hal_cpu.h implementation
 #include "hal_cpu.h"
@@ -109,6 +96,20 @@ void hal_cpu_enable_irqs_and_sleep(void){
 #endif
 }
 #endif
+
+#if 0
+static int btactive;
+
+
+static btstack_packet_callback_registration_t hci_event_callback_registration;
+static btstack_tlv_flash_bank_t btstack_tlv_flash_bank_context;
+//static hal_flash_bank_stm32_t   hal_flash_bank_context;
+
+//// hal_time_ms.h
+//#include "hal_time_ms.h"
+//uint32_t hal_time_ms(void){
+//    return HAL_GetTick();
+//}
 
 //#define HAL_FLASH_BANK_SIZE (128 * 1024)
 //#define HAL_FLASH_BANK_0_ADDR 0x080C0000
@@ -650,3 +651,18 @@ uint_fast8_t buffers_get_btoutactive(void)
 }
 
 #endif /* WITHUSEUSBBT */
+
+
+void btspp_tx(void * ctx, uint_fast8_t c)            /* передача символа после прерывания о готовности передатчика - вызывается из HARDWARE_CDC_ONTXCHAR */
+{
+
+}
+void btspp_enabletx(uint_fast8_t state)    /* вызывается из обработчика прерываний */
+{
+
+}
+void btspp_enablerx(uint_fast8_t state)    /* вызывается из обработчика прерываний */
+{
+
+}
+

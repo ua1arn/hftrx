@@ -12425,6 +12425,15 @@ void cat2_disconnect(void)
 	}
 }
 
+void hftrx_bt_cat_rx_buffer(const uint8_t *data, uint16_t len) {
+	IRQL_t oldIrql;
+	IRQLSPIN_LOCK_YIELD(& catsyslock, & oldIrql, CATSYS_IRQL);
+    for (uint16_t i = 0; i < len; ++i) {
+    	cat2_parsechar(data[i]);
+    }
+    IRQLSPIN_UNLOCK(& catsyslock, oldIrql);
+}
+
 /* вызывается из обработчика прерываний */
 /* Получить следующий символ для передачи (только верхний регистр) */
 static char catmux_getnextcw(void)
@@ -16958,14 +16967,6 @@ cat_answervariable_uart(const char * p, uint_fast8_t len)
 }
 
 
-void btspp_parsechar(uint_fast8_t c)
-{
-	IRQL_t oldIrql;
-	IRQLSPIN_LOCK_YIELD(& catsyslock, & oldIrql, CATSYS_IRQL);
-	cat2_parsechar(c);
-	IRQLSPIN_UNLOCK(& catsyslock, oldIrql);
-}
-
 // user-mode function
 static uint_fast8_t
 cat_answer_ready(void)
@@ -16976,7 +16977,7 @@ cat_answer_ready(void)
 	case BOARD_CATMUX_USBCDC:
 		return cat_answer_ready_cdcacm();
 	case BOARD_CATMUX_BTSPP:
-		return cat_answer_ready_btspp();
+		return 1;//cat_answer_ready_btspp();
 	case BOARD_CATMUX_DIN8:
 		return cat_answer_ready_uart();
 	default:
@@ -17003,7 +17004,7 @@ cat_answervariable(const char * p, uint_fast8_t len)
 		cat_answervariable_cdcacm(p, len);
 		break;
 	case BOARD_CATMUX_BTSPP:
-		cat_answervariable_btspp(p, len);
+		hftrx_bt_cat_tx_buffer((const uint8_t *) p, len);
 		break;
 	case BOARD_CATMUX_DIN8:
 		cat_answervariable_uart(p, len);
