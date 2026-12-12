@@ -1,4 +1,4 @@
-ifeq (1, 1)
+ifeq (1, 0)
 # btstack
 # https://github.com/bluekitchen/btstack.git
 

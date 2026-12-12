@@ -17003,9 +17003,11 @@ cat_answervariable(const char * p, uint_fast8_t len)
 	case BOARD_CATMUX_USBCDC:
 		cat_answervariable_cdcacm(p, len);
 		break;
+#if WITHUSEUSBBT
 	case BOARD_CATMUX_BTSPP:
 		hftrx_bt_cat_tx_buffer((const uint8_t *) p, len);
 		break;
+#endif /* WITHUSEUSBBT */
 	case BOARD_CATMUX_DIN8:
 		cat_answervariable_uart(p, len);
 		break;
