@@ -17087,7 +17087,7 @@ static void	cat_printf(const char *__restrict format, ...)
 {
 	va_list va;
 	va_start(va, format);
-	vprintf(format, va);
+	//vprintf(format, va);
 	va_end(va);
 }
 
@@ -17360,6 +17360,20 @@ catyaesu_processcatmsg(
 		break;
 
 	case 0xF7:
+		if (cat_answer_ready())
+		{
+			// Read TX status
+			cat_printf("CAT ReadTxStatus\n");
+			cat_ask_buffer [0] = ! gtx * 0x80 | 0x20| powerv;
+			cat_answervariable(cat_ask_buffer, 1);
+		}
+		else
+		{
+			TP();
+		}
+		break;
+
+	case 0xBD:	// FT8CN, FT-817
 		if (cat_answer_ready())
 		{
 			// Read TX status
