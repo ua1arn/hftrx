@@ -2457,18 +2457,22 @@ static __NO_INIT btio8kbuf_t  btin8kbuf [2];
 static __NO_INIT btio48kbuf_t  btin48kbuf [BTIN48_CAPACITY];
 
 /* Канал из трансивера в BT */
+// сторона DSP
 static btio48kdmaRS_t btin48k(IRQL_REALTIME, "btin48k", btin48kbuf, ARRAY_SIZE(btin48kbuf));
+// сторона BT
 static btio44p1kdma_t btin44p1k(IRQL_REALTIME, "btin44p1k", btin44p1kbuf, ARRAY_SIZE(btin44p1kbuf));
 static btio32kdma_t btin32k(IRQL_REALTIME, "btin32k", btin32kbuf, ARRAY_SIZE(btin32kbuf));
 static btio16kdma_t btin16k(IRQL_REALTIME, "btin16k", btin16kbuf, ARRAY_SIZE(btin16kbuf));
 static btio8kdma_t btin8k(IRQL_REALTIME, "btin8k", btin8kbuf, ARRAY_SIZE(btin8kbuf));
 
 /* Канал из BT в трансивер */
+// сторона DSP
+static btio48kdma_t btout48k(IRQL_REALTIME, "btout48k", btout48kbuf, ARRAY_SIZE(btout48kbuf));
+// сторона BT
 static btio44p1kdmaRS_t btout44p1k(IRQL_REALTIME, "btout44p1k", btout44p1kbuf, ARRAY_SIZE(btout44p1kbuf));
 static btio32kdmaRS_t btout32k(IRQL_REALTIME, "btout32k", btout32kbuf, ARRAY_SIZE(btout32kbuf));
 static btio16kdmaRS_t btout16k(IRQL_REALTIME, "btout16k", btout16kbuf, ARRAY_SIZE(btout16kbuf));
 static btio8kdmaRS_t btout8k(IRQL_REALTIME, "btout8k", btout8kbuf, ARRAY_SIZE(btout8kbuf));
-static btio48kdma_t btout48k(IRQL_REALTIME, "btout48k", btout48kbuf, ARRAY_SIZE(btout48kbuf));
 
 /* Канал из BT в трансивер */
 static ARM_MORPH(arm_biquad_cascade_stereo_df2T_instance) fltout44p1k;
@@ -2870,6 +2874,7 @@ static bool fetchdata_upRS_btout44p1k(FLOAT_t * dst, unsigned ndst, unsigned nds
 	return true;
 }
 
+
 // Возвращает количество элементов буфера, обработанных за вызов
 static unsigned getcbf_dmabufferbtout48(FLOAT_t * b, FLOAT_t * dest)
 {
@@ -2889,9 +2894,12 @@ static unsigned getcbf_dmabufferbtin44p1(FLOAT_t * b, FLOAT_t * dest)
 // Функции обмена звуком черз Bluetooth
 // Resampling к/от 44.1 делается прозрачно
 
-// Эта функция получает вудиосэмплы на 48k
+// Эта функция получает аудиосэмплы на 48k из USB BT адаптера
 uint_fast8_t elfetch_dmabufferbtout48(FLOAT_t * dest)
 {
+	return
+		btout48k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtout48, fetchdata_upRS_btout8k, ARRAY_SIZE(btio8k_t::buff), btio8k_t::nch) ||
+		0;
 	// auto-select by not-empty source
 	return
 		btout48k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtout48, fetchdata_upRS_btout44p1k, ARRAY_SIZE(btio44p1k_t::buff), btio44p1k_t::nch) ||
@@ -2923,10 +2931,13 @@ static unsigned putcbf_dmabufferbtio48(FLOAT_t * b, FLOAT_t ch0, FLOAT_t ch1, in
 //}
 
 // функция вызываетя с частотой 48k
+// передача аудиоданных в USB BT адаптер
 void elfill_dmabufferbtin48(FLOAT_t ch0, FLOAT_t ch1)
 {
 	btin48k.savedata(ch0, ch1, 0, putcbf_dmabufferbtio48);
 }
+
+#if 1
 ///////
 // can not be zero
 uintptr_t allocate_dmabufferbtout44p1k(void)
@@ -2948,9 +2959,10 @@ int_fast32_t datasize_dmabufferbtout44p1k(void)
 {
 	return btout44p1k.get_datasize();
 }
+#endif
 ///////
 ///
-
+#if 1
 // can not be zero
 uintptr_t allocate_dmabufferbtout32k(void)
 {
@@ -2971,6 +2983,7 @@ int_fast32_t datasize_dmabufferbtout32k(void)
 {
 	return btout32k.get_datasize();
 }
+#endif
 /////////////
 ///
 
@@ -3055,7 +3068,7 @@ int_fast32_t cachesize_dmabufferbtout8k(void)
 	return btout8k.get_cachesize();
 }
 
-///
+#if 1
 ///
 // can be zero
 uintptr_t getfilled_dmabufferbtin44p1k(void)
@@ -3077,9 +3090,10 @@ int_fast32_t datasize_dmabufferbtin44p1k(void)
 {
 	return btin44p1k.get_datasize();
 }
+#endif
 ///////
 ///
-
+#if 1
 // can be zero
 uintptr_t getfilled_dmabufferbtin32k(void)
 {
@@ -3105,6 +3119,7 @@ int_fast32_t cachesize_dmabufferbtin32k(void)
 {
 	return btin32k.get_cachesize();
 }
+#endif
 /////////////
 ///
 
@@ -3208,9 +3223,8 @@ uint_fast8_t elfetch_dmabufferbtin8k(int16_t * dest)
 ///////////////////////////////
 ///
 
-#endif /* WITHUSEUSBBT */
-///////////////////////////////////////
-///
+#endif /* WITHRESAMPLERS */
+
 
 #if WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE)
 
@@ -3300,7 +3314,20 @@ typedef enum
 		ASSERT(p->tag == BUFFTAG_RTS192);
 		uacinrts192.release_buffer(p);
 	}
-#endif /* WITHRTS192 */
+
+
+const buf_vtable_t dmabufferuacinrts192_vtable =
+{
+	allocate_dmabufferuacinrts192,
+	getfilled_dmabufferuacinrts192,
+	release_dmabufferuacinrts192,
+	save_dmabufferuacinrts192,
+	cachesize_dmabufferuacinrts192,
+	datasize_dmabufferuacinrts192,
+	uacinrts192_t::ss,
+	"dmabufferuacinrts192_vtable"
+};
+#endif
 
 //#elif WITHRTS96
 
@@ -3381,7 +3408,18 @@ typedef enum
 		uacinrts96.release_buffer(p);
 	}
 
-#endif /* WITHRTS96 */
+const buf_vtable_t dmabufferuacinrts96_vtable =
+{
+	allocate_dmabufferuacinrts96,
+	getfilled_dmabufferuacinrts96,
+	release_dmabufferuacinrts96,
+	save_dmabufferuacinrts96,
+	cachesize_dmabufferuacinrts96,
+	datasize_dmabufferuacinrts96,
+	uacinrts96_t::ss,
+	"dmabufferuacinrts96_vtable"
+};
+#endif
 
 // USB AUDIO IN
 
@@ -3567,7 +3605,7 @@ uint_fast8_t getsampmleusbmike(FLOAT32P_t * v)
 
 // в паре значений, возвращаемых данной функцией, vi получает значение от микрофона. vq зарезервированно для работы ISB (две независимых боковых)
 // При отсутствии данных в очереди - возвращаем 0
-uint_fast8_t getsampmlebt(FLOAT32P_t * v)
+uint_fast8_t getsampmlefromrxbt(FLOAT32P_t * v)
 {
 #if WITHUSEUSBBT
 	return elfetch_dmabufferbtout48(v->ivqv);
@@ -5306,33 +5344,7 @@ const buf_vtable_t dmabufferuacin48_vtable =
 	"dmabufferuacin48_vtable"
 };
 
-#if WITHRTS96
-const buf_vtable_t dmabufferuacinrts96_vtable =
-{
-	allocate_dmabufferuacinrts96,
-	getfilled_dmabufferuacinrts96,
-	release_dmabufferuacinrts96,
-	save_dmabufferuacinrts96,
-	cachesize_dmabufferuacinrts96,
-	datasize_dmabufferuacinrts96,
-	uacinrts96_t::ss,
-	"dmabufferuacinrts96_vtable"
-};
-#endif
 
-#if WITHRTS192
-const buf_vtable_t dmabufferuacinrts192_vtable =
-{
-	allocate_dmabufferuacinrts192,
-	getfilled_dmabufferuacinrts192,
-	release_dmabufferuacinrts192,
-	save_dmabufferuacinrts192,
-	cachesize_dmabufferuacinrts192,
-	datasize_dmabufferuacinrts192,
-	uacinrts192_t::ss,
-	"dmabufferuacinrts192_vtable"
-};
-#endif
 
 //const buf_vtable_t dmabuffer32rts192_vtable =
 //{

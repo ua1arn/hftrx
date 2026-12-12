@@ -5044,7 +5044,7 @@ static FLOAT32P_t getsampmleusb2(void)
 static FLOAT32P_t getsampmlebt2(void)
 {
 	FLOAT32P_t v;
-	if (getsampmlebt(& v) == 0)
+	if (getsampmlefromrxbt(& v) == 0)
 	{
 		v.IV = 0;
 		v.QV = 0;
