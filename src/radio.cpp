@@ -40,9 +40,9 @@
 #define UINTICKS(v) (((v) + (UI_TICKS_PERIOD - 1)) / UI_TICKS_PERIOD)
 
 #if WITHUSEUSBBT
-#include "btstack.h"
-#include "bt/btstack_hftrx_audio_spp.h"
+//#include "btstack.h"
 #endif /* WITHUSEUSBBT */
+#include "bt/btstack_hftrx_audio_spp.h"
 
 #if WITHUSEFATFS
 	#include "fatfs/ff.h"
