@@ -20,7 +20,7 @@
 
 #define DBG_PERIOD 100    // ms
 
-#define WITHRESAMPLERS 1//(WITHUSEUSBBT && WITHUSEUSBBTAUDIO)
+#define WITHRESAMPLERS 1
 
 #ifndef BUFOVERSIZE
 	#define BUFOVERSIZE 1
@@ -3569,7 +3569,7 @@ uint_fast8_t getsampmleusbmike(FLOAT32P_t * v)
 // При отсутствии данных в очереди - возвращаем 0
 uint_fast8_t getsampmlebt(FLOAT32P_t * v)
 {
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 	return elfetch_dmabufferbtout48(v->ivqv);
 #endif /* WITHUSEUSBBT */
 	return 0;
@@ -4710,7 +4710,7 @@ void colpip_fillrect(
 
 void buffers_diagnostics(void)
 {
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 	btout44p1k.debug();
 	btout32k.debug();
 	btout16k.debug();
@@ -4770,7 +4770,7 @@ void buffers_diagnostics(void)
 /* вызывается из обработчика таймерного прерывания */
 static void buffers_spool(void * ctx)
 {
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 	btout44p1k.spool100ms();
 	btout32k.spool100ms();
 	btout16k.spool100ms();
