@@ -1017,12 +1017,15 @@ extern const buf_vtable_t dmabufferuacinrts192_vtable;
 extern const buf_vtable_t dmabuffer32rts192_vtable;
 extern const buf_vtable_t g_uac_host_in48_vt;
 extern const buf_vtable_t g_uac_host_out48_vt;
-extern const buf_vtable_t g_bt_sco_out8k_vt;
-extern const buf_vtable_t g_bt_sco_in8k_vt;
-extern const buf_vtable_t btout16k_vtable;
-extern const buf_vtable_t btout8k_vtable;
-extern const buf_vtable_t btin16k_vtable;
-extern const buf_vtable_t btin8k_vtable;
+
+extern const buf_vtable_t btin8k_vtable;	/* Канал из трансивера в BT */
+extern const buf_vtable_t btout8k_vtable;	/* Канал из BT в DSP трансивера */
+extern const buf_vtable_t btin16k_vtable;	/* Канал из трансивера в BT */
+extern const buf_vtable_t btout16k_vtable;	/* Канал из BT в DSP трансивера */
+extern const buf_vtable_t btin32k_vtable;	/* Канал из трансивера в BT */
+extern const buf_vtable_t btout32k_vtable;	/* Канал из BT в DSP трансивера */
+extern const buf_vtable_t btin44p1k_vtable;	/* Канал из трансивера в BT */
+extern const buf_vtable_t btout44p1k_vtable;/* Канал из BT в DSP трансивера */
 
 /* audio samples for recording */
 unsigned takerecordbuffer(void * * dest);

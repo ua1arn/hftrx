@@ -22,9 +22,9 @@ static usbh_bt_inst_t g_bt_pool[USBH_BT_MAX_INSTANCES];
 static usbh_bt_inst_t * volatile g_active_bt = NULL;
 
 /* Context for active SCO stream framing (DSP DMA buffers <-> HCI SCO packets) */
-static uintptr_t g_sco_pcm_tx_cur   = 0;
+static uintptr_t g_sco_pcm_tx_cur   = 0;	// radio to BT audio
 static uint32_t  g_sco_pcm_tx_off   = 0;
-static uintptr_t g_sco_pcm_rx_cur   = 0;
+static uintptr_t g_sco_pcm_rx_cur   = 0;	// BT audio to radio
 static uint32_t  g_sco_pcm_rx_off   = 0;
 
 /* Weak upper Bluetooth stack callbacks */
