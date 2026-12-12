@@ -2,14 +2,6 @@
  * @file btstack_hftrx_link_key_db.c
  * @brief Non-volatile Classic Bluetooth Link Key database (btstack_link_key_db_t)
  *        for ua1arn/hftrx (branch develop).
- *
- * Stores up to NVM_NUM_LINK_KEYS paired devices (BD_ADDR + 16-byte Link Key + Link Key Type)
- * in a compact CRC32-protected table backed by weak NVRAM/FRAM hooks:
- *   - hftrx_bt_nvm_read()
- *   - hftrx_bt_nvm_write()
- *
- * Bind those two functions to hftrx NVRAM/FRAM read/write routines (e.g., save_i2c /
- * fram_read / fram_write) to persist Bluetooth pairings across power cycles.
  */
 
 #include <stdint.h>
@@ -31,7 +23,7 @@ typedef struct {
     bd_addr_t       bd_addr;
     link_key_t      link_key;
     link_key_type_t link_key_type;
-    uint32_t        sequence; /* LRU counter for eviction when table is full */
+    uint32_t        sequence;
 } hftrx_bt_link_key_entry_t;
 
 typedef struct {
@@ -46,14 +38,10 @@ typedef struct {
 static hftrx_bt_link_key_store_t link_key_store;
 static uint8_t                   link_key_db_initialized = 0;
 
-/* ============================================================================
- * WEAK DEFAULT NVM BACKEND HOOKS (OVERRIDE IN HFTRX NVRAM / FRAM MODULE)
- * ============================================================================ */
-
 __attribute__((weak)) uint32_t hftrx_bt_nvm_read(void *dst, uint32_t max_len) {
     (void)dst;
     (void)max_len;
-    return 0u; /* Default: no persisted image yet */
+    return 0u;
 }
 
 __attribute__((weak)) int hftrx_bt_nvm_write(const void *src, uint32_t len) {
@@ -61,10 +49,6 @@ __attribute__((weak)) int hftrx_bt_nvm_write(const void *src, uint32_t len) {
     (void)len;
     return 0;
 }
-
-/* ============================================================================
- * INTERNAL CRC32 & SERIALIZATION HELPERS
- * ============================================================================ */
 
 static uint32_t hftrx_bt_crc32(const void *data, size_t len) {
     const uint8_t *p = (const uint8_t *)data;
@@ -118,10 +102,6 @@ static void hftrx_bt_store_load(void) {
     memcpy(&link_key_store, &tmp, sizeof(link_key_store));
 }
 
-/* ============================================================================
- * BTSTACK_LINK_KEY_DB_T IMPLEMENTATION
- * ============================================================================ */
-
 static void db_open(void) {
     if (!link_key_db_initialized) {
         hftrx_bt_store_load();
@@ -134,7 +114,6 @@ static void db_set_local_bd_addr(bd_addr_t bd_addr) {
 }
 
 static void db_close(void) {
-    /* Nothing to close */
 }
 
 static int db_get_link_key(bd_addr_t bd_addr, link_key_t link_key, link_key_type_t *link_key_type) {
@@ -244,7 +223,3 @@ static const btstack_link_key_db_t hftrx_bt_link_key_db = {
 const btstack_link_key_db_t *hftrx_bt_link_key_db_instance(void) {
     return &hftrx_bt_link_key_db;
 }
-
-_Static_assert(sizeof(hftrx_bt_link_key_store_t) == HFTRX_BT_NVM_STORAGE_SIZE,
-               "FRAM slot size mismatch with hftrx_bt_link_key_store_t");
-

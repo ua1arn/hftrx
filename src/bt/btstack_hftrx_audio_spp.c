@@ -1,11 +1,13 @@
 /**
  * @file btstack_hftrx_audio_spp.c
- * @brief Bluetooth Classic HSP Headset (8 kHz 16-bit mono PCM over SCO) + SPP (CAT/Serial)
- *        for ua1arn/hftrx (branch develop) using BlueKitchen BTstack.
+ * @brief Bluetooth Classic HSP Headset (8 kHz 16-bit mono PCM via zero-copy USBH SCO DMA)
+ *        + SPP (CAT/Serial) for ua1arn/hftrx (branch develop) using BlueKitchen BTstack.
  *
- * Audio DMA integration (buffers.h):
- *  - g_bt_sco_out8k_vt : transceiver RX audio -> Bluetooth SCO TX (earpiece/speaker)
- *  - g_bt_sco_in8k_vt  : Bluetooth SCO RX (mic) -> transceiver TX modulator
+ * Audio DMA integration:
+ *  - Handled directly at the USBH EHCI/OHCI transport level (hci_transport_h2_usbh.c ->
+ *    usbh_bt_configure_sco) upon HCI_EVENT_SYNCHRONOUS_CONNECTION_COMPLETE.
+ *  - HSP profile in this module provides the SDP record and RFCOMM/SCO signaling so
+ *    Windows/Linux/Android hosts establish the 8 kHz CVSD SCO audio link automatically.
  *
  * Serial / CAT integration (serial.h / btstack_hftrx_audio_spp.h):
  *  - Non-blocking TX ring buffer + RX byte/chunk weak hooks for hftrx CAT/UART dispatcher.
@@ -28,6 +30,7 @@
 #include "buffers.h"
 #include "serial.h"
 #include "btstack.h"
+#include "hci_transport_h2_usbh.h"
 #include "btstack_hftrx_audio_spp.h"
 
 /* Provided by btstack_hftrx_link_key_db.c */
@@ -49,107 +52,12 @@ extern const btstack_link_key_db_t *hftrx_bt_link_key_db_instance(void);
 #define BT_SPP_TX_FIFO_MASK         (BT_SPP_TX_FIFO_SIZE - 1u)
 
 /* ============================================================================
- * ZERO-COPY DMA POOL STREAM ADAPTERS (g_bt_sco_out8k_vt / g_bt_sco_in8k_vt)
+ * SCO CONNECTION STATUS (STREAMING HANDLED BY hci_transport_h2_usbh / usbh_bt)
  * ============================================================================ */
 
-static uintptr_t sco_out_cur_addr   = 0; /* Buffer fetched from g_bt_sco_out8k_vt */
-static uint32_t  sco_out_cur_offset = 0; /* Byte offset already sent to BT SCO */
-
-static uintptr_t sco_in_cur_addr    = 0; /* Buffer allocated from g_bt_sco_in8k_vt */
-static uint32_t  sco_in_cur_offset  = 0; /* Byte offset already filled from BT SCO */
-
-static volatile uint8_t bt_sco_active = 0;
-
-static void bt_sco_dma_reset(void) {
-    if (sco_out_cur_addr != 0) {
-        g_bt_sco_out8k_vt.release(sco_out_cur_addr);
-        sco_out_cur_addr   = 0;
-        sco_out_cur_offset = 0;
-    }
-
-    if (sco_in_cur_addr != 0) {
-        g_bt_sco_in8k_vt.release(sco_in_cur_addr);
-        sco_in_cur_addr   = 0;
-        sco_in_cur_offset = 0;
-    }
-
-    uintptr_t addr;
-    while ((addr = g_bt_sco_out8k_vt.getfilled()) != 0) {
-        g_bt_sco_out8k_vt.release(addr);
-    }
-}
-
-static void bt_sco_pull_from_out8k_vt(uint8_t *dst, uint32_t bytes_needed) {
-    const uint32_t buf_datasize = (uint32_t)g_bt_sco_out8k_vt.datasize();
-    uint32_t dst_offset = 0;
-
-    if (buf_datasize == 0) {
-        memset(dst, 0, bytes_needed);
-        return;
-    }
-
-    while (dst_offset < bytes_needed) {
-        if (sco_out_cur_addr == 0) {
-            sco_out_cur_addr   = g_bt_sco_out8k_vt.getfilled();
-            sco_out_cur_offset = 0;
-            if (sco_out_cur_addr == 0) {
-                memset(&dst[dst_offset], 0, bytes_needed - dst_offset);
-                break;
-            }
-        }
-
-        uint32_t avail_in_buf = buf_datasize - sco_out_cur_offset;
-        uint32_t to_copy      = bytes_needed - dst_offset;
-        if (to_copy > avail_in_buf) {
-            to_copy = avail_in_buf;
-        }
-
-        memcpy(&dst[dst_offset], (const uint8_t *)sco_out_cur_addr + sco_out_cur_offset, to_copy);
-        dst_offset         += to_copy;
-        sco_out_cur_offset += to_copy;
-
-        if (sco_out_cur_offset >= buf_datasize) {
-            g_bt_sco_out8k_vt.release(sco_out_cur_addr);
-            sco_out_cur_addr   = 0;
-            sco_out_cur_offset = 0;
-        }
-    }
-}
-
-static void bt_sco_push_to_in8k_vt(const uint8_t *src, uint32_t bytes_avail) {
-    const uint32_t buf_datasize = (uint32_t)g_bt_sco_in8k_vt.datasize();
-    uint32_t src_offset = 0;
-
-    if (buf_datasize == 0) {
-        return;
-    }
-
-    while (src_offset < bytes_avail) {
-        if (sco_in_cur_addr == 0) {
-            sco_in_cur_addr   = g_bt_sco_in8k_vt.allocate();
-            sco_in_cur_offset = 0;
-            if (sco_in_cur_addr == 0) {
-                break;
-            }
-        }
-
-        uint32_t space_in_buf = buf_datasize - sco_in_cur_offset;
-        uint32_t to_copy      = bytes_avail - src_offset;
-        if (to_copy > space_in_buf) {
-            to_copy = space_in_buf;
-        }
-
-        memcpy((uint8_t *)sco_in_cur_addr + sco_in_cur_offset, &src[src_offset], to_copy);
-        src_offset        += to_copy;
-        sco_in_cur_offset += to_copy;
-
-        if (sco_in_cur_offset >= buf_datasize) {
-            g_bt_sco_in8k_vt.save(sco_in_cur_addr);
-            sco_in_cur_addr   = 0;
-            sco_in_cur_offset = 0;
-        }
-    }
-}
+static volatile uint8_t bt_sco_active  = 0;
+static volatile uint8_t bt_hsp_active  = 0;
+static hci_con_handle_t sco_con_handle = HCI_CON_HANDLE_INVALID;
 
 uint8_t bt_audio_is_connected(void) {
     return bt_sco_active;
@@ -220,60 +128,13 @@ uint8_t hftrx_bt_cat_tx_char(uint8_t ch) {
 }
 
 /* ============================================================================
- * BTSTACK INTERNAL STATE & SCO PACKET HANDLERS
+ * BTSTACK INTERNAL STATE
  * ============================================================================ */
 
 static uint8_t hsp_hs_service_buffer[150];
 static uint8_t spp_service_buffer[150];
 
 static btstack_packet_callback_registration_t hci_event_callback_registration;
-
-static hci_con_handle_t sco_con_handle = HCI_CON_HANDLE_INVALID;
-static uint8_t          hsp_rfcomm_connected = 0;
-
-static void sco_send_next_pcm_packet(void) {
-    if (sco_con_handle == HCI_CON_HANDLE_INVALID) {
-        return;
-    }
-
-    int sco_packet_len = hci_get_sco_packet_length();
-    if (sco_packet_len <= 3) {
-        return;
-    }
-
-    hci_reserve_packet_buffer();
-    uint8_t *sco_packet = hci_get_outgoing_packet_buffer();
-
-    uint16_t payload_bytes = (uint16_t)(sco_packet_len - 3);
-
-    little_endian_store_16(sco_packet, 0, sco_con_handle);
-    sco_packet[2] = (uint8_t)payload_bytes;
-
-    bt_sco_pull_from_out8k_vt(&sco_packet[3], payload_bytes);
-
-    hci_send_sco_packet_buffer(sco_packet_len);
-    hci_request_sco_can_send_now_event();
-}
-
-static void sco_handle_incoming_packet(uint8_t *packet, uint16_t size) {
-    if (size <= 3) {
-        return;
-    }
-
-    uint8_t  packet_status_flag = (packet[1] >> 4) & 0x03u;
-    uint16_t payload_bytes      = packet[2];
-
-    if ((uint16_t)(payload_bytes + 3u) > size) {
-        return;
-    }
-
-    uint8_t *pcm_bytes = &packet[3];
-    if (packet_status_flag != 0u) {
-        memset(pcm_bytes, 0, payload_bytes);
-    }
-
-    bt_sco_push_to_in8k_vt(pcm_bytes, payload_bytes);
-}
 
 /* ============================================================================
  * PROFILE & HCI EVENT HANDLERS (PASSIVE / ACCEPT-ONLY)
@@ -290,27 +151,24 @@ static void hsp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
     switch (hci_event_hsp_meta_get_subevent_code(packet)) {
         case HSP_SUBEVENT_RFCOMM_CONNECTION_COMPLETE:
             if (hsp_subevent_rfcomm_connection_complete_get_status(packet) == ERROR_CODE_SUCCESS) {
-                hsp_rfcomm_connected = 1u;
+                bt_hsp_active = 1u;
             }
             break;
 
         case HSP_SUBEVENT_RFCOMM_DISCONNECTION_COMPLETE:
-            hsp_rfcomm_connected = 0u;
+            bt_hsp_active = 0u;
             break;
 
         case HSP_SUBEVENT_AUDIO_CONNECTION_COMPLETE:
             if (hsp_subevent_audio_connection_complete_get_status(packet) == ERROR_CODE_SUCCESS) {
-                bt_sco_dma_reset();
                 sco_con_handle = hsp_subevent_audio_connection_complete_get_sco_handle(packet);
                 bt_sco_active  = 1u;
-                hci_request_sco_can_send_now_event();
             }
             break;
 
         case HSP_SUBEVENT_AUDIO_DISCONNECTION_COMPLETE:
             bt_sco_active  = 0u;
             sco_con_handle = HCI_CON_HANDLE_INVALID;
-            bt_sco_dma_reset();
             break;
 
         default:
@@ -394,48 +252,38 @@ static void spp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
 
 static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size) {
     (void)channel;
+    (void)size;
 
-    switch (packet_type) {
-        case HCI_SCO_DATA_PACKET:
-            sco_handle_incoming_packet(packet, size);
-            break;
+    if (packet_type != HCI_EVENT_PACKET) {
+        return;
+    }
 
-        case HCI_EVENT_PACKET:
-            switch (hci_event_packet_get_type(packet)) {
-                case BTSTACK_EVENT_STATE:
-                    if (btstack_event_state_get_state(packet) == HCI_STATE_WORKING) {
-                        gap_discoverable_control(1);
-                        gap_connectable_control(1);
-                    }
-                    break;
-
-                case HCI_EVENT_DISCONNECTION_COMPLETE:
-                    gap_discoverable_control(1);
-                    gap_connectable_control(1);
-                    break;
-
-                case HCI_EVENT_PIN_CODE_REQUEST: {
-                    bd_addr_t addr;
-                    hci_event_pin_code_request_get_bd_addr(packet, addr);
-                    gap_pin_code_response(addr, "0000");
-                    break;
-                }
-
-                case HCI_EVENT_USER_CONFIRMATION_REQUEST: {
-                    bd_addr_t addr;
-                    hci_event_user_confirmation_request_get_bd_addr(packet, addr);
-                    gap_ssp_confirmation_response(addr);
-                    break;
-                }
-
-                case HCI_EVENT_SCO_CAN_SEND_NOW:
-                    sco_send_next_pcm_packet();
-                    break;
-
-                default:
-                    break;
+    switch (hci_event_packet_get_type(packet)) {
+        case BTSTACK_EVENT_STATE:
+            if (btstack_event_state_get_state(packet) == HCI_STATE_WORKING) {
+                gap_discoverable_control(1);
+                gap_connectable_control(1);
             }
             break;
+
+        case HCI_EVENT_DISCONNECTION_COMPLETE:
+            gap_discoverable_control(1);
+            gap_connectable_control(1);
+            break;
+
+        case HCI_EVENT_PIN_CODE_REQUEST: {
+            bd_addr_t addr;
+            hci_event_pin_code_request_get_bd_addr(packet, addr);
+            gap_pin_code_response(addr, "0000");
+            break;
+        }
+
+        case HCI_EVENT_USER_CONFIRMATION_REQUEST: {
+            bd_addr_t addr;
+            hci_event_user_confirmation_request_get_bd_addr(packet, addr);
+            gap_ssp_confirmation_response(addr);
+            break;
+        }
 
         default:
             break;
@@ -443,20 +291,21 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
 }
 
 /* ============================================================================
- * INITIALIZATION ENTRY POINT
+ * INITIALIZATION ENTRY POINTS
  * ============================================================================ */
 
 void btstack_hftrx_app_init(void) {
-    bt_sco_dma_reset();
+    bt_sco_active  = 0u;
+    bt_hsp_active  = 0u;
+    sco_con_handle = HCI_CON_HANDLE_INVALID;
     spp_tx_reset();
 
-    /* 1. HCI & SCO handlers + Non-Volatile Link Key DB */
+    /* 1. HCI event handler + Non-Volatile Link Key DB */
     hci_event_callback_registration.callback = &hci_packet_handler;
     hci_add_event_handler(&hci_event_callback_registration);
-    hci_register_sco_packet_handler(&hci_packet_handler);
     hci_set_link_key_db(hftrx_bt_link_key_db_instance());
 
-    /* 16-bit linear PCM over HCI, CVSD 8 kHz mono air coding */
+    /* 16-bit linear PCM host format, CVSD 8 kHz mono air coding (picked up by set_sco_config) */
     hci_set_sco_voice_setting(0x0060);
 
     /* 2. Core protocols */
@@ -501,6 +350,17 @@ void btstack_hftrx_app_init(void) {
 
     /* 6. Power on Bluetooth controller */
     hci_power_control(HCI_POWER_ON);
+}
+
+#include  "btstack_run_loop_embedded.h"
+void btstack_baremetal_init(void) {
+    btstack_memory_init();
+    btstack_run_loop_init(btstack_run_loop_embedded_get_instance());
+
+    /* Attach zero-copy EHCI/OHCI USB Host HCI transport */
+    hci_init(hci_transport_h2_usbh_instance(), NULL);
+
+    btstack_hftrx_app_init();
 }
 
 int btstack_main(int argc, const char *argv[]) {

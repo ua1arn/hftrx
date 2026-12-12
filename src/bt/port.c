@@ -75,27 +75,88 @@
 #include "hci_dump_embedded_stdout.h"
 #endif
 
+#include <stdint.h>
+#include "btstack.h"
+#include "btstack_run_loop_embedded.h"
+#include "btstack_hftrx_audio_spp.h"
 
-// hal_cpu.h implementation
-#include "hal_cpu.h"
-#if 1
-void hal_cpu_disable_irqs(void){
-	global_disableIRQ();
+/* Внешние функции вашего BSP (hftrx) */
+//extern uint32_t board_get_time_ms(void);
+//extern void     board_spinlock_irq_save(void);
+//extern void     board_spinlock_irq_restore(void);
+//extern void     board_cpu_wfi_sleep(void);
+
+/* ============================================================================
+ * 1. ОБЯЗАТЕЛЬНЫЕ ФУНКЦИИ HAL ДЛЯ BTSTACK_RUN_LOOP_EMBEDDED
+ * ============================================================================ */
+
+/* Возвращает монотонное время в миллисекундах (требуется при HAVE_EMBEDDED_TIME_MS) */
+uint32_t hal_time_ms(void) {
+    return sys_now();
 }
 
-void hal_cpu_enable_irqs(void){
-	global_enableIRQ();
+static IRQL_t irqls [HARDWARE_NCORES];
+static LCLSPINLOCK_t cs = IRQLSPINLOCK_INIT;
+
+/* Вход в критическую секцию (защита очереди событий от прерываний DMA/UART/USB) */
+void hal_cpu_disable_irqs(void) {
+	IRQLSPIN_LOCK_YIELD(& cs, & irqls [arm_hardware_cpuid()], IRQL_SYSTEM);
 }
 
-void hal_cpu_enable_irqs_and_sleep(void){
-	global_enableIRQ();
-#if 0
-    // temp disable until effect on RTT is clear
-    // go to sleep if event flag isn't set. if set, just clear it. IRQs set event flag
-    //  __asm__("wfe");
-#endif
+/* Выход из критической секции */
+void hal_cpu_enable_irqs(void) {
+	IRQLSPIN_UNLOCK(& cs, irqls [arm_hardware_cpuid()]);
 }
-#endif
+
+/* Атомарное разрешение прерываний и перевод ядра в сон (WFI) при простое run-loop */
+void hal_cpu_enable_irqs_and_sleep(void) {
+	IRQLSPIN_UNLOCK(& cs, irqls [arm_hardware_cpuid()]);
+    //board_cpu_wfi_sleep(); /* Если главный цикл hftrx не должен спать — оставьте пустым */
+}
+
+///* ============================================================================
+// * 2. ИНИЦИАЛИЗАЦИЯ СТЕКА И HCI-ТРАНСПОРТА
+// * ============================================================================ */
+//
+///* Пример для HCI UART H4 (если используется USB HCI — подставляется hci_transport_usb_instance()) */
+//extern const btstack_uart_block_t *hal_uart_dma_instance(void);
+//
+//static hci_transport_config_uart_t hci_uart_config = {
+//    .type          = HCI_TRANSPORT_CONFIG_UART,
+//    .baudrate_init = 115200,
+//    .baudrate_main = 921600,
+//    .flowcontrol   = 1,
+//    .device_name   = NULL,
+//};
+//
+//void btstack_baremetal_init(void) {
+//    /* 1. Инициализация статических пулов памяти (согласно btstack_config.h) */
+//    btstack_memory_init();
+//
+//    /* 2. Инициализация bare-metal цикла событий */
+//    btstack_run_loop_init(btstack_run_loop_embedded_get_instance());
+//
+//    /* 3. Привязка HCI-транспорта к вашему UART DMA или USB драйверу */
+//    const btstack_uart_block_t *uart_driver = hal_uart_dma_instance();
+//    const hci_transport_t      *transport   = hci_transport_h4_instance(uart_driver);
+//    hci_init(transport, (void *)&hci_uart_config);
+//
+//    /* (Опционально) Подключение чипсета контроллера (Cypress/Infineon, Realtek, TI, Intel)
+//     * hci_set_chipset(btstack_chipset_bcm_instance());
+//     */
+//
+//    /* 4. Регистрация сервисов HSP + SPP + NVRAM Link Keys и включение контроллера */
+//    btstack_hftrx_app_init();
+//}
+//
+///* ============================================================================
+// * 3. ВЫЗОВ В ГЛАВНОМ ЦИКЛЕ (SUPERLOOP) ПРОШИВКИ
+// * ============================================================================ */
+//
+//void btstack_baremetal_poll(void) {
+//    /* Выполняет один шаг диспетчера событий и таймеров BTstack без блокировки */
+//    btstack_run_loop_embedded_execute_once();
+//}
 
 #if 0
 static int btactive;
@@ -590,38 +651,17 @@ static void dpc_0p01_s_timer_fn(void * ctx)
 /* Bluetooth initialize */
 void bt_initialize(void)
 {
+	static dpcobj_t dpcobj;
 
-	// For stm32 host library support
 	PRINTF("bt_initialize start\n");
+
 	btstack_hftrx_app_init();
+	dpcobj_initialize(& dpcobj, dpc_0p01_s_timer_fn, NULL, "dpc_0p01_s_timer_fn");
+	board_dpc_addentry(& dpcobj, board_dpc_coreid());
+
 	PRINTF("bt_initialize done\n");
-
-	btstack_hftrx_app_init();
-#if WITHUSEUSBBTAUDIO
-	{
-		static ticker_t ticker;
-		static dpcobj_t dpcobj;
-
-		dpcobj_initialize(& dpcobj, dpc_0p01_s_timer_fn, NULL, "dpc_0p01_s_timer_fn");
-		ticker_initialize_user(& ticker, 10, & dpcobj, "dpc_1_s_timer_fn");
-		ticker_add(& ticker);
-	}
-#else
-	{
-		static ticker_t ticker;
-		static dpcobj_t dpcobj;
-
-		dpcobj_initialize(& dpcobj, dpc_0p01_s_timer_fn, NULL, "dpc_1_s_timer_fn");
-		ticker_initialize_user(& ticker, 100, & dpcobj, "dpc_1_s_timer_fn");
-		ticker_add(& ticker);
-	}
-#endif
 }
 
-uint32_t hal_time_ms(void)
-{
-	return sys_now();
-}
 
 #else  /* WITHUSEUSBBT */
 

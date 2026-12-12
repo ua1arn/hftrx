@@ -448,6 +448,11 @@ void xcz_dds_ftw(const uint_least64_t * val);
 void xcz_dds_ftw_sub(const uint_least64_t * val);
 void xcz_dds_rts(const uint_least64_t * val);
 
+
+void btspp_tx(void * ctx, uint_fast8_t c);            /* передача символа после прерывания о готовности передатчика - вызывается из HARDWARE_CDC_ONTXCHAR */
+void btspp_enabletx(uint_fast8_t state);    /* вызывается из обработчика прерываний */
+void btspp_enablerx(uint_fast8_t state);    /* вызывается из обработчика прерываний */
+
 void board_savefpgastatus(uint_fast32_t status0, uint_fast32_t status1);
 uint_fast8_t board_fpgastatus_getovf(void);
 uint_fast8_t board_fpgastatus_gettxdisable(void);

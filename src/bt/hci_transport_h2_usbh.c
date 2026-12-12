@@ -17,6 +17,7 @@
 #include "bluetooth.h"
 #include "btstack_debug.h"
 #include "btstack_run_loop.h"
+#include "btstack_run_loop_embedded.h"
 
 #define USBH_BT_RX_QUEUE_DEPTH      8U
 #define USBH_BT_RX_MAX_PACKET_SIZE  1024U
@@ -58,6 +59,7 @@ static void usbh_bt_enqueue_rx(uint8_t packet_type, const uint8_t *buf, uint32_t
     memcpy(g_rx_queue[head].data, buf, len);
     __DMB();
     g_rx_head = next;
+    btstack_run_loop_embedded_trigger();
 }
 
 /* Upper callbacks invoked by usbh_bt.c (in EHCI IRQ context) */
@@ -65,12 +67,14 @@ void usbh_bt_on_cmd_sent(void)
 {
     g_tx_done_pending = 1U;
     __DMB();
+    btstack_run_loop_embedded_trigger();
 }
 
 void usbh_bt_on_acl_sent(void)
 {
     g_tx_done_pending = 1U;
     __DMB();
+    btstack_run_loop_embedded_trigger();
 }
 
 void usbh_bt_on_hci_event(const uint8_t *evt, uint32_t len)

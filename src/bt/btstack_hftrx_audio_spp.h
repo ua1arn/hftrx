@@ -1,7 +1,8 @@
 /**
  * @file btstack_hftrx_audio_spp.h
  * @brief Public API and weak callback hooks for Bluetooth Classic HSP (8 kHz 16-bit mono PCM
- *        over SCO) + SPP (CAT/Serial) + Non-Volatile Link Key storage in ua1arn/hftrx.
+ *        over zero-copy USBH SCO DMA) + SPP (CAT/Serial) + Non-Volatile Link Key storage
+ *        in ua1arn/hftrx.
  */
 
 #ifndef BTSTACK_HFTRX_AUDIO_SPP_H
@@ -18,18 +19,24 @@ extern "C" {
  * ============================================================================ */
 
 /**
- * @brief Initialize BTstack protocols (L2CAP, RFCOMM, SDP), HSP Headset profile,
- *        SPP Serial Port profile, non-volatile Link Key DB, and power on HCI.
+ * @brief Initialize BTstack memory, embedded run loop, EHCI/OHCI USBH HCI transport,
+ *        protocols (L2CAP, RFCOMM, SDP), HSP Headset profile, SPP Serial Port profile,
+ *        non-volatile Link Key DB, and power on HCI.
+ */
+void btstack_baremetal_init(void);
+
+/**
+ * @brief Register HSP, SPP, GAP, and Link Key DB after hci_init() has been called.
  */
 void btstack_hftrx_app_init(void);
 
 /* ============================================================================
- * SCO AUDIO STATUS (g_bt_sco_out8k_vt / g_bt_sco_in8k_vt)
+ * SCO AUDIO STATUS (DIRECT ZERO-COPY DMA VIA hci_transport_h2_usbh / usbh_bt)
  * ============================================================================ */
 
 /**
  * @brief Check whether an 8 kHz 16-bit mono SCO audio channel is currently active.
- * @return 1 if SCO audio is connected and streaming, 0 otherwise.
+ * @return 1 if SCO audio is connected and streaming via USBH DMA, 0 otherwise.
  */
 uint8_t bt_audio_is_connected(void);
 
@@ -100,11 +107,6 @@ uint32_t hftrx_bt_nvm_read(void *dst, uint32_t max_len);
  * @return 0 on success, non-zero on write error.
  */
 int hftrx_bt_nvm_write(const void *src, uint32_t len);
-
-
-void btspp_tx(void * ctx, uint_fast8_t c);            /* передача символа после прерывания о готовности передатчика - вызывается из HARDWARE_CDC_ONTXCHAR */
-void btspp_enabletx(uint_fast8_t state);    /* вызывается из обработчика прерываний */
-void btspp_enablerx(uint_fast8_t state);    /* вызывается из обработчика прерываний */
 
 #ifdef __cplusplus
 }
