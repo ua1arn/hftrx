@@ -43,43 +43,17 @@
 
 #include "buffers.h"
 #include "clocks.h"
-#include "audio.h"
-
-#include "port.h"
+#include "btstack.h"
+#include "btstack_run_loop_embedded.h"
+#include "hci_transport_h2_usbh.h"
+#include "btstack_hftrx_audio_spp.h"
+#include "src/ehci/usbh_bt.h"
 
 #include <stdio.h>
 #include <stddef.h>
 
-#include "port.h"
-#include "btstack.h"
-#include "btstack_debug.h"
-#include "btstack_audio.h"
-#include "btstack_run_loop_embedded.h"
-#include "btstack_tlv.h"
-#include "btstack_tlv_flash_bank.h"
-#include "ble/le_device_db_tlv.h"
-#include "classic/btstack_link_key_db_tlv.h"
-//#include "hal_flash_bank_stm32.h"
-#include "hci_transport.h"
-#include "hci_transport_h2_stm32.h"
-//#include "hci_transport_h2_tinyusb.h"
-//#include "hci_transport_h2_cherryusb.h"
-#include "hci_transport_h2_usbh.h"
-
-#include "btstack_hftrx_audio_spp.h"
-
-#ifdef ENABLE_SEGGER_RTT
-#include "SEGGER_RTT.h"
-#include "hci_dump_segger_rtt_stdout.h"
-#else
-#include "hci_dump_embedded_stdout.h"
-#endif
 
 #include <stdint.h>
-#include "btstack.h"
-#include "btstack_run_loop_embedded.h"
-
-#include "src/ehci/usbh_bt.h"
 /* ============================================================================
  * 1. ОБЯЗАТЕЛЬНЫЕ ФУНКЦИИ HAL ДЛЯ BTSTACK_RUN_LOOP_EMBEDDED
  * ============================================================================ */
