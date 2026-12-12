@@ -20,6 +20,7 @@
  *  - Strictly passive peripheral: waits for incoming ACL, RFCOMM, and SCO connections.
  *  - No button or display controls required (SSP Just Works, have_remote_audio_control = 0).
  */
+#include "formats.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -30,6 +31,8 @@
 #include "buffers.h"
 #include "serial.h"
 #include "btstack.h"
+#include "classic/hfp_hf.h"
+#include "classic/device_id_server.h"
 #include "hci_transport_h2_usbh.h"
 #include "btstack_hftrx_audio_spp.h"
 
@@ -43,7 +46,7 @@ extern const btstack_link_key_db_t *hftrx_bt_link_key_db_instance(void);
 #define RFCOMM_SERVER_CHANNEL_HSP   1
 #define RFCOMM_SERVER_CHANNEL_SPP   2
 
-#define DEVICE_LOCAL_NAME           "HFTRX_BT"
+#define DEVICE_LOCAL_NAME           WITHBRANDSTR " BTx"
 /* Class of Device: Audio Service (0x200000) | Audio/Video (0x0400) | Wearable Headset (0x0004) */
 #define DEVICE_CLASS_OF_DEVICE      0x200404
 
@@ -266,9 +269,8 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
             }
             break;
 
-        case HCI_EVENT_DISCONNECTION_COMPLETE:
-            gap_discoverable_control(1);
-            gap_connectable_control(1);
+        case HCI_EVENT_CONNECTION_COMPLETE:
+            PRINTF("BT HCI: Conn complete status=0x%02X\n", hci_event_connection_complete_get_status(packet));
             break;
 
         case HCI_EVENT_PIN_CODE_REQUEST: {
@@ -284,6 +286,13 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
             gap_ssp_confirmation_response(addr);
             break;
         }
+        case HCI_EVENT_DISCONNECTION_COMPLETE:
+            gap_discoverable_control(1);
+            gap_connectable_control(1);
+            break;
+        case HCI_EVENT_SIMPLE_PAIRING_COMPLETE:
+            PRINTF("BT HCI: SSP complete status=0x%02X\n", hci_event_simple_pairing_complete_get_status(packet));
+            break;
 
         default:
             break;
@@ -293,6 +302,40 @@ static void hci_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
 /* ============================================================================
  * INITIALIZATION ENTRY POINTS
  * ============================================================================ */
+#define RFCOMM_SERVER_CHANNEL_HSP   1
+#define RFCOMM_SERVER_CHANNEL_SPP   2
+#define RFCOMM_SERVER_CHANNEL_HFP   3
+
+static uint8_t hsp_hs_service_buffer[150];
+static uint8_t hfp_hf_service_buffer[150];
+static uint8_t spp_service_buffer[150];
+static uint8_t device_id_service_buffer[100];
+
+static void hfp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *packet, uint16_t size) {
+    (void)channel;
+    (void)size;
+
+    if ((packet_type != HCI_EVENT_PACKET) || (hci_event_packet_get_type(packet) != HCI_EVENT_HFP_META)) {
+        return;
+    }
+
+    switch (hci_event_hfp_meta_get_subevent_code(packet)) {
+        case HFP_SUBEVENT_AUDIO_CONNECTION_ESTABLISHED:
+            if (hfp_subevent_audio_connection_established_get_status(packet) == ERROR_CODE_SUCCESS) {
+                sco_con_handle = hfp_subevent_audio_connection_established_get_sco_handle(packet);
+                bt_sco_active  = 1u;
+            }
+            break;
+
+        case HFP_SUBEVENT_AUDIO_CONNECTION_RELEASED:
+            bt_sco_active  = 0u;
+            sco_con_handle = HCI_CON_HANDLE_INVALID;
+            break;
+
+        default:
+            break;
+    }
+}
 
 void btstack_hftrx_app_init(void) {
     bt_sco_active  = 0u;
@@ -328,6 +371,39 @@ void btstack_hftrx_app_init(void) {
     btstack_assert(de_get_len(hsp_hs_service_buffer) <= sizeof(hsp_hs_service_buffer));
     sdp_register_service(hsp_hs_service_buffer);
 
+    /* 3b. HFP Hands-Free service (required by Windows 11 for Bluetooth audio connection) */
+    static const uint8_t hfp_codecs[] = { HFP_CODEC_CVSD };
+    hfp_hf_init(RFCOMM_SERVER_CHANNEL_HFP);
+    hfp_hf_init_codecs(sizeof(hfp_codecs), hfp_codecs);
+    hfp_hf_init_supported_features(0);
+    hfp_hf_init_hf_indicators(0, NULL);
+    hfp_hf_register_packet_handler(&hfp_packet_handler);
+
+    memset(hfp_hf_service_buffer, 0, sizeof(hfp_hf_service_buffer));
+    hfp_hf_create_sdp_record(
+        hfp_hf_service_buffer,
+        sdp_create_service_record_handle(),
+        RFCOMM_SERVER_CHANNEL_HFP,
+        "HFTRX Hands-Free",
+        0, /* supported_features */
+        0  /* wide_band_speech = 0 (8 kHz CVSD only) */
+    );
+    btstack_assert(de_get_len(hfp_hf_service_buffer) <= sizeof(hfp_hf_service_buffer));
+    sdp_register_service(hfp_hf_service_buffer);
+
+    /* 3c. Device ID (PNP Information) SDP record for Windows 11 */
+    memset(device_id_service_buffer, 0, sizeof(device_id_service_buffer));
+    device_id_create_sdp_record(
+        device_id_service_buffer,
+        sdp_create_service_record_handle(),
+        DEVICE_ID_VENDOR_ID_SOURCE_BLUETOOTH,
+        0x000A, /* Vendor ID (CSR/Qualcomm) */
+        0x0001, /* Product ID */
+        0x0100  /* Version */
+    );
+    btstack_assert(de_get_len(device_id_service_buffer) <= sizeof(device_id_service_buffer));
+    sdp_register_service(device_id_service_buffer);
+
     /* 4. SPP Serial Port service (passive server on separate RFCOMM channel) */
     rfcomm_register_service(&spp_packet_handler, RFCOMM_SERVER_CHANNEL_SPP, 0xffff);
 
@@ -344,6 +420,7 @@ void btstack_hftrx_app_init(void) {
     /* 5. GAP passive peripheral configuration (no buttons/display) */
     gap_set_local_name(DEVICE_LOCAL_NAME);
     gap_set_class_of_device(DEVICE_CLASS_OF_DEVICE);
+    gap_set_bondable_mode(1);
     gap_discoverable_control(1);
     gap_connectable_control(1);
     gap_ssp_set_io_capability(SSP_IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
@@ -351,6 +428,7 @@ void btstack_hftrx_app_init(void) {
     /* 6. Power on Bluetooth controller */
     hci_power_control(HCI_POWER_ON);
 }
+
 static volatile uint8_t btstack_initialized = 0u;
 
 void btstack_baremetal_deinit(void) {

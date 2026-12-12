@@ -375,6 +375,7 @@ static void bt_event_intr_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_
 {
     (void)ep_addr;
     usbh_bt_inst_t * const bt = (usbh_bt_inst_t *)ctx;
+	//PRINTF("BT EVT RX: status=%u len=%lu evt=%02X\n", status, actual_len, bt->event_buf[0]);
     if (bt == NULL || !bt->in_use || dev == NULL || !dev->connected)
     {
         return;
@@ -410,7 +411,9 @@ static void bt_acl_rx_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t st
 
 static void bt_cmd_tx_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
-    (void)dev;
+	//PRINTF("BT CMD CB: status=%u\n", status);
+
+	(void)dev;
     (void)ep_addr;
     (void)status;
     (void)actual_len;
@@ -506,6 +509,7 @@ bool usbh_bt_send_cmd(const uint8_t *cmd, uint16_t len)
     {
         return false;
     }
+    //PRINTF("BT CMD TX: len=%u op=%02X %02X\n", len, cmd[0], cmd[1]);
 
     memcpy(bt->cmd_buf, cmd, len);
     bt->cmd_busy                = true;

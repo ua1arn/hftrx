@@ -16,7 +16,7 @@
 #define ENABLE_LOG_ERROR
 #define ENABLE_PRINTF_HEXDUMP
 
-#define HCI_ACL_PAYLOAD_SIZE                        1021
+#define HCI_ACL_PAYLOAD_SIZE                        1016
 #define HCI_SCO_PAYLOAD_SIZE                        255
 
 #define HCI_OUTGOING_PRE_BUFFER_SIZE                4
@@ -33,11 +33,11 @@
 
 #define MAX_NR_HSP_HS_CONNECTIONS                   2
 
-#define MAX_NR_SERVICE_RECORD_ITEMS                 8
+#define MAX_NR_SERVICE_RECORD_ITEMS                 12
 
 #define MAX_NR_BNEP_SERVICES                        0
 #define MAX_NR_BNEP_CHANNELS                        0
-#define MAX_NR_HFP_CONNECTIONS                      0
+#define MAX_NR_HFP_CONNECTIONS                      2
 #define MAX_NR_WHITELIST_ENTRIES                    8
 #define MAX_NR_SM_LOOKUP_ENTRIES                    8
 

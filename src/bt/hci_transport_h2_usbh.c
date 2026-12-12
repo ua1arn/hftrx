@@ -59,22 +59,23 @@ static void usbh_bt_enqueue_rx(uint8_t packet_type, const uint8_t *buf, uint32_t
     memcpy(g_rx_queue[head].data, buf, len);
     __DMB();
     g_rx_head = next;
-    btstack_run_loop_embedded_trigger();
+
+    /* Wake up btstack_run_loop_embedded_execute_once() to poll DATA_SOURCE_CALLBACK_POLL */
+    btstack_run_loop_poll_data_sources_from_irq();
 }
 
-/* Upper callbacks invoked by usbh_bt.c (in EHCI IRQ context) */
 void usbh_bt_on_cmd_sent(void)
 {
     g_tx_done_pending = 1U;
     __DMB();
-    btstack_run_loop_embedded_trigger();
+    btstack_run_loop_poll_data_sources_from_irq();
 }
 
 void usbh_bt_on_acl_sent(void)
 {
     g_tx_done_pending = 1U;
     __DMB();
-    btstack_run_loop_embedded_trigger();
+    btstack_run_loop_poll_data_sources_from_irq();
 }
 
 void usbh_bt_on_hci_event(const uint8_t *evt, uint32_t len)

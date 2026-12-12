@@ -3143,6 +3143,10 @@ uintptr_t getfilled_dmabufferbtin8k(void)
 uintptr_t allocate_dmabufferbtin8k(void)
 {
 	btio8k_t * dest;
+	if (! btin8k.get_freebufferforced(& dest))
+		return 0;
+	return (uintptr_t) & dest->buff;
+
 	while (! btin8k.get_freebufferforced(& dest))
 		ASSERT(0);
 	return (uintptr_t) & dest->buff;
