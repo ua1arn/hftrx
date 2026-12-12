@@ -48,6 +48,8 @@ static void bt_sco_reset_framing(void)
     usbh_bt_inst_t * const bt = g_active_bt;
     const bool is_16k = (bt != NULL && bt->sco_sample_rate >= 16000U);
 
+    const buf_vtable_t * const vtbl_tx = is_16k ? & btout16k_vtable : & btout8k_vtable;
+    const buf_vtable_t * const vtbl_rx = is_16k ? & btin16k_vtable : & btin8k_vtable;
     if (g_sco_pcm_tx_cur != 0)
     {
         if (is_16k) release_dmabufferbtout16k(g_sco_pcm_tx_cur);
@@ -173,6 +175,8 @@ static const buf_vtable_t g_bt_sco_out_framed_vt =
     bt_sco_out_save,
     bt_sco_out_cachesize,
     bt_sco_out_datasize,
+	sizeof (int16_t),	// ???
+	"g_bt_sco_out_framed_vt"
 };
 /* --- SCO IN (EHCI DMA -> strip 3-byte HCI SCO header -> DSP raw PCM) --- */
 
@@ -215,6 +219,8 @@ static void bt_sco_in_save(uintptr_t addr)
     }
 
     const bool is_16k = (bt->sco_sample_rate >= 16000U);
+    const buf_vtable_t * const vtbl_tx = is_16k ? & btout16k_vtable : & btout8k_vtable;
+    const buf_vtable_t * const vtbl_rx = is_16k ? & btin16k_vtable : & btin8k_vtable;
     const uint32_t dsp_buf_bytes = (uint32_t)(is_16k ? datasize_dmabufferbtin16k() : datasize_dmabufferbtin8k());
 
     uint32_t read_off = 0;
@@ -259,6 +265,8 @@ static const buf_vtable_t g_bt_sco_in_framed_vt =
     bt_sco_in_save,
     bt_sco_in_cachesize,
     bt_sco_in_datasize,
+	sizeof (int16_t),
+	"g_bt_sco_in_framed_vt"
 };
 
 /* --- Descriptor Parser & Transfer Callbacks --- */

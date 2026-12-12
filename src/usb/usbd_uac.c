@@ -844,10 +844,11 @@ static USBD_StatusTypeDef USBD_UAC_DataOut(USBD_HandleTypeDef *pdev, uint_fast8_
 	case USBD_EP_AUDIO_OUT:
 		/* UAC EP OUT */
 		{
+			const buf_vtable_t * const vtbl = & dmabufferuacout48_vtable;
 			// use audio data
-			const uintptr_t addr = allocate_dmabufferuacout48();
+			const uintptr_t addr = vtbl->allocate();
 			memcpy((void *) addr, uacout48buff, UAC_GROUPING_DMAC * UACOUT_AUDIO48_DATASIZE_DMAC);
-			save_dmabufferuacout48(addr);
+			vtbl->save(addr);
 			/* Prepare Out endpoint to receive next audio data packet */
 			USBD_LL_PrepareReceive(pdev, USB_ENDPOINT_OUT(epnum), uacout48buff,UAC_GROUPING_DMAC * UACOUT_AUDIO48_DATASIZE_DMAC);
 		}

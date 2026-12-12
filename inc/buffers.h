@@ -998,10 +998,10 @@ typedef struct buf_vtable_tag {
     void         (*save)(uintptr_t addr);
     int_fast32_t (*cachesize)(void);
     int_fast32_t (*datasize)(void);
+    size_t		 dw;
+    const char * name;
 } buf_vtable_t;
 
-extern const buf_vtable_t g_uac_host_in48_vt;
-extern const buf_vtable_t g_uac_host_out48_vt;
 extern const buf_vtable_t dmabuffer16rx_vtable;
 extern const buf_vtable_t dmabuffer16tx_vtable;
 extern const buf_vtable_t dmabufferhdmi48tx_vtable;
@@ -1015,8 +1015,14 @@ extern const buf_vtable_t dmabufferuacin48_vtable;
 extern const buf_vtable_t dmabufferuacinrts96_vtable;
 extern const buf_vtable_t dmabufferuacinrts192_vtable;
 extern const buf_vtable_t dmabuffer32rts192_vtable;
+extern const buf_vtable_t g_uac_host_in48_vt;
+extern const buf_vtable_t g_uac_host_out48_vt;
 extern const buf_vtable_t g_bt_sco_out8k_vt;
 extern const buf_vtable_t g_bt_sco_in8k_vt;
+extern const buf_vtable_t btout16k_vtable;
+extern const buf_vtable_t btout8k_vtable;
+extern const buf_vtable_t btin16k_vtable;
+extern const buf_vtable_t btin8k_vtable;
 
 /* audio samples for recording */
 unsigned takerecordbuffer(void * * dest);

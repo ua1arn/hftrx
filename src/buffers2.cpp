@@ -1969,6 +1969,8 @@ const buf_vtable_t g_uac_host_out48_vt = {
     .save      = save_dmabufferusbhostout48,
     .cachesize = cachesize_dmabufferusbhostout48,
     .datasize  = datasize_dmabufferusbhostout48,
+	usbhostout48_t::ss,
+	"g_uac_host_out48_vt"
 };
 #endif
 
@@ -2063,6 +2065,8 @@ const buf_vtable_t g_uac_host_in48_vt = {
     .save      = save_dmabufferusbhostin48,
     .cachesize = cachesize_dmabufferusbhostin48,
     .datasize  = datasize_dmabufferusbhostin48,
+	usbhostin48_t::ss,
+	"g_uac_host_in48_vt"
 };
 
 #endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
@@ -5181,6 +5185,8 @@ const buf_vtable_t dmabuffer16rx_vtable =
 	save_dmabuffer16rx,
 	cachesize_dmabuffer16rx,
 	datasize_dmabuffer16rx,
+	voice16rx_t::ss,
+	"dmabuffer16rx_vtable"
 };
 
 const buf_vtable_t dmabuffer16tx_vtable =
@@ -5191,7 +5197,10 @@ const buf_vtable_t dmabuffer16tx_vtable =
 	save_dmabuffer16tx,
 	cachesize_dmabuffer16tx,
 	datasize_dmabuffer16tx,
+	voice16tx_t::ss,
+	"dmabuffer16tx_vtable"
 };
+
 
 const buf_vtable_t dmabufferhdmi48tx_vtable =
 {
@@ -5201,8 +5210,11 @@ const buf_vtable_t dmabufferhdmi48tx_vtable =
 	save_dmabufferhdmi48tx,
 	cachesize_dmabufferhdmi48tx,
 	datasize_dmabufferhdmi48tx,
+	hdmi48tx_t::ss,
+	"dmabufferhdmi48tx_vtable"
 };
 
+#if 0
 const buf_vtable_t dmabuffer16rx8k_vtable =
 {
 	allocate_dmabuffer16rx8k,
@@ -5211,6 +5223,8 @@ const buf_vtable_t dmabuffer16rx8k_vtable =
 	save_dmabuffer16rx8k,
 	cachesize_dmabuffer16rx8k,
 	datasize_dmabuffer16rx8k,
+	voice16rx_taa::ss,
+	"dmabuffer16rx8k_vtable"
 };
 
 const buf_vtable_t dmabuffer16tx8k_vtable =
@@ -5221,7 +5235,10 @@ const buf_vtable_t dmabuffer16tx8k_vtable =
 	save_dmabuffer16tx8k,
 	cachesize_dmabuffer16tx8k,
 	datasize_dmabuffer16tx8k,
+	voice16rx_taa::ss,
+	"dmabuffer16tx8k_vtable"
 };
+#endif
 
 const buf_vtable_t dmabuffer32rx_vtable =
 {
@@ -5231,6 +5248,8 @@ const buf_vtable_t dmabuffer32rx_vtable =
 	save_dmabuffer32rx,
 	cachesize_dmabuffer32rx,
 	datasize_dmabuffer32rx,
+	voice32rx_t::ss,
+	"dmabuffer32rx_vtable"
 };
 
 const buf_vtable_t dmabuffer32tx_vtable =
@@ -5241,8 +5260,11 @@ const buf_vtable_t dmabuffer32tx_vtable =
 	save_dmabuffer32tx,
 	cachesize_dmabuffer32tx,
 	datasize_dmabuffer32tx,
+	voice32tx_t::ss,
+	"dmabuffer32tx_vtable"
 };
 
+#if 0
 const buf_vtable_t dmabuffer32tx_sub_vtable =
 {
 	allocate_dmabuffer32tx_sub,
@@ -5251,7 +5273,10 @@ const buf_vtable_t dmabuffer32tx_sub_vtable =
 	save_dmabuffer32tx_sub,
 	cachesize_dmabuffer32tx_sub,
 	datasize_dmabuffer32tx_sub,
+	voice32tx_t::ss,
+	"dmabuffer32tx_sub_vtable"
 };
+#endif
 
 const buf_vtable_t dmabufferuacout48_vtable =
 {
@@ -5261,6 +5286,8 @@ const buf_vtable_t dmabufferuacout48_vtable =
 	save_dmabufferuacout48,
 	cachesize_dmabufferuacout48,
 	datasize_dmabufferuacout48,
+	uacout48_t::ss,
+	"dmabufferuacout48_vtable"
 };
 
 const buf_vtable_t dmabufferuacin48_vtable =
@@ -5271,8 +5298,11 @@ const buf_vtable_t dmabufferuacin48_vtable =
 	save_dmabufferuacin48,
 	cachesize_dmabufferuacin48,
 	datasize_dmabufferuacin48,
+	uacin48_t::ss,
+	"dmabufferuacin48_vtable"
 };
 
+#if WITHRTS96
 const buf_vtable_t dmabufferuacinrts96_vtable =
 {
 	allocate_dmabufferuacinrts96,
@@ -5281,8 +5311,12 @@ const buf_vtable_t dmabufferuacinrts96_vtable =
 	save_dmabufferuacinrts96,
 	cachesize_dmabufferuacinrts96,
 	datasize_dmabufferuacinrts96,
+	uacinrts96_t::ss,
+	"dmabufferuacinrts96_vtable"
 };
+#endif
 
+#if WITHRTS192
 const buf_vtable_t dmabufferuacinrts192_vtable =
 {
 	allocate_dmabufferuacinrts192,
@@ -5291,7 +5325,10 @@ const buf_vtable_t dmabufferuacinrts192_vtable =
 	save_dmabufferuacinrts192,
 	cachesize_dmabufferuacinrts192,
 	datasize_dmabufferuacinrts192,
+	uacinrts192_t::ss,
+	"dmabufferuacinrts192_vtable"
 };
+#endif
 
 //const buf_vtable_t dmabuffer32rts192_vtable =
 //{
@@ -5301,6 +5338,8 @@ const buf_vtable_t dmabufferuacinrts192_vtable =
 //	save_dmabuffer32rts192,
 //	cachesize_dmabuffer32rts192,
 //	datasize_dmabuffer32rts192,
+//voice16rx_taa::ss,
+//"dmabuffer32rts192_vtable"
 //};
 
 const buf_vtable_t g_bt_sco_in8k_vt = {
@@ -5310,6 +5349,8 @@ const buf_vtable_t g_bt_sco_in8k_vt = {
     .save      = save_dmabufferbtin8k,
     .cachesize = cachesize_dmabufferbtin8k,
     .datasize  = datasize_dmabufferbtin8k,
+	btio8k_t::ss,
+	"g_bt_sco_in8k_vt"
 };
 
 const buf_vtable_t g_bt_sco_out8k_vt = {
@@ -5319,6 +5360,8 @@ const buf_vtable_t g_bt_sco_out8k_vt = {
     .save      = save_dmabufferbtout8k,
     .cachesize = cachesize_dmabufferbtout8k,
     .datasize  = datasize_dmabufferbtout8k,
+	btio8k_t::ss,
+	"g_bt_sco_out8k_vt"
 };
 
 

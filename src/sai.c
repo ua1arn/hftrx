@@ -30,7 +30,7 @@ typedef struct codechw
 
 static void hardware_dummy_dma_initialize(const buf_vtable_t * vtbl)
 {
-
+	(void) vtbl;
 }
 static void hardware_dummy_initialize(void)
 {
@@ -69,6 +69,8 @@ const buf_vtable_t dummy_vtable =
 	NULL,
 	NULL,
 	NULL,
+	1,
+	"dummy_vtable"
 };
 
 #if WITHINTEGRATEDDSP
@@ -4168,6 +4170,7 @@ void I2S_PCM1_IrqHandler(void)
 
 static void T507_AHUB_handler_RX(unsigned apbifrxix)
 {
+    const buf_vtable_t * const vtbl = & dmabuffer32rx_vtable;
 	if (! (AHUB->APBIF_RX [apbifrxix].APBIF_RXn_CTRL & (UINT32_C(1) << 4)))	// RXn_START
 		return;
 	const uint_fast32_t rxsts = AHUB->APBIF_RX [apbifrxix].APBIF_RXnIRQ_STS & AHUB->APBIF_RX [apbifrxix].APBIF_RXnIRQ_CTRL;
@@ -4189,7 +4192,7 @@ static void T507_AHUB_handler_RX(unsigned apbifrxix)
 
 			if (addr == 0)
 			{
-				addr = allocate_dmabuffer32rx();
+				addr = vtbl->allocate();
 				n = 0;
 			}
 
@@ -4227,7 +4230,7 @@ static void T507_AHUB_handler_RX(unsigned apbifrxix)
 
 			if (n >= DMABUFFSIZE32RX)
 			{
-				save_dmabuffer32rx(addr);
+				vtbl->save(addr);
 				addr = 0;
 			}
 		}
@@ -4236,6 +4239,7 @@ static void T507_AHUB_handler_RX(unsigned apbifrxix)
 
 static void T507_AHUB_handler_TX(unsigned apbiftxix)
 {
+    const buf_vtable_t * const vtbl = & dmabuffer32tx_vtable;
 	if (! (AHUB->APBIF_TX [apbiftxix].APBIF_TXn_CTRL & (UINT32_C(1) << 4)))	// TXn_START
 		return;
 	const uint_fast32_t txsts = AHUB->APBIF_TX [apbiftxix].APBIF_TXnIRQ_STS & AHUB->APBIF_TX [apbiftxix].APBIF_TXnIRQ_CTRL;
@@ -4257,7 +4261,7 @@ static void T507_AHUB_handler_TX(unsigned apbiftxix)
 
 			if (addr == 0)
 			{
-				addr = getfilled_dmabuffer32tx();
+				addr = vtbl->getfilled();
 				n = 0;
 			}
 
@@ -4295,7 +4299,7 @@ static void T507_AHUB_handler_TX(unsigned apbiftxix)
 			cc -= chunk;
 			if (n >= DMABUFFSIZE32TX)
 			{
-				release_dmabuffer32tx(addr);
+				vtbl->release(addr);
 				addr = 0;
 			}
 		}
@@ -5474,12 +5478,12 @@ static dmac_list_t DMAC_I2S0_RX_codec1;
 static void DMAC_I2S0_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 0;	// I2S0
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16RX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_RX_portaddr(I2S0, ix);
 	const unsigned srcDRQ = I2Sx_RX_DRQ(I2S0, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -5532,12 +5536,12 @@ static dmac_list_t DMAC_I2S0_TX_codec1;
 static void DMAC_I2S0_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 0;	// I2S0
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16TX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_TX_portaddr(I2S0, ix);
 	const unsigned dstDRQ = I2Sx_TX_DRQ(I2S0, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -5594,12 +5598,12 @@ static dmac_list_t DMAC_I2S1_RX_codec1;
 static void DMAC_I2S1_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16RX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_RX_portaddr(I2S1, ix);
 	const unsigned srcDRQ = I2Sx_RX_DRQ(I2S1, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -5652,12 +5656,12 @@ static dmac_list_t DMAC_I2S1_TX_codec1;
 static void DMAC_I2S1_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16TX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_TX_portaddr(I2S1, ix);
 	const unsigned dstDRQ = I2Sx_TX_DRQ(I2S1, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -5710,12 +5714,12 @@ static dmac_list_t DMAC_I2S1_TX_hdmi48;
 static void DMAC_I2S1_TX_initialize_hdmi48(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
-	const size_t dw = sizeof (hdmi48bufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_HDMI_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZEHDMI48TX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_TX_portaddr(I2S1, ix);
 	const unsigned dstDRQ = I2Sx_TX_DRQ(I2S1, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -5768,12 +5772,12 @@ static dmac_list_t DMAC_I2S1_RX_codec1_8k;
 static void DMAC_I2S1_RX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16RX8K * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_RX_portaddr(I2S1, ix);
 	const unsigned srcDRQ = I2Sx_RX_DRQ(I2S1, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -5826,12 +5830,12 @@ static dmac_list_t DMAC_I2S1_TX_codec1_8k;
 static void DMAC_I2S1_TX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16TX8K * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_TX_portaddr(I2S1, ix);
 	const unsigned dstDRQ = I2Sx_TX_DRQ(I2S1, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -5888,12 +5892,12 @@ static dmac_list_t DMAC_I2S2_TX_codec1;
 static void DMAC_I2S2_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 2;	// I2S2
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16TX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_TX_portaddr(I2S2, ix);
 	const unsigned dstDRQ = I2Sx_TX_DRQ(I2S2, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -5954,7 +5958,7 @@ static void DMAC_I2S1_RX_initialize_fpga(const buf_vtable_t * vtbl)
 	const unsigned dmach = DMAC_FPGA_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE32RX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_RX_portaddr(I2S1, ix);
 	const unsigned srcDRQ = I2Sx_RX_DRQ(I2S1, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -6014,12 +6018,12 @@ static dmac_list_t DMAC_I2S2_RX_codec1;
 static void DMAC_I2S2_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 2;	// I2S2
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16RX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_RX_portaddr(I2S2, ix);
 	const unsigned srcDRQ = I2Sx_RX_DRQ(I2S2, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -6072,12 +6076,12 @@ static dmac_list_t DMAC_I2S2_RX_fpga;
 static void DMAC_I2S2_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 2;	// I2S2
-	const size_t dw = sizeof (IFADCvalue_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_FPGA_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE32RX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_RX_portaddr(I2S2, ix);
 	const unsigned srcDRQ = I2Sx_RX_DRQ(I2S2, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -6136,12 +6140,12 @@ static dmac_list_t DMAC_I2S1_TX_fpga;
 static void DMAC_I2S1_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 1;	// I2S1
-	const size_t dw = sizeof (IFDACvalue_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_FPGA_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE32TX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_TX_portaddr(I2S1, ix);
 	const unsigned dstDRQ = I2Sx_TX_DRQ(I2S1, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -6197,12 +6201,12 @@ static dmac_list_t DMAC_I2S2_TX_fpga;
 static void DMAC_I2S2_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 2;	// I2S2
-	const size_t dw = sizeof (IFDACvalue_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_FPGA_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE32TX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_TX_portaddr(I2S2, ix);
 	const unsigned dstDRQ = I2Sx_TX_DRQ(I2S2, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -6307,23 +6311,23 @@ static unsigned awusbadj(unsigned nbytes)
 
 #if WITHUSBHW && WITHUSBUACOUT && defined (WITHUSBHW_DEVICE)
 
-static uintptr_t dma_invalidateuacout48(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabufferuacout48() % DCACHEROWSIZE) == 0);
-	dcache_invalidate(addr, cachesize_dmabufferuacout48());
-	return addr;
-}
-
-/* Приём от USB */
-static void DMAC_USB_RX_handler_UACOUT48(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	const uintptr_t newaddr = dma_invalidateuacout48(allocate_dmabufferuacout48());
-	const uintptr_t addr = DMAC_RX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что принятыми данными */
-	save_dmabufferuacout48(addr);
-}
+//static uintptr_t dma_invalidateuacout48(uintptr_t addr)
+//{
+//	ASSERT((addr % DCACHEROWSIZE) == 0);
+//	ASSERT((cachesize_dmabufferuacout48() % DCACHEROWSIZE) == 0);
+//	dcache_invalidate(addr, cachesize_dmabufferuacout48());
+//	return addr;
+//}
+//
+///* Приём от USB */
+//static void DMAC_USB_RX_handler_UACOUT48(void * ctx, unsigned dmach, unsigned irqbits)
+//{
+//	const uintptr_t newaddr = dma_invalidateuacout48(allocate_dmabufferuacout48());
+//	const uintptr_t addr = DMAC_RX_swap(ctx, dmach, newaddr, irqbits);
+//
+//	/* Работа с только что принятыми данными */
+//	save_dmabufferuacout48(addr);
+//}
 
 static dmac_list_t DMAC_USB_RX_UACOUT48;
 
@@ -6333,7 +6337,7 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 	const unsigned dmach = DMAC_USBUAC48_RX_Ch;
 	PRINTF("%s: start=%d\n", __func__, !! start);
 	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
-	const unsigned NBYTES = datasize_dmabufferuacout48();
+	const unsigned NBYTES = vtbl->datasize();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const size_t dw = awusbadj(NBYTES);
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
@@ -6389,23 +6393,23 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 
 #if WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE)
 
-static uintptr_t dma_flushuacin48(uintptr_t addr)
-{
-	dcache_clean(addr, cachesize_dmabufferuacin48());
-	return addr;
-}
-
-/* Передача в host */
-static void DMAC_USB_TX_handler_UACIN48(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_flushuacin48(getfilled_dmabufferuacin48());
-	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что передаными данными */
-	release_dmabufferuacin48(addr);
-}
+//static uintptr_t dma_flushuacin48(uintptr_t addr)
+//{
+//	dcache_clean(addr, cachesize_dmabufferuacin48());
+//	return addr;
+//}
+//
+///* Передача в host */
+//static void DMAC_USB_TX_handler_UACIN48(void * ctx, unsigned dmach, unsigned irqbits)
+//{
+//	dmac_list_t * const tl = (dmac_list_t *) ctx;
+//	const buf_vtable_t * const vtbl = tl->vtbl;
+//	const uintptr_t newaddr = dma_flushuacin48(getfilled_dmabufferuacin48());
+//	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
+//
+//	/* Работа с только что передаными данными */
+//	release_dmabufferuacin48(addr);
+//}
 
 static dmac_list_t DMAC_USB_TX_UACIN48;
 
@@ -6415,7 +6419,7 @@ void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 	const unsigned dmach = DMAC_USBUAC48_TX_Ch;
 	PRINTF("%s: start=%d\n", __func__, !! start);
 	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
-	const unsigned NBYTES = datasize_dmabufferuacin48();
+	const unsigned NBYTES = vtbl->datasize();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const size_t dw = awusbadj(NBYTES);
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
@@ -6468,23 +6472,23 @@ void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 }
 
 
-static uintptr_t dma_flushuacinrts96(uintptr_t addr)
-{
-	dcache_clean(addr, cachesize_dmabufferuacinrts96());
-	return addr;
-}
-
-/* Передача в host */
-static void DMAC_USB_TX_handler_UACINRTS96(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_flushuacinrts96(getfilled_dmabufferuacinrts96());
-	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что передаными данными */
-	release_dmabufferuacinrts96(addr);
-}
+//static uintptr_t dma_flushuacinrts96(uintptr_t addr)
+//{
+//	dcache_clean(addr, cachesize_dmabufferuacinrts96());
+//	return addr;
+//}
+//
+///* Передача в host */
+//static void DMAC_USB_TX_handler_UACINRTS96(void * ctx, unsigned dmach, unsigned irqbits)
+//{
+//	dmac_list_t * const tl = (dmac_list_t *) ctx;
+//	const buf_vtable_t * const vtbl = tl->vtbl;
+//	const uintptr_t newaddr = dma_flushuacinrts96(getfilled_dmabufferuacinrts96());
+//	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
+//
+//	/* Работа с только что передаными данными */
+//	release_dmabufferuacinrts96(addr);
+//}
 
 static dmac_list_t DMAC_USB_TX_UACINRTS96;
 
@@ -6494,7 +6498,7 @@ void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
 	PRINTF("%s: start=%d\n", __func__, !! start);
 	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
-	const unsigned NBYTES = datasize_dmabufferuacinrts96();
+	const unsigned NBYTES = vtbl->datasize();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const size_t dw = awusbadj(NBYTES);
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
@@ -6546,23 +6550,23 @@ void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static uintptr_t dma_flushuacinrts192(uintptr_t addr)
-{
-	dcache_clean(addr, cachesize_dmabufferuacinrts192());
-	return addr;
-}
+//static uintptr_t dma_flushuacinrts192(uintptr_t addr)
+//{
+//	dcache_clean(addr, cachesize_dmabufferuacinrts192());
+//	return addr;
+//}
 
 /* Передача в host */
-static void DMAC_USB_TX_handler_UACINRTS192(void * ctx, unsigned dmach, unsigned irqbits)
-{
-	dmac_list_t * const tl = (dmac_list_t *) ctx;
-	const buf_vtable_t * const vtbl = tl->vtbl;
-	const uintptr_t newaddr = dma_flushuacinrts192(getfilled_dmabufferuacinrts192());
-	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
-
-	/* Работа с только что передаными данными */
-	release_dmabufferuacinrts192(addr);
-}
+//static void DMAC_USB_TX_handler_UACINRTS192(void * ctx, unsigned dmach, unsigned irqbits)
+//{
+//	dmac_list_t * const tl = (dmac_list_t *) ctx;
+//	const buf_vtable_t * const vtbl = tl->vtbl;
+//	const uintptr_t newaddr = dma_flushuacinrts192(getfilled_dmabufferuacinrts192());
+//	const uintptr_t addr = DMAC_TX_swap(ctx, dmach, newaddr, irqbits);
+//
+//	/* Работа с только что передаными данными */
+//	release_dmabufferuacinrts192(addr);
+//}
 
 static dmac_list_t DMAC_USB_TX_UACINRTS192;
 
@@ -6572,7 +6576,7 @@ void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
 	PRINTF("%s: start=%d\n", __func__, !! start);
 	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
-	const unsigned NBYTES = datasize_dmabufferuacinrts192();
+	const unsigned NBYTES = vtbl->datasize();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const size_t dw = awusbadj(NBYTES);
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
@@ -7255,12 +7259,12 @@ static dmac_list_t DMAC_AudioCodec_RX_codec1;
 
 static void DMAC_AudioCodec_RX_initialize_codec1(void)
 {
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16RX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = (uintptr_t) & AUDIO_CODEC->AC_ADC_RXDATA;
 	const unsigned dsbs = 2;	// DMA Source Block Size
 	const unsigned ddbs = 2;	// DMA Destination Block Size
@@ -7327,12 +7331,12 @@ static dmac_list_t DMAC_AudioCodec_TX_codec1;
 
 static void DMAC_AudioCodec_TX_initialize_codec1(void)
 {
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16TX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = (uintptr_t) & AUDIO_CODEC->AC_DAC_TXDATA;
 	const unsigned dsbs = 2;	// DMA Source Block Size
 	const unsigned ddbs = 2;	// DMA Destination Block Size
@@ -7502,12 +7506,12 @@ static dmac_list_t DMAC_DMIC_RX_codec1;
 
 static void DMAC_DMIC_RX_initialize_codec1(void)
 {
-	const size_t dw = sizeof (aubufv_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_DMIC_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE16RX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = (uintptr_t) & DMIC->DMIC_DATA;
 	const unsigned dsbs = 2;	// DMA Source Block Size
 	const unsigned ddbs = 2;	// DMA Destination Block Size
@@ -7802,12 +7806,12 @@ static dmac_list_t DMAC_I2S0_RX_fpga;
 static void DMAC_I2S0_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	unsigned ix = 0;	// I2S0
-	const size_t dw = sizeof (IFADCvalue_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_FPGA_RX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);		// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);	// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE32RX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_RX_portaddr(I2S0, ix);
 	const unsigned srcDRQ = I2Sx_RX_DRQ(I2S0, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
@@ -7860,12 +7864,12 @@ static dmac_list_t DMAC_I2S0_TX_fpga;
 static void DMAC_I2S0_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	const unsigned ix = 0;	// I2S0
-	const size_t dw = sizeof (IFDACvalue_t);
+	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_FPGA_TX_Ch;
 	const unsigned sdwt = dmac_desc_datawidth(dw * 8);	// DMA Source Data Width
 	const unsigned ddwt = dmac_desc_datawidth(dw * 8);		// DMA Destination Data Width
-	const unsigned NBYTES = DMABUFFSIZE32TX * dw;
+	const unsigned NBYTES = vtbl->datasize();
 	const uintptr_t portaddr = I2Sx_TX_portaddr(I2S0, ix);
 	const unsigned dstDRQ = I2Sx_TX_DRQ(I2S0, ix);
 	const unsigned dsbs = 2;	// DMA Source Block Size
