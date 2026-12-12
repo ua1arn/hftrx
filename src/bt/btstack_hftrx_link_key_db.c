@@ -244,3 +244,7 @@ static const btstack_link_key_db_t hftrx_bt_link_key_db = {
 const btstack_link_key_db_t *hftrx_bt_link_key_db_instance(void) {
     return &hftrx_bt_link_key_db;
 }
+
+_Static_assert(sizeof(hftrx_bt_link_key_store_t) == HFTRX_BT_NVM_STORAGE_SIZE,
+               "FRAM slot size mismatch with hftrx_bt_link_key_store_t");
+

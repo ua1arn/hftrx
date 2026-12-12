@@ -41,6 +41,7 @@
 
 #if WITHUSEUSBBT
 #include "btstack.h"
+#include "bt/btstack_hftrx_audio_spp.h"
 #endif /* WITHUSEUSBBT */
 
 #if WITHUSEFATFS
@@ -4374,9 +4375,6 @@ enum { BANDPROPS_COUNT = HBANDS_COUNT + XBANDS_COUNT };
 	 переменных в конфигурационном ОЗУ.
 */
 struct nvmap {
-#if WITHUSEUSBBT
-	uint8_t tlvbt [TLVBT_SIZE];
-#endif /* WITHUSEUSBBT */
 #if WITHENCODER2
 	uint8_t enc2state;
 	uint8_t enc2pos;			// выбраный пунки меню (второй валкодер)
@@ -4812,6 +4810,10 @@ struct nvmap {
 	uint8_t gforcexvrtr;	/* принудительно включить коммутацию трансвертора */
 #endif /* WITHDEBUG */
 
+#if WITHUSEUSBBT
+	uint8_t btkeys [HFTRX_BT_NVM_STORAGE_SIZE];
+#endif /* WITHUSEUSBBT */
+
 	uint8_t signature [sizeof nvramsign - 1];	/* сигнатура соответствия версии программы и содержимого NVRAM */
 } __PACKED;	// аттрибут GCC, исключает "дыры" в структуре. Так как в ОЗУ нет копии этой структуры, see also NVRAM_TYPE_BKPSRAM
 
@@ -4866,10 +4868,32 @@ struct nvmap {
 
 #if WITHUSEUSBBT
 
-unsigned nvram_tlv_getparam(unsigned * base)
+/**
+ * @brief Weak hook called by the BTstack Link Key DB adapter to read the persisted
+ *        link key table from non-volatile memory (NVRAM/FRAM/Flash) at startup.
+ * @param dst      Destination buffer of `max_len` bytes.
+ * @param max_len  Exact size in bytes of the serialized link key table.
+ * @return Number of bytes read (must equal `max_len` to validate stored table), or 0 if empty.
+ */
+uint32_t hftrx_bt_nvm_read(void *dst, uint32_t max_len)
 {
-	* base = OFFSETOF(struct nvmap, tlvbt);
-	return TLVBT_SIZE;
+	ASSERT(max_len <= HFTRX_BT_NVM_STORAGE_SIZE);
+	nvram_read(OFFSETOF(struct nvmap, btkeys), (uint8_t *) dst, max_len);
+	return max_len;
+}
+
+/**
+ * @brief Weak hook called by the BTstack Link Key DB adapter whenever a link key is
+ *        added, updated, or deleted so it can be persisted to NVRAM/FRAM/Flash.
+ * @param src  Source buffer containing the serialized link key table.
+ * @param len  Exact size in bytes of the serialized link key table.
+ * @return 0 on success, non-zero on write error.
+ */
+int hftrx_bt_nvm_write(const void *src, uint32_t len)
+{
+	ASSERT(len <= HFTRX_BT_NVM_STORAGE_SIZE);
+	nvram_write(OFFSETOF(struct nvmap, btkeys), (const uint8_t *) src, len);
+	return 0;
 }
 #endif /* WITHUSEUSBBT */
 

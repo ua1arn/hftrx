@@ -229,7 +229,7 @@ static uint8_t spp_service_buffer[150];
 static btstack_packet_callback_registration_t hci_event_callback_registration;
 
 static hci_con_handle_t sco_con_handle = HCI_CON_HANDLE_INVALID;
-static uint16_t         hsp_rfcomm_cid = 0;
+static uint8_t          hsp_rfcomm_connected = 0;
 
 static void sco_send_next_pcm_packet(void) {
     if (sco_con_handle == HCI_CON_HANDLE_INVALID) {
@@ -290,18 +290,18 @@ static void hsp_packet_handler(uint8_t packet_type, uint16_t channel, uint8_t *p
     switch (hci_event_hsp_meta_get_subevent_code(packet)) {
         case HSP_SUBEVENT_RFCOMM_CONNECTION_COMPLETE:
             if (hsp_subevent_rfcomm_connection_complete_get_status(packet) == ERROR_CODE_SUCCESS) {
-                hsp_rfcomm_cid = hsp_subevent_rfcomm_connection_complete_get_rfcomm_cid(packet);
+                hsp_rfcomm_connected = 1u;
             }
             break;
 
         case HSP_SUBEVENT_RFCOMM_DISCONNECTION_COMPLETE:
-            hsp_rfcomm_cid = 0;
+            hsp_rfcomm_connected = 0u;
             break;
 
         case HSP_SUBEVENT_AUDIO_CONNECTION_COMPLETE:
             if (hsp_subevent_audio_connection_complete_get_status(packet) == ERROR_CODE_SUCCESS) {
                 bt_sco_dma_reset();
-                sco_con_handle = hsp_subevent_audio_connection_complete_get_handle(packet);
+                sco_con_handle = hsp_subevent_audio_connection_complete_get_sco_handle(packet);
                 bt_sco_active  = 1u;
                 hci_request_sco_can_send_now_event();
             }

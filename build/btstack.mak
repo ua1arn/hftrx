@@ -99,6 +99,7 @@ C_INCLUDES += ${BTSTACK_ROOT}/3rd-party/hxcmod-player/mods
 C_INCLUDES += ${BTSTACK_ROOT}/3rd-party/md5
 C_INCLUDES += ${BTSTACK_ROOT}/3rd-party/yxml
 C_INCLUDES += ${BTSTACK_ROOT}/3rd-party/segger-rtt
+C_INCLUDES += ${BTSTACK_ROOT}/3rd-party/rijndael
 C_INCLUDES += ${BTSTACK_ROOT}/platform/embedded
 C_INCLUDES += ${BTSTACK_ROOT}/platform/lwip
 C_INCLUDES += ${BTSTACK_ROOT}/platform/lwip/port

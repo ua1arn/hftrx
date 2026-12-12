@@ -62,9 +62,11 @@
 //#include "hal_flash_bank_stm32.h"
 #include "hci_transport.h"
 #include "hci_transport_h2_stm32.h"
-#include "hci_transport_h2_tinyusb.h"
-#include "hci_transport_h2_cherryusb.h"
+//#include "hci_transport_h2_tinyusb.h"
+//#include "hci_transport_h2_cherryusb.h"
 #include "hci_transport_h2_usbh.h"
+
+#include "btstack_hftrx_audio_spp.h"
 
 #ifdef ENABLE_SEGGER_RTT
 #include "SEGGER_RTT.h"
@@ -73,6 +75,7 @@
 #include "hci_dump_embedded_stdout.h"
 #endif
 
+#if 0
 static int btactive;
 
 
@@ -241,10 +244,11 @@ static const hal_flash_bank_t hal_fram_bank_impl = {
 	/* void (*read)(..);              */ &hal_fram_read,
 	/* void (*write)(..);             */ &hal_fram_write,
 };
+#endif
 
 //////////////////////////////////////////////
 
-#if WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBTAUDIO && 0
 #define DRIVER_POLL_INTERVAL_MS          ((BTSSCALE * 10) - 1)	// вызов раз в 10 мс btstack_run_loop_embedded_execute_once
 
 // client
@@ -550,157 +554,48 @@ const btstack_audio_source_t * btstack_audio_storch_source_get_instance(void){
 
 uint_fast8_t hamradio_get_usbbth_active(void)
 {
-	return btactive;
-}
-
-void tuh_bth_mount_cb(uint8_t idx)
-{
-	if (btactive)
-		return;
-	PRINTF("tuh_bth_mount_cb: idx=%u\n", idx);
-    // start with BTstack init - especially configure HCI Transport
-    btstack_memory_init();
-    btstack_run_loop_init(btstack_run_loop_embedded_get_instance());
-
-    // uncomment to enable packet logger
-    ////hci_dump_init(hci_dump_embedded_stdout_get_instance());
-
-    // init HCI
-#if WITHTINYUSB
-    hci_init(hci_transport_h2_tinyusb_instance(idx), NULL);
-#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
-    hci_init(hci_transport_h2_usbh_instance(), NULL);
-#else /* WITHTINYUSB */
-    hci_init(hci_transport_h2_stm32_instance(), NULL);
-#endif /* WITHTINYUSB */
-
-#if 0
-    // setup TLV Flash Sector implementation
-//    const hal_flash_bank_t * hal_flash_bank_impl = hal_flash_bank_stm32_init_instance(
-//            &hal_flash_bank_context,
-//            0,//HAL_FLASH_BANK_SIZE,
-//			0,//HAL_FLASH_BANK_0_SECTOR,
-//			0,//HAL_FLASH_BANK_1_SECTOR,
-//			0,//HAL_FLASH_BANK_0_ADDR,
-//			0//HAL_FLASH_BANK_1_ADDR);
-    const btstack_tlv_t * btstack_tlv_impl = btstack_tlv_flash_bank_init_instance(
-            &btstack_tlv_flash_bank_context,
-			& hal_fram_bank_impl,
-            NULL);
-
-    // setup global tlv
-    btstack_tlv_set_instance(btstack_tlv_impl, &btstack_tlv_flash_bank_context);
-
-    // setup Link Key DB using TLV
-    const btstack_link_key_db_t * btstack_link_key_db = btstack_link_key_db_tlv_get_instance(btstack_tlv_impl, &btstack_tlv_flash_bank_context);
-    hci_set_link_key_db(btstack_link_key_db);
-#endif
-    // setup LE Device DB using TLV
-    ////le_device_db_tlv_configure(btstack_tlv_impl, &btstack_tlv_flash_bank_context);
-#if WITHUSEUSBBTAUDIO
-    // setup audio
-	btstack_audio_sink_set_instance(btstack_audio_storch_sink_get_instance());
-	btstack_audio_source_set_instance(btstack_audio_storch_source_get_instance());
-#endif /* WITHUSEUSBBTAUDIO */
-    // inform about BTstack state
-    hci_event_callback_registration.callback = &port_packet_handler;
-    hci_add_event_handler(&hci_event_callback_registration);
-
-    //hci_register_sco_packet_handler(&port_packet_handler);		// Used for HSP and HFP profiles.
-//
-    sdp_init();		// везде в примерах убрать
-    l2cap_init();	// везде в примерах убрать
-    a2dp_sink_init();
-    avrcp_init();
-    avrcp_controller_init();
-    avrcp_target_init();
-    rfcomm_init();	// везде в примерах убрать
-
-//    // Init profiles
-//    a2dp_sink_init();
-//    avrcp_init();
-//    avrcp_controller_init();
-//    avrcp_target_init();
-
-	// https://www.bluetooth.com/wp-content/uploads/Files/Specification/HTML/Core-54/out/en/host/generic-access-profile.html
-
-
-    // hand over to btstack embedded code
-#if WITHUSEUSBBTAUDIO || 1
-  //VERIFY(! a2dp_source_btstack_main(0, NULL));
-    VERIFY(! a2dp_sink_btstack_main(0, NULL));	// Тарнсивер получает звук - стерео, 44100
-    //VERIFY(! hfp_hf_btstack_main(0, NULL));			// Трансивер выглядит как гарнитура - двунаправленная передача, 16000, моно
-#endif /* WITHUSEUSBBTAUDIO */
-
-    spp_service_setup();	// трансивер виден как два serial порта
-
-    // https://bluetooth-pentest.narod.ru/software/bluetooth_class_of_device-service_generator.html
-#if WITHUSEUSBBTAUDIO
-     gap_set_class_of_device(0x00240414);	// audio+spp
-#else /* WITHUSEUSBBTAUDIO */
-     gap_set_class_of_device(0x400500);		// spp only
-#endif /* WITHUSEUSBBTAUDIO */
-
-    gap_set_security_level(LEVEL_2);
-    gap_ssp_set_authentication_requirement(SSP_IO_AUTHREQ_MITM_PROTECTION_NOT_REQUIRED_GENERAL_BONDING);
-
-    //gap_set_local_name(WITHBRANDSTR " TRX 00:00:00:00:00:00");
-    gap_set_local_name(WITHBRANDSTR " BTx");
-    gap_discoverable_control(1);
-
-    //gap_ssp_set_io_capability(SSP_IO_CAPABILITY_DISPLAY_YES_NO);
-    gap_ssp_set_io_capability(SSP_IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
-
-    gap_set_allow_role_switch(true);
-
-    // turn on!
-    hci_power_control(HCI_POWER_ON);
-
-    // go
-    //btstack_run_loop_execute();
-    btactive = 1;
+	return hftrx_bt_spp_is_connected();
 }
 
 uint_fast8_t buffers_get_btoutactive(void)
 {
-	return 0;
+	return bt_audio_is_connected();
 }
 
-void tuh_bth_umount_cb(uint8_t idx)
-{
-	PRINTF("tuh_bth_umount_cb: idx=%u\n", idx);
-	if (btactive)
-	{
-	    btactive = 0;
-
-	    rfcomm_deinit();
-	    l2cap_deinit();
-	    sdp_deinit();
-	    //hci_power_control(HCI_POWER_OFF);
-		hci_remove_event_handler(&hci_event_callback_registration);
-//		hci_deinit();
-		btstack_run_loop_deinit();
-		btstack_memory_deinit();
-	//	ASSERT(0);
-	}
-}
+//void tuh_bth_umount_cb(uint8_t idx)
+//{
+//	PRINTF("tuh_bth_umount_cb: idx=%u\n", idx);
+//	if (btactive)
+//	{
+//	    btactive = 0;
+//
+//	    rfcomm_deinit();
+//	    l2cap_deinit();
+//	    sdp_deinit();
+//	    //hci_power_control(HCI_POWER_OFF);
+//		hci_remove_event_handler(&hci_event_callback_registration);
+////		hci_deinit();
+//		btstack_run_loop_deinit();
+//		btstack_memory_deinit();
+//	//	ASSERT(0);
+//	}
+//}
 
 static void dpc_0p01_s_timer_fn(void * ctx)
 {
-	if (btactive)
-		btstack_run_loop_embedded_execute_once();
+	btstack_run_loop_embedded_execute_once();
 }
 
 /* Bluetooth initialize */
 void bt_initialize(void)
 {
-#if ! WITHTINYUSB
+
 	// For stm32 host library support
 	PRINTF("bt_initialize start\n");
-	tuh_bth_mount_cb(1);
+	btstack_hftrx_app_init();
 	PRINTF("bt_initialize done\n");
-#endif
 
+	btstack_hftrx_app_init();
 #if WITHUSEUSBBTAUDIO
 	{
 		static ticker_t ticker;

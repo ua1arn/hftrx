@@ -77,6 +77,11 @@ void hftrx_bt_cat_rx_buffer(const uint8_t *data, uint16_t len);
 /* ============================================================================
  * NON-VOLATILE LINK KEY STORAGE HOOKS (NVRAM / FRAM / FLASH)
  * ============================================================================ */
+/* Размер одной записи: 1 (valid) + 6 (bd_addr) + 16 (link_key) + 1 (pad) + 4 (type) + 4 (seq) = 32 байта */
+#define HFTRX_BT_NVM_ENTRY_SIZE     32u
+
+/* Полный размер области FRAM: 12 (заголовок) + N * 32 (записи) + 4 (CRC32) = 528 байт при N = 16 */
+#define HFTRX_BT_NVM_STORAGE_SIZE   (12u + (NVM_NUM_LINK_KEYS * HFTRX_BT_NVM_ENTRY_SIZE) + 4u)
 
 /**
  * @brief Weak hook called by the BTstack Link Key DB adapter to read the persisted

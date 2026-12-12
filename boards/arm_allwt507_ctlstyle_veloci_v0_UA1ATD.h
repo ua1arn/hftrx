@@ -333,7 +333,7 @@
 	//#define WITHLOOPBACKTEST	1	/* прослушивание микрофонного входа, генераторов */
 	//#define WITHMODEMIQLOOPBACK	1	/* модем получает собственные передаваемые квадратуры */
 
-	#if 0
+	#if 1
 		#define WITHUSEUSBBT		1	// Включение поддержки USB BT stick
 		//#define WITHUSEUSBBTAUDIO 1
 	#endif
