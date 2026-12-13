@@ -51,8 +51,8 @@ typedef struct {
     uint8_t             pending_sco_alt;
     uint16_t            sco_handle;         /* 12-bit Connection Handle for 3-byte HCI SCO header */
     uint32_t            sco_sample_rate;    /* 8000 or 16000 Hz */
-    const buf_vtable_t * vtable_tx;
-    const buf_vtable_t * vtable_rx;
+    const buf_vtable_t * vtable_tx;	// in
+    const buf_vtable_t * vtable_rx;	// out
 
     /* Transfer state flags */
     volatile bool       cmd_busy;

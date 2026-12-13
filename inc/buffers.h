@@ -845,68 +845,68 @@ void release_dmabufferuacinX(uintptr_t addr);	/* освободить буфер
 //int_fast32_t datasize_dmabufferuacout48(void); /* parameter for DMA usb audio48 from host */
 
 /* BT audio to radio, sample rate 8000 */
-uintptr_t allocate_dmabufferbtout8k(void); /* take free buffer BT audio to radio, sample rate 8000 */
-uintptr_t getfilled_dmabufferbtout8k(void); /* take from queue BT audio to radio, sample rate 8000 */
-void release_dmabufferbtout8k(uintptr_t addr);  /* release BT audio to radio, sample rate 8000 */
-void save_dmabufferbtout8k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 8000 */
-int_fast32_t cachesize_dmabufferbtout8k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 8000 */
-int_fast32_t datasize_dmabufferbtout8k(void); /* parameter for DMA BT audio to radio, sample rate 8000 */
-
-/* BT audio to radio, sample rate 16000 */
-uintptr_t allocate_dmabufferbtout16k(void); /* take free buffer BT audio to radio, sample rate 16000 */
-uintptr_t getfilled_dmabufferbtout16k(void); /* take from queue BT audio to radio, sample rate 16000 */
-void release_dmabufferbtout16k(uintptr_t addr);  /* release BT audio to radio, sample rate 16000 */
-void save_dmabufferbtout16k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 16000 */
-int_fast32_t cachesize_dmabufferbtout16k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 16000 */
-int_fast32_t datasize_dmabufferbtout16k(void); /* parameter for DMA BT audio to radio, sample rate 16000 */
-
-/* BT audio to radio, sample rate 32000 */
-uintptr_t allocate_dmabufferbtout32k(void); /* take free buffer BT audio to radio, sample rate 32000 */
-uintptr_t getfilled_dmabufferbtout32k(void); /* take from queue BT audio to radio, sample rate 32000 */
-void release_dmabufferbtout32k(uintptr_t addr);  /* release BT audio to radio, sample rate 32000 */
-void save_dmabufferbtout32k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 32000 */
-int_fast32_t cachesize_dmabufferbtout32k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 32000 */
-int_fast32_t datasize_dmabufferbtout32k(void); /* parameter for DMA BT audio to radio, sample rate 32000 */
-
-/* BT audio to radio, sample rate 44100 */
-uintptr_t allocate_dmabufferbtout44p1k(void); /* take free buffer BT audio to radio, sample rate 44100 */
-uintptr_t getfilled_dmabufferbtout44p1k(void); /* take from queue BT audio to radio, sample rate 44100 */
-void release_dmabufferbtout44p1k(uintptr_t addr);  /* release BT audio to radio, sample rate 44100 */
-void save_dmabufferbtout44p1k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 44100 */
-int_fast32_t cachesize_dmabufferbtout44p1k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 44100 */
-int_fast32_t datasize_dmabufferbtout44p1k(void); /* parameter for DMA BT audio to radio, sample rate 44100 */
-
-/* BT audio from radio, sample rate 8000 */
-uintptr_t allocate_dmabufferbtin8k(void); /* take free buffer BT audio from radio, sample rate 8000 */
-uintptr_t getfilled_dmabufferbtin8k(void); /* take from queue BT audio from radio, sample rate 8000 */
-void release_dmabufferbtin8k(uintptr_t addr);  /* release BT audio from radio, sample rate 8000 */
-void save_dmabufferbtin8k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 8000 */
-int_fast32_t cachesize_dmabufferbtin8k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 8000 */
-int_fast32_t datasize_dmabufferbtin8k(void); /* parameter for DMA BT audio from radio, sample rate 8000 */
-
-/* BT audio from radio, sample rate 16000 */
-uintptr_t allocate_dmabufferbtin16k(void); /* take free buffer BT audio from radio, sample rate 16000 */
-uintptr_t getfilled_dmabufferbtin16k(void); /* take from queue BT audio from radio, sample rate 16000 */
-void release_dmabufferbtin16k(uintptr_t addr);  /* release BT audio from radio, sample rate 16000 */
-void save_dmabufferbtin16k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 16000 */
-int_fast32_t cachesize_dmabufferbtin16k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 16000 */
-int_fast32_t datasize_dmabufferbtin16k(void); /* parameter for DMA BT audio from radio, sample rate 16000 */
-
-/* BT audio from radio, sample rate 32000 */
-uintptr_t allocate_dmabufferbtin32k(void); /* take free buffer BT audio from radio, sample rate 32000 */
-uintptr_t getfilled_dmabufferbtin32k(void); /* take from queue BT audio from radio, sample rate 32000 */
-void release_dmabufferbtin32k(uintptr_t addr);  /* release BT audio from radio, sample rate 32000 */
-void save_dmabufferbtin32k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 32000 */
-int_fast32_t cachesize_dmabufferbtin32k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 32000 */
-int_fast32_t datasize_dmabufferbtin32k(void); /* parameter for DMA BT audio from radio, sample rate 32000 */
-
-/* BT audio from radio, sample rate 44100 */
-uintptr_t allocate_dmabufferbtin44p1k(void); /* take free buffer BT audio from radio, sample rate 44100 */
-uintptr_t getfilled_dmabufferbtin44p1k(void); /* take from queue BT audio from radio, sample rate 44100 */
-void release_dmabufferbtin44p1k(uintptr_t addr);  /* release BT audio from radio, sample rate 44100 */
-void save_dmabufferbtin44p1k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 44100 */
-int_fast32_t cachesize_dmabufferbtin44p1k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 44100 */
-int_fast32_t datasize_dmabufferbtin44p1k(void); /* parameter for DMA BT audio from radio, sample rate 44100 */
+//uintptr_t allocate_dmabufferbtout8k(void); /* take free buffer BT audio to radio, sample rate 8000 */
+//uintptr_t getfilled_dmabufferbtout8k(void); /* take from queue BT audio to radio, sample rate 8000 */
+//void release_dmabufferbtout8k(uintptr_t addr);  /* release BT audio to radio, sample rate 8000 */
+//void save_dmabufferbtout8k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 8000 */
+//int_fast32_t cachesize_dmabufferbtout8k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 8000 */
+//int_fast32_t datasize_dmabufferbtout8k(void); /* parameter for DMA BT audio to radio, sample rate 8000 */
+//
+///* BT audio to radio, sample rate 16000 */
+//uintptr_t allocate_dmabufferbtout16k(void); /* take free buffer BT audio to radio, sample rate 16000 */
+//uintptr_t getfilled_dmabufferbtout16k(void); /* take from queue BT audio to radio, sample rate 16000 */
+//void release_dmabufferbtout16k(uintptr_t addr);  /* release BT audio to radio, sample rate 16000 */
+//void save_dmabufferbtout16k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 16000 */
+//int_fast32_t cachesize_dmabufferbtout16k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 16000 */
+//int_fast32_t datasize_dmabufferbtout16k(void); /* parameter for DMA BT audio to radio, sample rate 16000 */
+//
+///* BT audio to radio, sample rate 32000 */
+//uintptr_t allocate_dmabufferbtout32k(void); /* take free buffer BT audio to radio, sample rate 32000 */
+//uintptr_t getfilled_dmabufferbtout32k(void); /* take from queue BT audio to radio, sample rate 32000 */
+//void release_dmabufferbtout32k(uintptr_t addr);  /* release BT audio to radio, sample rate 32000 */
+//void save_dmabufferbtout32k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 32000 */
+//int_fast32_t cachesize_dmabufferbtout32k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 32000 */
+//int_fast32_t datasize_dmabufferbtout32k(void); /* parameter for DMA BT audio to radio, sample rate 32000 */
+//
+///* BT audio to radio, sample rate 44100 */
+//uintptr_t allocate_dmabufferbtout44p1k(void); /* take free buffer BT audio to radio, sample rate 44100 */
+//uintptr_t getfilled_dmabufferbtout44p1k(void); /* take from queue BT audio to radio, sample rate 44100 */
+//void release_dmabufferbtout44p1k(uintptr_t addr);  /* release BT audio to radio, sample rate 44100 */
+//void save_dmabufferbtout44p1k(uintptr_t addr); /* save to queue BT audio to radio, sample rate 44100 */
+//int_fast32_t cachesize_dmabufferbtout44p1k(void); /* parameter for cache manipulation functions BT audio to radio, sample rate 44100 */
+//int_fast32_t datasize_dmabufferbtout44p1k(void); /* parameter for DMA BT audio to radio, sample rate 44100 */
+//
+///* BT audio from radio, sample rate 8000 */
+//uintptr_t allocate_dmabufferbtin8k(void); /* take free buffer BT audio from radio, sample rate 8000 */
+//uintptr_t getfilled_dmabufferbtin8k(void); /* take from queue BT audio from radio, sample rate 8000 */
+//void release_dmabufferbtin8k(uintptr_t addr);  /* release BT audio from radio, sample rate 8000 */
+//void save_dmabufferbtin8k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 8000 */
+//int_fast32_t cachesize_dmabufferbtin8k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 8000 */
+//int_fast32_t datasize_dmabufferbtin8k(void); /* parameter for DMA BT audio from radio, sample rate 8000 */
+//
+///* BT audio from radio, sample rate 16000 */
+//uintptr_t allocate_dmabufferbtin16k(void); /* take free buffer BT audio from radio, sample rate 16000 */
+//uintptr_t getfilled_dmabufferbtin16k(void); /* take from queue BT audio from radio, sample rate 16000 */
+//void release_dmabufferbtin16k(uintptr_t addr);  /* release BT audio from radio, sample rate 16000 */
+//void save_dmabufferbtin16k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 16000 */
+//int_fast32_t cachesize_dmabufferbtin16k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 16000 */
+//int_fast32_t datasize_dmabufferbtin16k(void); /* parameter for DMA BT audio from radio, sample rate 16000 */
+//
+///* BT audio from radio, sample rate 32000 */
+//uintptr_t allocate_dmabufferbtin32k(void); /* take free buffer BT audio from radio, sample rate 32000 */
+//uintptr_t getfilled_dmabufferbtin32k(void); /* take from queue BT audio from radio, sample rate 32000 */
+//void release_dmabufferbtin32k(uintptr_t addr);  /* release BT audio from radio, sample rate 32000 */
+//void save_dmabufferbtin32k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 32000 */
+//int_fast32_t cachesize_dmabufferbtin32k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 32000 */
+//int_fast32_t datasize_dmabufferbtin32k(void); /* parameter for DMA BT audio from radio, sample rate 32000 */
+//
+///* BT audio from radio, sample rate 44100 */
+//uintptr_t allocate_dmabufferbtin44p1k(void); /* take free buffer BT audio from radio, sample rate 44100 */
+//uintptr_t getfilled_dmabufferbtin44p1k(void); /* take from queue BT audio from radio, sample rate 44100 */
+//void release_dmabufferbtin44p1k(uintptr_t addr);  /* release BT audio from radio, sample rate 44100 */
+//void save_dmabufferbtin44p1k(uintptr_t addr); /* save to queue BT audio from radio, sample rate 44100 */
+//int_fast32_t cachesize_dmabufferbtin44p1k(void); /* parameter for cache manipulation functions BT audio from radio, sample rate 44100 */
+//int_fast32_t datasize_dmabufferbtin44p1k(void); /* parameter for DMA BT audio from radio, sample rate 44100 */
 
 /* Frame buffer for display 0 */
 uintptr_t allocate_dmabuffercolmain0fb(void); /* take free buffer Frame buffer for display 0 */

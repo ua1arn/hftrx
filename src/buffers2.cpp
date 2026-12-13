@@ -1170,12 +1170,14 @@ static uintptr_t getfilled_dmabuffer16rx(void)
 
 void release_dmabuffer16rx(uintptr_t addr)
 {
+	ASSERT(addr);
 	voice16rx_t * const p = CONTAINING_RECORD(addr, voice16rx_t, buff);
 	codec16rx.release_buffer(p);
 }
 
 void save_dmabuffer16rx(uintptr_t addr)
 {
+	ASSERT(addr);
 	voice16rx_t * const p = CONTAINING_RECORD(addr, voice16rx_t, buff);
 	codec16rx.save_readybuffer(p);
 }
@@ -1271,6 +1273,7 @@ uintptr_t allocate_dmabuffer16tx(void)
 
 void release_dmabuffer16tx(uintptr_t addr)
 {
+	ASSERT(addr);
 	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
 	codec16tx.release_buffer(p);
 }
@@ -1278,6 +1281,7 @@ void release_dmabuffer16tx(uintptr_t addr)
 // open for EHCI
 static void save_dmabuffer16tx(uintptr_t addr)
 {
+	ASSERT(addr);
 	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
 	codec16tx.save_readybuffer(p);
 }
@@ -1414,12 +1418,14 @@ static uintptr_t getfilled_dmabufferhdmi48tx(void) /* take from queue CPU to HDM
 
 static void release_dmabufferhdmi48tx(uintptr_t addr)  /* release CPU to HDMI */
 {
+	ASSERT(addr);
 	hdmi48tx_t * const p = CONTAINING_RECORD(addr, hdmi48tx_t, buff);
 	hdmi48tx.release_buffer(p);
 }
 
 static void save_dmabufferhdmi48tx(uintptr_t addr) /* save to queue CPU to HDMI */
 {
+	ASSERT(addr);
 	hdmi48tx_t * const p = CONTAINING_RECORD(addr, hdmi48tx_t, buff);
 	hdmi48tx.save_readybuffer(p);
 }
@@ -1594,6 +1600,7 @@ void elfill_dmabuffer32tx(FLOAT_t ch0, FLOAT_t ch1, int32_t v3)
 
 void release_dmabuffer32tx(uintptr_t addr)
 {
+	ASSERT(addr);
 	voice32tx_t * const p = CONTAINING_RECORD(addr, voice32tx_t, buff);
 	voice32tx.release_buffer(p);
 }
@@ -1609,6 +1616,7 @@ uintptr_t allocate_dmabuffer32tx(void)
 
 void save_dmabuffer32tx(uintptr_t addr)
 {
+	ASSERT(addr);
 	voice32tx_t * const p = CONTAINING_RECORD(addr, voice32tx_t, buff);
 	voice32tx.save_readybuffer(p);
 }
@@ -1709,6 +1717,7 @@ int_fast32_t datasize_dmabuffer32rx(void)
 
 void release_dmabuffer32rx(uintptr_t addr)
 {
+	ASSERT(addr);
 	voice32rx_t * const p = CONTAINING_RECORD(addr, voice32rx_t, buff);
 	voice32rx.release_buffer(p);
 }
@@ -1767,6 +1776,7 @@ static void dsphftrxproc_spool_user(void * ctx)
 
 void save_dmabuffer32rx(uintptr_t addr)
 {
+	ASSERT(addr);
 	voice32rx_t * const p = CONTAINING_RECORD(addr, voice32rx_t, buff);
 	voice32rx.save_readybuffer(p);
 }
@@ -1827,12 +1837,14 @@ uintptr_t getfilled_dmabufferuacout48(void)
 
 void release_dmabufferuacout48(uintptr_t addr)
 {
+	ASSERT(addr);
 	uacout48_t * const p = CONTAINING_RECORD(addr, uacout48_t, buff);
 	uacout48.release_buffer(p);
 }
 
 void save_dmabufferuacout48(uintptr_t addr)
 {
+	ASSERT(addr);
 	uacout48_t * const p = CONTAINING_RECORD(addr, uacout48_t, buff);
 	if (uacoutalt != UACOUTALT_AUDIO48)
 	{
@@ -1904,6 +1916,7 @@ uintptr_t getfilled_dmabuffereth0io(void)
 
 void save_dmabuffereth0io(uintptr_t addr)
 {
+	ASSERT(addr);
 	eth0io_t * const p = CONTAINING_RECORD(addr, eth0io_t, buff);
 	eth0iodma.save_readybuffer(p);
 }
@@ -1911,6 +1924,7 @@ void save_dmabuffereth0io(uintptr_t addr)
 
 void release_dmabuffereth0io(uintptr_t addr)
 {
+	ASSERT(addr);
 	eth0io_t * const p = CONTAINING_RECORD(addr, eth0io_t, buff);
 	eth0iodma.release_buffer(p);
 }
@@ -1992,6 +2006,7 @@ uintptr_t getfilled_dmabufferusbhostout48(void)
 
 void save_dmabufferusbhostout48(uintptr_t addr)
 {
+	ASSERT(addr);
 	usbhostout48_t * const p = CONTAINING_RECORD(addr, usbhostout48_t, buff);
 	usbhostout48.save_readybuffer(p);
 }
@@ -2067,12 +2082,14 @@ uintptr_t getfilled_dmabufferusbhostin48(void)
 
 void release_dmabufferusbhostin48(uintptr_t addr)
 {
+	ASSERT(addr);
 	usbhostin48_t * const p = CONTAINING_RECORD(addr, usbhostin48_t, buff);
 	usbhostin48.release_buffer(p);
 }
 
 void save_dmabufferusbhostin48(uintptr_t addr)
 {
+	ASSERT(addr);
 	usbhostin48_t * const p = CONTAINING_RECORD(addr, usbhostin48_t, buff);
 	if (usbhostinalt == 0)
 	{
@@ -3006,16 +3023,38 @@ uintptr_t allocate_dmabufferbtout44p1k(void)
 	return (uintptr_t) & dest->buff;
 }
 
-//void release_dmabufferbttout44p1(uintptr_t addr);
+// can be zero
+/* take from queue BT audio from radio, sample rate 16000 */
+uintptr_t getfilled_dmabufferbtout44p1k(void)
+{
+	btio44p1k_t * dest;
+	if (! btout44p1k.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) & dest->buff;
+}
+
 void save_dmabufferbtout44p1k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio44p1k_t * const p = CONTAINING_RECORD(addr, btio44p1k_t, buff);
 	btout44p1k.save_readybuffer(p);
+}
+
+void release_dmabufferbtout44p1k(uintptr_t addr)
+{
+	ASSERT(addr);
+	btio44p1k_t * const p = CONTAINING_RECORD(addr, btio44p1k_t, buff);
+	btout44p1k.release_buffer(p);
 }
 
 int_fast32_t datasize_dmabufferbtout44p1k(void)
 {
 	return btout44p1k.get_datasize();
+}
+
+int_fast32_t cachesize_dmabufferbtout44p1k(void)
+{
+	return btout44p1k.get_cachesize();
 }
 #endif
 ///////
@@ -3030,16 +3069,38 @@ uintptr_t allocate_dmabufferbtout32k(void)
 	return (uintptr_t) & dest->buff;
 }
 
-//void release_dmabufferbttout32(uintptr_t addr);
 void save_dmabufferbtout32k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio32k_t * const p = CONTAINING_RECORD(addr, btio32k_t, buff);
 	btout32k.save_readybuffer(p);
+}
+
+// can be zero
+/* take from queue BT audio from radio, sample rate 16000 */
+uintptr_t getfilled_dmabufferbtout32k(void)
+{
+	btio32k_t * dest;
+	if (! btout32k.get_readybuffer(& dest))
+		return 0;
+	return (uintptr_t) & dest->buff;
+}
+
+void release_dmabufferbtout32k(uintptr_t addr)
+{
+	ASSERT(addr);
+	btio32k_t * const p = CONTAINING_RECORD(addr, btio32k_t, buff);
+	btout32k.release_buffer(p);
 }
 
 int_fast32_t datasize_dmabufferbtout32k(void)
 {
 	return btout32k.get_datasize();
+}
+
+int_fast32_t cachesize_dmabufferbtout32k(void)
+{
+	return btout32k.get_cachesize();
 }
 #endif
 /////////////
@@ -3057,6 +3118,7 @@ uintptr_t allocate_dmabufferbtout16k(void)
 //void release_dmabufferbttout16(uintptr_t addr);
 void save_dmabufferbtout16k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio16k_t * const p = CONTAINING_RECORD(addr, btio16k_t, buff);
 	btout16k.save_readybuffer(p);
 }
@@ -3066,8 +3128,14 @@ int_fast32_t datasize_dmabufferbtout16k(void)
 	return btout16k.get_datasize();
 }
 
+int_fast32_t cachesize_dmabufferbtout16k(void)
+{
+	return btout16k.get_cachesize();
+}
+
 void release_dmabufferbtout16k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio16k_t * const p = CONTAINING_RECORD(addr, btio16k_t, buff);
 	btout16k.release_buffer(p);
 }
@@ -3103,15 +3171,16 @@ uintptr_t getfilled_dmabufferbtout8k(void)
 	return (uintptr_t) & dest->buff;
 }
 
-//void release_dmabufferbttout16(uintptr_t addr);
 void save_dmabufferbtout8k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
 	btout8k.save_readybuffer(p);
 }
 
 void release_dmabufferbtout8k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
 	btout8k.release_buffer(p);
 }
@@ -3147,6 +3216,7 @@ uintptr_t getfilled_dmabufferbtin44p1k(void)
 /* Канал из трансивера в BT */
 void release_dmabufferbtin44p1k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio44p1k_t * const p = CONTAINING_RECORD(addr, btio44p1k_t, buff);
 	btin44p1k.release_buffer(p);
 }
@@ -3161,6 +3231,7 @@ uintptr_t allocate_dmabufferbtin44p1k(void)
 /* Канал из трансивера в BT */
 void save_dmabufferbtin44p1k(uintptr_t addr)
 {
+	ASSERT(addr);
 	ASSERT(0);
 }
 
@@ -3208,6 +3279,7 @@ uintptr_t getfilled_dmabufferbtin32k(void)
 /* Канал из трансивера в BT */
 void release_dmabufferbtin32k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio32k_t * const p = CONTAINING_RECORD(addr, btio32k_t, buff);
 	btin32k.release_buffer(p);
 }
@@ -3269,6 +3341,7 @@ uintptr_t getfilled_dmabufferbtin16k(void)
 /* Канал из трансивера в BT */
 void release_dmabufferbtin16k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio16k_t * const p = CONTAINING_RECORD(addr, btio16k_t, buff);
 	btin16k.release_buffer(p);
 }
@@ -3331,6 +3404,7 @@ uintptr_t getfilled_dmabufferbtin8k(void)
 /* Канал из трансивера в BT */
 void release_dmabufferbtin8k(uintptr_t addr)
 {
+	ASSERT(addr);
 	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
 	btin8k.release_buffer(p);
 }
@@ -3471,6 +3545,7 @@ typedef enum
 
 	void save_dmabufferuacinrts192(uintptr_t addr)
 	{
+		ASSERT(addr);
 		uacinrts192_t * const p = CONTAINING_RECORD(addr, uacinrts192_t, buff);
 		ASSERT(p->tag == BUFFTAG_RTS192);
 		uacinrts192.save_readybuffer(p);
@@ -3479,6 +3554,7 @@ typedef enum
 
 	void release_dmabufferuacinrts192(uintptr_t addr)
 	{
+		ASSERT(addr);
 		uacinrts192_t * const p = CONTAINING_RECORD(addr, uacinrts192_t, buff);
 		ASSERT(p->tag == BUFFTAG_RTS192);
 		uacinrts192.release_buffer(p);
@@ -3564,6 +3640,7 @@ const buf_vtable_t dmabufferuacinrts192_vtable =
 
 	void save_dmabufferuacinrts96(uintptr_t addr)
 	{
+		ASSERT(addr);
 		uacinrts96_t * const p = CONTAINING_RECORD(addr, uacinrts96_t, buff);
 		ASSERT(p->tag == BUFFTAG_RTS96);
 		uacinrts96.save_readybuffer(p);
@@ -3572,6 +3649,7 @@ const buf_vtable_t dmabufferuacinrts192_vtable =
 
 	void release_dmabufferuacinrts96(uintptr_t addr)
 	{
+		ASSERT(addr);
 		uacinrts96_t * const p = CONTAINING_RECORD(addr, uacinrts96_t, buff);
 		ASSERT(p->tag == BUFFTAG_RTS96);
 		uacinrts96.release_buffer(p);
@@ -3663,6 +3741,7 @@ uintptr_t getfilled_dmabufferuacin48(void)
 
 void save_dmabufferuacin48(uintptr_t addr)
 {
+	ASSERT(addr);
 	uacin48_t * const p = CONTAINING_RECORD(addr, uacin48_t, buff);
 	ASSERT(p->tag == BUFFTAG_UACIN48);
 	uacin48.save_readybuffer(p);
@@ -3670,6 +3749,7 @@ void save_dmabufferuacin48(uintptr_t addr)
 
 void release_dmabufferuacin48(uintptr_t addr)
 {
+	ASSERT(addr);
 	uacin48_t * const p = CONTAINING_RECORD(addr, uacin48_t, buff);
 	uacin48.release_buffer(p);
 }
@@ -3677,6 +3757,7 @@ void release_dmabufferuacin48(uintptr_t addr)
 /* освободить буфер одного из типов, которые могут использоваться для передаяи аудиоданных в компьютер по USB */
 void release_dmabufferuacinX(uintptr_t addr)
 {
+	ASSERT(addr);
 	//ASSERT(addr != 0);
 	uacin48_t * const p = CONTAINING_RECORD(addr, uacin48_t, buff);
 	switch (p->tag)
@@ -4295,6 +4376,7 @@ static uint_fast8_t isrts192(void)
 // обработать буфер после оцифровки - отдельный канал спектроанализатора
 void save_dmabuffer32rts192(uintptr_t addr)
 {
+	ASSERT(addr);
 	//ASSERT(addr != 0);
 	voice32rts192_t * const p = CONTAINING_RECORD(addr, voice32rts192_t, u.buff);
 
@@ -4528,12 +4610,14 @@ uintptr_t getfilled_dmabuffercolmain0fb(void) /* take from queue Frame buffer fo
 
 void release_dmabuffercolmain0fb(uintptr_t addr)  /* release Frame buffer for display 0 */
 {
+	ASSERT(addr);
 	colmain0fb_t * const p = CONTAINING_RECORD(addr, colmain0fb_t, buff);
 	colmain0fblist.release_buffer(p);
 }
 
 void save_dmabuffercolmain0fb(uintptr_t addr) /* save to queue Frame buffer for display 0 */
 {
+	ASSERT(addr);
 	// поддерживаем один элемент в очереди готовых
 	colmain0fb_t * old;
 	if (colmain0fblist.get_readybuffer_raw(& old))
@@ -4594,12 +4678,14 @@ uintptr_t getfilled_dmabuffercolmain1fb(void) /* take from queue Frame buffer fo
 
 void release_dmabuffercolmain1fb(uintptr_t addr)  /* release Frame buffer for display 1 */
 {
+	ASSERT(addr);
 	colmain1fb_t * const p = CONTAINING_RECORD(addr, colmain1fb_t, buff);
 	colmain1fblist.release_buffer(p);
 }
 
 void save_dmabuffercolmain1fb(uintptr_t addr) /* save to queue Frame buffer for display 1 */
 {
+	ASSERT(addr);
 	// поддерживаем один элемент в очереди готовых
 	colmain1fb_t * old;
 	if (colmain1fblist.get_readybuffer_raw(& old))
