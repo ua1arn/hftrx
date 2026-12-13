@@ -98,7 +98,7 @@ uint_fast8_t buffers_get_btoutactive(void)
 static void dpc_0p01_s_timer_fn(void * ctx)
 {
 	(void) ctx;
-	if (usbh_bt_is_ready())
+	//if (usbh_bt_is_ready())
 	{
 		btstack_run_loop_poll_data_sources_from_irq();
 		btstack_run_loop_embedded_execute_once();
@@ -109,19 +109,19 @@ static dpcobj_t dpcobspooij;
 
 static void dpc_bt_init_fn(void * ctx)
 {
-	TP();
+	//TP();
     /* 6. Power on Bluetooth controller */
     hci_power_control(HCI_POWER_ON);
 
-	TP();
+	//TP();
 }
 
 static void dpc_bt_deinit_fn(void * ctx)
 {
-	TP();
+	//TP();
     /* 6. Power off Bluetooth controller */
     hci_power_control(HCI_POWER_OFF);
- 	TP();
+ 	//TP();
 }
 
 static dpcobj_t dpcobjinit;
@@ -129,16 +129,14 @@ static dpcobj_t dpcobjdeinit;
 
 void usbh_bt_on_attached(struct usbh_dev *dev)
 {
+	(void) dev;
 
-	(void)dev;
-
-	board_dpc_call(& dpcobjinit, board_dpc_coreid());
-
+	board_dpc_call(&dpcobjinit, board_dpc_coreid());
 }
-void     usbh_bt_on_detached(void)
-{
-	board_dpc_call(& dpcobjdeinit, board_dpc_coreid());
 
+void usbh_bt_on_detached(void)
+{
+	board_dpc_call(&dpcobjdeinit, board_dpc_coreid());
 }
 
 /* Bluetooth initialize */
