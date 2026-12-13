@@ -419,14 +419,15 @@ void btstack_hftrx_app_init(void) {
 
     /* 5. GAP passive peripheral configuration (no buttons/display) */
     gap_set_local_name(DEVICE_LOCAL_NAME);
-    gap_set_class_of_device(DEVICE_CLASS_OF_DEVICE);
+    //gap_set_class_of_device(DEVICE_CLASS_OF_DEVICE); // 0x200404
+    gap_set_class_of_device(0x240404); /* Rendering + Audio + Wearable Headset */
     gap_set_bondable_mode(1);
     gap_discoverable_control(1);
     gap_connectable_control(1);
     gap_ssp_set_io_capability(SSP_IO_CAPABILITY_NO_INPUT_NO_OUTPUT);
 
-    /* 6. Power on Bluetooth controller */
-    hci_power_control(HCI_POWER_ON);
+//    /* 6. Power on Bluetooth controller */
+//    hci_power_control(HCI_POWER_ON);
 }
 
 static volatile uint8_t btstack_initialized = 0u;
@@ -444,7 +445,7 @@ void btstack_baremetal_deinit(void) {
     spp_tx_reset();
 
     /* 2. Power off HCI state machine and close USBH transport (removes run_loop data source) */
-    hci_power_control(HCI_POWER_OFF);
+//    hci_power_control(HCI_POWER_OFF);
     hci_close();
 
     /* 3. Deinitialize protocol layers so linked lists are cleanly reset for next attach */
