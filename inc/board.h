@@ -304,9 +304,6 @@ uint_fast8_t restore_i8(nvramaddress_t addr); /* выборка по указа�
 void nvram_write(nvramaddress_t addr, const uint8_t * data, unsigned len);
 void nvram_read(nvramaddress_t addr, uint8_t * data, unsigned len);
 
-#define TLVBT_SIZE 128
-unsigned nvram_tlv_getparam(unsigned * base);
-
 /* получить значение forward & reflected ADC */
 adcvalholder_t board_getswrmeter_cached(
 	adcvalholder_t * reflected, 	// в значениях АЦП
@@ -450,6 +447,11 @@ void xcz_rxtx_state(uint8_t tx);
 void xcz_dds_ftw(const uint_least64_t * val);
 void xcz_dds_ftw_sub(const uint_least64_t * val);
 void xcz_dds_rts(const uint_least64_t * val);
+
+
+void btspp_tx(void * ctx, uint_fast8_t c);            /* передача символа после прерывания о готовности передатчика - вызывается из HARDWARE_CDC_ONTXCHAR */
+void btspp_enabletx(uint_fast8_t state);    /* вызывается из обработчика прерываний */
+void btspp_enablerx(uint_fast8_t state);    /* вызывается из обработчика прерываний */
 
 void board_savefpgastatus(uint_fast32_t status0, uint_fast32_t status1);
 uint_fast8_t board_fpgastatus_getovf(void);

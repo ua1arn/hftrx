@@ -226,7 +226,7 @@ static uint_fast8_t istxreplacedusbactive(void)
 
 static uint_fast8_t istxreplacedbtactive(void)
 {
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 	return (datavox != 0 && buffers_get_btoutactive() != 0);
 #else /* WITHUSEUSBBT */
 	return 0;
@@ -5044,7 +5044,7 @@ static FLOAT32P_t getsampmleusb2(void)
 static FLOAT32P_t getsampmlebt2(void)
 {
 	FLOAT32P_t v;
-	if (getsampmlebt(& v) == 0)
+	if (getsampmlefromrxbt(& v) == 0)
 	{
 		v.IV = 0;
 		v.QV = 0;
@@ -5335,7 +5335,7 @@ void dsp_fillphones(unsigned nsamples)
 #if WITHHDMITVHW
 		elfill_dmabufferhdmi48tx(b.IV, b.QV);
 #endif /* WITHHDMITVHW */
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 		elfill_dmabufferbtin48(b.IV, b.QV);
 #endif /* WITHUSEUSBBT */
 	}
@@ -7520,7 +7520,7 @@ void board_set_uacplayer(uint_fast8_t v)
 /* режим прослушивания выхода компьютера в наушниках трансивера - отладочный режим */
 void board_set_btaudioplayer(uint_fast8_t v)
 {
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 	btaudioplayer = v;
 #endif /* WITHUSEUSBBT */
 }

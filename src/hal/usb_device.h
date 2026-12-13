@@ -35,9 +35,6 @@
 
 #if WITHUSBHW && ! WITHTINYUSB
 
-#if WITHUSEUSBBT
-#include "../src/bt/usbh_bluetooth.h"
-#endif /* WITHUSEUSBBT */
 #if WITHUSEUSBFLASH
 //#include "../../Class/MSC/Inc/usbh_msc.h"
 #endif /* WITHUSEUSBFLASH */

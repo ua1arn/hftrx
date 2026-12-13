@@ -20,7 +20,7 @@
 
 #define DBG_PERIOD 100    // ms
 
-#define WITHRESAMPLERS 1//(WITHUSEUSBBT && WITHUSEUSBBTAUDIO)
+#define WITHRESAMPLERS 1
 
 #ifndef BUFOVERSIZE
 	#define BUFOVERSIZE 1
@@ -40,6 +40,7 @@ static const unsigned SKIPSAMPLES_USB = 5000;	// раз в 5000 сэмплов �
 static const unsigned SKIPSAMPLES_ETH = 5000;	// раз в 5000 сэмплов добавление/удаление одного сэмпла
 
 static const unsigned SKIPSAMPLES_NOSLIPPING = 5;	//
+static uintptr_t getfilled_dmabuffer16tx(void);
 
 #if HARDWARE_NCORES > 2
 
@@ -1128,28 +1129,28 @@ static RAMNCTX voice16txbuf_t voice16txbuf [VOICE16TX_CAPACITY];
 static voice16rxdma_t codec16rx(IRQL_REALTIME, "16rx", voice16rxbuf, ARRAY_SIZE(voice16rxbuf));		// from codec
 static voice16txdma_t codec16tx(IRQL_REALTIME, "16tx", voice16txbuf, ARRAY_SIZE(voice16txbuf));		// to codec
 
-int_fast32_t cachesize_dmabuffer16rx(void)
+static int_fast32_t cachesize_dmabuffer16rx(void)
 {
 	return codec16rx.get_cachesize();
 }
 
-int_fast32_t cachesize_dmabuffer16tx(void)
+static int_fast32_t cachesize_dmabuffer16tx(void)
 {
 	return codec16tx.get_cachesize();
 }
 
-int_fast32_t datasize_dmabuffer16rx(void)
+static int_fast32_t datasize_dmabuffer16rx(void)
 {
 	return codec16rx.get_datasize();
 }
 
-int_fast32_t datasize_dmabuffer16tx(void)
+static int_fast32_t datasize_dmabuffer16tx(void)
 {
 	return codec16tx.get_datasize();
 }
 
 // can not be zero
-uintptr_t allocate_dmabuffer16rx(void)
+static uintptr_t allocate_dmabuffer16rx(void)
 {
 	voice16rx_t * dest;
 	while (! codec16rx.get_freebufferforced(& dest))
@@ -1159,7 +1160,7 @@ uintptr_t allocate_dmabuffer16rx(void)
 
 // may be zero
 // open for EHCI
-uintptr_t getfilled_dmabuffer16rx(void)
+static uintptr_t getfilled_dmabuffer16rx(void)
 {
 	voice16rx_t * dest;
 	if (! codec16rx.get_readybuffer(& dest))
@@ -1167,12 +1168,29 @@ uintptr_t getfilled_dmabuffer16rx(void)
 	return (uintptr_t) dest->buff;
 }
 
-// open for EHCI
-void save_dmabuffer16tx(uintptr_t addr)
+void release_dmabuffer16rx(uintptr_t addr)
 {
-	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
-	codec16tx.save_readybuffer(p);
+	voice16rx_t * const p = CONTAINING_RECORD(addr, voice16rx_t, buff);
+	codec16rx.release_buffer(p);
 }
+
+void save_dmabuffer16rx(uintptr_t addr)
+{
+	voice16rx_t * const p = CONTAINING_RECORD(addr, voice16rx_t, buff);
+	codec16rx.save_readybuffer(p);
+}
+
+const buf_vtable_t dmabuffer16rx_vtable =
+{
+	allocate_dmabuffer16rx,
+	getfilled_dmabuffer16rx,
+	release_dmabuffer16rx,
+	save_dmabuffer16rx,
+	cachesize_dmabuffer16rx,
+	datasize_dmabuffer16rx,
+	voice16rx_t::ss,
+	"dmabuffer16rx_vtable"
+};
 
 // Возвращает количество элементов буфера, обработанных за вызов
 static unsigned getcbf_dmabuffer16rx(aubufv_t * b, FLOAT_t * dest)
@@ -1218,18 +1236,6 @@ uint_fast8_t elfetch_dmabuffer16rx(FLOAT_t * dest)
 	return codec16rx.fetchdata(dest, getcbf_dmabuffer16rx);
 }
 
-void save_dmabuffer16rx(uintptr_t addr)
-{
-	voice16rx_t * const p = CONTAINING_RECORD(addr, voice16rx_t, buff);
-	codec16rx.save_readybuffer(p);
-}
-
-void release_dmabuffer16rx(uintptr_t addr)
-{
-	voice16rx_t * const p = CONTAINING_RECORD(addr, voice16rx_t, buff);
-	codec16rx.release_buffer(p);
-}
-
 void elfill_dmabuffer16tx(FLOAT_t ch0, FLOAT_t ch1)
 {
 	codec16tx.savedata(ch0, ch1, 0, putcbf_dmabuffer16tx);
@@ -1269,6 +1275,27 @@ void release_dmabuffer16tx(uintptr_t addr)
 	codec16tx.release_buffer(p);
 }
 
+// open for EHCI
+static void save_dmabuffer16tx(uintptr_t addr)
+{
+	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
+	codec16tx.save_readybuffer(p);
+}
+
+const buf_vtable_t dmabuffer16tx_vtable =
+{
+	allocate_dmabuffer16tx,
+	getfilled_dmabuffer16tx,
+	release_dmabuffer16tx,
+	save_dmabuffer16tx,
+	cachesize_dmabuffer16tx,
+	datasize_dmabuffer16tx,
+	voice16tx_t::ss,
+	"dmabuffer16tx_vtable"
+};
+
+///////////////
+
 static void dsp_loopback(unsigned nsamples)
 {
 	enum { L = 0, R = 1 };
@@ -1295,7 +1322,7 @@ static void dsp_loopback(unsigned nsamples)
 
 
 // can not be zero
-uintptr_t getfilled_dmabuffer16tx(void)
+static uintptr_t getfilled_dmabuffer16tx(void)
 {
 #if WITHUSBHEADSET
 	dsp_loopback(CNT16TX);
@@ -1343,7 +1370,7 @@ static RAMNCTX hdmi48txbuf_t hdmi48txbuf [HDMI48TX_CAPACITY];
 static hdmi48txdma_t hdmi48tx(IRQL_REALTIME, "hdtx", hdmi48txbuf, ARRAY_SIZE(hdmi48txbuf));		// to codec
 
 /* CPU to HDMI */
-uintptr_t allocate_dmabufferhdmi48tx(void) /* take free buffer CPU to HDMI */
+static uintptr_t allocate_dmabufferhdmi48tx(void) /* take free buffer CPU to HDMI */
 {
 	hdmi48tx_t * dest;
 	while (! hdmi48tx.get_freebufferforced(& dest))
@@ -1352,8 +1379,9 @@ uintptr_t allocate_dmabufferhdmi48tx(void) /* take free buffer CPU to HDMI */
 
 }
 
+
 // can not be zero
-uintptr_t getfilled_dmabufferhdmi48tx(void) /* take from queue CPU to HDMI */
+static uintptr_t getfilled_dmabufferhdmi48tx(void) /* take from queue CPU to HDMI */
 {
 
 	hdmi48tx_t * dest;
@@ -1384,27 +1412,39 @@ uintptr_t getfilled_dmabufferhdmi48tx(void) /* take from queue CPU to HDMI */
 }
 
 
-void release_dmabufferhdmi48tx(uintptr_t addr)  /* release CPU to HDMI */
+static void release_dmabufferhdmi48tx(uintptr_t addr)  /* release CPU to HDMI */
 {
 	hdmi48tx_t * const p = CONTAINING_RECORD(addr, hdmi48tx_t, buff);
 	hdmi48tx.release_buffer(p);
 }
 
-void save_dmabufferhdmi48tx(uintptr_t addr) /* save to queue CPU to HDMI */
+static void save_dmabufferhdmi48tx(uintptr_t addr) /* save to queue CPU to HDMI */
 {
 	hdmi48tx_t * const p = CONTAINING_RECORD(addr, hdmi48tx_t, buff);
 	hdmi48tx.save_readybuffer(p);
 }
 
-int_fast32_t cachesize_dmabufferhdmi48tx(void) /* parameter for cache manipulation functions CPU to HDMI */
+static int_fast32_t cachesize_dmabufferhdmi48tx(void) /* parameter for cache manipulation functions CPU to HDMI */
 {
 	return hdmi48tx.get_cachesize();
 }
 
-int_fast32_t datasize_dmabufferhdmi48tx(void) /* parameter for DMA CPU to HDMI */
+static int_fast32_t datasize_dmabufferhdmi48tx(void) /* parameter for DMA CPU to HDMI */
 {
 	return hdmi48tx.get_datasize();
 }
+
+const buf_vtable_t dmabufferhdmi48tx_vtable =
+{
+	allocate_dmabufferhdmi48tx,
+	getfilled_dmabufferhdmi48tx,
+	release_dmabufferhdmi48tx,
+	save_dmabufferhdmi48tx,
+	cachesize_dmabufferhdmi48tx,
+	datasize_dmabufferhdmi48tx,
+	hdmi48tx_t::ss,
+	"dmabufferhdmi48tx_vtable"
+};
 
 
 // Возвращает количество элементов буфера, обработанных за вызов
@@ -1969,6 +2009,8 @@ const buf_vtable_t g_uac_host_out48_vt = {
     .save      = save_dmabufferusbhostout48,
     .cachesize = cachesize_dmabufferusbhostout48,
     .datasize  = datasize_dmabufferusbhostout48,
+	usbhostout48_t::ss,
+	"g_uac_host_out48_vt"
 };
 #endif
 
@@ -2063,6 +2105,8 @@ const buf_vtable_t g_uac_host_in48_vt = {
     .save      = save_dmabufferusbhostin48,
     .cachesize = cachesize_dmabufferusbhostin48,
     .datasize  = datasize_dmabufferusbhostin48,
+	usbhostin48_t::ss,
+	"g_uac_host_in48_vt"
 };
 
 #endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
@@ -2420,6 +2464,14 @@ typedef struct
 	enum { ss = sizeof (int16_t), nch = BTIO8_CHANNELS };	// sample slipping support
 } btio8k_t;
 
+// Буфер на стороне 8 кГц
+typedef struct
+{
+	ALIGNX_BEGIN  int16_t buff [BTSSCALE * 80 * 2] ALIGNX_END;
+	ALIGNX_BEGIN  uint8_t pad ALIGNX_END;	// для вычисления размера требуемого для операций с кеш памятью
+	enum { ss = sizeof (int16_t), nch = 2 };	// sample slipping support
+} btio8k2ch_t;
+
 typedef adapters<FLOAT_t, (int) BTIO44P1_SAMPLEBYTES, (int) BTIO44P1_CHANNELS> btioadpt_t;
 static btioadpt_t btioadpt(BTIO44P1_SAMPLEBYTES * 8, 0, "btioadpt");
 
@@ -2428,17 +2480,25 @@ typedef buffitem<btio44p1k_t> btio44p1kbuf_t;
 typedef buffitem<btio32k_t> btio32kbuf_t;
 typedef buffitem<btio16k_t> btio16kbuf_t;
 typedef buffitem<btio8k_t> btio8kbuf_t;
+typedef buffitem<btio8k2ch_t> btio8kbuf2ch_t;
 
 typedef dmahandle<FLOAT_t, btio48kbuf_t, 0, 1, SKIPSAMPLES_BT> btio48kdma_t;
 typedef dmahandle<FLOAT_t, btio48kbuf_t, 1, 1, SKIPSAMPLES_BT> btio48kdmaRS_t;
+
 typedef dmahandle<int16_t, btio44p1kbuf_t, 0, 1, SKIPSAMPLES_BT> btio44p1kdma_t;
 typedef dmahandle<int16_t, btio44p1kbuf_t, 1, 1, SKIPSAMPLES_BT> btio44p1kdmaRS_t;
+
 typedef dmahandle<int16_t, btio32kbuf_t, 0, 1, SKIPSAMPLES_BT> btio32kdma_t;
 typedef dmahandle<int16_t, btio32kbuf_t, 1, 1, SKIPSAMPLES_BT> btio32kdmaRS_t;
+
 typedef dmahandle<int16_t, btio16kbuf_t, 0, 1, SKIPSAMPLES_BT> btio16kdma_t;
 typedef dmahandle<int16_t, btio16kbuf_t, 1, 1, SKIPSAMPLES_BT> btio16kdmaRS_t;
+
 typedef dmahandle<int16_t, btio8kbuf_t, 0, 1, SKIPSAMPLES_BT> btio8kdma_t;
 typedef dmahandle<int16_t, btio8kbuf_t, 1, 1, SKIPSAMPLES_BT> btio8kdmaRS_t;
+
+typedef dmahandle<int16_t, btio8kbuf2ch_t, 0, 1, SKIPSAMPLES_BT> btio8kdma2ch_t;
+typedef dmahandle<int16_t, btio8kbuf2ch_t, 1, 1, SKIPSAMPLES_BT> btio8kdma2chRS_t;
 
 static __NO_INIT btio44p1kbuf_t  btout44p1kbuf [BTOUT48_CAPACITY];
 static __NO_INIT btio32kbuf_t  btout32kbuf [BTOUT48_CAPACITY];
@@ -2450,21 +2510,27 @@ static __NO_INIT btio44p1kbuf_t  btin44p1kbuf [2];
 static __NO_INIT btio32kbuf_t  btin32kbuf [2];
 static __NO_INIT btio16kbuf_t  btin16kbuf [2];
 static __NO_INIT btio8kbuf_t  btin8kbuf [2];
+static __NO_INIT btio8kbuf2ch_t  btin8kbuf2ch [2];
 static __NO_INIT btio48kbuf_t  btin48kbuf [BTIN48_CAPACITY];
 
 /* Канал из трансивера в BT */
+// сторона DSP
 static btio48kdmaRS_t btin48k(IRQL_REALTIME, "btin48k", btin48kbuf, ARRAY_SIZE(btin48kbuf));
+// сторона BT
 static btio44p1kdma_t btin44p1k(IRQL_REALTIME, "btin44p1k", btin44p1kbuf, ARRAY_SIZE(btin44p1kbuf));
 static btio32kdma_t btin32k(IRQL_REALTIME, "btin32k", btin32kbuf, ARRAY_SIZE(btin32kbuf));
 static btio16kdma_t btin16k(IRQL_REALTIME, "btin16k", btin16kbuf, ARRAY_SIZE(btin16kbuf));
 static btio8kdma_t btin8k(IRQL_REALTIME, "btin8k", btin8kbuf, ARRAY_SIZE(btin8kbuf));
+static btio8kdma2ch_t btin8k2ch(IRQL_REALTIME, "btin8k2ch", btin8kbuf2ch, ARRAY_SIZE(btin8kbuf2ch));
 
 /* Канал из BT в трансивер */
+// сторона DSP
+static btio48kdma_t btout48k(IRQL_REALTIME, "btout48k", btout48kbuf, ARRAY_SIZE(btout48kbuf));
+// сторона BT
 static btio44p1kdmaRS_t btout44p1k(IRQL_REALTIME, "btout44p1k", btout44p1kbuf, ARRAY_SIZE(btout44p1kbuf));
 static btio32kdmaRS_t btout32k(IRQL_REALTIME, "btout32k", btout32kbuf, ARRAY_SIZE(btout32kbuf));
 static btio16kdmaRS_t btout16k(IRQL_REALTIME, "btout16k", btout16kbuf, ARRAY_SIZE(btout16kbuf));
 static btio8kdmaRS_t btout8k(IRQL_REALTIME, "btout8k", btout8kbuf, ARRAY_SIZE(btout8kbuf));
-static btio48kdma_t btout48k(IRQL_REALTIME, "btout48k", btout48kbuf, ARRAY_SIZE(btout48kbuf));
 
 /* Канал из BT в трансивер */
 static ARM_MORPH(arm_biquad_cascade_stereo_df2T_instance) fltout44p1k;
@@ -2866,6 +2932,7 @@ static bool fetchdata_upRS_btout44p1k(FLOAT_t * dst, unsigned ndst, unsigned nds
 	return true;
 }
 
+
 // Возвращает количество элементов буфера, обработанных за вызов
 static unsigned getcbf_dmabufferbtout48(FLOAT_t * b, FLOAT_t * dest)
 {
@@ -2885,9 +2952,12 @@ static unsigned getcbf_dmabufferbtin44p1(FLOAT_t * b, FLOAT_t * dest)
 // Функции обмена звуком черз Bluetooth
 // Resampling к/от 44.1 делается прозрачно
 
-// Эта функция получает вудиосэмплы на 48k
+// Эта функция получает аудиосэмплы на 48k из USB BT адаптера, поизводя ресэмплинг
 uint_fast8_t elfetch_dmabufferbtout48(FLOAT_t * dest)
 {
+	return
+		btout48k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtout48, fetchdata_upRS_btout8k, ARRAY_SIZE(btio8k_t::buff), btio8k_t::nch) ||
+		0;
 	// auto-select by not-empty source
 	return
 		btout48k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtout48, fetchdata_upRS_btout44p1k, ARRAY_SIZE(btio44p1k_t::buff), btio44p1k_t::nch) ||
@@ -2919,10 +2989,13 @@ static unsigned putcbf_dmabufferbtio48(FLOAT_t * b, FLOAT_t ch0, FLOAT_t ch1, in
 //}
 
 // функция вызываетя с частотой 48k
+// передача аудиоданных в USB BT адаптер
 void elfill_dmabufferbtin48(FLOAT_t ch0, FLOAT_t ch1)
 {
 	btin48k.savedata(ch0, ch1, 0, putcbf_dmabufferbtio48);
 }
+
+#if 1
 ///////
 // can not be zero
 uintptr_t allocate_dmabufferbtout44p1k(void)
@@ -2944,9 +3017,10 @@ int_fast32_t datasize_dmabufferbtout44p1k(void)
 {
 	return btout44p1k.get_datasize();
 }
+#endif
 ///////
 ///
-
+#if 1
 // can not be zero
 uintptr_t allocate_dmabufferbtout32k(void)
 {
@@ -2967,6 +3041,7 @@ int_fast32_t datasize_dmabufferbtout32k(void)
 {
 	return btout32k.get_datasize();
 }
+#endif
 /////////////
 ///
 
@@ -2998,7 +3073,7 @@ void release_dmabufferbtout16k(uintptr_t addr)
 }
 
 // can be zero
-/* take from queue BT audio from radio, sample rate 8000 */
+/* take from queue BT audio from radio, sample rate 16000 */
 uintptr_t getfilled_dmabufferbtout16k(void)
 {
 	btio16k_t * dest;
@@ -3051,139 +3126,255 @@ int_fast32_t cachesize_dmabufferbtout8k(void)
 	return btout8k.get_cachesize();
 }
 
+
+/////////////
 ///
-///
+
 // can be zero
+/* take from queue BT audio from radio, sample rate 8000 */
+/* Канал из трансивера в BT */
 uintptr_t getfilled_dmabufferbtin44p1k(void)
 {
 	btio44p1k_t * dest;
-	if (! btin44p1k.get_readybuffer(& dest))
+	if (! btin44p1k.get_freebufferforced(& dest))
 		return 0;
-	return (uintptr_t) & dest->buff;
+	if (fetchdata_downRS_btin44p1k(dest->buff, ARRAY_SIZE(dest->buff), dest->nch, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch))
+		return (uintptr_t) & dest->buff;
+	btin44p1k.release_buffer(dest);
+	return 0;
 }
 
-//void release_dmabufferbttout44p1(uintptr_t addr);
+/* Канал из трансивера в BT */
 void release_dmabufferbtin44p1k(uintptr_t addr)
 {
 	btio44p1k_t * const p = CONTAINING_RECORD(addr, btio44p1k_t, buff);
 	btin44p1k.release_buffer(p);
 }
 
+/* Канал из трансивера в BT */
+uintptr_t allocate_dmabufferbtin44p1k(void)
+{
+	ASSERT(0);
+	return 0;
+}
+
+/* Канал из трансивера в BT */
+void save_dmabufferbtin44p1k(uintptr_t addr)
+{
+	ASSERT(0);
+}
+
+/* Канал из трансивера в BT */
 int_fast32_t datasize_dmabufferbtin44p1k(void)
 {
 	return btin44p1k.get_datasize();
 }
-///////
+
+/* Канал из трансивера в BT */
+int_fast32_t cachesize_dmabufferbtin44p1k(void)
+{
+	return btin44p1k.get_cachesize();
+}
+
+/* Канал из трансивера в BT */
+const buf_vtable_t btin44p1k_vtable = {
+    .allocate  = allocate_dmabufferbtin44p1k,
+    .getfilled = getfilled_dmabufferbtin44p1k,
+    .release   = release_dmabufferbtin44p1k,
+    .save      = save_dmabufferbtin44p1k,
+    .cachesize = cachesize_dmabufferbtin44p1k,
+    .datasize  = datasize_dmabufferbtin44p1k,
+	btio44p1k_t::ss,
+	"btin44p1k_vtable"
+};
+
+/////////////
 ///
 
 // can be zero
+/* take from queue BT audio from radio, sample rate 8000 */
+/* Канал из трансивера в BT */
 uintptr_t getfilled_dmabufferbtin32k(void)
 {
 	btio32k_t * dest;
-	if (! btin32k.get_readybuffer(& dest))
+	if (! btin32k.get_freebufferforced(& dest))
 		return 0;
-	return (uintptr_t) & dest->buff;
+	if (fetchdata_downRS_btin32k(dest->buff, ARRAY_SIZE(dest->buff), dest->nch, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch))
+		return (uintptr_t) & dest->buff;
+	btin32k.release_buffer(dest);
+	return 0;
 }
 
-//void release_dmabufferbttout32(uintptr_t addr);
+/* Канал из трансивера в BT */
 void release_dmabufferbtin32k(uintptr_t addr)
 {
 	btio32k_t * const p = CONTAINING_RECORD(addr, btio32k_t, buff);
 	btin32k.release_buffer(p);
 }
 
+/* Канал из трансивера в BT */
+uintptr_t allocate_dmabufferbtin32k(void)
+{
+	ASSERT(0);
+	return 0;
+}
+
+/* Канал из трансивера в BT */
+void save_dmabufferbtin32k(uintptr_t addr)
+{
+	ASSERT(0);
+}
+
+/* Канал из трансивера в BT */
 int_fast32_t datasize_dmabufferbtin32k(void)
 {
 	return btin32k.get_datasize();
 }
 
+/* Канал из трансивера в BT */
 int_fast32_t cachesize_dmabufferbtin32k(void)
 {
 	return btin32k.get_cachesize();
 }
+
+/* Канал из трансивера в BT */
+const buf_vtable_t btin32k_vtable = {
+    .allocate  = allocate_dmabufferbtin32k,
+    .getfilled = getfilled_dmabufferbtin32k,
+    .release   = release_dmabufferbtin32k,
+    .save      = save_dmabufferbtin32k,
+    .cachesize = cachesize_dmabufferbtin32k,
+    .datasize  = datasize_dmabufferbtin32k,
+	btio32k_t::ss,
+	"btin32k_vtable"
+};
+
 /////////////
 ///
 
 // can be zero
+/* take from queue BT audio from radio, sample rate 8000 */
+/* Канал из трансивера в BT */
 uintptr_t getfilled_dmabufferbtin16k(void)
 {
 	btio16k_t * dest;
-	if (! btin16k.get_readybuffer(& dest))
+	if (! btin16k.get_freebufferforced(& dest))
 		return 0;
-	return (uintptr_t) & dest->buff;
+	if (fetchdata_downRS_btin16k(dest->buff, ARRAY_SIZE(dest->buff), dest->nch, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch))
+		return (uintptr_t) & dest->buff;
+	btin16k.release_buffer(dest);
+	return 0;
 }
 
+/* Канал из трансивера в BT */
 void release_dmabufferbtin16k(uintptr_t addr)
 {
 	btio16k_t * const p = CONTAINING_RECORD(addr, btio16k_t, buff);
 	btin16k.release_buffer(p);
 }
 
+/* Канал из трансивера в BT */
+uintptr_t allocate_dmabufferbtin16k(void)
+{
+	ASSERT(0);
+	return 0;
+}
+
+/* Канал из трансивера в BT */
+void save_dmabufferbtin16k(uintptr_t addr)
+{
+	ASSERT(0);
+}
+
+/* Канал из трансивера в BT */
 int_fast32_t datasize_dmabufferbtin16k(void)
 {
 	return btin16k.get_datasize();
 }
+
+/* Канал из трансивера в BT */
+int_fast32_t cachesize_dmabufferbtin16k(void)
+{
+	return btin16k.get_cachesize();
+}
+
+/* Канал из трансивера в BT */
+const buf_vtable_t btin16k_vtable = {
+    .allocate  = allocate_dmabufferbtin16k,
+    .getfilled = getfilled_dmabufferbtin16k,
+    .release   = release_dmabufferbtin16k,
+    .save      = save_dmabufferbtin16k,
+    .cachesize = cachesize_dmabufferbtin16k,
+    .datasize  = datasize_dmabufferbtin16k,
+	btio16k_t::ss,
+	"btin16k_vtable"
+};
+
+
 /////////////
 ///
 
 // can be zero
 /* take from queue BT audio from radio, sample rate 8000 */
+/* Канал из трансивера в BT */
 uintptr_t getfilled_dmabufferbtin8k(void)
 {
 	btio8k_t * dest;
-	if (! btin8k.get_readybuffer(& dest))
+	if (! btin8k.get_freebufferforced(& dest))
 		return 0;
-	return (uintptr_t) & dest->buff;
+	if (fetchdata_downRS_btin8k(dest->buff, ARRAY_SIZE(dest->buff), dest->nch, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch))
+		return (uintptr_t) & dest->buff;
+	btin8k.release_buffer(dest);
+	return 0;
 }
 
-uintptr_t allocate_dmabufferbtin8k(void)
-{
-	btio8k_t * dest;
-	while (! btin8k.get_freebufferforced(& dest))
-		ASSERT(0);
-	return (uintptr_t) & dest->buff;
-}
-
-uintptr_t allocate_dmabufferbtin16k(void)
-{
-	btio16k_t * dest;
-	while (! btin16k.get_freebufferforced(& dest))
-		ASSERT(0);
-	return (uintptr_t) & dest->buff;
-}
-
+/* Канал из трансивера в BT */
 void release_dmabufferbtin8k(uintptr_t addr)
 {
 	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
 	btin8k.release_buffer(p);
 }
 
-//void release_dmabufferbttout16(uintptr_t addr);
+/* Канал из трансивера в BT */
+uintptr_t allocate_dmabufferbtin8k(void)
+{
+	ASSERT(0);
+	return 0;
+}
+
+/* Канал из трансивера в BT */
 void save_dmabufferbtin8k(uintptr_t addr)
 {
-	btio8k_t * const p = CONTAINING_RECORD(addr, btio8k_t, buff);
-	btin8k.save_readybuffer(p);
+	ASSERT(0);
 }
 
-//void release_dmabufferbttout16(uintptr_t addr);
-void save_dmabufferbtin16k(uintptr_t addr)
-{
-	btio16k_t * const p = CONTAINING_RECORD(addr, btio16k_t, buff);
-	btin16k.save_readybuffer(p);
-}
-
+/* Канал из трансивера в BT */
 int_fast32_t datasize_dmabufferbtin8k(void)
 {
 	return btin8k.get_datasize();
 }
 
+/* Канал из трансивера в BT */
 int_fast32_t cachesize_dmabufferbtin8k(void)
 {
 	return btin8k.get_cachesize();
 }
 
+/* Канал из трансивера в BT */
+const buf_vtable_t btin8k_vtable = {
+    .allocate  = allocate_dmabufferbtin8k,
+    .getfilled = getfilled_dmabufferbtin8k,
+    .release   = release_dmabufferbtin8k,
+    .save      = save_dmabufferbtin8k,
+    .cachesize = cachesize_dmabufferbtin8k,
+    .datasize  = datasize_dmabufferbtin8k,
+	btio8k_t::ss,
+	"btin8k_vtable"
+};
+
+///////////
 // Возвращает количество элементов буфера, обработанных за вызов
-static unsigned getcbf_dmabufferbtin8k(int16_t * b, int16_t * dest)
+static unsigned getcbf_dmabufferbtin8k2ch(int16_t * b, int16_t * dest)
 {
 	dest [0] = b [0];
 	dest [1] = b [1];
@@ -3191,18 +3382,18 @@ static unsigned getcbf_dmabufferbtin8k(int16_t * b, int16_t * dest)
 }
 
 // Возвращает не-ноль если данные есть
-uint_fast8_t elfetch_dmabufferbtin8k(int16_t * dest)
+// преобразование из DSP 48000 к внешней 8000
+// используется при пердаче в сеть
+uint_fast8_t elfetch_dmabufferbtin8k2ch(int16_t * dest)
 {
-	return btout8k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtin8k, fetchdata_downRS_btin8k2ch, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch);
-	//return btin8k.fetchdata_sampleslipping(dest, getcbf_dmabufferbtin8k, fetchdata_downRS_btin8k, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch);
+	return btin8k2ch.fetchdata_sampleslipping(dest, getcbf_dmabufferbtin8k2ch, fetchdata_downRS_btin8k2ch, ARRAY_SIZE(btio48k_t::buff), btio48k_t::nch);
 }
 
 ///////////////////////////////
 ///
 
-#endif /* WITHUSEUSBBT */
-///////////////////////////////////////
-///
+#endif /* WITHRESAMPLERS */
+
 
 #if WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE)
 
@@ -3292,7 +3483,20 @@ typedef enum
 		ASSERT(p->tag == BUFFTAG_RTS192);
 		uacinrts192.release_buffer(p);
 	}
-#endif /* WITHRTS192 */
+
+
+const buf_vtable_t dmabufferuacinrts192_vtable =
+{
+	allocate_dmabufferuacinrts192,
+	getfilled_dmabufferuacinrts192,
+	release_dmabufferuacinrts192,
+	save_dmabufferuacinrts192,
+	cachesize_dmabufferuacinrts192,
+	datasize_dmabufferuacinrts192,
+	uacinrts192_t::ss,
+	"dmabufferuacinrts192_vtable"
+};
+#endif
 
 //#elif WITHRTS96
 
@@ -3373,7 +3577,18 @@ typedef enum
 		uacinrts96.release_buffer(p);
 	}
 
-#endif /* WITHRTS96 */
+const buf_vtable_t dmabufferuacinrts96_vtable =
+{
+	allocate_dmabufferuacinrts96,
+	getfilled_dmabufferuacinrts96,
+	release_dmabufferuacinrts96,
+	save_dmabufferuacinrts96,
+	cachesize_dmabufferuacinrts96,
+	datasize_dmabufferuacinrts96,
+	uacinrts96_t::ss,
+	"dmabufferuacinrts96_vtable"
+};
+#endif
 
 // USB AUDIO IN
 
@@ -3559,9 +3774,9 @@ uint_fast8_t getsampmleusbmike(FLOAT32P_t * v)
 
 // в паре значений, возвращаемых данной функцией, vi получает значение от микрофона. vq зарезервированно для работы ISB (две независимых боковых)
 // При отсутствии данных в очереди - возвращаем 0
-uint_fast8_t getsampmlebt(FLOAT32P_t * v)
+uint_fast8_t getsampmlefromrxbt(FLOAT32P_t * v)
 {
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 	return elfetch_dmabufferbtout48(v->ivqv);
 #endif /* WITHUSEUSBBT */
 	return 0;
@@ -4702,7 +4917,7 @@ void colpip_fillrect(
 
 void buffers_diagnostics(void)
 {
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 	btout44p1k.debug();
 	btout32k.debug();
 	btout16k.debug();
@@ -4762,7 +4977,7 @@ void buffers_diagnostics(void)
 /* вызывается из обработчика таймерного прерывания */
 static void buffers_spool(void * ctx)
 {
-#if WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSEUSBBT
 	btout44p1k.spool100ms();
 	btout32k.spool100ms();
 	btout16k.spool100ms();
@@ -5172,57 +5387,6 @@ void buffers_set_usbhostoutalt(uint_fast8_t v, uint_fast8_t ep_no)
 
 #if WITHINTEGRATEDDSP
 
-
-const buf_vtable_t dmabuffer16rx_vtable =
-{
-	allocate_dmabuffer16rx,
-	getfilled_dmabuffer16rx,
-	release_dmabuffer16rx,
-	save_dmabuffer16rx,
-	cachesize_dmabuffer16rx,
-	datasize_dmabuffer16rx,
-};
-
-const buf_vtable_t dmabuffer16tx_vtable =
-{
-	allocate_dmabuffer16tx,
-	getfilled_dmabuffer16tx,
-	release_dmabuffer16tx,
-	save_dmabuffer16tx,
-	cachesize_dmabuffer16tx,
-	datasize_dmabuffer16tx,
-};
-
-const buf_vtable_t dmabufferhdmi48tx_vtable =
-{
-	allocate_dmabufferhdmi48tx,
-	getfilled_dmabufferhdmi48tx,
-	release_dmabufferhdmi48tx,
-	save_dmabufferhdmi48tx,
-	cachesize_dmabufferhdmi48tx,
-	datasize_dmabufferhdmi48tx,
-};
-
-const buf_vtable_t dmabuffer16rx8k_vtable =
-{
-	allocate_dmabuffer16rx8k,
-	getfilled_dmabuffer16rx8k,
-	release_dmabuffer16rx8k,
-	save_dmabuffer16rx8k,
-	cachesize_dmabuffer16rx8k,
-	datasize_dmabuffer16rx8k,
-};
-
-const buf_vtable_t dmabuffer16tx8k_vtable =
-{
-	allocate_dmabuffer16tx8k,
-	getfilled_dmabuffer16tx8k,
-	release_dmabuffer16tx8k,
-	save_dmabuffer16tx8k,
-	cachesize_dmabuffer16tx8k,
-	datasize_dmabuffer16tx8k,
-};
-
 const buf_vtable_t dmabuffer32rx_vtable =
 {
 	allocate_dmabuffer32rx,
@@ -5231,6 +5395,8 @@ const buf_vtable_t dmabuffer32rx_vtable =
 	save_dmabuffer32rx,
 	cachesize_dmabuffer32rx,
 	datasize_dmabuffer32rx,
+	voice32rx_t::ss,
+	"dmabuffer32rx_vtable"
 };
 
 const buf_vtable_t dmabuffer32tx_vtable =
@@ -5241,8 +5407,11 @@ const buf_vtable_t dmabuffer32tx_vtable =
 	save_dmabuffer32tx,
 	cachesize_dmabuffer32tx,
 	datasize_dmabuffer32tx,
+	voice32tx_t::ss,
+	"dmabuffer32tx_vtable"
 };
 
+#if 0
 const buf_vtable_t dmabuffer32tx_sub_vtable =
 {
 	allocate_dmabuffer32tx_sub,
@@ -5251,7 +5420,10 @@ const buf_vtable_t dmabuffer32tx_sub_vtable =
 	save_dmabuffer32tx_sub,
 	cachesize_dmabuffer32tx_sub,
 	datasize_dmabuffer32tx_sub,
+	voice32tx_t::ss,
+	"dmabuffer32tx_sub_vtable"
 };
+#endif
 
 const buf_vtable_t dmabufferuacout48_vtable =
 {
@@ -5261,6 +5433,8 @@ const buf_vtable_t dmabufferuacout48_vtable =
 	save_dmabufferuacout48,
 	cachesize_dmabufferuacout48,
 	datasize_dmabufferuacout48,
+	uacout48_t::ss,
+	"dmabufferuacout48_vtable"
 };
 
 const buf_vtable_t dmabufferuacin48_vtable =
@@ -5271,56 +5445,58 @@ const buf_vtable_t dmabufferuacin48_vtable =
 	save_dmabufferuacin48,
 	cachesize_dmabufferuacin48,
 	datasize_dmabufferuacin48,
+	uacin48_t::ss,
+	"dmabufferuacin48_vtable"
 };
 
-const buf_vtable_t dmabufferuacinrts96_vtable =
-{
-	allocate_dmabufferuacinrts96,
-	getfilled_dmabufferuacinrts96,
-	release_dmabufferuacinrts96,
-	save_dmabufferuacinrts96,
-	cachesize_dmabufferuacinrts96,
-	datasize_dmabufferuacinrts96,
-};
 
-const buf_vtable_t dmabufferuacinrts192_vtable =
-{
-	allocate_dmabufferuacinrts192,
-	getfilled_dmabufferuacinrts192,
-	release_dmabufferuacinrts192,
-	save_dmabufferuacinrts192,
-	cachesize_dmabufferuacinrts192,
-	datasize_dmabufferuacinrts192,
-};
-
-//const buf_vtable_t dmabuffer32rts192_vtable =
-//{
-//	allocate_dmabuffer32rts192,
-//	getfilled_dmabuffer32rts192,
-//	release_dmabuffer32rts192,
-//	save_dmabuffer32rts192,
-//	cachesize_dmabuffer32rts192,
-//	datasize_dmabuffer32rts192,
-//};
-
-const buf_vtable_t g_bt_sco_in8k_vt = {
-    .allocate  = allocate_dmabufferbtin8k,
-    .getfilled = getfilled_dmabufferbtin8k,
-    .release   = release_dmabufferbtin8k,
-    .save      = save_dmabufferbtin8k,
-    .cachesize = cachesize_dmabufferbtin8k,
-    .datasize  = datasize_dmabufferbtin8k,
-};
-
-const buf_vtable_t g_bt_sco_out8k_vt = {
+/* Канал из BT в DSP трансивера */
+const buf_vtable_t btout8k_vtable = {
     .allocate  = allocate_dmabufferbtout8k,
     .getfilled = getfilled_dmabufferbtout8k,
     .release   = release_dmabufferbtout8k,
     .save      = save_dmabufferbtout8k,
     .cachesize = cachesize_dmabufferbtout8k,
     .datasize  = datasize_dmabufferbtout8k,
+	btio8k_t::ss,
+	"btout8k_vtable"
 };
 
+/* Канал из BT в DSP трансивера */
+const buf_vtable_t btout16k_vtable = {
+    .allocate  = allocate_dmabufferbtout16k,
+    .getfilled = getfilled_dmabufferbtout16k,
+    .release   = release_dmabufferbtout16k,
+    .save      = save_dmabufferbtout16k,
+    .cachesize = cachesize_dmabufferbtout16k,
+    .datasize  = datasize_dmabufferbtout16k,
+	btio16k_t::ss,
+	"btout16k_vtable"
+};
+
+/* Канал из BT в DSP трансивера */
+const buf_vtable_t btout32k_vtable = {
+    .allocate  = allocate_dmabufferbtout32k,
+    .getfilled = getfilled_dmabufferbtout32k,
+    .release   = release_dmabufferbtout32k,
+    .save      = save_dmabufferbtout32k,
+    .cachesize = cachesize_dmabufferbtout32k,
+    .datasize  = datasize_dmabufferbtout32k,
+	btio32k_t::ss,
+	"btout32k_vtable"
+};
+
+/* Канал из BT в DSP трансивера */
+const buf_vtable_t btout44p1k_vtable = {
+    .allocate  = allocate_dmabufferbtout44p1k,
+    .getfilled = getfilled_dmabufferbtout44p1k,
+    .release   = release_dmabufferbtout44p1k,
+    .save      = save_dmabufferbtout44p1k,
+    .cachesize = cachesize_dmabufferbtout44p1k,
+    .datasize  = datasize_dmabufferbtout44p1k,
+	btio44p1k_t::ss,
+	"btout44p1k_vtable"
+};
 
 #endif
 

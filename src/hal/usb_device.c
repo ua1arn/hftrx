@@ -374,14 +374,7 @@ void MX_USB_HOST_Init(void)
 	const uintptr_t ehci_op_base = ehci_base + 0x10;
 	const uintptr_t ohci_base = (uintptr_t)WITHUSBHW_OHCI;
 	usbh_host_init(&g_usbh_host0, ehci_base, ehci_op_base, ohci_base, WITHEHCIHW_EHCIPORT);
-#elif WITHTINYUSB && CFG_TUH_ENABLED
-	board_set_usbhostvbuson(1);
-	local_delay_ms(100);
-	ohciehci_clk_init();
-#if CFG_TUH_HID
-	tuh_hid_set_default_protocol(HID_PROTOCOL_REPORT);
-#endif /* CFG_TUH_HID */
-	tuh_init(BOARD_TUH_RHPORT);
+
 
 #else /* WITHTINYUSB && CFG_TUH_ENABLED */
 	// ST

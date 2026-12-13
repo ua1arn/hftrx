@@ -41,6 +41,7 @@
 
 #if WITHUSEUSBBT
 #include "btstack.h"
+#include "bt/btstack_hftrx_audio_spp.h"
 #endif /* WITHUSEUSBBT */
 
 #if WITHUSEFATFS
@@ -1729,9 +1730,9 @@ static const struct {
 #if WITHUSBHW && WITHUSBUACOUT
 	{ BOARD_TXAUDIO_USB, 	"USB", },
 #endif /* WITHUSBHW && WITHUSBUACOUT */
-#if WITHUSBHW && WITHUSEUSBBT && WITHUSEUSBBTAUDIO
+#if WITHUSBHW && WITHUSEUSBBT
 	{ BOARD_TXAUDIO_BT, 	"BT", },
-#endif /* WITHUSBHW && WITHUSEUSBBT && WITHUSEUSBBTAUDIO */
+#endif /* WITHUSBHW && WITHUSEUSBBT */
 	{ BOARD_TXAUDIO_2TONE, 	"2TONE", },
 	{ BOARD_TXAUDIO_2T02k, 	"2T02k", },
 	{ BOARD_TXAUDIO_NOISE, 	"NOISE", },
@@ -4374,9 +4375,6 @@ enum { BANDPROPS_COUNT = HBANDS_COUNT + XBANDS_COUNT };
 	 переменных в конфигурационном ОЗУ.
 */
 struct nvmap {
-#if WITHUSEUSBBT
-	uint8_t tlvbt [TLVBT_SIZE];
-#endif /* WITHUSEUSBBT */
 #if WITHENCODER2
 	uint8_t enc2state;
 	uint8_t enc2pos;			// выбраный пунки меню (второй валкодер)
@@ -4812,6 +4810,10 @@ struct nvmap {
 	uint8_t gforcexvrtr;	/* принудительно включить коммутацию трансвертора */
 #endif /* WITHDEBUG */
 
+#if WITHUSEUSBBT
+	uint8_t btkeys [HFTRX_BT_NVM_STORAGE_SIZE];
+#endif /* WITHUSEUSBBT */
+
 	uint8_t signature [sizeof nvramsign - 1];	/* сигнатура соответствия версии программы и содержимого NVRAM */
 } __PACKED;	// аттрибут GCC, исключает "дыры" в структуре. Так как в ОЗУ нет копии этой структуры, see also NVRAM_TYPE_BKPSRAM
 
@@ -4866,10 +4868,32 @@ struct nvmap {
 
 #if WITHUSEUSBBT
 
-unsigned nvram_tlv_getparam(unsigned * base)
+/**
+ * @brief Weak hook called by the BTstack Link Key DB adapter to read the persisted
+ *        link key table from non-volatile memory (NVRAM/FRAM/Flash) at startup.
+ * @param dst      Destination buffer of `max_len` bytes.
+ * @param max_len  Exact size in bytes of the serialized link key table.
+ * @return Number of bytes read (must equal `max_len` to validate stored table), or 0 if empty.
+ */
+uint32_t hftrx_bt_nvm_read(void *dst, uint32_t max_len)
 {
-	* base = OFFSETOF(struct nvmap, tlvbt);
-	return TLVBT_SIZE;
+	ASSERT(max_len <= HFTRX_BT_NVM_STORAGE_SIZE);
+	nvram_read(OFFSETOF(struct nvmap, btkeys), (uint8_t *) dst, max_len);
+	return max_len;
+}
+
+/**
+ * @brief Weak hook called by the BTstack Link Key DB adapter whenever a link key is
+ *        added, updated, or deleted so it can be persisted to NVRAM/FRAM/Flash.
+ * @param src  Source buffer containing the serialized link key table.
+ * @param len  Exact size in bytes of the serialized link key table.
+ * @return 0 on success, non-zero on write error.
+ */
+int hftrx_bt_nvm_write(const void *src, uint32_t len)
+{
+	ASSERT(len <= HFTRX_BT_NVM_STORAGE_SIZE);
+	nvram_write(OFFSETOF(struct nvmap, btkeys), (const uint8_t *) src, len);
+	return 0;
 }
 #endif /* WITHUSEUSBBT */
 
@@ -12401,6 +12425,15 @@ void cat2_disconnect(void)
 	}
 }
 
+void hftrx_bt_cat_rx_buffer(const uint8_t *data, uint16_t len) {
+	IRQL_t oldIrql;
+	IRQLSPIN_LOCK_YIELD(& catsyslock, & oldIrql, CATSYS_IRQL);
+    for (uint16_t i = 0; i < len; ++i) {
+    	cat2_parsechar(data[i]);
+    }
+    IRQLSPIN_UNLOCK(& catsyslock, oldIrql);
+}
+
 /* вызывается из обработчика прерываний */
 /* Получить следующий символ для передачи (только верхний регистр) */
 static char catmux_getnextcw(void)
@@ -16934,14 +16967,6 @@ cat_answervariable_uart(const char * p, uint_fast8_t len)
 }
 
 
-void btspp_parsechar(uint_fast8_t c)
-{
-	IRQL_t oldIrql;
-	IRQLSPIN_LOCK_YIELD(& catsyslock, & oldIrql, CATSYS_IRQL);
-	cat2_parsechar(c);
-	IRQLSPIN_UNLOCK(& catsyslock, oldIrql);
-}
-
 // user-mode function
 static uint_fast8_t
 cat_answer_ready(void)
@@ -16952,7 +16977,7 @@ cat_answer_ready(void)
 	case BOARD_CATMUX_USBCDC:
 		return cat_answer_ready_cdcacm();
 	case BOARD_CATMUX_BTSPP:
-		return cat_answer_ready_btspp();
+		return 1;//cat_answer_ready_btspp();
 	case BOARD_CATMUX_DIN8:
 		return cat_answer_ready_uart();
 	default:
@@ -16978,9 +17003,11 @@ cat_answervariable(const char * p, uint_fast8_t len)
 	case BOARD_CATMUX_USBCDC:
 		cat_answervariable_cdcacm(p, len);
 		break;
+#if WITHUSEUSBBT
 	case BOARD_CATMUX_BTSPP:
-		cat_answervariable_btspp(p, len);
+		hftrx_bt_cat_tx_buffer((const uint8_t *) p, len);
 		break;
+#endif /* WITHUSEUSBBT */
 	case BOARD_CATMUX_DIN8:
 		cat_answervariable_uart(p, len);
 		break;
@@ -17062,7 +17089,7 @@ static void	cat_printf(const char *__restrict format, ...)
 {
 	va_list va;
 	va_start(va, format);
-	vprintf(format, va);
+	//vprintf(format, va);
 	va_end(va);
 }
 
@@ -17335,6 +17362,20 @@ catyaesu_processcatmsg(
 		break;
 
 	case 0xF7:
+		if (cat_answer_ready())
+		{
+			// Read TX status
+			cat_printf("CAT ReadTxStatus\n");
+			cat_ask_buffer [0] = ! gtx * 0x80 | 0x20| powerv;
+			cat_answervariable(cat_ask_buffer, 1);
+		}
+		else
+		{
+			TP();
+		}
+		break;
+
+	case 0xBD:	// FT8CN, FT-817
 		if (cat_answer_ready())
 		{
 			// Read TX status

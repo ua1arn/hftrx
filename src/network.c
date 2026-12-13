@@ -578,7 +578,7 @@ static void audio_60ms(void * ctx)
 	unsigned i;
 	for (i = 0; i < ARRAY_SIZE(buff); i += 2)
 	{
-		if (! elfetch_dmabufferbtin8k(buff + i))
+		if (! elfetch_dmabufferbtin8k2ch(buff + i))
 		{
 			FLOAT_t l = get_lout();
 			get_lout(), get_lout(), get_lout(), get_lout(), get_lout();

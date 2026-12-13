@@ -16,8 +16,9 @@ extern "C" {
 #define USBH_BT_EVENT_BUF_SIZE      260U
 #define USBH_BT_ACL_BUF_SIZE        1024U
 #define USBH_BT_SCO_RING_PKTS       8U
-#define USBH_BT_SCO_PKT_STRIDE      64U     /* Max bytes per 1ms SCO frame (Alt 1..5 up to 49/60B) */
+#define USBH_BT_SCO_PKT_STRIDE      64U     /* Max bytes per 1ms SCO frame (Alt 1..5 up to 49/64B) */
 #define USBH_BT_MAX_SCO_ALTS        6U
+#define USBH_BT_HCI_SCO_MAX_PKT     64U     /* Max reassembled HCI SCO packet (3B hdr + 60B payload) */
 
 typedef struct {
     bool        valid;
@@ -60,6 +61,15 @@ typedef struct {
     uint8_t             sco_tx_ring_idx;
     uint8_t             sco_rx_ring_idx;
 
+    /* Stream fragmentation / reassembly buffers for HCI SCO packets over 1ms USB frames */
+    uint8_t             tx_hci_pkt[USBH_BT_HCI_SCO_MAX_PKT];
+    uint8_t             tx_hci_len;
+    uint8_t             tx_hci_off;
+
+    uint8_t             rx_hci_pkt[USBH_BT_HCI_SCO_MAX_PKT];
+    uint8_t             rx_hci_off;
+    uint8_t             rx_hci_expected;
+
     __ALIGNED(DCACHEROWSIZE) usbh_setup_t setup_pkt;
     __ALIGNED(DCACHEROWSIZE) uint8_t      cmd_buf[320];
     __ALIGNED(DCACHEROWSIZE) uint8_t      event_buf[320];
@@ -90,8 +100,6 @@ void     usbh_bt_on_cmd_sent(void);
 void     usbh_bt_on_acl_sent(void);
 void     usbh_bt_on_hci_event(const uint8_t *evt, uint32_t len);
 void     usbh_bt_on_acl_rx(const uint8_t *acl, uint32_t len);
-void     usbh_bt_on_sco_rx(const uint8_t *pcm, uint32_t len);
-uint32_t usbh_bt_on_sco_tx_fill(uint8_t *pcm, uint32_t req_len);
 
 #ifdef __cplusplus
 }

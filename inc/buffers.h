@@ -765,7 +765,7 @@ extern "C" {
 #define DMABUFFSIZEHDMI48TX	(DMABUFCLUSTER * DMABUFFSTEPHDMI48TX * DMABUFSCALE)		/* HDMI OUT */
 #define DMABUFFSTEPHDMI48TX 2
 
-#define BTSSCALE 12
+#define BTSSCALE 32
 
 // Buffers interface functions
 void buffers_initialize(void);
@@ -781,108 +781,68 @@ void release_dmabufferuacinX(uintptr_t addr);	/* освободить буфер
 #if 1
 //+++++++++++++++++++++
 /* FPGA to CPU */
-uintptr_t allocate_dmabuffer32rx(void); /* take free buffer FPGA to CPU */
-uintptr_t getfilled_dmabuffer32rx(void); /* take from queue FPGA to CPU */
-void release_dmabuffer32rx(uintptr_t addr);  /* release FPGA to CPU */
-void save_dmabuffer32rx(uintptr_t addr); /* save to queue FPGA to CPU */
-int_fast32_t cachesize_dmabuffer32rx(void); /* parameter for cache manipulation functions FPGA to CPU */
-int_fast32_t datasize_dmabuffer32rx(void); /* parameter for DMA FPGA to CPU */
+//uintptr_t allocate_dmabuffer32rx(void); /* take free buffer FPGA to CPU */
+//uintptr_t getfilled_dmabuffer32rx(void); /* take from queue FPGA to CPU */
+//void release_dmabuffer32rx(uintptr_t addr);  /* release FPGA to CPU */
+//void save_dmabuffer32rx(uintptr_t addr); /* save to queue FPGA to CPU */
+//int_fast32_t cachesize_dmabuffer32rx(void); /* parameter for cache manipulation functions FPGA to CPU */
+//int_fast32_t datasize_dmabuffer32rx(void); /* parameter for DMA FPGA to CPU */
 
 /* CPU to FPGA */
-uintptr_t allocate_dmabuffer32tx(void); /* take free buffer CPU to FPGA */
-uintptr_t getfilled_dmabuffer32tx(void); /* take from queue CPU to FPGA */
-void release_dmabuffer32tx(uintptr_t addr);  /* release CPU to FPGA */
-void save_dmabuffer32tx(uintptr_t addr); /* save to queue CPU to FPGA */
-int_fast32_t cachesize_dmabuffer32tx(void); /* parameter for cache manipulation functions CPU to FPGA */
-int_fast32_t datasize_dmabuffer32tx(void); /* parameter for DMA CPU to FPGA */
+//uintptr_t allocate_dmabuffer32tx(void); /* take free buffer CPU to FPGA */
+//uintptr_t getfilled_dmabuffer32tx(void); /* take from queue CPU to FPGA */
+//void release_dmabuffer32tx(uintptr_t addr);  /* release CPU to FPGA */
+//void save_dmabuffer32tx(uintptr_t addr); /* save to queue CPU to FPGA */
+//int_fast32_t cachesize_dmabuffer32tx(void); /* parameter for cache manipulation functions CPU to FPGA */
+//int_fast32_t datasize_dmabuffer32tx(void); /* parameter for DMA CPU to FPGA */
 
 /* CPU to FPGA (additional channel) */
-uintptr_t allocate_dmabuffer32tx_sub(void); /* take free buffer CPU to FPGA (additional channel) */
-uintptr_t getfilled_dmabuffer32tx_sub(void); /* take from queue CPU to FPGA (additional channel) */
-void release_dmabuffer32tx_sub(uintptr_t addr);  /* release CPU to FPGA (additional channel) */
-void save_dmabuffer32tx_sub(uintptr_t addr); /* save to queue CPU to FPGA (additional channel) */
-int_fast32_t cachesize_dmabuffer32tx_sub(void); /* parameter for cache manipulation functions CPU to FPGA (additional channel) */
-int_fast32_t datasize_dmabuffer32tx_sub(void); /* parameter for DMA CPU to FPGA (additional channel) */
-
-/* CODEC to CPU */
-uintptr_t allocate_dmabuffer16rx(void); /* take free buffer CODEC to CPU */
-uintptr_t getfilled_dmabuffer16rx(void); /* take from queue CODEC to CPU */
-void release_dmabuffer16rx(uintptr_t addr);  /* release CODEC to CPU */
-void save_dmabuffer16rx(uintptr_t addr); /* save to queue CODEC to CPU */
-int_fast32_t cachesize_dmabuffer16rx(void); /* parameter for cache manipulation functions CODEC to CPU */
-int_fast32_t datasize_dmabuffer16rx(void); /* parameter for DMA CODEC to CPU */
-
-/* CPU to CODEC */
-uintptr_t allocate_dmabuffer16tx(void); /* take free buffer CPU to CODEC */
-uintptr_t getfilled_dmabuffer16tx(void); /* take from queue CPU to CODEC */
-void release_dmabuffer16tx(uintptr_t addr);  /* release CPU to CODEC */
-void save_dmabuffer16tx(uintptr_t addr); /* save to queue CPU to CODEC */
-int_fast32_t cachesize_dmabuffer16tx(void); /* parameter for cache manipulation functions CPU to CODEC */
-int_fast32_t datasize_dmabuffer16tx(void); /* parameter for DMA CPU to CODEC */
-
-/* CPU to HDMI */
-uintptr_t allocate_dmabufferhdmi48tx(void); /* take free buffer CPU to HDMI */
-uintptr_t getfilled_dmabufferhdmi48tx(void); /* take from queue CPU to HDMI */
-void release_dmabufferhdmi48tx(uintptr_t addr);  /* release CPU to HDMI */
-void save_dmabufferhdmi48tx(uintptr_t addr); /* save to queue CPU to HDMI */
-int_fast32_t cachesize_dmabufferhdmi48tx(void); /* parameter for cache manipulation functions CPU to HDMI */
-int_fast32_t datasize_dmabufferhdmi48tx(void); /* parameter for DMA CPU to HDMI */
-
-/* CODEC to CPU, sample rate 8000 */
-uintptr_t allocate_dmabuffer16rx8k(void); /* take free buffer CODEC to CPU, sample rate 8000 */
-uintptr_t getfilled_dmabuffer16rx8k(void); /* take from queue CODEC to CPU, sample rate 8000 */
-void release_dmabuffer16rx8k(uintptr_t addr);  /* release CODEC to CPU, sample rate 8000 */
-void save_dmabuffer16rx8k(uintptr_t addr); /* save to queue CODEC to CPU, sample rate 8000 */
-int_fast32_t cachesize_dmabuffer16rx8k(void); /* parameter for cache manipulation functions CODEC to CPU, sample rate 8000 */
-int_fast32_t datasize_dmabuffer16rx8k(void); /* parameter for DMA CODEC to CPU, sample rate 8000 */
-
-/* CPU to CODEC, sample rate 8000 */
-uintptr_t allocate_dmabuffer16tx8k(void); /* take free buffer CPU to CODEC, sample rate 8000 */
-uintptr_t getfilled_dmabuffer16tx8k(void); /* take from queue CPU to CODEC, sample rate 8000 */
-void release_dmabuffer16tx8k(uintptr_t addr);  /* release CPU to CODEC, sample rate 8000 */
-void save_dmabuffer16tx8k(uintptr_t addr); /* save to queue CPU to CODEC, sample rate 8000 */
-int_fast32_t cachesize_dmabuffer16tx8k(void); /* parameter for cache manipulation functions CPU to CODEC, sample rate 8000 */
-int_fast32_t datasize_dmabuffer16tx8k(void); /* parameter for DMA CPU to CODEC, sample rate 8000 */
+//uintptr_t allocate_dmabuffer32tx_sub(void); /* take free buffer CPU to FPGA (additional channel) */
+//uintptr_t getfilled_dmabuffer32tx_sub(void); /* take from queue CPU to FPGA (additional channel) */
+//void release_dmabuffer32tx_sub(uintptr_t addr);  /* release CPU to FPGA (additional channel) */
+//void save_dmabuffer32tx_sub(uintptr_t addr); /* save to queue CPU to FPGA (additional channel) */
+//int_fast32_t cachesize_dmabuffer32tx_sub(void); /* parameter for cache manipulation functions CPU to FPGA (additional channel) */
+//int_fast32_t datasize_dmabuffer32tx_sub(void); /* parameter for DMA CPU to FPGA (additional channel) */
 
 /* FPGA to CPU */
-uintptr_t allocate_dmabuffer32rts192(void); /* take free buffer FPGA to CPU */
-uintptr_t getfilled_dmabuffer32rts192(void); /* take from queue FPGA to CPU */
-void release_dmabuffer32rts192(uintptr_t addr);  /* release FPGA to CPU */
-void save_dmabuffer32rts192(uintptr_t addr); /* save to queue FPGA to CPU */
-int_fast32_t cachesize_dmabuffer32rts192(void); /* parameter for cache manipulation functions FPGA to CPU */
-int_fast32_t datasize_dmabuffer32rts192(void); /* parameter for DMA FPGA to CPU */
+//uintptr_t allocate_dmabuffer32rts192(void); /* take free buffer FPGA to CPU */
+//uintptr_t getfilled_dmabuffer32rts192(void); /* take from queue FPGA to CPU */
+//void release_dmabuffer32rts192(uintptr_t addr);  /* release FPGA to CPU */
+//void save_dmabuffer32rts192(uintptr_t addr); /* save to queue FPGA to CPU */
+//int_fast32_t cachesize_dmabuffer32rts192(void); /* parameter for cache manipulation functions FPGA to CPU */
+//int_fast32_t datasize_dmabuffer32rts192(void); /* parameter for DMA FPGA to CPU */
 
 /* usb audio48 to host */
-uintptr_t allocate_dmabufferuacin48(void); /* take free buffer usb audio48 to host */
-uintptr_t getfilled_dmabufferuacin48(void); /* take from queue usb audio48 to host */
-void release_dmabufferuacin48(uintptr_t addr);  /* release usb audio48 to host */
-void save_dmabufferuacin48(uintptr_t addr); /* save to queue usb audio48 to host */
-int_fast32_t cachesize_dmabufferuacin48(void); /* parameter for cache manipulation functions usb audio48 to host */
-int_fast32_t datasize_dmabufferuacin48(void); /* parameter for DMA usb audio48 to host */
+//uintptr_t allocate_dmabufferuacin48(void); /* take free buffer usb audio48 to host */
+//uintptr_t getfilled_dmabufferuacin48(void); /* take from queue usb audio48 to host */
+//void release_dmabufferuacin48(uintptr_t addr);  /* release usb audio48 to host */
+//void save_dmabufferuacin48(uintptr_t addr); /* save to queue usb audio48 to host */
+//int_fast32_t cachesize_dmabufferuacin48(void); /* parameter for cache manipulation functions usb audio48 to host */
+//int_fast32_t datasize_dmabufferuacin48(void); /* parameter for DMA usb audio48 to host */
 
 /* usb rts96 to host */
-uintptr_t allocate_dmabufferuacinrts96(void); /* take free buffer usb rts96 to host */
-uintptr_t getfilled_dmabufferuacinrts96(void); /* take from queue usb rts96 to host */
-void release_dmabufferuacinrts96(uintptr_t addr);  /* release usb rts96 to host */
-void save_dmabufferuacinrts96(uintptr_t addr); /* save to queue usb rts96 to host */
-int_fast32_t cachesize_dmabufferuacinrts96(void); /* parameter for cache manipulation functions usb rts96 to host */
-int_fast32_t datasize_dmabufferuacinrts96(void); /* parameter for DMA usb rts96 to host */
+//uintptr_t allocate_dmabufferuacinrts96(void); /* take free buffer usb rts96 to host */
+//uintptr_t getfilled_dmabufferuacinrts96(void); /* take from queue usb rts96 to host */
+//void release_dmabufferuacinrts96(uintptr_t addr);  /* release usb rts96 to host */
+//void save_dmabufferuacinrts96(uintptr_t addr); /* save to queue usb rts96 to host */
+//int_fast32_t cachesize_dmabufferuacinrts96(void); /* parameter for cache manipulation functions usb rts96 to host */
+//int_fast32_t datasize_dmabufferuacinrts96(void); /* parameter for DMA usb rts96 to host */
 
 /* usb rts192 to host */
-uintptr_t allocate_dmabufferuacinrts192(void); /* take free buffer usb rts192 to host */
-uintptr_t getfilled_dmabufferuacinrts192(void); /* take from queue usb rts192 to host */
-void release_dmabufferuacinrts192(uintptr_t addr);  /* release usb rts192 to host */
-void save_dmabufferuacinrts192(uintptr_t addr); /* save to queue usb rts192 to host */
-int_fast32_t cachesize_dmabufferuacinrts192(void); /* parameter for cache manipulation functions usb rts192 to host */
-int_fast32_t datasize_dmabufferuacinrts192(void); /* parameter for DMA usb rts192 to host */
+//uintptr_t allocate_dmabufferuacinrts192(void); /* take free buffer usb rts192 to host */
+//uintptr_t getfilled_dmabufferuacinrts192(void); /* take from queue usb rts192 to host */
+//void release_dmabufferuacinrts192(uintptr_t addr);  /* release usb rts192 to host */
+//void save_dmabufferuacinrts192(uintptr_t addr); /* save to queue usb rts192 to host */
+//int_fast32_t cachesize_dmabufferuacinrts192(void); /* parameter for cache manipulation functions usb rts192 to host */
+//int_fast32_t datasize_dmabufferuacinrts192(void); /* parameter for DMA usb rts192 to host */
 
 /* usb audio48 from host */
-uintptr_t allocate_dmabufferuacout48(void); /* take free buffer usb audio48 from host */
-uintptr_t getfilled_dmabufferuacout48(void); /* take from queue usb audio48 from host */
-void release_dmabufferuacout48(uintptr_t addr);  /* release usb audio48 from host */
-void save_dmabufferuacout48(uintptr_t addr); /* save to queue usb audio48 from host */
-int_fast32_t cachesize_dmabufferuacout48(void); /* parameter for cache manipulation functions usb audio48 from host */
-int_fast32_t datasize_dmabufferuacout48(void); /* parameter for DMA usb audio48 from host */
+//uintptr_t allocate_dmabufferuacout48(void); /* take free buffer usb audio48 from host */
+//uintptr_t getfilled_dmabufferuacout48(void); /* take from queue usb audio48 from host */
+//void release_dmabufferuacout48(uintptr_t addr);  /* release usb audio48 from host */
+//void save_dmabufferuacout48(uintptr_t addr); /* save to queue usb audio48 from host */
+//int_fast32_t cachesize_dmabufferuacout48(void); /* parameter for cache manipulation functions usb audio48 from host */
+//int_fast32_t datasize_dmabufferuacout48(void); /* parameter for DMA usb audio48 from host */
 
 /* BT audio to radio, sample rate 8000 */
 uintptr_t allocate_dmabufferbtout8k(void); /* take free buffer BT audio to radio, sample rate 8000 */
@@ -998,10 +958,10 @@ typedef struct buf_vtable_tag {
     void         (*save)(uintptr_t addr);
     int_fast32_t (*cachesize)(void);
     int_fast32_t (*datasize)(void);
+    size_t		 dw;
+    const char * name;
 } buf_vtable_t;
 
-extern const buf_vtable_t g_uac_host_in48_vt;
-extern const buf_vtable_t g_uac_host_out48_vt;
 extern const buf_vtable_t dmabuffer16rx_vtable;
 extern const buf_vtable_t dmabuffer16tx_vtable;
 extern const buf_vtable_t dmabufferhdmi48tx_vtable;
@@ -1015,8 +975,17 @@ extern const buf_vtable_t dmabufferuacin48_vtable;
 extern const buf_vtable_t dmabufferuacinrts96_vtable;
 extern const buf_vtable_t dmabufferuacinrts192_vtable;
 extern const buf_vtable_t dmabuffer32rts192_vtable;
-extern const buf_vtable_t g_bt_sco_out8k_vt;
-extern const buf_vtable_t g_bt_sco_in8k_vt;
+extern const buf_vtable_t g_uac_host_in48_vt;
+extern const buf_vtable_t g_uac_host_out48_vt;
+
+extern const buf_vtable_t btin8k_vtable;	/* Канал из трансивера в BT */
+extern const buf_vtable_t btout8k_vtable;	/* Канал из BT в DSP трансивера */
+extern const buf_vtable_t btin16k_vtable;	/* Канал из трансивера в BT */
+extern const buf_vtable_t btout16k_vtable;	/* Канал из BT в DSP трансивера */
+extern const buf_vtable_t btin32k_vtable;	/* Канал из трансивера в BT */
+extern const buf_vtable_t btout32k_vtable;	/* Канал из BT в DSP трансивера */
+extern const buf_vtable_t btin44p1k_vtable;	/* Канал из трансивера в BT */
+extern const buf_vtable_t btout44p1k_vtable;/* Канал из BT в DSP трансивера */
 
 /* audio samples for recording */
 unsigned takerecordbuffer(void * * dest);

@@ -16,9 +16,46 @@
 #include "fontsys.h"
 
 #include <math.h>
-#include <stdlib.h>
+#include <stddef.h>
+#include <stdint.h>
 
-/* Configure stb_truetype to use standard C math/memory without stdio */
+/* =========================================================================
+ * Static arena allocator for stb_truetype (no malloc/free required)
+ * ========================================================================= */
+#ifndef STBTT_STATIC_HEAP_SIZE
+#define STBTT_STATIC_HEAP_SIZE (64u * 1024u)
+#endif
+
+static uint8_t stbtt_static_heap[STBTT_STATIC_HEAP_SIZE] __attribute__((aligned(8)));
+static size_t stbtt_static_offset = 0;
+
+static void * stbtt_static_malloc(size_t size, void * userdata)
+{
+	(void) userdata;
+	const size_t aligned_size = (size + 7u) & ~(size_t) 7u;
+	if (stbtt_static_offset + aligned_size > sizeof(stbtt_static_heap))
+	{
+		ASSERT(0);
+		return NULL;
+	}
+	void * const ptr = & stbtt_static_heap[stbtt_static_offset];
+	stbtt_static_offset += aligned_size;
+	return ptr;
+}
+
+static void stbtt_static_free(void * ptr, void * userdata)
+{
+	(void) ptr;
+	(void) userdata;
+}
+
+/* Reset static scratch memory after single glyph rasterization */
+static void stbtt_static_reset(void)
+{
+	stbtt_static_offset = 0;
+}
+
+/* Configure stb_truetype to use standard C math and static scratch allocator */
 #define STBTT_ifloor(x)   ((int) floorf(x))
 #define STBTT_iceil(x)    ((int) ceilf(x))
 #define STBTT_sqrt(x)     sqrtf(x)
@@ -27,8 +64,8 @@
 #define STBTT_cos(x)      cosf(x)
 #define STBTT_acos(x)     acosf(x)
 #define STBTT_fabs(x)     fabsf(x)
-#define STBTT_malloc(x,u) ((void)(u), malloc(x))
-#define STBTT_free(x,u)   ((void)(u), free(x))
+#define STBTT_malloc(x,u) stbtt_static_malloc((x), (u))
+#define STBTT_free(x,u)   stbtt_static_free((x), (u))
 #define STBTT_assert(x)   ASSERT(x)
 
 #define STB_TRUETYPE_IMPLEMENTATION
@@ -54,9 +91,17 @@ static const ttffont_data_t * ttffont_preparedata(const unifont_t * font)
 		if (offset >= 0 && stbtt_InitFont(& data->info, ttffont->data, offset))
 		{
 			int ascent = 0, descent = 0, lineGap = 0;
-			data->scale = stbtt_ScaleForPixelHeight(& data->info, ttffont->pixel_height);
+			int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+
 			stbtt_GetFontVMetrics(& data->info, & ascent, & descent, & lineGap);
 
+			/* 1. Scale by cap-height ('H') so uppercase/digits match pixel_height */
+			if (stbtt_GetCodepointBox(& data->info, 'H', & x0, & y0, & x1, & y1) && (y1 - y0) > 0)
+				data->scale = ttffont->pixel_height / (float) (y1 - y0);
+			else
+				data->scale = stbtt_ScaleForPixelHeight(& data->info, ttffont->pixel_height);
+
+			/* 2. Compute baseline from full ascent to prevent upward clipping above ypix */
 			data->baseline = (int16_t) ceilf(ascent * data->scale);
 			data->height = (int16_t) ceilf((ascent - descent) * data->scale);
 			if (data->height <= 0)
@@ -155,6 +200,8 @@ ttffont_render_char(
 	stbtt_GetGlyphHMetrics(& data->info, (int) ci, & advanceWidth, & leftSideBearing);
 	const int_fast32_t next_x = xpix + (advanceWidth * data->scale + 0.5f);
 
+	stbtt_static_reset();
+
 	int gw = 0, gh = 0, xoff = 0, yoff = 0;
 	uint8_t * const bitmap = stbtt_GetGlyphBitmap(
 		& data->info,
@@ -196,6 +243,8 @@ ttffont_render_char(
 		}
 		stbtt_FreeBitmap(bitmap, NULL);
 	}
+
+	stbtt_static_reset();
 
 	return next_x;
 }
@@ -285,7 +334,7 @@ const unifont_t unifont_DejaVuSansMono_Bold_ttf_24_raw =
 	//
 	.fontraster = & ttfdesc_DejaVuSansMono_Bold_ttf_24,
 	.fontdata = & unifontdata_DejaVuSansMono_Bold_ttf_24,
-	.label = "Eurostile_ttf_24_raw"
+	.label = "DejaVuSansMono_Bold_ttf_24_raw"
 };
 
 static ttffont_data_t unifontdata_DejaVuSansMono_Bold_ttf_14;
@@ -300,7 +349,7 @@ const unifont_t unifont_DejaVuSansMono_Bold_ttf_14_raw =
 	//
 	.fontraster = & ttfdesc_DejaVuSansMono_Bold_ttf_14,
 	.fontdata = & unifontdata_DejaVuSansMono_Bold_ttf_14,
-	.label = "Eurostile_ttf_14_raw"
+	.label = "DejaVuSansMono_Bold_ttf_14_raw"
 };
 
 #endif

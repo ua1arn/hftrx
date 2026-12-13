@@ -452,7 +452,7 @@ modem_frames_decode(
 
 uint_fast8_t getsampmlemike(FLOAT32P_t * v);			/* получить очередной оцифрованый сэмпл с микрофона */
 uint_fast8_t getsampmleusb(FLOAT32P_t * v);				/* получить очередной оцифрованый сэмпл с USB UAC OUT после ресэмплигнга */
-uint_fast8_t getsampmlebt(FLOAT32P_t * v);				/* получить очередной оцифрованый сэмпл с BT AUDIO после ресэмплигнга */
+uint_fast8_t getsampmlefromrxbt(FLOAT32P_t * v);				/* получить очередной оцифрованый сэмпл с BT AUDIO после ресэмплигнга */
 uint_fast8_t getsampmleusbmike(FLOAT32P_t * v);
 
 //#endif /* WITHINTEGRATEDDSP */
@@ -602,7 +602,8 @@ void elfill_dmabuffermoni16(FLOAT_t ch0, FLOAT_t ch1);
 uint_fast8_t voicerec16_get(FLOAT32P_t * v);
 uint_fast8_t voicemoni16_get(FLOAT32P_t * v);
 
-uint_fast8_t elfetch_dmabufferbtin8k(int16_t * dest);
+uint_fast8_t elfetch_dmabufferbtin8k2ch(int16_t * dest);	// посэмпловая выборка с частотой 8000
+//uint_fast8_t elfetch_dmabufferbtin8k(int16_t * dest);
 
 void modem_initialze(void);
 uint_fast8_t modem_get_ptt(void);
