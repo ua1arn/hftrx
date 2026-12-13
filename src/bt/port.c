@@ -86,7 +86,7 @@ void hal_cpu_enable_irqs_and_sleep(void) {
 
 uint_fast8_t hamradio_get_usbbth_active(void)
 {
-	return hftrx_bt_spp_is_connected();
+	return hftrx_bt_spp_is_connected() || hftrx_bt_spp_is_connected();
 }
 
 uint_fast8_t buffers_get_btoutactive(void)
@@ -102,7 +102,7 @@ static void dpc_0p01_s_timer_fn(void * ctx)
 	btstack_run_loop_embedded_execute_once();
 }
 
-static dpcobj_t dpcobspooij;
+static dpcobj_t dpc_mainloop;
 
 static void dpc_bt_init_fn(void * ctx)
 {
@@ -116,48 +116,42 @@ static void dpc_bt_deinit_fn(void * ctx)
     hci_power_control(HCI_POWER_OFF);
 }
 
-static dpcobj_t dpcobjinit;
-static dpcobj_t dpcobjdeinit;
+static dpcobj_t dpc_attached;
+static dpcobj_t dpc_detached;
 
-void     usbh_bt_on_detached(void)
+void usbh_bt_on_attached(usbh_dev_t *dev)
 {
 	(void) dev;
 
-	board_dpc_call(&dpcobjinit, board_dpc_coreid());
+	board_dpc_call(&dpc_attached, board_dpc_coreid());
 }
 
 void usbh_bt_on_detached(void)
 {
-	board_dpc_call(&dpcobjdeinit, board_dpc_coreid());
+	board_dpc_call(&dpc_detached, board_dpc_coreid());
 }
 
 /* Bluetooth initialize */
 void bt_initialize(void)
 {
 	PRINTF("bt_initialize start\n");
-<<<<<<< HEAD
-
-	PRINTF("bt_initialize done\n");
-}
-
-=======
 	btstack_baremetal_init();
-	dpcobj_initialize(& dpcobjinit, dpc_bt_init_fn, NULL, "dpc_init_fn");
-	dpcobj_initialize(& dpcobjdeinit, dpc_bt_deinit_fn, NULL, "dpc_bt_deinit_fn");
-	dpcobj_initialize(& dpcobspooij, dpc_0p01_s_timer_fn, NULL, "dpc_0p01_s_timer_fn");
-	board_dpc_addentry(& dpcobspooij, board_dpc_coreid());
+	dpcobj_initialize(& dpc_attached, dpc_bt_init_fn, NULL, "dpc_attached");
+	dpcobj_initialize(& dpc_detached, dpc_bt_deinit_fn, NULL, "dpc_detached");
+	dpcobj_initialize(& dpc_mainloop, dpc_0p01_s_timer_fn, NULL, "dpc_mainloop");
+	board_dpc_addentry(& dpc_mainloop, board_dpc_coreid());
 
 	PRINTF("bt_initialize done\n");
 }
+
 void bt_deinitialize(void)
 {
-	PRINTF("bt_initialize start\n");
-	board_dpc_delentry(& dpcobspooij);
+	PRINTF("bt_deinitialize start\n");
+	board_dpc_delentry(& dpc_mainloop);
 	btstack_baremetal_deinit();
 
-	PRINTF("bt_initialize done\n");
+	PRINTF("bt_deinitialize done\n");
 }
->>>>>>> bt1
 
 
 #else  /* WITHUSEUSBBT */

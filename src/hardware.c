@@ -482,17 +482,9 @@ static void adcdones_event(void * ctx)
 	IRQLSPIN_UNLOCK(& adcdoneslock, oldIrql);
 }
 
-static volatile uint32_t sys_now_counter;
-
 uint32_t sys_now(void)
 {
-	return sys_now_counter;
-}
-
-// TinyUsb callback
-uint32_t board_millis(void)
-{
-	return sys_now();
+	return (uint32_t) (timestamp_getticks() / (timestamp_getfreq() / 1000));
 }
 
 //#include "hal_time_ms.h"
@@ -512,7 +504,6 @@ void spool_systimerbundle(void)
 	HAL_IncTick();
 #endif /* USE_HAL_DRIVER */
 
-	sys_now_counter += (1000 / TICKS_FREQUENCY);
 	tickers_event();
 
 	// force re-schedule - not need then tickless scheduler
