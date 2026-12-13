@@ -19915,6 +19915,9 @@ const struct paramdefdef * const * getmiddlemenu_cw(unsigned * size)
 	#if WITHTX && WITHELKEY
 		& xgbkinenable,
 	#endif /* WITHTX && WITHELKEY */
+	#if WITHUSEDUALWATCH
+		& xdwatchmode,
+	#endif /* WITHUSEDUALWATCH */
 	#if WITHSPECTRUMWF
 		& xgbottomdb,
 		#if BOARD_FFTZOOM_POW2MAX > 0
@@ -19938,6 +19941,9 @@ const struct paramdefdef * const * getmiddlemenu_ssb(unsigned * size)
 		& xgmikeequalizer,
 		& xgmikehcompressor,
 	#endif /* WITHTX && WITHAFCODEC1HAVEPROC */
+	#if WITHUSEDUALWATCH
+		& xdwatchmode,
+	#endif /* WITHUSEDUALWATCH */
 	#if WITHIF4DSP
 		& xgnoisereduct,
 	#endif /* WITHIF4DSP */
