@@ -765,7 +765,7 @@ extern "C" {
 #define DMABUFFSIZEHDMI48TX	(DMABUFCLUSTER * DMABUFFSTEPHDMI48TX * DMABUFSCALE)		/* HDMI OUT */
 #define DMABUFFSTEPHDMI48TX 2
 
-#define BTSSCALE 12
+#define BTSSCALE 32
 
 // Buffers interface functions
 void buffers_initialize(void);
@@ -803,46 +803,6 @@ void release_dmabuffer32tx_sub(uintptr_t addr);  /* release CPU to FPGA (additio
 void save_dmabuffer32tx_sub(uintptr_t addr); /* save to queue CPU to FPGA (additional channel) */
 int_fast32_t cachesize_dmabuffer32tx_sub(void); /* parameter for cache manipulation functions CPU to FPGA (additional channel) */
 int_fast32_t datasize_dmabuffer32tx_sub(void); /* parameter for DMA CPU to FPGA (additional channel) */
-
-/* CODEC to CPU */
-uintptr_t allocate_dmabuffer16rx(void); /* take free buffer CODEC to CPU */
-uintptr_t getfilled_dmabuffer16rx(void); /* take from queue CODEC to CPU */
-void release_dmabuffer16rx(uintptr_t addr);  /* release CODEC to CPU */
-void save_dmabuffer16rx(uintptr_t addr); /* save to queue CODEC to CPU */
-int_fast32_t cachesize_dmabuffer16rx(void); /* parameter for cache manipulation functions CODEC to CPU */
-int_fast32_t datasize_dmabuffer16rx(void); /* parameter for DMA CODEC to CPU */
-
-/* CPU to CODEC */
-uintptr_t allocate_dmabuffer16tx(void); /* take free buffer CPU to CODEC */
-uintptr_t getfilled_dmabuffer16tx(void); /* take from queue CPU to CODEC */
-void release_dmabuffer16tx(uintptr_t addr);  /* release CPU to CODEC */
-void save_dmabuffer16tx(uintptr_t addr); /* save to queue CPU to CODEC */
-int_fast32_t cachesize_dmabuffer16tx(void); /* parameter for cache manipulation functions CPU to CODEC */
-int_fast32_t datasize_dmabuffer16tx(void); /* parameter for DMA CPU to CODEC */
-
-/* CPU to HDMI */
-uintptr_t allocate_dmabufferhdmi48tx(void); /* take free buffer CPU to HDMI */
-uintptr_t getfilled_dmabufferhdmi48tx(void); /* take from queue CPU to HDMI */
-void release_dmabufferhdmi48tx(uintptr_t addr);  /* release CPU to HDMI */
-void save_dmabufferhdmi48tx(uintptr_t addr); /* save to queue CPU to HDMI */
-int_fast32_t cachesize_dmabufferhdmi48tx(void); /* parameter for cache manipulation functions CPU to HDMI */
-int_fast32_t datasize_dmabufferhdmi48tx(void); /* parameter for DMA CPU to HDMI */
-
-/* CODEC to CPU, sample rate 8000 */
-uintptr_t allocate_dmabuffer16rx8k(void); /* take free buffer CODEC to CPU, sample rate 8000 */
-uintptr_t getfilled_dmabuffer16rx8k(void); /* take from queue CODEC to CPU, sample rate 8000 */
-void release_dmabuffer16rx8k(uintptr_t addr);  /* release CODEC to CPU, sample rate 8000 */
-void save_dmabuffer16rx8k(uintptr_t addr); /* save to queue CODEC to CPU, sample rate 8000 */
-int_fast32_t cachesize_dmabuffer16rx8k(void); /* parameter for cache manipulation functions CODEC to CPU, sample rate 8000 */
-int_fast32_t datasize_dmabuffer16rx8k(void); /* parameter for DMA CODEC to CPU, sample rate 8000 */
-
-/* CPU to CODEC, sample rate 8000 */
-uintptr_t allocate_dmabuffer16tx8k(void); /* take free buffer CPU to CODEC, sample rate 8000 */
-uintptr_t getfilled_dmabuffer16tx8k(void); /* take from queue CPU to CODEC, sample rate 8000 */
-void release_dmabuffer16tx8k(uintptr_t addr);  /* release CPU to CODEC, sample rate 8000 */
-void save_dmabuffer16tx8k(uintptr_t addr); /* save to queue CPU to CODEC, sample rate 8000 */
-int_fast32_t cachesize_dmabuffer16tx8k(void); /* parameter for cache manipulation functions CPU to CODEC, sample rate 8000 */
-int_fast32_t datasize_dmabuffer16tx8k(void); /* parameter for DMA CPU to CODEC, sample rate 8000 */
 
 /* FPGA to CPU */
 uintptr_t allocate_dmabuffer32rts192(void); /* take free buffer FPGA to CPU */
