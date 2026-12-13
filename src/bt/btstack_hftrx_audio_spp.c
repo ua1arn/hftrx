@@ -34,6 +34,7 @@
 #include "classic/hfp_hf.h"
 #include "classic/device_id_server.h"
 #include "hci_transport_h2_usbh.h"
+#include "btstack_run_loop_embedded.h"
 #include "btstack_hftrx_audio_spp.h"
 
 /* Provided by btstack_hftrx_link_key_db.c */
@@ -419,7 +420,8 @@ void btstack_hftrx_app_init(void) {
 
     /* 5. GAP passive peripheral configuration (no buttons/display) */
     gap_set_local_name(DEVICE_LOCAL_NAME);
-    gap_set_class_of_device(DEVICE_CLASS_OF_DEVICE);
+    //gap_set_class_of_device(DEVICE_CLASS_OF_DEVICE); // 0x200404
+    gap_set_class_of_device(0x240404); /* Rendering + Audio + Wearable Headset */
     gap_set_bondable_mode(1);
     gap_discoverable_control(1);
     gap_connectable_control(1);
@@ -444,7 +446,7 @@ void btstack_baremetal_deinit(void) {
     spp_tx_reset();
 
     /* 2. Power off HCI state machine and close USBH transport (removes run_loop data source) */
-    hci_power_control(HCI_POWER_OFF);
+    //    hci_power_control(HCI_POWER_OFF);
     hci_close();
 
     /* 3. Deinitialize protocol layers so linked lists are cleanly reset for next attach */
@@ -456,7 +458,6 @@ void btstack_baremetal_deinit(void) {
     btstack_initialized = 0u;
 }
 
-#include  "btstack_run_loop_embedded.h"
 void btstack_baremetal_init(void) {
     if (btstack_initialized) {
         btstack_baremetal_deinit();

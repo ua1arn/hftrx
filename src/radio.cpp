@@ -17184,6 +17184,8 @@ catyaesu_processcatmsg(
 		{
 			// RIT OFF
 			cat_printf("CAT RIT OFF\n");
+			if (cat_param_setvalue(& xgsplitmode, VFOMODES_OFF))
+				updateboard();
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
 		}
@@ -17197,10 +17199,8 @@ catyaesu_processcatmsg(
 		{
 			// SPLIT On
 			cat_printf("CAT SPLIT ON\n");
-#ifndef KEYB_VELOCI24_V0_UA1ATD
 			if (cat_param_setvalue(& xgsplitmode, VFOMODES_SPLIT))
 				updateboard();
-#endif
 			cat_ask_buffer [0] = 0x00;
 			cat_answervariable(cat_ask_buffer, 1);
 		}
