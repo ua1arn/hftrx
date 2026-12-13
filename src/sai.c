@@ -405,11 +405,11 @@ void RAMFUNC_NONILINE DMA1_Stream3_IRQHandler_codec1_rx(void)
 		const uint_fast8_t b = (DMA1_Stream3->CR & DMA_SxCR_CT) != 0;
 		if (b != 0)
 		{
-			save_dmabuffer16rx(stm32_dmaswap(& DMA1_Stream3->M0AR, dma_invalidate(vtbl, vtbl->allocate())));
+			vtbl->save(stm32_dmaswap(& DMA1_Stream3->M0AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 		else
 		{
-			save_dmabuffer16rx(stm32_dmaswap(& DMA1_Stream3->M1AR, dma_invalidate(vtbl, vtbl->allocate())));
+			vtbl->save(stm32_dmaswap(& DMA1_Stream3->M1AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 	}
 
@@ -2505,13 +2505,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_codec1_rx(void)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
 			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());
-			save_dmabuffer16rx(addr);		// помещается в очередь
+			vtbl->save(addr);		// помещается в очередь
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
 			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());
-			save_dmabuffer16rx(addr);
+			vtbl->save(addr);
 		}
 	}
 
@@ -2534,13 +2534,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rx(void)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
 			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
-			save_dmabuffer32rx(addr);
+			vtbl->save(addr);
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
 			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
-			save_dmabuffer32rx(addr);
+			vtbl->save(addr);
 		}
 	}
 
@@ -2563,13 +2563,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rts192_rx(void)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
 			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());
-			save_dmabuffer32rts192(addr);
+			vtbl->save(addr);
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
 			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());
-			save_dmabuffer32rts192(addr);
+			vtbl->save(addr);
 		}
 	}
 
@@ -2594,13 +2594,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_wfm_rx(void)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
 			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
-			save_dmabuffer32rx(addr);
+			vtbl->save(addr);
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
 			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
-			save_dmabuffer32rx(addr);
+			vtbl->save(addr);
 		}
 	}
 
@@ -2623,12 +2623,12 @@ void DMA2_Stream4_IRQHandler_codec1_tx(void)
 
 		if (b != 0)
 		{
-			release_dmabuffer16tx(DMA2_Stream4->M0AR);
+			vtbl->release(DMA2_Stream4->M0AR);
 			DMA2_Stream4->M0AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 		else
 		{
-			release_dmabuffer16tx(DMA2_Stream4->M1AR);
+			vtbl->release(DMA2_Stream4->M1AR);
 			DMA2_Stream4->M1AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 	}
@@ -2652,12 +2652,12 @@ void DMA2_Stream4_IRQHandler_fpga_tx(void)
 
 		if (b != 0)
 		{
-			release_dmabuffer32tx(DMA2_Stream4->M0AR);
+			vtbl->release(DMA2_Stream4->M0AR);
 			DMA2_Stream4->M0AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 		else
 		{
-			release_dmabuffer32tx(DMA2_Stream4->M1AR);
+			vtbl->release(DMA2_Stream4->M1AR);
 			DMA2_Stream4->M1AR =  dma_flush(vtbl, vtbl->getfilled());
 		}
 	}
@@ -2681,12 +2681,12 @@ void DMA2_Stream4_IRQHandler_32tx_sub(void)
 
 		if (b != 0)
 		{
-			release_dmabuffer32tx_sub(DMA2_Stream4->M0AR);
+			vtbl->release(DMA2_Stream4->M0AR);
 			DMA2_Stream4->M0AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 		else
 		{
-			release_dmabuffer32tx_sub(DMA2_Stream4->M1AR);
+			vtbl->release(DMA2_Stream4->M1AR);
 			DMA2_Stream4->M1AR = dma_flush(vtbl, vtbl->getfilled());
 		}
 	}

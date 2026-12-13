@@ -781,68 +781,68 @@ void release_dmabufferuacinX(uintptr_t addr);	/* освободить буфер
 #if 1
 //+++++++++++++++++++++
 /* FPGA to CPU */
-uintptr_t allocate_dmabuffer32rx(void); /* take free buffer FPGA to CPU */
-uintptr_t getfilled_dmabuffer32rx(void); /* take from queue FPGA to CPU */
-void release_dmabuffer32rx(uintptr_t addr);  /* release FPGA to CPU */
-void save_dmabuffer32rx(uintptr_t addr); /* save to queue FPGA to CPU */
-int_fast32_t cachesize_dmabuffer32rx(void); /* parameter for cache manipulation functions FPGA to CPU */
-int_fast32_t datasize_dmabuffer32rx(void); /* parameter for DMA FPGA to CPU */
+//uintptr_t allocate_dmabuffer32rx(void); /* take free buffer FPGA to CPU */
+//uintptr_t getfilled_dmabuffer32rx(void); /* take from queue FPGA to CPU */
+//void release_dmabuffer32rx(uintptr_t addr);  /* release FPGA to CPU */
+//void save_dmabuffer32rx(uintptr_t addr); /* save to queue FPGA to CPU */
+//int_fast32_t cachesize_dmabuffer32rx(void); /* parameter for cache manipulation functions FPGA to CPU */
+//int_fast32_t datasize_dmabuffer32rx(void); /* parameter for DMA FPGA to CPU */
 
 /* CPU to FPGA */
-uintptr_t allocate_dmabuffer32tx(void); /* take free buffer CPU to FPGA */
-uintptr_t getfilled_dmabuffer32tx(void); /* take from queue CPU to FPGA */
-void release_dmabuffer32tx(uintptr_t addr);  /* release CPU to FPGA */
-void save_dmabuffer32tx(uintptr_t addr); /* save to queue CPU to FPGA */
-int_fast32_t cachesize_dmabuffer32tx(void); /* parameter for cache manipulation functions CPU to FPGA */
-int_fast32_t datasize_dmabuffer32tx(void); /* parameter for DMA CPU to FPGA */
+//uintptr_t allocate_dmabuffer32tx(void); /* take free buffer CPU to FPGA */
+//uintptr_t getfilled_dmabuffer32tx(void); /* take from queue CPU to FPGA */
+//void release_dmabuffer32tx(uintptr_t addr);  /* release CPU to FPGA */
+//void save_dmabuffer32tx(uintptr_t addr); /* save to queue CPU to FPGA */
+//int_fast32_t cachesize_dmabuffer32tx(void); /* parameter for cache manipulation functions CPU to FPGA */
+//int_fast32_t datasize_dmabuffer32tx(void); /* parameter for DMA CPU to FPGA */
 
 /* CPU to FPGA (additional channel) */
-uintptr_t allocate_dmabuffer32tx_sub(void); /* take free buffer CPU to FPGA (additional channel) */
-uintptr_t getfilled_dmabuffer32tx_sub(void); /* take from queue CPU to FPGA (additional channel) */
-void release_dmabuffer32tx_sub(uintptr_t addr);  /* release CPU to FPGA (additional channel) */
-void save_dmabuffer32tx_sub(uintptr_t addr); /* save to queue CPU to FPGA (additional channel) */
-int_fast32_t cachesize_dmabuffer32tx_sub(void); /* parameter for cache manipulation functions CPU to FPGA (additional channel) */
-int_fast32_t datasize_dmabuffer32tx_sub(void); /* parameter for DMA CPU to FPGA (additional channel) */
+//uintptr_t allocate_dmabuffer32tx_sub(void); /* take free buffer CPU to FPGA (additional channel) */
+//uintptr_t getfilled_dmabuffer32tx_sub(void); /* take from queue CPU to FPGA (additional channel) */
+//void release_dmabuffer32tx_sub(uintptr_t addr);  /* release CPU to FPGA (additional channel) */
+//void save_dmabuffer32tx_sub(uintptr_t addr); /* save to queue CPU to FPGA (additional channel) */
+//int_fast32_t cachesize_dmabuffer32tx_sub(void); /* parameter for cache manipulation functions CPU to FPGA (additional channel) */
+//int_fast32_t datasize_dmabuffer32tx_sub(void); /* parameter for DMA CPU to FPGA (additional channel) */
 
 /* FPGA to CPU */
-uintptr_t allocate_dmabuffer32rts192(void); /* take free buffer FPGA to CPU */
-uintptr_t getfilled_dmabuffer32rts192(void); /* take from queue FPGA to CPU */
-void release_dmabuffer32rts192(uintptr_t addr);  /* release FPGA to CPU */
-void save_dmabuffer32rts192(uintptr_t addr); /* save to queue FPGA to CPU */
-int_fast32_t cachesize_dmabuffer32rts192(void); /* parameter for cache manipulation functions FPGA to CPU */
-int_fast32_t datasize_dmabuffer32rts192(void); /* parameter for DMA FPGA to CPU */
+//uintptr_t allocate_dmabuffer32rts192(void); /* take free buffer FPGA to CPU */
+//uintptr_t getfilled_dmabuffer32rts192(void); /* take from queue FPGA to CPU */
+//void release_dmabuffer32rts192(uintptr_t addr);  /* release FPGA to CPU */
+//void save_dmabuffer32rts192(uintptr_t addr); /* save to queue FPGA to CPU */
+//int_fast32_t cachesize_dmabuffer32rts192(void); /* parameter for cache manipulation functions FPGA to CPU */
+//int_fast32_t datasize_dmabuffer32rts192(void); /* parameter for DMA FPGA to CPU */
 
 /* usb audio48 to host */
-uintptr_t allocate_dmabufferuacin48(void); /* take free buffer usb audio48 to host */
-uintptr_t getfilled_dmabufferuacin48(void); /* take from queue usb audio48 to host */
-void release_dmabufferuacin48(uintptr_t addr);  /* release usb audio48 to host */
-void save_dmabufferuacin48(uintptr_t addr); /* save to queue usb audio48 to host */
-int_fast32_t cachesize_dmabufferuacin48(void); /* parameter for cache manipulation functions usb audio48 to host */
-int_fast32_t datasize_dmabufferuacin48(void); /* parameter for DMA usb audio48 to host */
+//uintptr_t allocate_dmabufferuacin48(void); /* take free buffer usb audio48 to host */
+//uintptr_t getfilled_dmabufferuacin48(void); /* take from queue usb audio48 to host */
+//void release_dmabufferuacin48(uintptr_t addr);  /* release usb audio48 to host */
+//void save_dmabufferuacin48(uintptr_t addr); /* save to queue usb audio48 to host */
+//int_fast32_t cachesize_dmabufferuacin48(void); /* parameter for cache manipulation functions usb audio48 to host */
+//int_fast32_t datasize_dmabufferuacin48(void); /* parameter for DMA usb audio48 to host */
 
 /* usb rts96 to host */
-uintptr_t allocate_dmabufferuacinrts96(void); /* take free buffer usb rts96 to host */
-uintptr_t getfilled_dmabufferuacinrts96(void); /* take from queue usb rts96 to host */
-void release_dmabufferuacinrts96(uintptr_t addr);  /* release usb rts96 to host */
-void save_dmabufferuacinrts96(uintptr_t addr); /* save to queue usb rts96 to host */
-int_fast32_t cachesize_dmabufferuacinrts96(void); /* parameter for cache manipulation functions usb rts96 to host */
-int_fast32_t datasize_dmabufferuacinrts96(void); /* parameter for DMA usb rts96 to host */
+//uintptr_t allocate_dmabufferuacinrts96(void); /* take free buffer usb rts96 to host */
+//uintptr_t getfilled_dmabufferuacinrts96(void); /* take from queue usb rts96 to host */
+//void release_dmabufferuacinrts96(uintptr_t addr);  /* release usb rts96 to host */
+//void save_dmabufferuacinrts96(uintptr_t addr); /* save to queue usb rts96 to host */
+//int_fast32_t cachesize_dmabufferuacinrts96(void); /* parameter for cache manipulation functions usb rts96 to host */
+//int_fast32_t datasize_dmabufferuacinrts96(void); /* parameter for DMA usb rts96 to host */
 
 /* usb rts192 to host */
-uintptr_t allocate_dmabufferuacinrts192(void); /* take free buffer usb rts192 to host */
-uintptr_t getfilled_dmabufferuacinrts192(void); /* take from queue usb rts192 to host */
-void release_dmabufferuacinrts192(uintptr_t addr);  /* release usb rts192 to host */
-void save_dmabufferuacinrts192(uintptr_t addr); /* save to queue usb rts192 to host */
-int_fast32_t cachesize_dmabufferuacinrts192(void); /* parameter for cache manipulation functions usb rts192 to host */
-int_fast32_t datasize_dmabufferuacinrts192(void); /* parameter for DMA usb rts192 to host */
+//uintptr_t allocate_dmabufferuacinrts192(void); /* take free buffer usb rts192 to host */
+//uintptr_t getfilled_dmabufferuacinrts192(void); /* take from queue usb rts192 to host */
+//void release_dmabufferuacinrts192(uintptr_t addr);  /* release usb rts192 to host */
+//void save_dmabufferuacinrts192(uintptr_t addr); /* save to queue usb rts192 to host */
+//int_fast32_t cachesize_dmabufferuacinrts192(void); /* parameter for cache manipulation functions usb rts192 to host */
+//int_fast32_t datasize_dmabufferuacinrts192(void); /* parameter for DMA usb rts192 to host */
 
 /* usb audio48 from host */
-uintptr_t allocate_dmabufferuacout48(void); /* take free buffer usb audio48 from host */
-uintptr_t getfilled_dmabufferuacout48(void); /* take from queue usb audio48 from host */
-void release_dmabufferuacout48(uintptr_t addr);  /* release usb audio48 from host */
-void save_dmabufferuacout48(uintptr_t addr); /* save to queue usb audio48 from host */
-int_fast32_t cachesize_dmabufferuacout48(void); /* parameter for cache manipulation functions usb audio48 from host */
-int_fast32_t datasize_dmabufferuacout48(void); /* parameter for DMA usb audio48 from host */
+//uintptr_t allocate_dmabufferuacout48(void); /* take free buffer usb audio48 from host */
+//uintptr_t getfilled_dmabufferuacout48(void); /* take from queue usb audio48 from host */
+//void release_dmabufferuacout48(uintptr_t addr);  /* release usb audio48 from host */
+//void save_dmabufferuacout48(uintptr_t addr); /* save to queue usb audio48 from host */
+//int_fast32_t cachesize_dmabufferuacout48(void); /* parameter for cache manipulation functions usb audio48 from host */
+//int_fast32_t datasize_dmabufferuacout48(void); /* parameter for DMA usb audio48 from host */
 
 /* BT audio to radio, sample rate 8000 */
 uintptr_t allocate_dmabufferbtout8k(void); /* take free buffer BT audio to radio, sample rate 8000 */
