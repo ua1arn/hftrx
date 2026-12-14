@@ -854,6 +854,7 @@ void device_OTG_FS_IRQHandler(void);
 
 void softdelay(void);
 void mpu6500_test(void);
+void usbh_hid_tick(uint32_t elapsed_ms);
 
 #ifdef __cplusplus
 }
