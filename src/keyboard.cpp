@@ -312,6 +312,7 @@ static LCLSPINLOCK_t irqllock = IRQLSPINLOCK_INIT;
 static void
 kbd_spool(void * ctx)
 {
+	usbh_hid_tick(KBD_TICKS_PERIOD);
 	kbdst_t * const kbdp = (kbdst_t *) ctx;
 	uint_fast16_t code;
 	if (kbd_scan_local(kbdp, & code) != 0)
