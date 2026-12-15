@@ -371,7 +371,8 @@ void MX_USB_HOST_Init(void)
 #if CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 	ohciehci_clk_init();
 	const uintptr_t ehci_base = (uintptr_t)WITHUSBHW_EHCI;
-	const uintptr_t ehci_op_base = ehci_base + 0x10;
+	const uint32_t hccapbase = *(volatile const uint32_t *)ehci_base;
+	const uintptr_t ehci_op_base = ehci_base + (hccapbase & 0xFFu);
 	const uintptr_t ohci_base = (uintptr_t)WITHUSBHW_OHCI;
 	usbh_host_init(&g_usbh_host0, ehci_base, ehci_op_base, ohci_base, WITHEHCIHW_EHCIPORT);
 

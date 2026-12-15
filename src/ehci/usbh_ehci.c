@@ -150,6 +150,7 @@ typedef struct __attribute__((aligned(4096)))
 } ehci_priv_t;
 
 static ehci_priv_t g_ehci_priv_pool[4];
+static LCLSPINLOCK_t g_ehci_lock = IRQLSPINLOCK_INIT;
 
 void usbh_ehci_port_power(usbh_host_t *host, bool on)
 {
@@ -770,8 +771,6 @@ static uintptr_t ehci_isoc_acquire_buf(const buf_vtable_t *vt,
 	}
 }
 
-static LCLSPINLOCK_t ehcilock;
-
 bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 		uint8_t interval, uint8_t num_pkts,
 		const buf_vtable_t *buf_vt, usbh_isoc_cb_t cb, void *ctx)
@@ -799,7 +798,7 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 	}
 
 	IRQL_t oldIrql;
-	IRQLSPIN_LOCK_YIELD(&ehcilock, &oldIrql, USBSYS_IRQL);
+	IRQLSPIN_LOCK_YIELD(&g_ehci_lock, &oldIrql, USBSYS_IRQL);
 
 	memset(strm, 0, sizeof(*strm));
 	strm->is_split = (dev->hub_addr != 0 && dev->speed != USBH_SPEED_HIGH);
@@ -826,7 +825,7 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 					buf_vt->release(strm->pkt_bufs[j]);
 				}
 			}
-			IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
+			IRQLSPIN_UNLOCK(&g_ehci_lock, oldIrql);
 			return false;
 		}
 		strm->pkt_bufs[k] = pkt_addr;
@@ -884,7 +883,7 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 	strm->active = true;
 
 	ehci_rebuild_periodic_list(priv);
-	IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
+	IRQLSPIN_UNLOCK(&g_ehci_lock, oldIrql);
 	return true;
 }
 
@@ -895,7 +894,7 @@ void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 	ehci_priv_t *const priv = (ehci_priv_t*) dev->host->ehci_priv;
 
 	IRQL_t oldIrql;
-	IRQLSPIN_LOCK_YIELD(&ehcilock, &oldIrql, USBSYS_IRQL);
+	IRQLSPIN_LOCK_YIELD(&g_ehci_lock, &oldIrql, USBSYS_IRQL);
 
 	for (uint32_t i = 0; i < EHCI_MAX_ISOC_STREAMS; i++)
 	{
@@ -919,7 +918,7 @@ void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 		}
 	}
 
-	IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
+	IRQLSPIN_UNLOCK(&g_ehci_lock, oldIrql);
 }
 
 static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
@@ -1068,9 +1067,9 @@ void usbh_ehci_poll(usbh_host_t *host)
 //	if (host->root_connected)
 //	{
 //		IRQL_t oldIrql;
-//		IRQLSPIN_LOCK_YIELD(&ehcilock, &oldIrql, USBSYS_IRQL);
+//		IRQLSPIN_LOCK_YIELD(&g_ehci_lock, &oldIrql, USBSYS_IRQL);
 //		ehci_process_isoc_rings(host, priv);
-//		IRQLSPIN_UNLOCK(&ehcilock, oldIrql);
+//		IRQLSPIN_UNLOCK(&g_ehci_lock, oldIrql);
 //	}
 	if (!host->root_connected && !priv->port_reset_pending
 			&& host->root_owner == USBH_HCD_EHCI)
