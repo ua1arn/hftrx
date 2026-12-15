@@ -929,7 +929,7 @@ public:
 		rb(NULL),
 		rbn(0)
 	{
-
+		ARM_MORPH(arm_fill)(0, prev, ARRAY_SIZE(prev));
 	}
 
 	// поэлементное заполнение буферов
@@ -988,6 +988,8 @@ public:
 		}
 		return 1;
 	}
+
+	FLOAT_t prev [2];	// for resamplers
 
 };
 
@@ -2608,8 +2610,6 @@ static bool resample_downnRS_btin8k2ch(int16_t * dst, unsigned ndst, unsigned nd
 static bool resample_upRS_btout8k(const int16_t * const src, const unsigned nsrc, const unsigned nsrcch)
 {
 	// Retain last sample from the previous 10 ms block to eliminate boundary clicks
-	static FLOAT_t prev_m = 0;
-
 	btio48k_t * addr;
 	if (! btout48k.get_freebuffer(& addr))
 		return false;
@@ -2628,7 +2628,7 @@ static bool resample_upRS_btout8k(const int16_t * const src, const unsigned nsrc
 	// Exact 1:6 linear interpolation with mono-to-stereo channel duplication
 	for (unsigned srci = 0; srci < srcframes; ++ srci)
 	{
-		const FLOAT_t s0 = (srci == 0) ? prev_m : adpt_input(& btioadpt.adp, src [srci - 1]);
+		const FLOAT_t s0 = (srci == 0) ? btout48k.prev [0] : adpt_input(& btioadpt.adp, src [srci - 1]);
 		const FLOAT_t s1 = adpt_input(& btioadpt.adp, src [srci]);
 
 		for (unsigned k = 0; k < 6; ++ k)
@@ -2640,7 +2640,7 @@ static bool resample_upRS_btout8k(const int16_t * const src, const unsigned nsrc
 		}
 	}
 
-	prev_m = adpt_input(& btioadpt.adp, src [srcframes - 1]);
+	btout48k.prev [0] = adpt_input(& btioadpt.adp, src [srcframes - 1]);
 
 	// Anti-imaging low-pass filter
 	ARM_MORPH(arm_biquad_cascade_stereo_df2T)(& fltout8k, dst, dst, dstframes);
@@ -2698,9 +2698,6 @@ static bool resample_downnRS_btin32k(int16_t * dst, unsigned ndst, unsigned ndst
 // Ratio: 320 -> 480 frames per 10 ms block (2:3) using integer phase accumulator
 static bool resample_upRS_btout32k(const int16_t * const src, const unsigned nsrc, const unsigned nsrcch)
 {
-	static FLOAT_t prev_l = 0;
-	static FLOAT_t prev_r = 0;
-
 	btio48k_t * addr;
 	if (! btout48k.get_freebuffer(& addr))
 		return false;
@@ -2723,8 +2720,8 @@ static bool resample_upRS_btout32k(const int16_t * const src, const unsigned nsr
 	{
 		const FLOAT_t frac = (FLOAT_t) acc * inv_dst;
 
-		const FLOAT_t s0_l = (idx1 == 0) ? prev_l : adpt_input(& btioadpt.adp, src [(idx1 - 1) * 2 + 0]);
-		const FLOAT_t s0_r = (idx1 == 0) ? prev_r : adpt_input(& btioadpt.adp, src [(idx1 - 1) * 2 + 1]);
+		const FLOAT_t s0_l = (idx1 == 0) ? btout48k.prev [0] : adpt_input(& btioadpt.adp, src [(idx1 - 1) * 2 + 0]);
+		const FLOAT_t s0_r = (idx1 == 0) ? btout48k.prev [1] : adpt_input(& btioadpt.adp, src [(idx1 - 1) * 2 + 1]);
 		const FLOAT_t s1_l = adpt_input(& btioadpt.adp, src [idx1 * 2 + 0]);
 		const FLOAT_t s1_r = adpt_input(& btioadpt.adp, src [idx1 * 2 + 1]);
 
@@ -2739,8 +2736,8 @@ static bool resample_upRS_btout32k(const int16_t * const src, const unsigned nsr
 		}
 	}
 
-	prev_l = adpt_input(& btioadpt.adp, src [(srcframes - 1) * 2 + 0]);
-	prev_r = adpt_input(& btioadpt.adp, src [(srcframes - 1) * 2 + 1]);
+	btout48k.prev [0] = adpt_input(& btioadpt.adp, src [(srcframes - 1) * 2 + 0]);
+	btout48k.prev [1] = adpt_input(& btioadpt.adp, src [(srcframes - 1) * 2 + 1]);
 
 	// Anti-imaging low-pass filter
 	ARM_MORPH(arm_biquad_cascade_stereo_df2T)(& fltout32k, dst, dst, dstframes);
@@ -2784,8 +2781,6 @@ static bool resample_downnRS_btin16k(int16_t * dst, unsigned ndst, unsigned ndst
 // Ratio: 160 -> 480 frames per 10 ms block (1:3)
 static bool resample_upRS_btout16k(const int16_t * const src, const unsigned nsrc, const unsigned nsrcch)
 {
-	static FLOAT_t prev_m = 0;
-
 	btio48k_t * addr;
 	if (! btout48k.get_freebuffer(& addr))
 		return false;
@@ -2804,7 +2799,7 @@ static bool resample_upRS_btout16k(const int16_t * const src, const unsigned nsr
 	// Exact 1:3 linear interpolation with mono-to-stereo channel duplication
 	for (unsigned srci = 0; srci < srcframes; ++ srci)
 	{
-		const FLOAT_t s0 = (srci == 0) ? prev_m : adpt_input(& btioadpt.adp, src [srci - 1]);
+		const FLOAT_t s0 = (srci == 0) ? btout48k.prev [0] : adpt_input(& btioadpt.adp, src [srci - 1]);
 		const FLOAT_t s1 = adpt_input(& btioadpt.adp, src [srci]);
 
 		const FLOAT_t y0 = lerp_sample(s0, s1, (FLOAT_t) (1.0 / 3.0));
@@ -2817,7 +2812,7 @@ static bool resample_upRS_btout16k(const int16_t * const src, const unsigned nsr
 		dst [base + 4] = y2; dst [base + 5] = y2;
 	}
 
-	prev_m = adpt_input(& btioadpt.adp, src [srcframes - 1]);
+	btout48k.prev [0] = adpt_input(& btioadpt.adp, src [srcframes - 1]);
 
 	// Anti-imaging low-pass filter
 	ARM_MORPH(arm_biquad_cascade_stereo_df2T)(& fltout16k, dst, dst, dstframes);
@@ -2875,9 +2870,6 @@ static bool resample_downnRS_btin44p1k(int16_t * dst, unsigned ndst, unsigned nd
 // Ratio: 441 -> 480 frames per 10 ms block (147:160) using integer phase accumulator
 static bool resample_upRS_btout44p1k(const int16_t * const src, const unsigned nsrc, const unsigned nsrcch)
 {
-	static FLOAT_t prev_l = 0;
-	static FLOAT_t prev_r = 0;
-
 	btio48k_t * addr;
 	if (! btout48k.get_freebuffer(& addr))
 		return false;
@@ -2900,8 +2892,8 @@ static bool resample_upRS_btout44p1k(const int16_t * const src, const unsigned n
 	{
 		const FLOAT_t frac = (FLOAT_t) acc * inv_dst;
 
-		const FLOAT_t s0_l = (idx1 == 0) ? prev_l : adpt_input(& btioadpt.adp, src [(idx1 - 1) * 2 + 0]);
-		const FLOAT_t s0_r = (idx1 == 0) ? prev_r : adpt_input(& btioadpt.adp, src [(idx1 - 1) * 2 + 1]);
+		const FLOAT_t s0_l = (idx1 == 0) ? btout48k.prev [0] : adpt_input(& btioadpt.adp, src [(idx1 - 1) * 2 + 0]);
+		const FLOAT_t s0_r = (idx1 == 0) ? btout48k.prev [1] : adpt_input(& btioadpt.adp, src [(idx1 - 1) * 2 + 1]);
 		const FLOAT_t s1_l = adpt_input(& btioadpt.adp, src [idx1 * 2 + 0]);
 		const FLOAT_t s1_r = adpt_input(& btioadpt.adp, src [idx1 * 2 + 1]);
 
@@ -2916,8 +2908,8 @@ static bool resample_upRS_btout44p1k(const int16_t * const src, const unsigned n
 		}
 	}
 
-	prev_l = adpt_input(& btioadpt.adp, src [(srcframes - 1) * 2 + 0]);
-	prev_r = adpt_input(& btioadpt.adp, src [(srcframes - 1) * 2 + 1]);
+	btout48k.prev [0] = adpt_input(& btioadpt.adp, src [(srcframes - 1) * 2 + 0]);
+	btout48k.prev [1] = adpt_input(& btioadpt.adp, src [(srcframes - 1) * 2 + 1]);
 
 	// Anti-imaging low-pass filter
 	ARM_MORPH(arm_biquad_cascade_stereo_df2T)(& fltout44p1k, dst, dst, dstframes);
