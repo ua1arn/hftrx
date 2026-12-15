@@ -86,7 +86,7 @@ static uintptr_t getfilled_dmabuffer16tx(void);
 #define BTSSCALE 1	// влияет на задержку
 
 #define BTIN48_CAPACITY 4
-#define BTOUT48_CAPACITY 4
+#define BTOUT48_CAPACITY 16
 
 #define MESSAGE_CAPACITY (12)
 #define MESSAGE_IRQL IRQL_SYSTEM
@@ -2489,7 +2489,7 @@ static __NO_INIT btio32kbuf_t  btout32kbuf [4];
 static __NO_INIT btio16kbuf_t  btout16kbuf [4];
 static __NO_INIT btio8kbuf_t  btout8kbuf [4];
 
-static __NO_INIT btio48kbuf_t  btout48kbuf [BTIN48_CAPACITY];
+static __NO_INIT btio48kbuf_t  btout48kbuf [BTOUT48_CAPACITY];
 
 static __NO_INIT btio44p1kbuf_t  btin44p1kbuf [4];
 static __NO_INIT btio32kbuf_t  btin32kbuf [4];

@@ -116,7 +116,7 @@ static void hci_transport_usbh_process(btstack_data_source_t *ds, btstack_data_s
             if (slot->data[0] == HCI_EVENT_SYNCHRONOUS_CONNECTION_COMPLETE && slot->data[2] == 0x00U)
             {
                 g_sco_conn_handle = ((uint16_t)slot->data[3] | ((uint16_t)slot->data[4] << 8)) & 0x0FFFU;
-                usbh_bt_configure_sco(g_sco_conn_handle, g_sco_sample_rate, 1U);
+                usbh_bt_configure_sco(g_sco_conn_handle, g_sco_sample_rate, true, 1U);
             }
             else if (slot->data[0] == HCI_EVENT_DISCONNECTION_COMPLETE && slot->data[2] == 0x00U)
             {
@@ -193,7 +193,7 @@ static int hci_transport_usbh_send_packet(uint8_t packet_type, uint8_t *packet, 
         case HCI_ACL_DATA_PACKET:
             return usbh_bt_send_acl(packet, (uint16_t)size) ? 0 : -1;
         case HCI_SCO_DATA_PACKET:
-            /* SCO audio is streamed directly via zero-copy DMA ring (dmabufferbtout8k/16k) */
+            /* SCO audio is streamed directly via zero-copy DMA ring */
             g_tx_done_pending = 1U;
             return 0;
         default:
@@ -204,12 +204,15 @@ static int hci_transport_usbh_send_packet(uint8_t packet_type, uint8_t *packet, 
 
 static void hci_transport_usbh_set_sco_config(uint16_t voice_setting, int num_connections)
 {
-    /* Detect 16 kHz transparent/mSBC vs 8 kHz CVSD from voice_setting */
+    /* Detect 16 kHz transparent/mSBC (Air coding 0x03) vs 8 kHz CVSD (0x00) */
     g_sco_sample_rate = ((voice_setting & 0x0003U) == 0x0003U) ? 16000U : 8000U;
     PRINTF("hci_transport_usbh_set_sco_config: voice=0x%04X sr=%lu num_conn=%d\n",
            (unsigned)voice_setting, (unsigned long)g_sco_sample_rate, num_connections);
 
-    usbh_bt_configure_sco(g_sco_conn_handle, g_sco_sample_rate, (uint8_t)num_connections);
+    if (num_connections == 0 || g_sco_conn_handle != 0U)
+    {
+        usbh_bt_configure_sco(g_sco_conn_handle, g_sco_sample_rate, true, (uint8_t)num_connections);
+    }
 }
 
 const hci_transport_t * hci_transport_h2_usbh_instance(void)

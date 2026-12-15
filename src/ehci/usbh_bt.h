@@ -49,10 +49,11 @@ typedef struct {
     usbh_bt_sco_alt_t   sco_alts[USBH_BT_MAX_SCO_ALTS];
     uint8_t             active_sco_alt;
     uint8_t             pending_sco_alt;
-    uint16_t            sco_handle;         /* 12-bit Connection Handle for 3-byte HCI SCO header */
-    uint32_t            sco_sample_rate;    /* 8000 or 16000 Hz */
-    const buf_vtable_t * vtable_tx;	// in
-    const buf_vtable_t * vtable_rx;	// out
+	uint16_t            sco_handle;         /* 12-bit Connection Handle for 3-byte HCI SCO header */
+	uint32_t            sco_sample_rate;    /* 8000 or 16000 Hz */
+	bool                sco_rx_enable;      /* true: push SCO IN to vtable_rx; false: ignore SCO IN */
+	const buf_vtable_t * vtable_tx;         // in  (radio -> BT)
+	const buf_vtable_t * vtable_rx;         // out (BT -> radio)
 
     /* Transfer state flags */
     volatile bool       cmd_busy;
@@ -91,8 +92,8 @@ bool     usbh_bt_can_send_cmd(void);
 bool     usbh_bt_send_cmd(const uint8_t *cmd, uint16_t len);
 bool     usbh_bt_can_send_acl(void);
 bool     usbh_bt_send_acl(const uint8_t *acl, uint16_t len);
-bool     usbh_bt_set_sco_alt(uint8_t alt_setting, uint32_t sample_rate);
-bool     usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, uint8_t num_connections);
+bool usbh_bt_set_sco_alt(uint8_t alt_setting, uint32_t sample_rate, bool rx_enable);
+bool usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, bool rx_enable, uint8_t num_connections);
 void     usbh_bt_on_handle_disconnected(uint16_t handle);
 
 /* Upper Bluetooth stack callbacks (implemented in hci_transport_h2_usbh.c) */

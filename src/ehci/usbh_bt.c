@@ -1,6 +1,6 @@
 /*
  * usbh_bt.c
- * USB Bluetooth HCI + ACL + SCO Host Implementation
+ * USB Bluetooth HCI + ACL + SCO Host Implementation (Unified sample_rate + RX mute flag)
  */
 
 #include "hardware.h"
@@ -16,15 +16,15 @@
 
 #define HCI_SCO_HDR_SIZE            3U
 #define HCI_SCO_8K_PAYLOAD_BYTES    48U     /* 24 samples @ 8kHz 16-bit mono = 3ms (51B with header) */
-#define HCI_SCO_16K_PAYLOAD_BYTES   60U     /* mSBC / 30 samples @ 16kHz (63B with header) */
+#define HCI_SCO_16K_PAYLOAD_BYTES   60U     /* 30 samples @ 16kHz (63B with header) */
 
 static usbh_bt_inst_t g_bt_pool[USBH_BT_MAX_INSTANCES];
 static usbh_bt_inst_t * volatile g_active_bt = NULL;
 
 /* Context for active SCO stream framing (DSP DMA buffers <-> HCI SCO packets) */
-static uintptr_t g_sco_pcm_tx_cur   = 0;	// radio to BT audio in
+static uintptr_t g_sco_pcm_tx_cur   = 0;    // radio to BT audio in
 static uint32_t  g_sco_pcm_tx_off   = 0;
-static uintptr_t g_sco_pcm_rx_cur   = 0;	// BT audio to radio out
+static uintptr_t g_sco_pcm_rx_cur   = 0;    // BT audio to radio out
 static uint32_t  g_sco_pcm_rx_off   = 0;
 
 /* Weak upper Bluetooth stack callbacks */
@@ -38,7 +38,6 @@ __attribute__((weak)) void usbh_bt_on_acl_rx(const uint8_t *acl, uint32_t len) {
 static void bt_sco_reset_framing(void)
 {
     usbh_bt_inst_t * const bt = g_active_bt;
-    const bool is_16k = (bt != NULL && bt->sco_sample_rate >= 16000U);
 
     if (bt != NULL)
     {
@@ -50,29 +49,30 @@ static void bt_sco_reset_framing(void)
 
     if (g_sco_pcm_tx_cur != 0)
     {
-        //if (is_16k) release_dmabufferbtin16k(g_sco_pcm_tx_cur);
-        //else        release_dmabufferbtin8k(g_sco_pcm_tx_cur);
-        bt->vtable_tx->release(g_sco_pcm_tx_cur);
+        if (bt != NULL && bt->vtable_tx != NULL)
+        {
+            bt->vtable_tx->release(g_sco_pcm_tx_cur);
+        }
         g_sco_pcm_tx_cur = 0;
     }
-    g_sco_pcm_tx_off = 0;
+    g_sco_pcm_tx_off = 0U;
 
     if (g_sco_pcm_rx_cur != 0)
     {
-//        if (is_16k) release_dmabufferbtout16k(g_sco_pcm_rx_cur);
-//        else        release_dmabufferbtout8k(g_sco_pcm_rx_cur);
-        bt->vtable_rx->release(g_sco_pcm_rx_cur);
+        if (bt != NULL && bt->vtable_rx != NULL)
+        {
+            bt->vtable_rx->release(g_sco_pcm_rx_cur);
+        }
         g_sco_pcm_rx_cur = 0;
     }
-    g_sco_pcm_rx_off = 0;
+    g_sco_pcm_rx_off = 0U;
 }
 
-/* Assemble one full HCI SCO packet (3B header + 48B/60B PCM) from DSP DMA buffers */
+/* Assemble one full HCI SCO packet (3B header + 48B/60B PCM) from DSP TX DMA buffers */
 static void bt_sco_build_next_hci_packet(usbh_bt_inst_t *bt)
 {
     const bool is_16k = (bt->sco_sample_rate >= 16000U);
     const uint8_t pcm_req = is_16k ? HCI_SCO_16K_PAYLOAD_BYTES : HCI_SCO_8K_PAYLOAD_BYTES;
-    const uint32_t dsp_buf_bytes = bt->vtable_tx->datasize();//(uint32_t)(is_16k ? datasize_dmabufferbtin16k() : datasize_dmabufferbtin8k());
 
     uint8_t * const hci = bt->tx_hci_pkt;
     const uint16_t handle = bt->sco_handle & 0x0FFFU;
@@ -81,13 +81,23 @@ static void bt_sco_build_next_hci_packet(usbh_bt_inst_t *bt)
     hci[1] = (uint8_t)((handle >> 8) & 0x0FU);
     hci[2] = pcm_req;
 
-    uint32_t written = 0;
+    if (bt->vtable_tx == NULL)
+    {
+        memset(hci + HCI_SCO_HDR_SIZE, 0, pcm_req);
+        bt->tx_hci_len = (uint8_t)(HCI_SCO_HDR_SIZE + pcm_req);
+        bt->tx_hci_off = 0U;
+        return;
+    }
+
+    const uint32_t dsp_buf_bytes = (uint32_t)bt->vtable_tx->datasize();
+    uint32_t written = 0U;
+
     while (written < pcm_req)
     {
         if (g_sco_pcm_tx_cur == 0)
         {
-            g_sco_pcm_tx_cur = bt->vtable_tx->getfilled();//is_16k ? getfilled_dmabufferbtin16k() : getfilled_dmabufferbtin8k();
-            g_sco_pcm_tx_off = 0;
+            g_sco_pcm_tx_cur = bt->vtable_tx->getfilled();
+            g_sco_pcm_tx_off = 0U;
             if (g_sco_pcm_tx_cur == 0)
             {
                 /* Underrun: pad remaining bytes with silence */
@@ -100,16 +110,14 @@ static void bt_sco_build_next_hci_packet(usbh_bt_inst_t *bt)
         const uint32_t chunk = (avail < (pcm_req - written)) ? avail : (pcm_req - written);
         memcpy(hci + HCI_SCO_HDR_SIZE + written, (const uint8_t *)g_sco_pcm_tx_cur + g_sco_pcm_tx_off, chunk);
 
-        written += chunk;
+        written          += chunk;
         g_sco_pcm_tx_off += chunk;
 
         if (g_sco_pcm_tx_off >= dsp_buf_bytes)
         {
-        	bt->vtable_tx->release(g_sco_pcm_tx_cur);
-//            if (is_16k) release_dmabufferbtin16k(g_sco_pcm_tx_cur);
-//            else        release_dmabufferbtin8k(g_sco_pcm_tx_cur);
+            bt->vtable_tx->release(g_sco_pcm_tx_cur);
             g_sco_pcm_tx_cur = 0;
-            g_sco_pcm_tx_off = 0;
+            g_sco_pcm_tx_off = 0U;
         }
     }
 
@@ -120,22 +128,20 @@ static void bt_sco_build_next_hci_packet(usbh_bt_inst_t *bt)
 /* Push reassembled raw PCM payload into DSP RX DMA buffers */
 static void bt_sco_push_pcm_to_dsp(const usbh_bt_inst_t *bt, const uint8_t *pcm, uint8_t pcm_len)
 {
-    if (pcm_len == 0)
+    if (pcm_len == 0U || !bt->sco_rx_enable || bt->vtable_rx == NULL)
     {
         return;
     }
 
-    const bool is_16k = (bt->sco_sample_rate >= 16000U);
-    const uint32_t dsp_buf_bytes = bt->vtable_rx->datasize();//(uint32_t)(is_16k ? datasize_dmabufferbtout16k() : datasize_dmabufferbtout8k());
+    const uint32_t dsp_buf_bytes = (uint32_t)bt->vtable_rx->datasize();
+    uint32_t read_off = 0U;
 
-    uint32_t read_off = 0;
     while (read_off < pcm_len)
     {
         if (g_sco_pcm_rx_cur == 0)
         {
             g_sco_pcm_rx_cur = bt->vtable_rx->allocate();
-            //g_sco_pcm_rx_cur = is_16k ? allocate_dmabufferbtout16k() : allocate_dmabufferbtout8k();
-            g_sco_pcm_rx_off = 0;
+            g_sco_pcm_rx_off = 0U;
             if (g_sco_pcm_rx_cur == 0)
             {
                 /* DSP RX queue full: drop packet */
@@ -147,20 +153,17 @@ static void bt_sco_push_pcm_to_dsp(const usbh_bt_inst_t *bt, const uint8_t *pcm,
         const uint32_t chunk = (space < (pcm_len - read_off)) ? space : (pcm_len - read_off);
         memcpy((uint8_t *)g_sco_pcm_rx_cur + g_sco_pcm_rx_off, pcm + read_off, chunk);
 
-        read_off += chunk;
+        read_off         += chunk;
         g_sco_pcm_rx_off += chunk;
 
         if (g_sco_pcm_rx_off >= dsp_buf_bytes)
         {
-        	bt->vtable_rx->save(g_sco_pcm_rx_cur);
-//            if (is_16k) save_dmabufferbtout16k(g_sco_pcm_rx_cur);
-//            else        save_dmabufferbtout8k(g_sco_pcm_rx_cur);
+            bt->vtable_rx->save(g_sco_pcm_rx_cur);
             g_sco_pcm_rx_cur = 0;
-            g_sco_pcm_rx_off = 0;
+            g_sco_pcm_rx_off = 0U;
         }
     }
 }
-
 /* --- SCO OUT (DSP raw PCM -> HCI SCO packet fragmented across 1ms USB frames -> EHCI DMA) --- */
 
 static int_fast32_t bt_sco_out_cachesize(void)
@@ -193,7 +196,6 @@ static uintptr_t bt_sco_out_allocate(void)
     return (uintptr_t)pkt;
 }
 
-// блоки sco в USB BT адаптер
 static uintptr_t bt_sco_out_getfilled(void)
 {
     usbh_bt_inst_t * const bt = g_active_bt;
@@ -214,7 +216,6 @@ static uintptr_t bt_sco_out_getfilled(void)
         return 0;
     }
 
-    //dbg_putchar('o');
     uint16_t frame_off = 0;
     while (frame_off < mps)
     {
@@ -238,7 +239,6 @@ static uintptr_t bt_sco_out_getfilled(void)
 static void bt_sco_out_release(uintptr_t addr) { (void)addr; }
 static void bt_sco_out_save(uintptr_t addr)    { (void)addr; }
 
-// блоки sco в USB BT адаптер
 static const buf_vtable_t g_bt_sco_out_framed_vt =
 {
     bt_sco_out_allocate,
@@ -306,7 +306,7 @@ static void bt_sco_in_save(uintptr_t addr)
 
             if (bt->rx_hci_off == HCI_SCO_HDR_SIZE)
             {
-                const uint16_t rx_handle = ((uint16_t)bt->rx_hci_pkt[0] | ((uint16_t)bt->rx_hci_pkt[1] << 8)) & 0x0FFFU;
+                const uint16_t rx_handle   = ((uint16_t)bt->rx_hci_pkt[0] | ((uint16_t)bt->rx_hci_pkt[1] << 8)) & 0x0FFFU;
                 const uint8_t  payload_len = bt->rx_hci_pkt[2];
 
                 /* Validate SCO connection handle and payload size for resynchronization */
@@ -347,7 +347,6 @@ static void bt_sco_in_save(uintptr_t addr)
 static uintptr_t bt_sco_in_getfilled(void)      { return 0; }
 static void      bt_sco_in_release(uintptr_t a) { (void)a; }
 
-// блоки sco приянтые от USB BT адаптера
 static const buf_vtable_t g_bt_sco_in_framed_vt =
 {
     bt_sco_in_allocate,
@@ -548,22 +547,27 @@ static void bt_set_sco_alt_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status
         bt->sco_rx_ring_idx = 0U;
         bt->sco_running     = true;
 
-        if (bt->sco_in_ep != 0 && scfg->in_mps > 0 && scfg->in_mps <= USBH_BT_SCO_PKT_STRIDE)
+        /* Start SCO IN (BT -> radio) only if sco_rx_enable is true and vtable_rx is valid */
+        if (bt->sco_in_ep != 0 && bt->sco_rx_enable && bt->vtable_rx != NULL &&
+            scfg->in_mps > 0 && scfg->in_mps <= USBH_BT_SCO_PKT_STRIDE)
         {
             usbh_isoc_start(dev, bt->sco_in_ep, scfg->in_mps, scfg->interval,
                             USBH_BT_SCO_RING_PKTS, &g_bt_sco_in_framed_vt,
                             NULL, bt);
         }
 
-        if (bt->sco_out_ep != 0 && scfg->out_mps > 0 && scfg->out_mps <= USBH_BT_SCO_PKT_STRIDE)
+        /* Start SCO OUT (radio -> BT) */
+        if (bt->sco_out_ep != 0 && bt->vtable_tx != NULL &&
+            scfg->out_mps > 0 && scfg->out_mps <= USBH_BT_SCO_PKT_STRIDE)
         {
             usbh_isoc_start(dev, bt->sco_out_ep, scfg->out_mps, scfg->interval,
                             USBH_BT_SCO_RING_PKTS, &g_bt_sco_out_framed_vt,
                             NULL, bt);
         }
 
-        PRINTF("USBH BT SCO: active alt=%u handle=0x%04X sr=%lu (in_mps=%u out_mps=%u)\n",
-               (unsigned)alt, (unsigned)bt->sco_handle, (unsigned long)bt->sco_sample_rate,
+        PRINTF("USBH BT SCO: active alt=%u handle=0x%04X sr=%lu rx_en=%u (in_mps=%u out_mps=%u)\n",
+               (unsigned)alt, (unsigned)bt->sco_handle,
+               (unsigned long)bt->sco_sample_rate, (unsigned)bt->sco_rx_enable,
                (unsigned)scfg->in_mps, (unsigned)scfg->out_mps);
     }
 }
@@ -629,7 +633,7 @@ bool usbh_bt_send_acl(const uint8_t *acl, uint16_t len)
     return true;
 }
 
-bool usbh_bt_set_sco_alt(uint8_t alt_setting, uint32_t sample_rate)
+bool usbh_bt_set_sco_alt(uint8_t alt_setting, uint32_t sample_rate, bool rx_enable)
 {
     usbh_bt_inst_t * const bt = g_active_bt;
     if (!usbh_bt_is_ready() || alt_setting >= USBH_BT_MAX_SCO_ALTS)
@@ -645,41 +649,37 @@ bool usbh_bt_set_sco_alt(uint8_t alt_setting, uint32_t sample_rate)
         bt_sco_reset_framing();
     }
 
+    bt->sco_rx_enable = rx_enable;
+    switch (sample_rate)
+    {
+        default:
+        case 8000U:
+            bt->sco_sample_rate = 8000U;
+            bt->vtable_tx       = &btin8k_vtable;
+            bt->vtable_rx       = &btout8k_vtable;
+            break;
+        case 16000U:
+            bt->sco_sample_rate = 16000U;
+            bt->vtable_tx       = &btin16k_vtable;
+            bt->vtable_rx       = &btout16k_vtable;
+            break;
+        case 32000U:
+            bt->sco_sample_rate = 32000U;
+            bt->vtable_tx       = &btin32k_vtable;
+            bt->vtable_rx       = &btout32k_vtable;
+            break;
+        case 44100U:
+            bt->sco_sample_rate = 44100U;
+            bt->vtable_tx       = &btin44p1k_vtable;
+            bt->vtable_rx       = &btout44p1k_vtable;
+            break;
+    }
+
     if (alt_setting == 0 && bt->active_sco_alt == 0)
     {
         return true;
     }
 
-    bt->sco_sample_rate         = (sample_rate >= 16000U) ? 16000U : 8000U;
-    switch (sample_rate)
-    {
-    default:
-    case 8000:
-    	bt->sco_sample_rate = 8000U;
-    	bt->vtable_tx = & btin8k_vtable;
-    	bt->vtable_rx = & btout8k_vtable;
-    	break;
-    case 16000:
-    	bt->sco_sample_rate = 16000U;
-    	bt->vtable_tx = & btin16k_vtable;
-    	bt->vtable_rx = & btout16k_vtable;
-    	break;
-    case 32000:
-    	bt->sco_sample_rate = 32000U;
-    	bt->vtable_tx = & btin32k_vtable;
-    	bt->vtable_rx = & btout32k_vtable;
-    	break;
-    case 44100:
-    	bt->sco_sample_rate = 44100U;
-    	bt->vtable_tx = & btin44p1k_vtable;
-    	bt->vtable_rx = & btout44p1k_vtable;
-    	break;
-//    case 48000:
-//    	bt->sco_sample_rate = 48000U;
-//    	bt->vtable_tx = & btin48k_vtable;
-//    	bt->vtable_rx = & btout48k_vtable;
-    	break;
-    }
     bt->pending_sco_alt         = alt_setting;
     bt->setup_pkt.bmRequestType = 0x01U; /* Host-to-Device, Standard, Interface */
     bt->setup_pkt.bRequest      = 0x0BU; /* SET_INTERFACE */
@@ -690,7 +690,7 @@ bool usbh_bt_set_sco_alt(uint8_t alt_setting, uint32_t sample_rate)
     return usbh_control_xfer(bt->dev, &bt->setup_pkt, NULL, 0U, bt_set_sco_alt_cb, bt);
 }
 
-bool usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, uint8_t num_connections)
+bool usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, bool rx_enable, uint8_t num_connections)
 {
     usbh_bt_inst_t * const bt = g_active_bt;
     if (!usbh_bt_is_ready())
@@ -698,10 +698,10 @@ bool usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, uint8_t nu
         return false;
     }
 
-    if (num_connections == 0)
+    if (num_connections == 0 || sample_rate == 0U)
     {
         bt->sco_handle = 0U;
-        return usbh_bt_set_sco_alt(0U, sample_rate);
+        return usbh_bt_set_sco_alt(0U, 8000U, false);
     }
 
     if (sco_handle != 0U)
@@ -709,9 +709,6 @@ bool usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, uint8_t nu
         bt->sco_handle = sco_handle & 0x0FFFU;
     }
 
-    /* Select best matching AltSetting according to Bluetooth USB H2 specification:
-     * 8 kHz (48B payload + 3B header = 51B -> Alt 2 MPS=17B x 3 frames, or Alt 4/5 MPS=49/64B)
-     * 16 kHz mSBC (60B payload + 3B header = 63B -> Alt 3 MPS=25/33B or Alt 5 MPS=49/64B) */
     const uint16_t min_mps = (sample_rate >= 16000U) ? 33U : 17U;
     uint8_t best_alt = 0;
 
@@ -728,7 +725,6 @@ bool usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, uint8_t nu
 
     if (best_alt == 0)
     {
-        /* Fallback to highest valid AltSetting within stride */
         for (uint8_t alt = USBH_BT_MAX_SCO_ALTS - 1U; alt >= 1U; alt--)
         {
             if (bt->sco_alts[alt].valid && bt->sco_alts[alt].out_mps > 0 &&
@@ -740,7 +736,7 @@ bool usbh_bt_configure_sco(uint16_t sco_handle, uint32_t sample_rate, uint8_t nu
         }
     }
 
-    return (best_alt > 0) ? usbh_bt_set_sco_alt(best_alt, sample_rate) : false;
+    return (best_alt > 0) ? usbh_bt_set_sco_alt(best_alt, sample_rate, rx_enable) : false;
 }
 
 void usbh_bt_on_handle_disconnected(uint16_t handle)
@@ -749,82 +745,82 @@ void usbh_bt_on_handle_disconnected(uint16_t handle)
     if (bt != NULL && bt->sco_running && (handle & 0x0FFFU) == bt->sco_handle)
     {
         bt->sco_handle = 0U;
-        usbh_bt_set_sco_alt(0U, bt->sco_sample_rate);
+        usbh_bt_set_sco_alt(0U, 8000U, false);
     }
 }
 
 bool usbh_bt_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
 {
-    if (dev == NULL || cfg_desc == NULL)
-    {
-        return false;
-    }
+	if (dev == NULL || cfg_desc == NULL)
+	{
+		return false;
+	}
 
-    usbh_bt_inst_t *bt = NULL;
-    for (uint32_t i = 0; i < USBH_BT_MAX_INSTANCES; i++)
-    {
-        if (!g_bt_pool[i].in_use)
-        {
-            bt = &g_bt_pool[i];
-            break;
-        }
-    }
-    if (bt == NULL)
-    {
-        return false;
-    }
+	usbh_bt_inst_t *bt = NULL;
+	for (uint32_t i = 0; i < USBH_BT_MAX_INSTANCES; i++)
+	{
+		if (!g_bt_pool[i].in_use)
+		{
+			bt = &g_bt_pool[i];
+			break;
+		}
+	}
+	if (bt == NULL)
+	{
+		return false;
+	}
 
-    memset(bt, 0, sizeof(*bt));
-    bt->dev       = dev;
-    bt->sco_iface = 1U;
+	memset(bt, 0, sizeof(*bt));
+	bt->dev = dev;
+	bt->sco_iface = 1U;
 
-    if (!bt_parse_descriptors(bt, cfg_desc, cfg_len))
-    {
-        return false;
-    }
+	if (!bt_parse_descriptors(bt, cfg_desc, cfg_len))
+	{
+		return false;
+	}
 
-    bt->in_use  = true;
-    dev->bt_ctx = bt;
-    g_active_bt = bt;
+	bt->in_use = true;
+	dev->bt_ctx = bt;
+	g_active_bt = bt;
 
-    PRINTF("USBH BT: addr=%u EVT=%02X ACL_IN=%02X ACL_OUT=%02X SCO_IN=%02X SCO_OUT=%02X\n",
-           (unsigned)dev->dev_addr, (unsigned)bt->intr_ep,
-           (unsigned)bt->bulk_in_ep, (unsigned)bt->bulk_out_ep,
-           (unsigned)bt->sco_in_ep, (unsigned)bt->sco_out_ep);
+	PRINTF(
+			"USBH BT: addr=%u EVT=%02X ACL_IN=%02X ACL_OUT=%02X SCO_IN=%02X SCO_OUT=%02X\n",
+			(unsigned) dev->dev_addr, (unsigned) bt->intr_ep,
+			(unsigned) bt->bulk_in_ep, (unsigned) bt->bulk_out_ep,
+			(unsigned) bt->sco_in_ep, (unsigned) bt->sco_out_ep);
 
-    /* Start HCI Event Interrupt IN & ACL Bulk IN polling */
-    usbh_intr_xfer(dev, bt->intr_ep, bt->intr_mps, bt->intr_interval,
-                   bt->event_buf, (uint16_t)sizeof(bt->event_buf), bt_event_intr_cb, bt);
-    usbh_bulk_xfer(dev, bt->bulk_in_ep, bt->acl_rx_buf, (uint32_t)sizeof(bt->acl_rx_buf), bt_acl_rx_cb, bt);
-
-    usbh_bt_on_attached(dev);
-    return true;
+	/* Start HCI Event Interrupt IN & ACL Bulk IN polling */
+	usbh_intr_xfer(dev, bt->intr_ep, bt->intr_mps, bt->intr_interval,
+			bt->event_buf, (uint16_t) sizeof(bt->event_buf), bt_event_intr_cb,
+			bt);
+	usbh_bulk_xfer(dev, bt->bulk_in_ep, bt->acl_rx_buf,
+			(uint32_t) sizeof(bt->acl_rx_buf), bt_acl_rx_cb, bt);
+	usbh_bt_on_attached(dev);
+	return true;
 }
 
 void usbh_bt_disconnect(usbh_dev_t *dev)
 {
-    if (dev == NULL || dev->bt_ctx == NULL)
-    {
-        return;
-    }
-
-    usbh_bt_inst_t * const bt = (usbh_bt_inst_t *)dev->bt_ctx;
-    if (bt->sco_running)
-    {
-        if (bt->sco_in_ep != 0)  usbh_isoc_stop(dev, bt->sco_in_ep);
-        if (bt->sco_out_ep != 0) usbh_isoc_stop(dev, bt->sco_out_ep);
-        bt->sco_running = false;
-        bt_sco_reset_framing();
-    }
-
-    if (g_active_bt == bt)
-    {
-        g_active_bt = NULL;
-    }
-
-    bt->in_use  = false;
-    bt->dev     = NULL;
-    dev->bt_ctx = NULL;
-
-    usbh_bt_on_detached();
+	if (dev == NULL || dev->bt_ctx == NULL)
+	{
+		return;
+	}
+	usbh_bt_inst_t *const bt = (usbh_bt_inst_t*) dev->bt_ctx;
+	if (bt->sco_running)
+	{
+		if (bt->sco_in_ep != 0)
+			usbh_isoc_stop(dev, bt->sco_in_ep);
+		if (bt->sco_out_ep != 0)
+			usbh_isoc_stop(dev, bt->sco_out_ep);
+		bt->sco_running = false;
+		bt_sco_reset_framing();
+	}
+	if (g_active_bt == bt)
+	{
+		g_active_bt = NULL;
+	}
+	bt->in_use = false;
+	bt->dev = NULL;
+	dev->bt_ctx = NULL;
+	usbh_bt_on_detached();
 }
