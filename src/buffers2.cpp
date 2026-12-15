@@ -2938,7 +2938,7 @@ static unsigned getcbf_dmabufferbtout48(FLOAT_t * b, FLOAT_t * dest)
 // Функции обмена звуком черз Bluetooth
 // Resampling к/от 44.1 делается прозрачно
 
-// Эта функция получает аудиосэмплы на 48k из USB BT адаптера, поизводя ресэмплинг
+// Эта функция получает аудиосэмплы на 48k из USB BT адаптера, после ресэмплинга
 uint_fast8_t elfetch_dmabufferbtout48(FLOAT_t * dest)
 {
 	return btout48k.fetchdata(dest, getcbf_dmabufferbtout48);
