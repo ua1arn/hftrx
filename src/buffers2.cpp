@@ -929,7 +929,8 @@ public:
 		rb(NULL),
 		rbn(0)
 	{
-		ARM_MORPH(arm_fill)(0, prev, ARRAY_SIZE(prev));
+		//ARM_MORPH(arm_fill)(0, prev, ARRAY_SIZE(prev));
+		memset(prev, 0, sizeof prev);
 	}
 
 	// поэлементное заполнение буферов
