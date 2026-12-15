@@ -12098,11 +12098,11 @@ loadnewband(
 {
 	const uint_fast8_t bandset_no_check = 0;
 	ASSERT(bi < 2);
-	//PRINTF(PSTR("loadnewband: b=%d, bi=%d, freq=%ld\n"), b, bi, (unsigned long) gdialfreqs [bi]);
+	//PRINTF(PSTR("loadnewband: bn=%d, bi=%d, freq=%ld\n"), bn, bi, (unsigned long) gdialfreqs [bi]);
 
 	gdialfreqs [bi] = loadvfy32freq(bn);		/* восстанавливаем частоту */
 	const uint_fast32_t freq = gdialfreqs [bi];
-	const uint_fast8_t b = getfreqband(freq, bandset_no_check);
+	const uint_fast8_t ba = getfreqband(freq, bandset_no_check);
 	const uint_fast8_t ant = geteffantenna(freq);
 	const uint_fast8_t rxant = geteffrxantenna(freq);
 
@@ -12112,9 +12112,9 @@ loadnewband(
 	tune_top_active [bi] = get_band_top(b);
 #endif
 
-	loadmodeinfo(RMT_BAND(b), bi, gdialfreqs [bi]);
-	loadantenna(b);
-	loadbandprops(b, ant, rxant);
+	loadmodeinfo(RMT_BAND(bn), bi, gdialfreqs [bi]);
+	loadantenna(ba);
+	loadbandprops(ba, ant, rxant);
 }
 
 /* Получить текущий submode для указанного банка
