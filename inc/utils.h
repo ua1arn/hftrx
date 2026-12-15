@@ -126,12 +126,21 @@ signed long slmax(signed long a, signed long b);
 /// Queue uint8_t support
 ///
 
-typedef struct u8queue
-{
-	uint8_t * buffer;
-	unsigned size;
-	unsigned qg;
-	unsigned qp;
+#include <stdint.h>
+
+#ifndef CACHE_LINE_SIZE
+#define CACHE_LINE_SIZE 64
+#endif
+
+typedef struct {
+    unsigned size;
+    uint8_t * buffer;
+
+    /* Индекс записи в отдельной кэш-линии (изменяется только писателем) */
+    __attribute__((aligned(CACHE_LINE_SIZE))) unsigned qp;
+
+    /* Индекс чтения в отдельной кэш-линии (изменяется только читателем) */
+    __attribute__((aligned(CACHE_LINE_SIZE))) unsigned qg;
 } u8queue_t;
 
 void uint8_queue_init(u8queue_t * __RESTRICT q, uint8_t * buff, unsigned sz);
@@ -143,18 +152,27 @@ uint_fast8_t uint8_queue_empty(const u8queue_t * __RESTRICT q);
 /// Queue uint16_t support
 ///
 
-typedef struct u16queue
-{
-	uint16_t * buffer;
-	unsigned size;
-	unsigned qg;
-	unsigned qp;
+#ifndef CACHE_LINE_SIZE
+#define CACHE_LINE_SIZE 64
+#endif
+
+typedef struct {
+    unsigned size;       /* Емкость буфера в элементах uint16_t */
+    uint16_t * buffer;
+
+    /* Индекс записи в отдельной кэш-линии (изменяется только писателем) */
+    __attribute__((aligned(CACHE_LINE_SIZE))) unsigned qp;
+
+    /* Индекс чтения в отдельной кэш-линии (изменяется только читателем) */
+    __attribute__((aligned(CACHE_LINE_SIZE))) unsigned qg;
 } u16queue_t;
 
 void uint16_queue_init(u16queue_t * __RESTRICT q, uint16_t * buff, unsigned sz);
 uint_fast8_t uint16_queue_put(u16queue_t * __RESTRICT q, uint_fast16_t c);
 uint_fast8_t uint16_queue_get(u16queue_t * __RESTRICT q, uint_fast16_t * pc);
-uint_fast8_t uint16_queue_empty(const u16queue_t * __RESTRICT q);
+unsigned uint16_queue_put_burst(u16queue_t * __RESTRICT q, const uint16_t * __RESTRICT src, unsigned count);
+unsigned uint16_queue_get_burst(u16queue_t * __RESTRICT q, uint16_t * __RESTRICT dst, unsigned count);
+uint_fast8_t uint16_queue_empty(const u16queue_t * q);
 
 
 /* поддержка побитового формирования значений для вывода в SPI устройство. */

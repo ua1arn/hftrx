@@ -450,84 +450,334 @@ unsigned USBD_poke_u8(uint8_t * __RESTRICT buff, uint_fast8_t v)
 /// uint8_t Queue support
 ///
 
+#include <string.h>
+#include <stdint.h>
 
+/*
+ * Записывает до len байт из src в очередь.
+ * Возвращает количество реально записанных байт (0, если очередь полна).
+ */
+unsigned uint8_queue_put_burst(u8queue_t * __RESTRICT q, const uint8_t * __RESTRICT src, unsigned len)
+{
+    const unsigned sz = q->size;
+    const unsigned qpt = __atomic_load_n(&q->qp, __ATOMIC_RELAXED);
+    const unsigned qgt = __atomic_load_n(&q->qg, __ATOMIC_ACQUIRE);
+    unsigned free_space;
+    unsigned to_write;
+    unsigned first_chunk;
+    unsigned next_qp;
+
+    if (len == 0u || sz <= 1u)
+    {
+        return 0u;
+    }
+
+    /* Вычисляем количество свободных ячеек (одна ячейка всегда остается пустой) */
+    if (qpt >= qgt)
+    {
+        free_space = (sz - 1u) - (qpt - qgt);
+    }
+    else
+    {
+        free_space = (qgt - qpt) - 1u;
+    }
+
+    if (free_space == 0u)
+    {
+        return 0u;
+    }
+
+    to_write = (len < free_space) ? len : free_space;
+
+    /* Проверяем, умещается ли блок до физического конца массива */
+    first_chunk = sz - qpt;
+    if (to_write <= first_chunk)
+    {
+        memcpy(&q->buffer[qpt], src, to_write);
+        next_qp = qpt + to_write;
+        if (next_qp == sz)
+        {
+            next_qp = 0u;
+        }
+    }
+    else
+    {
+        /* Блок делится на две части: до конца буфера и с начала буфера */
+        memcpy(&q->buffer[qpt], src, first_chunk);
+        memcpy(&q->buffer[0], src + first_chunk, to_write - first_chunk);
+        next_qp = to_write - first_chunk;
+    }
+
+    /* Один барьер release на весь скопированный блок */
+    __atomic_store_n(&q->qp, next_qp, __ATOMIC_RELEASE);
+
+    return to_write;
+}
+
+/*
+ * Читает до len байт из очереди в dst.
+ * Возвращает количество реально прочитанных байт (0, если очередь пуста).
+ */
+unsigned uint8_queue_get_burst(u8queue_t * __RESTRICT q, uint8_t * __RESTRICT dst, unsigned len)
+{
+    const unsigned sz = q->size;
+    const unsigned qgt = __atomic_load_n(&q->qg, __ATOMIC_RELAXED);
+    const unsigned qpt = __atomic_load_n(&q->qp, __ATOMIC_ACQUIRE);
+    unsigned avail;
+    unsigned to_read;
+    unsigned first_chunk;
+    unsigned next_qg;
+
+    if (len == 0u || sz <= 1u)
+    {
+        return 0u;
+    }
+
+    /* Вычисляем количество доступных для чтения байт */
+    if (qpt >= qgt)
+    {
+        avail = qpt - qgt;
+    }
+    else
+    {
+        avail = (sz - qgt) + qpt;
+    }
+
+    if (avail == 0u)
+    {
+        return 0u;
+    }
+
+    to_read = (len < avail) ? len : avail;
+
+    /* Проверяем, переходит ли чтение через конец буфера */
+    first_chunk = sz - qgt;
+    if (to_read <= first_chunk)
+    {
+        memcpy(dst, &q->buffer[qgt], to_read);
+        next_qg = qgt + to_read;
+        if (next_qg == sz)
+        {
+            next_qg = 0u;
+        }
+    }
+    else
+    {
+        /* Чтение в два приема: хвост буфера и начало буфера */
+        memcpy(dst, &q->buffer[qgt], first_chunk);
+        memcpy(dst + first_chunk, &q->buffer[0], to_read - first_chunk);
+        next_qg = to_read - first_chunk;
+    }
+
+    /* Один барьер release после завершения копирования всего блока */
+    __atomic_store_n(&q->qg, next_qg, __ATOMIC_RELEASE);
+
+    return to_read;
+}
 void uint8_queue_init(u8queue_t * __RESTRICT q, uint8_t * buff, unsigned sz)
 {
-	q->qg = q->qp = 0;
-	q->size = sz;
-	q->buffer = buff;
+    q->size = sz;
+    q->buffer = buff;
+    __atomic_store_n(&q->qp, 0, __ATOMIC_RELAXED);
+    __atomic_store_n(&q->qg, 0, __ATOMIC_RELEASE);
 }
 
 uint_fast8_t uint8_queue_put(u8queue_t * __RESTRICT q, uint_fast8_t c)
 {
-	unsigned qpt = q->qp;
-	const unsigned next = (qpt + 1) % q->size;
-	if (next != q->qg)
-	{
-		q->buffer [qpt] = c;
-		q->qp = next;
-		return 1;
-	}
-	return 0;
+    const unsigned qpt = __atomic_load_n(&q->qp, __ATOMIC_RELAXED);
+    const unsigned next = (qpt + 1u) % q->size;
+
+    /* Acquire гарантирует, что чтение чужого qg упорядочено перед записью новых данных */
+    if (next != __atomic_load_n(&q->qg, __ATOMIC_ACQUIRE))
+    {
+        q->buffer[qpt] = (uint8_t) c;
+
+        /* Release гарантирует, что запись байта в кэш завершится ДО публикации нового qp */
+        __atomic_store_n(&q->qp, next, __ATOMIC_RELEASE);
+        return 1;
+    }
+    return 0;
 }
 
 uint_fast8_t uint8_queue_get(u8queue_t * __RESTRICT q, uint_fast8_t * pc)
 {
-	unsigned qgt = q->qg;
-	if (q->qp != qgt)
-	{
-		* pc = q->buffer [qgt];
-		q->qg = (qgt + 1) % q->size;
-		return 1;
-	}
-	return 0;
+    const unsigned qgt = __atomic_load_n(&q->qg, __ATOMIC_RELAXED);
+
+    /* Acquire гарантирует, что чтение из buffer произойдет ПОСЛЕ получения нового qp */
+    if (__atomic_load_n(&q->qp, __ATOMIC_ACQUIRE) != qgt)
+    {
+        *pc = q->buffer[qgt];
+
+        /* Release гарантирует, что чтение из buffer завершится ДО освобождения ячейки через qg */
+        __atomic_store_n(&q->qg, (qgt + 1u) % q->size, __ATOMIC_RELEASE);
+        return 1;
+    }
+    return 0;
 }
 
 uint_fast8_t uint8_queue_empty(const u8queue_t * q)
 {
-	return q->qp == q->qg;
+    return __atomic_load_n(&q->qp, __ATOMIC_ACQUIRE) ==
+           __atomic_load_n(&q->qg, __ATOMIC_ACQUIRE);
 }
 
 //////////////////////////////////////
 /// uint16_t Queue support
 ///
 
-
 void uint16_queue_init(u16queue_t * __RESTRICT q, uint16_t * buff, unsigned sz)
 {
-	q->qg = q->qp = 0;
-	q->size = sz;
-	q->buffer = buff;
+    q->size = sz;
+    q->buffer = buff;
+    __atomic_store_n(&q->qp, 0u, __ATOMIC_RELAXED);
+    __atomic_store_n(&q->qg, 0u, __ATOMIC_RELEASE);
 }
 
 uint_fast8_t uint16_queue_put(u16queue_t * __RESTRICT q, uint_fast16_t c)
 {
-	unsigned qpt = q->qp;
-	const unsigned next = (qpt + 1) % q->size;
-	if (next != q->qg)
-	{
-		q->buffer [qpt] = c;
-		q->qp = next;
-		return 1;
-	}
-	return 0;
+    const unsigned qpt = __atomic_load_n(&q->qp, __ATOMIC_RELAXED);
+    const unsigned next = (qpt + 1u) % q->size;
+
+    if (next != __atomic_load_n(&q->qg, __ATOMIC_ACQUIRE))
+    {
+        q->buffer[qpt] = (uint16_t) c;
+        __atomic_store_n(&q->qp, next, __ATOMIC_RELEASE);
+        return 1;
+    }
+    return 0;
 }
 
 uint_fast8_t uint16_queue_get(u16queue_t * __RESTRICT q, uint_fast16_t * pc)
 {
-	unsigned qgt = q->qg;
-	if (q->qp != qgt)
-	{
-		* pc = q->buffer [qgt];
-		q->qg = (qgt + 1) % q->size;
-		return 1;
-	}
-	return 0;
+    const unsigned qgt = __atomic_load_n(&q->qg, __ATOMIC_RELAXED);
+
+    if (__atomic_load_n(&q->qp, __ATOMIC_ACQUIRE) != qgt)
+    {
+        *pc = q->buffer[qgt];
+        __atomic_store_n(&q->qg, (qgt + 1u) % q->size, __ATOMIC_RELEASE);
+        return 1;
+    }
+    return 0;
 }
 
-uint_fast8_t uint16_queue_empty(const u16queue_t * __RESTRICT q)
+/*
+ * Записывает до count элементов uint16_t из src в очередь.
+ * Возвращает количество реально записанных элементов (0, если очередь полна).
+ */
+unsigned uint16_queue_put_burst(u16queue_t * __RESTRICT q, const uint16_t * __RESTRICT src, unsigned count)
 {
-	return q->qp == q->qg;
+    const unsigned sz = q->size;
+    const unsigned qpt = __atomic_load_n(&q->qp, __ATOMIC_RELAXED);
+    const unsigned qgt = __atomic_load_n(&q->qg, __ATOMIC_ACQUIRE);
+    unsigned free_space;
+    unsigned to_write;
+    unsigned first_chunk;
+    unsigned next_qp;
+
+    if (count == 0u || sz <= 1u)
+    {
+        return 0u;
+    }
+
+    if (qpt >= qgt)
+    {
+        free_space = (sz - 1u) - (qpt - qgt);
+    }
+    else
+    {
+        free_space = (qgt - qpt) - 1u;
+    }
+
+    if (free_space == 0u)
+    {
+        return 0u;
+    }
+
+    to_write = (count < free_space) ? count : free_space;
+    first_chunk = sz - qpt;
+
+    if (to_write <= first_chunk)
+    {
+        memcpy(&q->buffer[qpt], src, to_write * sizeof(uint16_t));
+        next_qp = qpt + to_write;
+        if (next_qp == sz)
+        {
+            next_qp = 0u;
+        }
+    }
+    else
+    {
+        memcpy(&q->buffer[qpt], src, first_chunk * sizeof(uint16_t));
+        memcpy(&q->buffer[0], src + first_chunk, (to_write - first_chunk) * sizeof(uint16_t));
+        next_qp = to_write - first_chunk;
+    }
+
+    __atomic_store_n(&q->qp, next_qp, __ATOMIC_RELEASE);
+
+    return to_write;
+}
+
+/*
+ * Читает до count элементов uint16_t из очереди в dst.
+ * Возвращает количество реально прочитанных элементов (0, если очередь пуста).
+ */
+unsigned uint16_queue_get_burst(u16queue_t * __RESTRICT q, uint16_t * __RESTRICT dst, unsigned count)
+{
+    const unsigned sz = q->size;
+    const unsigned qgt = __atomic_load_n(&q->qg, __ATOMIC_RELAXED);
+    const unsigned qpt = __atomic_load_n(&q->qp, __ATOMIC_ACQUIRE);
+    unsigned avail;
+    unsigned to_read;
+    unsigned first_chunk;
+    unsigned next_qg;
+
+    if (count == 0u || sz <= 1u)
+    {
+        return 0u;
+    }
+
+    if (qpt >= qgt)
+    {
+        avail = qpt - qgt;
+    }
+    else
+    {
+        avail = (sz - qgt) + qpt;
+    }
+
+    if (avail == 0u)
+    {
+        return 0u;
+    }
+
+    to_read = (count < avail) ? count : avail;
+    first_chunk = sz - qgt;
+
+    if (to_read <= first_chunk)
+    {
+        memcpy(dst, &q->buffer[qgt], to_read * sizeof(uint16_t));
+        next_qg = qgt + to_read;
+        if (next_qg == sz)
+        {
+            next_qg = 0u;
+        }
+    }
+    else
+    {
+        memcpy(dst, &q->buffer[qgt], first_chunk * sizeof(uint16_t));
+        memcpy(dst + first_chunk, &q->buffer[0], (to_read - first_chunk) * sizeof(uint16_t));
+        next_qg = to_read - first_chunk;
+    }
+
+    __atomic_store_n(&q->qg, next_qg, __ATOMIC_RELEASE);
+
+    return to_read;
+}
+
+uint_fast8_t uint16_queue_empty(const u16queue_t * q)
+{
+    return __atomic_load_n(&q->qp, __ATOMIC_ACQUIRE) ==
+           __atomic_load_n(&q->qg, __ATOMIC_ACQUIRE);
 }
 
 
