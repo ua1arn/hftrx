@@ -372,8 +372,19 @@ void MX_USB_HOST_Init(void)
 	ohciehci_clk_init();
 	const uintptr_t ehci_base = (uintptr_t)WITHUSBHW_EHCI;
 	const uint32_t hccapbase = *(volatile const uint32_t *)ehci_base;
-	const uintptr_t ehci_op_base = ehci_base + (hccapbase & 0xFFu);
+	const uint8_t caplength = (uint8_t)(hccapbase & 0xFFu);
+	const uint16_t hciversion = (uint16_t)(hccapbase >> 16);
+
+	/* Проверка на валидность EHCI (стандартная версия 1.00 = 0x0100, либо диапазон 0x0095..0x0110) */
+	if (hciversion != 0x0100u || caplength < 0x10u) {
+	    /* Ошибка: контроллер не тактируется, в сбросе или несовместимая версия EHCI */
+		ASSERT(0);
+	    return; /* или ASSERT(0) / выход */
+	}
+
+	const uintptr_t ehci_op_base = ehci_base + caplength;
 	const uintptr_t ohci_base = (uintptr_t)WITHUSBHW_OHCI;
+
 	usbh_host_init(&g_usbh_host0, ehci_base, ehci_op_base, ohci_base, WITHEHCIHW_EHCIPORT);
 
 
