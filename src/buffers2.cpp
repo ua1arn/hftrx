@@ -2984,7 +2984,8 @@ static void save_dmabufferbtout44p1k(uintptr_t addr)
 {
 	ASSERT(addr);
 	btio44p1k_t * const p = CONTAINING_RECORD(addr, btio44p1k_t, buff);
-	btout44p1k.save_readybuffer(p);
+	resample_upRS_btout44p1k(p->buff, ARRAY_SIZE(p->buff), p->nch);
+	btout44p1k.release_buffer(p);
 }
 
 static void release_dmabufferbtout44p1k(uintptr_t addr)
@@ -3032,7 +3033,8 @@ static void save_dmabufferbtout32k(uintptr_t addr)
 {
 	ASSERT(addr);
 	btio32k_t * const p = CONTAINING_RECORD(addr, btio32k_t, buff);
-	btout32k.save_readybuffer(p);
+	resample_upRS_btout32k(p->buff, ARRAY_SIZE(p->buff), p->nch);
+	btout32k.release_buffer(p);
 }
 
 // can be zero
@@ -3091,7 +3093,8 @@ static void save_dmabufferbtout16k(uintptr_t addr)
 {
 	ASSERT(addr);
 	btio16k_t * const p = CONTAINING_RECORD(addr, btio16k_t, buff);
-	btout16k.save_readybuffer(p);
+	resample_upRS_btout16k(p->buff, ARRAY_SIZE(p->buff), p->nch);
+	btout16k.release_buffer(p);
 }
 
 static int_fast32_t datasize_dmabufferbtout16k(void)
