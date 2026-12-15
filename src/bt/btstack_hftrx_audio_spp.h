@@ -1,6 +1,6 @@
 /**
  * @file btstack_hftrx_audio_spp.h
- * @brief Public API and weak callback hooks for Bluetooth Classic HSP (8 kHz 16-bit mono PCM
+ * @brief Public API and weak callback hooks for Bluetooth Classic HSP & HFP (8 kHz 16-bit mono PCM
  *        over zero-copy USBH SCO DMA) + SPP (CAT/Serial) + Non-Volatile Link Key storage
  *        in ua1arn/hftrx.
  */
@@ -9,6 +9,7 @@
 #define BTSTACK_HFTRX_AUDIO_SPP_H
 
 #include <stdint.h>
+#include "bluetooth.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -20,13 +21,13 @@ extern "C" {
 
 /**
  * @brief Initialize BTstack memory, embedded run loop, EHCI/OHCI USBH HCI transport,
- *        protocols (L2CAP, RFCOMM, SDP), HSP Headset profile, SPP Serial Port profile,
+ *        protocols (L2CAP, RFCOMM, SDP), HSP/HFP profiles, SPP Serial Port profile,
  *        non-volatile Link Key DB, and power on HCI.
  */
 void btstack_baremetal_init(void);
 
 /**
- * @brief Register HSP, SPP, GAP, and Link Key DB after hci_init() has been called.
+ * @brief Register HSP, HFP, SPP, GAP, and Link Key DB after hci_init() has been called.
  */
 void btstack_hftrx_app_init(void);
 
@@ -95,6 +96,13 @@ void hftrx_bt_cat_rx_buffer(const uint8_t *data, uint16_t len);
 
 /* Полный размер области FRAM: 12 (заголовок) + N * 32 (записи) + 4 (CRC32) = 528 байт при N = 16 */
 #define HFTRX_BT_NVM_STORAGE_SIZE   (12u + (NVM_NUM_LINK_KEYS * HFTRX_BT_NVM_ENTRY_SIZE) + 4u)
+
+/**
+ * @brief Retrieve the Bluetooth address of the most recently paired/connected device.
+ * @param out_addr Destination buffer for the 6-byte Bluetooth device address.
+ * @return 1 if a valid paired device was found in NVM, 0 if the Link Key DB is empty.
+ */
+int hftrx_bt_get_last_paired_addr(bd_addr_t out_addr);
 
 /**
  * @brief Weak hook called by the BTstack Link Key DB adapter to read the persisted

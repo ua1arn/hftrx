@@ -209,17 +209,37 @@ static void db_iterator_done(btstack_link_key_iterator_t *it) {
 }
 
 static const btstack_link_key_db_t hftrx_bt_link_key_db = {
-    .open             = &db_open,
-    .set_local_bd_addr= &db_set_local_bd_addr,
-    .close            = &db_close,
-    .get_link_key     = &db_get_link_key,
-    .put_link_key     = &db_put_link_key,
-    .delete_link_key  = &db_delete_link_key,
-    .iterator_init    = &db_iterator_init,
-    .iterator_get_next= &db_iterator_get_next,
-    .iterator_done    = &db_iterator_done,
+    .open              = &db_open,
+    .set_local_bd_addr = &db_set_local_bd_addr,
+    .close             = &db_close,
+    .get_link_key      = &db_get_link_key,
+    .put_link_key      = &db_put_link_key,
+    .delete_link_key   = &db_delete_link_key,
+    .iterator_init     = &db_iterator_init,
+    .iterator_get_next = &db_iterator_get_next,
+    .iterator_done     = &db_iterator_done,
 };
 
 const btstack_link_key_db_t *hftrx_bt_link_key_db_instance(void) {
     return &hftrx_bt_link_key_db;
 }
+
+int hftrx_bt_get_last_paired_addr(bd_addr_t out_addr) {
+    db_open();
+
+    int found = 0;
+    uint32_t max_seq = 0u;
+
+    for (uint16_t i = 0; i < NVM_NUM_LINK_KEYS; ++i) {
+        const hftrx_bt_link_key_entry_t *e = &link_key_store.entries[i];
+        if (e->valid && (e->sequence >= max_seq)) {
+            max_seq = e->sequence;
+            memcpy(out_addr, e->bd_addr, sizeof(bd_addr_t));
+            found = 1;
+        }
+    }
+    return found;
+}
+
+_Static_assert(sizeof(hftrx_bt_link_key_store_t) == HFTRX_BT_NVM_STORAGE_SIZE, "Size mismatch");
+
