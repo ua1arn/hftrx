@@ -377,7 +377,7 @@ void MX_USB_HOST_Init(void)
 	usbh_host_init(&g_usbh_host0, ehci_base, ehci_op_base, ohci_base, WITHEHCIHW_EHCIPORT);
 
 
-#else /* WITHTINYUSB && CFG_TUH_ENABLED */
+#else
 	// ST
 	/* Init Host Library, Add Supported Class and Start the library*/
 	USBH_Init(& hUsbHostHS, USBH_UserProcess, 0);
