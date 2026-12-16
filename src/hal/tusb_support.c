@@ -2285,18 +2285,30 @@ void ohciehci_clk_init(void)
 		break;
 	}
     // TODO: add phy enable clocks
+	//printhex32(USBPHYC1_BASE, USBPHYC1, 64);
+	printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 before init");
 	switch (ix)
 	{
 	case 0:
 		break;
 	case 1:
-		PRINTHEX32(* USBPHYC1);
+		//PRINTHEX32(* USBPHYC1);
 		//USBPHYC1->USB_CTRL |= (UINT32_C(1) << 0);	// ULPI_BYPASS
-		a733_usb1_phy_init();
-		PRINTHEX32(* USBPHYC1);
+		//a733_usb1_phy_init();
+		//USBPHYC0->HCI_PHY_CTRL = 	0x00034830;	// pffset=0x010
+		//PRINTHEX32(* USBPHYC1);
 		break;
 	}
-
+//	printhex32(USBPHYC1_BASE, USBPHYC1, 64);
+// work system
+//	0x0000000004200800: 0x0000eb01 0x00000001 0x00000000 0x00000000
+//	0x0000000004200810: 0x00034810 0x00000000 0x063338c6 0x00000053
+//	0x0000000004200820: 0x00240000 0x00000008 0x00000003 0x00000000
+//	0x0000000004200830: 0x00400011 0x00000000 0x00000000 0x00000000
+//	USBPHYC1->HCI_ICR =     	0x0000eb01;	// pffset=0x000
+//	USBPHYC1->HCI_PHY_CTRL = 	0x00034810;	// pffset=0x010
+	USBPHYC1->HCI_ICR |= 1;
+	printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
 	arm_hardware_set_handler_system(WITHUSBHW_EHCI_IRQ, USBH_EHCI_IRQHandler);
 	arm_hardware_set_handler_system(WITHUSBHW_OHCI_IRQ, USBH_OHCI_IRQHandler);
 
