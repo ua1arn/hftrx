@@ -576,7 +576,10 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 
 	// https://github.com/abmwine/FreeBSD-src/blob/86cb59de6f4c60abd0ea3695ebe8fac26ff0af44/sys/dev/usb/controller/musb_otg_allwinner.c
 	// https://github.com/abmwine/FreeBSD-src/blob/86cb59de6f4c60abd0ea3695ebe8fac26ff0af44/sys/dev/usb/controller/musb_otg.c
-
+	// work system (boot via XFEL):
+	//	04100400: 4300FC00 00000000 00000000 00000000 00000020 00000000 023438E4 00000000
+	//	04100420: 00000001 00000000 00000000 00000000 00000000 00000000 00000000 00000000
+	//	04100440: 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
 	// https://github.com/guanglun/r329-linux/blob/d6dced5dc9353fad5319ef5fb84e677e2b9a96b4/arch/arm64/boot/dts/allwinner/sun50i-r329.dtsi#L462
 	//	/* A83T specific control bits for PHY0 */
 	//	#define PHY_CTL_VBUSVLDEXT		BIT(5)
@@ -585,7 +588,7 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 
 	USBOTG0->PHY_OTGCTL |= (1uL << 0); 	// Device mode. Route phy0 to OTG0
 
-	USBOTG0->USB_ISCR = 0;//0x4300FC00;	// после запуска из QSPI было 0x40000000
+	USBOTG0->USB_ISCR = 0x4300FC00;	// после запуска из QSPI было 0x40000000
 	// Looks like 9.6.6.24 0x0810 PHY Control Register (Default Value: 0x0000_0008)
 	//USB0_PHY->PHY_CTRL = 0x20;		// после запуска из QSPI было 0x00000008 а из загрузчика 0x00020
 	USBOTG0->PHY_CTRL &= ~ (1uL << 3);	// PHY_CTL_SIDDQ
