@@ -97,6 +97,22 @@ static void catyaesu_cattimeout_cb(void * ctx);
 static void caticom_cattimeout_cb(void * ctx);
 static void catkenwood_cattimeout_cb(void * ctx);
 
+enum
+{
+	CATSTATE_HALTED,
+	CATSTATE_WAITPARAM,		/* состояние ожидания приёма параметра (кончается по приёму ';' */
+#if WITHELKEY
+	CATSTATE_WAITMORSE,		/* состояние ожидания приёма символа за KY */
+#endif /* WITHELKEY */
+	CATSTATE_WAITCOMMAND1,	/* состояние ожидания приёма первого байта команды */
+	// Для Yaesu принимем 5 байт
+
+	CATSTATE_WAITCOMMAND2 = CATSTATE_WAITCOMMAND1 + 10	/* состояние ожидания приёма второго байта команды */
+};
+
+static LCLSPINLOCK_t catsyslock = IRQLSPINLOCK_INIT;
+static LCLSPINLOCK_t usbsyslock = IRQLSPINLOCK_INIT;
+static uint_fast8_t catstatein = CATSTATE_HALTED;
 
 /* система отказа от передачи при аварийных ситуациях */
 typedef struct edgepin_tag
@@ -9929,18 +9945,6 @@ getsubmodelsb(
 }
 
 #if WITHCAT
-enum
-{
-	CATSTATE_HALTED,
-	CATSTATE_WAITPARAM,		/* состояние ожидания приёма параметра (кончается по приёму ';' */
-#if WITHELKEY
-	CATSTATE_WAITMORSE,		/* состояние ожидания приёма символа за KY */
-#endif /* WITHELKEY */
-	CATSTATE_WAITCOMMAND1,	/* состояние ожидания приёма первого байта команды */
-	// Для Yaesu принимем 5 байт
-
-	CATSTATE_WAITCOMMAND2 = CATSTATE_WAITCOMMAND1 + 10	/* состояние ожидания приёма второго байта команды */
-};
 
 enum
 {
@@ -12209,9 +12213,6 @@ modemchangemode(
 
 #if WITHCAT
 
-static LCLSPINLOCK_t catsyslock = IRQLSPINLOCK_INIT;
-static LCLSPINLOCK_t usbsyslock = IRQLSPINLOCK_INIT;
-static uint_fast8_t catstatein = CATSTATE_HALTED;
 
 static std::atomic<uint_fast8_t> catstateout(CATSTATEO_HALTED);
 
