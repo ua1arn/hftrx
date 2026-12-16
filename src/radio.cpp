@@ -6028,17 +6028,18 @@ void hamradio_set_topdb(int_fast16_t v)
 		updateboard();
 }
 
+#define ADJDEBSTEP 3
 /* значения со знаком */
 int_fast16_t hamradio_get_bottomdb(void)
 {
-	const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+	const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - ADJDEBSTEP;
 	return param_val(& xgbottomdb) + adjdbs;
 }
 
 /* значения со знаком */
 int_fast16_t hamradio_get_topdb(void)
 {
-	const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+	const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - ADJDEBSTEP;
 	return param_val(& xgtopdb) + adjdbs;
 }
 
@@ -15123,14 +15124,14 @@ updateboard_noui(
 			const uint8_t bi_main = getbankindex_ab_fordisplay(0);	/* Большие цифры */
 			if (param_val(& xgtxloopback) && gtx)
 			{
-				const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+				const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - ADJDEBSTEP;
 				board_set_topdb(param_val(& xgtopdbtx) + adjdbs);		/* верхний предел FFT */
 				board_set_bottomdb(param_val(& xgbottomdbtx) + adjdbs);		/* нижний предел FFT */
 				board_set_tx_loopback(1);	/* включение спектроанализатора сигнала передачи */
 			}
 			else
 			{
-				const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - 3;
+				const int_fast32_t adjdbs = (1 << param_val(& xgzoomxpow2)) * - ADJDEBSTEP;
 				board_set_topdb(param_val(& xgtopdb) + adjdbs);		/* верхний предел FFT */
 				board_set_bottomdb(param_val(& xgbottomdb) + adjdbs);		/* нижний предел FFT */
 				board_set_tx_loopback(0);	/* включение спектроанализатора сигнала передачи */

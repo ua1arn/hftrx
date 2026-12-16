@@ -585,7 +585,7 @@ void updateboard(void);	/* полная перенастройка */
 #define DBVALOFFSET_BASE WITHMINFSPOWER	// - 160
 
 /* Беззнаковые значения, хранимые в NVRAM */
-#define WITHTOPDBMIN 		(- 50 - DBVALOFFSET_BASE)
+#define WITHTOPDBMIN 		(- 100 - DBVALOFFSET_BASE)
 #define WITHTOPDBMAX 		(+ 20 - DBVALOFFSET_BASE)
 #define WITHTOPDBDEFAULT 	(- 30 - DBVALOFFSET_BASE)
 #define WITHTOPDBDEFAULTTX 	(0 - DBVALOFFSET_BASE)
