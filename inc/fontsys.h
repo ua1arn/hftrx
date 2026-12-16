@@ -210,8 +210,8 @@ extern const unifont_t unifont_msgothic_13x16_prop;
 extern const unifont_t unifont_msgothic_15x17_prop;
 extern const unifont_t unifont_msgothic_15x17_mono;
 
-extern const unifont_t unifont_Eurostile_ttf_14_raw;
-extern const unifont_t unifont_Eurostile_ttf_14;
+extern const unifont_t unifont_Eurostile_ttf_40_raw;
+extern const unifont_t unifont_Eurostile_ttf_40;
 extern const unifont_t unifont_Eurostile_ttf_24_raw;
 extern const unifont_t unifont_Eurostile_ttf_24;
 extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_40_raw;

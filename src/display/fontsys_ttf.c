@@ -270,7 +270,7 @@ static const hftrx_TTFfont_t ttfdesc_Eurostile_ttf_40 =
 {
 	.data = Eurostile_ttf,
 	.size = sizeof Eurostile_ttf,
-	.pixel_height = 14.0f
+	.pixel_height = 40.0f
 };
 
 static ttffont_data_t unifontdata_Eurostile_ttf_24;
@@ -306,19 +306,19 @@ const unifont_t unifont_Eurostile_ttf_40_raw =
 /* Include compiled binary array:
  * static const uint8_t my_font_ttf[] = { 0x00, 0x01, ... };
  */
-#include "fonts_ttf/DejaVuSansMono-Bold_ttf.h"
+#include "fonts_ttf/DejaVuSansMono_ttf.h"
 
 static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_55 =
 {
-	.data = DejaVuSansMono_Bold_ttf,
-	.size = sizeof DejaVuSansMono_Bold_ttf,
+	.data = DejaVuSansMono_ttf,
+	.size = sizeof DejaVuSansMono_ttf,
 	.pixel_height = 55.0f
 };
 
 static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_40 =
 {
-	.data = DejaVuSansMono_Bold_ttf,
-	.size = sizeof DejaVuSansMono_Bold_ttf,
+	.data = DejaVuSansMono_ttf,
+	.size = sizeof DejaVuSansMono_ttf,
 	.pixel_height = 40.0f
 };
 
