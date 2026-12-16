@@ -63,7 +63,6 @@ uint32_t bootimage_flash_erase(uint64_t addr)
 // 1 - error
 uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uint8_t *buff)
 {
-	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
 	writeDATAFLASH(addr, buff, size);
 	return 0;
 }
@@ -72,10 +71,11 @@ uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uin
 // 1 - error
 uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *buff)
 {
-	testchipDATAFLASH();	// устанока кодов опрерации для скоростных режимов
 	readDATAFLASH(addr, buff, size);
 	return 0;
 }
+
+#define sBOOTLOADER_APPSIZE BOOTLOADER_APPSIZE
 
 #else
 // sd card/emmc
