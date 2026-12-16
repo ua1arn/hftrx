@@ -1,8 +1,8 @@
 /*
  * Copyright (c) 2001-2003 Swedish Institute of Computer Science.
- * All rights reserved. 
- * 
- * Redistribution and use in source and binary forms, with or without modification, 
+ * All rights reserved.
+ *
+ * Redistribution and use in source and binary forms, with or without modification,
  * are permitted provided that the following conditions are met:
  *
  * 1. Redistributions of source code must retain the above copyright notice,
@@ -11,21 +11,21 @@
  *    this list of conditions and the following disclaimer in the documentation
  *    and/or other materials provided with the distribution.
  * 3. The name of the author may not be used to endorse or promote products
- *    derived from this software without specific prior written permission. 
+ *    derived from this software without specific prior written permission.
  *
- * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR IMPLIED 
- * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF 
- * MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT 
- * SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, 
- * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT 
- * OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS 
- * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN 
- * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING 
- * IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY 
+ * THIS SOFTWARE IS PROVIDED BY THE AUTHOR ``AS IS'' AND ANY EXPRESS OR IMPLIED
+ * WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT
+ * SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+ * EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT
+ * OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+ * INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+ * CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING
+ * IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY
  * OF SUCH DAMAGE.
  *
  * This file is part of the lwIP TCP/IP stack.
- * 
+ *
  * Author: Simon Goldschmidt
  *
  */
@@ -117,7 +117,6 @@ void board_update_time(uint32_t sec);
 #define LINK_STATS                      0
 #define LWIP_CHKSUM_ALGORITHM           3
 
-
 /**
  * SYS_LIGHTWEIGHT_PROT==1: if you want inter-task protection for certain
  * critical regions during buffer allocation, deallocation and memory
@@ -146,7 +145,19 @@ void nic_set_mac(void *ctx);
 
 #if CPUSTYLE_ALLWINNER
 
-/* Zero-copy support: Synopsys DesignWare / Allwinner EMAC DMA Descriptor Layout */
+/* Hardware checksum offload enabled in Allwinner EMAC (TDES1_CHECKSUM_INSERT & EMAC_RX_CTL0_CHECK_CRC) */
+#define CHECKSUM_GEN_IP                 0
+#define CHECKSUM_GEN_UDP                0
+#define CHECKSUM_GEN_TCP                0
+#define CHECKSUM_GEN_ICMP               0
+#define CHECKSUM_GEN_ICMP6              1
+#define CHECKSUM_CHECK_IP               0
+#define CHECKSUM_CHECK_UDP              0
+#define CHECKSUM_CHECK_TCP              0
+#define CHECKSUM_CHECK_ICMP             0
+#define CHECKSUM_CHECK_ICMP6            1
+
+/* Synopsys DesignWare / Allwinner EMAC DMA Descriptor Layout (64-byte cache-line aligned) */
 struct emac_dma_desc {
     volatile uint32_t status;
     volatile uint32_t control;
@@ -155,7 +166,7 @@ struct emac_dma_desc {
     uint32_t pad[(64 - 16) / 4];
 };
 
-/* Custom data appended to pbuf_t */
+/* Custom data appended to pbuf_t (kept for LWIP_PBUF_CUSTOM_DATA compatibility) */
 typedef struct listsupport_tag
 {
     void *sign1;
@@ -184,15 +195,11 @@ extern uint8_t LWIP_RAM_HEAP_POINTER[MEM_SIZE];
     #define CHECKSUM_CHECK_ICMP6        1
 #endif /* CPUSTYLE_ALLWINNER */
 
-
 //#define LWIP_DEBUG                     1
 /* Debug settings */
 #define LWIP_DBG_MIN_LEVEL              LWIP_DBG_LEVEL_ALL
 //#define LWIP_DBG_TYPES_ON               (LWIP_DBG_TRACE | LWIP_DBG_STATE | LWIP_DBG_FRESH | LWIP_DBG_HALT)
-/* Debug settings */
-#define LWIP_DBG_MIN_LEVEL              LWIP_DBG_LEVEL_ALL
-//#define LWIP_DBG_TYPES_ON               (LWIP_DBG_TRACE | LWIP_DBG_STATE | LWIP_DBG_FRESH | LWIP_DBG_HALT)
-#define LWIP_DBG_TYPES_ON           	(LWIP_DBG_ON|LWIP_DBG_TRACE|LWIP_DBG_STATE|LWIP_DBG_FRESH|LWIP_DBG_HALT)
+#define LWIP_DBG_TYPES_ON               (LWIP_DBG_ON|LWIP_DBG_TRACE|LWIP_DBG_STATE|LWIP_DBG_FRESH|LWIP_DBG_HALT)
 
 //#define HTTPD_DEBUG           LWIP_DBG_ON
 //#define ETHARP_DEBUG           LWIP_DBG_ON
@@ -227,7 +234,5 @@ extern uint8_t LWIP_RAM_HEAP_POINTER[MEM_SIZE];
 //#define AUTOIP_DEBUG           LWIP_DBG_ON
 //#define DNS_DEBUG              LWIP_DBG_ON
 //#define IP6_DEBUG              LWIP_DBG_ON
-
-#define SNTP_SET_SYSTEM_TIME(sec) board_update_time(sec)
 
 #endif /* __LWIPOPTS_H__ */
