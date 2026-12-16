@@ -67,8 +67,8 @@
 #define SITD_IOC                (1U << 31)
 
 #define EHCI_FRAME_LIST_SIZE    1024U
-#define EHCI_MAX_QHS            16U
-#define EHCI_MAX_QTDS           32U
+#define EHCI_MAX_QHS            32U
+#define EHCI_MAX_QTDS           64U
 #define EHCI_MAX_ISOC_STREAMS   4U
 #define EHCI_MAX_ISOC_DESCS     16U
 
@@ -93,8 +93,10 @@ typedef struct __attribute__((aligned(EHCI_DMA_ALIGN)))
 	volatile uint32_t buf_ptr[5];
 	/* Software metadata on a separate 64-byte cache line */
 	bool in_use __attribute__((aligned(EHCI_DMA_ALIGN)));
+	bool is_in;
 	usbh_dev_t *dev;
 	uint8_t ep_addr;
+	void *data_buf;
 	uint32_t total_len;
 	ehci_qtd_t *first_qtd;
 	ehci_qtd_t *last_qtd;
@@ -229,6 +231,7 @@ void usbh_ehci_init(usbh_host_t *host)
 	op->USBINTR = EHCI_STS_USBINT | EHCI_STS_USBERRINT | EHCI_STS_PCD
 			| EHCI_STS_HSE;
 	op->USBCMD = EHCI_CMD_ITC_1MF | EHCI_CMD_FLS_1024 | EHCI_CMD_PSE
+
 			| EHCI_CMD_ASE | EHCI_CMD_RUN;
 	op->CONFIGFLAG = 1U;
 }
@@ -312,6 +315,7 @@ static void ehci_setup_qh_hw(ehci_qh_t *qh, usbh_dev_t *dev, uint8_t ep_addr,
 			(is_ctrl && dev->speed != USBH_SPEED_HIGH) ? (1U << 27) : 0U;
 
 	qh->ep_char = (uint32_t) dev->dev_addr | ((uint32_t) ep_num << 8)
+
 			| (eps << 12) | dtc | ((uint32_t) (mps & 0x07FFU) << 16) | c_bit;
 
 	uint32_t cap = (1U << 30); /* Mult = 1 */
@@ -384,7 +388,7 @@ bool usbh_ehci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup,
 		data_qtd->next_qtd = (uint32_t) (uintptr_t) status_qtd;
 		data_qtd->token = QTD_STS_ACTIVE | (is_in ? QTD_PID_IN : QTD_PID_OUT)
 
-		| (3U << 10) | ((uint32_t) len << 16) | QTD_TOGGLE;
+				| (3U << 10) | ((uint32_t) len << 16) | QTD_TOGGLE;
 		ehci_fill_qtd_buffers(data_qtd, data, len);
 		dcache_clean_invalidate((uintptr_t) data, len);
 		dcache_clean_invalidate((uintptr_t) data_qtd, sizeof(*data_qtd));
@@ -397,13 +401,15 @@ bool usbh_ehci_control_xfer(usbh_dev_t *dev, const usbh_setup_t *setup,
 	status_qtd->next_qtd = EHCI_LINK_TERMINATE;
 	status_qtd->token = QTD_STS_ACTIVE | (is_in ? QTD_PID_OUT : QTD_PID_IN)
 
-	| (3U << 10) | QTD_IOC | QTD_TOGGLE;
+			| (3U << 10) | QTD_IOC | QTD_TOGGLE;
 
 	dcache_clean_invalidate((uintptr_t) setup_qtd, sizeof(*setup_qtd));
 	dcache_clean_invalidate((uintptr_t) status_qtd, sizeof(*status_qtd));
 
+	qh->is_in = is_in;
 	qh->dev = dev;
 	qh->ep_addr = 0;
+	qh->data_buf = data;
 	qh->total_len = len;
 	qh->first_qtd = setup_qtd;
 	qh->last_qtd = status_qtd;
@@ -439,7 +445,7 @@ bool usbh_ehci_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data,
 	qtd->next_qtd = EHCI_LINK_TERMINATE;
 	qtd->token = QTD_STS_ACTIVE | (is_in ? QTD_PID_IN : QTD_PID_OUT)
 
-	| (3U << 10) | QTD_IOC | ((len & 0x7FFFU) << 16) | toggle;
+			| (3U << 10) | QTD_IOC | ((len & 0x7FFFU) << 16) | toggle;
 	ehci_fill_qtd_buffers(qtd, data, len);
 
 	if (len > 0 && data != NULL)
@@ -449,8 +455,10 @@ bool usbh_ehci_bulk_xfer(usbh_dev_t *dev, uint8_t ep_addr, void *data,
 	dcache_clean_invalidate((uintptr_t) qtd, sizeof(*qtd));
 
 	const uint16_t mps = (dev->speed == USBH_SPEED_HIGH) ? 512U : 64U;
+	qh->is_in = is_in;
 	qh->dev = dev;
 	qh->ep_addr = ep_addr;
+	qh->data_buf = data;
 	qh->total_len = len;
 	qh->first_qtd = qtd;
 	qh->last_qtd = qtd;
@@ -488,7 +496,7 @@ bool usbh_ehci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 	qtd->next_qtd = EHCI_LINK_TERMINATE;
 	qtd->token = QTD_STS_ACTIVE | (is_in ? QTD_PID_IN : QTD_PID_OUT)
 
-	| (3U << 10) | QTD_IOC | ((uint32_t) len << 16) | toggle;
+			| (3U << 10) | QTD_IOC | ((uint32_t) len << 16) | toggle;
 	ehci_fill_qtd_buffers(qtd, data, len);
 
 	if (len > 0 && data != NULL)
@@ -497,8 +505,10 @@ bool usbh_ehci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 	}
 	dcache_clean_invalidate((uintptr_t) qtd, sizeof(*qtd));
 
+	qh->is_in = is_in;
 	qh->dev = dev;
 	qh->ep_addr = ep_addr;
+	qh->data_buf = data;
 	qh->total_len = len;
 	qh->first_qtd = qtd;
 	qh->last_qtd = qtd;
@@ -511,7 +521,6 @@ bool usbh_ehci_intr_xfer(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 	ehci_link_periodic_qh(priv, qh);
 	return true;
 }
-
 static uint32_t ehci_calc_sitd_buf1(uintptr_t pkt_addr, uint32_t xfer_len,
 		bool is_in)
 {
@@ -529,41 +538,6 @@ static uint32_t ehci_calc_sitd_buf1(uintptr_t pkt_addr, uint32_t xfer_len,
 		buf1 |= tp | t_count;
 	}
 	return buf1;
-}
-
-static void ehci_unlink_periodic_desc(ehci_priv_t *priv, uint32_t fidx,
-		uint32_t target_phys)
-{
-	uint32_t cur = priv->periodic_list[fidx];
-	if (cur == target_phys)
-	{
-		dcache_invalidate((uintptr_t) (target_phys & ~0x1FU), EHCI_DMA_ALIGN);
-		priv->periodic_list[fidx] =
-				*(volatile uint32_t*) (uintptr_t) (target_phys & ~0x1FU);
-		return;
-	}
-
-	for (uint32_t guard = 0; guard < 16U; guard++)
-	{
-		if ((cur & EHCI_LINK_TERMINATE) || (cur & 0x06U) == EHCI_LINK_TYPE_QH)
-		{
-			return;
-		}
-		volatile uint32_t *const next_ptr =
-				(volatile uint32_t*) (uintptr_t) (cur & ~0x1FU);
-		dcache_invalidate((uintptr_t) next_ptr, EHCI_DMA_ALIGN);
-		const uint32_t next_val = *next_ptr;
-		if (next_val == target_phys)
-		{
-			dcache_invalidate((uintptr_t) (target_phys & ~0x1FU),
-					EHCI_DMA_ALIGN);
-			*next_ptr =
-					*(volatile uint32_t*) (uintptr_t) (target_phys & ~0x1FU);
-			dcache_clean_invalidate((uintptr_t) next_ptr, EHCI_DMA_ALIGN);
-			return;
-		}
-		cur = next_val;
-	}
 }
 
 static void ehci_sync_async_doorbell(usbh_host_t *host)
@@ -678,11 +652,19 @@ static void ehci_process_completed_qhs(usbh_host_t *host, ehci_priv_t *priv)
 
 		usbh_dev_t *const dev = qh->dev;
 		const uint8_t ep_addr = qh->ep_addr;
+		const bool is_in = qh->is_in;
+		void *const data_buf = qh->data_buf;
+		const uint32_t total_len = qh->total_len;
 		const usbh_xfer_cb_t cb = qh->cb;
 		void *const ctx = qh->ctx;
 
 		ehci_free_qtd_chain(qh->first_qtd);
 		ehci_free_qh(qh);
+
+		if (is_in && data_buf != NULL && total_len > 0)
+		{
+			dcache_invalidate((uintptr_t) data_buf, total_len);
+		}
 
 		if (cb != NULL)
 		{
@@ -886,7 +868,6 @@ bool usbh_ehci_isoc_start(usbh_dev_t *dev, uint8_t ep_addr, uint16_t mps,
 	IRQLSPIN_UNLOCK(&g_ehci_lock, oldIrql);
 	return true;
 }
-
 void usbh_ehci_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
 {
 	if (dev == NULL || dev->host == NULL)
@@ -1064,13 +1045,6 @@ void usbh_ehci_poll(usbh_host_t *host)
 		return;
 	}
 
-//	if (host->root_connected)
-//	{
-//		IRQL_t oldIrql;
-//		IRQLSPIN_LOCK_YIELD(&g_ehci_lock, &oldIrql, USBSYS_IRQL);
-//		ehci_process_isoc_rings(host, priv);
-//		IRQLSPIN_UNLOCK(&g_ehci_lock, oldIrql);
-//	}
 	if (!host->root_connected && !priv->port_reset_pending
 			&& host->root_owner == USBH_HCD_EHCI)
 	{
