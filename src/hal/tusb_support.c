@@ -1797,10 +1797,8 @@ void ohciehci_clk_init(void)
 
 		SetupHostUsbPhyc(USBPHYC1);
 
-	#if WITHEHCIHWSOFTSPOLL == 0
 		arm_hardware_set_handler_system(USB20_HOST1_OHCI_IRQn, USBH_OHCI_IRQHandler);
 		arm_hardware_set_handler_system(USB20_HOST1_EHCI_IRQn, USBH_EHCI_IRQHandler);
-	#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 	}
 	else if (WITHUSBHW_EHCI == USB20_HOST2_EHCI)
 	{
@@ -1828,10 +1826,8 @@ void ohciehci_clk_init(void)
 
 		SetupHostUsbPhyc(USBPHYC2);
 
-	#if WITHEHCIHWSOFTSPOLL == 0
 		arm_hardware_set_handler_system(USB20_HOST2_OHCI_IRQn, USBH_OHCI_IRQHandler);
 		arm_hardware_set_handler_system(USB20_HOST2_EHCI_IRQn, USBH_EHCI_IRQHandler);
-	#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 	}
 	else if (WITHUSBHW_EHCI == USB20_HOST3_EHCI)
 	{
@@ -1859,15 +1855,9 @@ void ohciehci_clk_init(void)
 
 		SetupHostUsbPhyc(USBPHYC3);
 
-	#if WITHEHCIHWSOFTSPOLL == 0
 		arm_hardware_set_handler_system(USB20_HOST3_OHCI_IRQn, USBH_OHCI_IRQHandler);
 		arm_hardware_set_handler_system(USB20_HOST3_EHCI_IRQn, USBH_EHCI_IRQHandler);
-	#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 	}
-#if WITHTINYUSB
-	arm_hardware_disable_handler(WITHUSBHW_EHCI_IRQ);
-	arm_hardware_disable_handler(WITHUSBHW_OHCI_IRQ);
-#endif /* WITHTINYUSB */
 
 #elif CPUSTYLE_A64
 
@@ -1921,10 +1911,8 @@ void ohciehci_clk_init(void)
 
 		SetupHostUsbPhyc(USBPHY0);
 
-#if WITHEHCIHWSOFTSPOLL == 0
 		arm_hardware_set_handler_system(USBOHCI0_IRQn, USBH_OHCI_IRQHandler);
 		arm_hardware_set_handler_system(USBEHCI0_IRQn, USBH_EHCI_IRQHandler);
-#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 	}
 	else
 	{
@@ -1949,15 +1937,9 @@ void ohciehci_clk_init(void)
 
 		SetupHostUsbPhyc(USBPHY1);
 
-#if WITHEHCIHWSOFTSPOLL == 0
-	arm_hardware_set_handler_system(USBOHCI1_IRQn, USBH_OHCI_IRQHandler);
-	arm_hardware_set_handler_system(USBEHCI1_IRQn, USBH_EHCI_IRQHandler);
-#endif /* WITHEHCIHWSOFTSPOLL == 0 */
+		arm_hardware_set_handler_system(USBOHCI1_IRQn, USBH_OHCI_IRQHandler);
+		arm_hardware_set_handler_system(USBEHCI1_IRQn, USBH_EHCI_IRQHandler);
 	}
-#if WITHTINYUSB
-	arm_hardware_disable_handler(WITHUSBHW_EHCI_IRQ);
-	arm_hardware_disable_handler(WITHUSBHW_OHCI_IRQ);
-#endif /* WITHTINYUSB */
 
 #elif (CPUSTYLE_T113 || CPUSTYLE_F133)
 
@@ -1974,21 +1956,13 @@ void ohciehci_clk_init(void)
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 24);	// USBOTG0_RST
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 8);	// USBOTG0_GATING
 
-#if TUP_USBIP_EHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << 4);	// USBEHCI0_GATING
-#endif
-#if TUP_USBIP_OHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << 0);	// USBOHCI0_GATING
-#endif
 
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 20);	// USBEHCI0_RST
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 16);	// USBOHCI0_RST
-#if TUP_USBIP_EHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << 20);	// USBEHCI0_RST
-#endif
-#if TUP_USBIP_OHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << 16);	// USBOHCI0_RST
-#endif
 
 		// Enable
 		CCU->USB0_CLK_REG |= (UINT32_C(1) << 31);	// USB0_CLKEN - Gating Special Clock For OHCI0
@@ -2001,10 +1975,8 @@ void ohciehci_clk_init(void)
 
 		USBOTG0->PHY_OTGCTL &= ~ (UINT32_C(1) << 0); 	// Host mode. Route phy0 to EHCI/OHCI
 
-	#if WITHEHCIHWSOFTSPOLL == 0
 		arm_hardware_set_handler_system(USB0_OHCI_IRQn, USBH_OHCI_IRQHandler);
 		arm_hardware_set_handler_system(USB0_EHCI_IRQn, USBH_EHCI_IRQHandler);
-	#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 
 	}
 	else if ((void *) WITHUSBHW_EHCI == USBEHCI1)
@@ -2013,12 +1985,8 @@ void ohciehci_clk_init(void)
 		arm_hardware_disable_handler(USB1_EHCI_IRQn);
 		arm_hardware_disable_handler(USB1_OHCI_IRQn);
 
-#if TUP_USBIP_EHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << 5);	// USBEHCI1_GATING
-#endif
-#if TUP_USBIP_OHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << 1);	// USBOHCI1_GATING
-#endif
 
 		CCU->USB1_CLK_REG |= (UINT32_C(1) << 31);	// USB1_CLKEN Gating Special Clock For OHCI1
 		CCU->USB1_CLK_REG |= (UINT32_C(1) << 30);	// USBPHY1_RSTN
@@ -2030,17 +1998,10 @@ void ohciehci_clk_init(void)
 
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 17);	// USBOHCI1_RST
 		CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 21);	// USBEHCI1_RST
-#if TUP_USBIP_EHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << 21);	// USBEHCI1_RST
-#endif
-#if TUP_USBIP_OHCI
 		CCU->USB_BGR_REG |= (UINT32_C(1) << 17);	// USBOHCI1_RST
-#endif
-
-	#if WITHEHCIHWSOFTSPOLL == 0
 		arm_hardware_set_handler_system(USB1_OHCI_IRQn, USBH_OHCI_IRQHandler);
 		arm_hardware_set_handler_system(USB1_EHCI_IRQn, USBH_EHCI_IRQHandler);
-	#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 
 	}
 	else
@@ -2091,10 +2052,6 @@ void ohciehci_clk_init(void)
 		ASSERT(0);
 	}
 
-#if WITHTINYUSB
-	arm_hardware_disable_handler(WITHUSBHW_EHCI_IRQ);
-	arm_hardware_disable_handler(WITHUSBHW_OHCI_IRQ);
-#endif /* WITHTINYUSB */
 
 #elif CPUSTYLE_STM32MP1
 
@@ -2122,14 +2079,8 @@ void ohciehci_clk_init(void)
 
 	USB_HS_PHYCInit();
 
-#if WITHEHCIHWSOFTSPOLL == 0
 	arm_hardware_set_handler_system(USBH_OHCI_IRQn, USBH_OHCI_IRQHandler);
 	arm_hardware_set_handler_system(USBH_EHCI_IRQn, USBH_EHCI_IRQHandler);
-#endif /* WITHEHCIHWSOFTSPOLL == 0 */
-#if WITHTINYUSB
-	arm_hardware_disable_handler(WITHUSBHW_EHCI_IRQ);
-	arm_hardware_disable_handler(WITHUSBHW_OHCI_IRQ);
-#endif /* WITHTINYUSB */
 
 #elif CPUSTYLE_XC7Z
 
@@ -2163,9 +2114,7 @@ void ohciehci_clk_init(void)
 
 			//USBH_POSTRESET_INIT();
 
-#if WITHEHCIHWSOFTSPOLL == 0
 			arm_hardware_set_handler_system(USB0_IRQn, USBH_EHCI_IRQHandler);
-#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 		}
 		else if (WITHUSBHW_EHCI == EHCI1)
 		{
@@ -2194,18 +2143,12 @@ void ohciehci_clk_init(void)
 
 			//USBH_POSTRESET_INIT();
 
-#if WITHEHCIHWSOFTSPOLL == 0
 			arm_hardware_set_handler_system(USB1_IRQn, USBH_EHCI_IRQHandler);
-#endif /* WITHEHCIHWSOFTSPOLL == 0 */
 		}
 		else
 		{
 			ASSERT(0);
 		}
-#if WITHTINYUSB
-	arm_hardware_disable_handler(WITHUSBHW_EHCI_IRQ);
-	arm_hardware_disable_handler(WITHUSBHW_OHCI_IRQ);
-#endif /* WITHTINYUSB */
 
 #elif CPUSTYLE_A133
 	#warning CPUSTYLE_A133 To be done
@@ -2248,14 +2191,8 @@ void ohciehci_clk_init(void)
 		break;
 	}
 
-#if WITHEHCIHWSOFTSPOLL == 0
 	arm_hardware_set_handler_system(WITHUSBHW_EHCI_IRQ, USBH_EHCI_IRQHandler);
 	arm_hardware_set_handler_system(WITHUSBHW_OHCI_IRQ, USBH_OHCI_IRQHandler);
-#endif /* WITHEHCIHWSOFTSPOLL == 0 */
-#if WITHTINYUSB
-	arm_hardware_disable_handler(WITHUSBHW_EHCI_IRQ);
-	arm_hardware_disable_handler(WITHUSBHW_OHCI_IRQ);
-#endif /* WITHTINYUSB */
 
 #else
 

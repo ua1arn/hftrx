@@ -425,23 +425,11 @@ void MX_USB_HOST_DeInit(void)
 /* User-mode function */
 void MX_USB_HOST_Process(void)
 {
-#if WITHTINYUSB && CFG_TUH_ENABLED
-	tuh_task();
-#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
+#if CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 	usbh_poll_task(&g_usbh_host0);	// 50 ms need
 #else
 	// ST
 	USBH_Process(& hUsbHostHS);
-#endif
-#if WITHEHCIHWSOFTSPOLL
-	EHCI_HandleTypeDef * const hehci = (EHCI_HandleTypeDef*) hUsbHostHS.pData;
-	IRQL_t oldIrql;
-	RiseIrql(IRQL_SYSTEM, & oldIrql);
-	LCLSPIN_LOCK(& hehci->asynclock);
-	HAL_EHCI_IRQHandler(& hehci_USB);
-	HAL_OHCI_IRQHandler(& hehci_USB);
-	LCLSPIN_UNLOCK(& hehci->asynclock);
-	LowerIrql(oldIrql);
 #endif
 }
 
