@@ -223,10 +223,12 @@ typedef enum IRQn
 #define SMHC3_BASE ((uintptr_t) 0x04023000)           /*!< SMHC SD-MMC Host Controller Base */
 #define DMA1_BASE ((uintptr_t) 0x04024000)            /*!< DMAC  Base */
 #define USB0_DEVICE_BASE ((uintptr_t) 0x04100000)     /*!< USBOTG USB OTG Dual-Role Device controller Base */
+#define USBPHYC0_BASE ((uintptr_t) 0x04100C00)        /*!< USBPHYC HCI Contgroller and PHY Interface Description Base */
 #define USB0_EHCI_BASE ((uintptr_t) 0x04101000)       /*!< USB_EHCI_Capability  Base */
 #define USB0_OHCI_BASE ((uintptr_t) 0x04101400)       /*!< USB_OHCI_Capability  Base */
-#define USB1_EHCI_BASE ((uintptr_t) 0x04201000)       /*!< USB_EHCI_Capability  Base */
-#define USB1_OHCI_BASE ((uintptr_t) 0x04201400)       /*!< USB_OHCI_Capability  Base */
+#define USB1_EHCI_BASE ((uintptr_t) 0x04200000)       /*!< USB_EHCI_Capability  Base */
+#define USB1_OHCI_BASE ((uintptr_t) 0x04200400)       /*!< USB_OHCI_Capability  Base */
+#define USBPHYC1_BASE ((uintptr_t) 0x04200800)        /*!< USBPHYC HCI Contgroller and PHY Interface Description Base */
 #define DMA0_BASE ((uintptr_t) 0x04601000)            /*!< DMAC  Base */
 #define DE_BASE ((uintptr_t) 0x05000000)              /*!< DE Display Engine (DE) Base */
 #define DE_TOP_BASE ((uintptr_t) 0x05008000)          /*!< DE_TOP Display Engine (DE) TOP (APB) Base */
@@ -3143,6 +3145,20 @@ typedef struct USBOTG_Type
     } USB_DMA [0x010];                                /*!< Offset 0x540  */
 } USBOTG_TypeDef; /* size of structure = 0x640 */
 /*
+ * @brief USBPHYC
+ */
+/*!< USBPHYC HCI Contgroller and PHY Interface Description */
+typedef struct USBPHYC_Type
+{
+    __IOM uint32_t HCI_ICR;                           /*!< Offset 0x000  */
+         RESERVED(0x004[0x0010 - 0x0004], uint8_t)
+    __IOM uint32_t HCI_PHY_CTRL;                      /*!< Offset 0x010  */
+         RESERVED(0x014[0x0018 - 0x0014], uint8_t)
+    __IOM uint32_t HCI_HSIC_CTRL;                     /*!< Offset 0x018  */
+         RESERVED(0x01C[0x0020 - 0x001C], uint8_t)
+    __IOM uint32_t HCI_PHY_TUNE;                      /*!< Offset 0x020  */
+} USBPHYC_TypeDef; /* size of structure = 0x024 */
+/*
  * @brief USB_EHCI_Capability
  */
 /*!< USB_EHCI_Capability  */
@@ -3283,10 +3299,12 @@ typedef struct WDT_Type
 #define SMHC3 ((SMHC_TypeDef *) SMHC3_BASE)           /*!< SMHC3 SD-MMC Host Controller register set access pointer */
 #define DMA1 ((DMAC_TypeDef *) DMA1_BASE)             /*!< DMA1  register set access pointer */
 #define USB0_DEVICE ((USBOTG_TypeDef *) USB0_DEVICE_BASE)/*!< USB0_DEVICE USB OTG Dual-Role Device controller register set access pointer */
+#define USBPHYC0 ((USBPHYC_TypeDef *) USBPHYC0_BASE)  /*!< USBPHYC0 HCI Contgroller and PHY Interface Description register set access pointer */
 #define USB0_EHCI ((USB_EHCI_Capability_TypeDef *) USB0_EHCI_BASE)/*!< USB0_EHCI  register set access pointer */
 #define USB0_OHCI ((USB_OHCI_Capability_TypeDef *) USB0_OHCI_BASE)/*!< USB0_OHCI  register set access pointer */
 #define USB1_EHCI ((USB_EHCI_Capability_TypeDef *) USB1_EHCI_BASE)/*!< USB1_EHCI  register set access pointer */
 #define USB1_OHCI ((USB_OHCI_Capability_TypeDef *) USB1_OHCI_BASE)/*!< USB1_OHCI  register set access pointer */
+#define USBPHYC1 ((USBPHYC_TypeDef *) USBPHYC1_BASE)  /*!< USBPHYC1 HCI Contgroller and PHY Interface Description register set access pointer */
 #define DMA0 ((DMAC_TypeDef *) DMA0_BASE)             /*!< DMA0  register set access pointer */
 #define DE_TOP ((DE_TOP_TypeDef *) DE_TOP_BASE)       /*!< DE_TOP Display Engine (DE) TOP (APB) register set access pointer */
 #define DE_MIXER0_GLB ((DE_GLB_TypeDef *) DE_MIXER0_GLB_BASE)/*!< DE_MIXER0_GLB Display Engine (DE) - Global Control register set access pointer */

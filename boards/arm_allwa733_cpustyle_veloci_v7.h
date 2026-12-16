@@ -131,13 +131,13 @@
 	#define WITHTWIHW 	1	/* Использование аппаратного контроллера TWI (I2C) */
 
 
-	#define WITHETHHW 1	/* Hardware Ethernet controller */
+	//#define WITHETHHW 1	/* Hardware Ethernet controller */
 
 	// Also need WITHUSESDCARD
-	////#define WITHSDHCHW	1		/* Hardware SD HOST CONTROLLER */
+	#define WITHSDHCHW	1		/* Hardware SD HOST CONTROLLER */
 	//#define WITHSDHC0HW	1		/* TF CARD */
 	//#define WITHSDHC1HW	1		/* SDIO */
-	////#define WITHSDHC2HW	1		/* EMMC */
+	#define WITHSDHC2HW	1		/* EMMC */
 
 	//#define WITHDCDCFREQCTL	1		// Имеется управление частотой преобразователей блока питания
 	#define WITHBLPWMCTL	1		// Имеется управление яркостью подсветки дисплея через PWM
@@ -206,6 +206,7 @@
 //	#define WITHUSBHOST_DMAENABLE 1
 
 	
+	#define WITHUSBHW_HOST	1
 
 	#if 1
 		#define WITHUSBHW_EHCI		USB1_EHCI
@@ -279,7 +280,7 @@
 	#endif /* WITHLWIP && ! WITHETHHW */
 	//#define WITHUSBHID	1	/* HID использовать Human Interface Device на USB соединении */
 
-	#if WIHSPIDFHW || WIHSPIDFSW || (WITHSDHC2HW && WITHSDHCHW)
+	#if WIHSPIDFHW || WIHSPIDFSW || (WITHSDHC2HW && WITHSDHCHW) || (WITHSDHC0HW && WITHSDHCHW)
 		#define WITHUSBDFU	1	/* DFU USB Device Firmware Upgrade support */
 		#define WITHUSBWCID	1
 	#endif /*  WIHSPIDFHW || WIHSPIDFSW || (WITHSDHC2HW && WITHSDHCHW) */

@@ -269,16 +269,21 @@
 
 #type; USB_EHCI_Capability
 #base; USB0_EHCI 0x04101000
-#base; USB1_EHCI 0x04201000
+#base; USB1_EHCI 0x04200000
 #irq; USB0_EHCI 189
 #irq; USB1_EHCI 191
 #typeend;
 
 #type; USB_OHCI_Capability
 #base; USB0_OHCI 0x04101400
-#base; USB1_OHCI 0x04201400
+#base; USB1_OHCI 0x04200400
 #irq; USB0_OHCI 190
 #irq; USB1_OHCI 192
+#typeend;
+
+#type; USBPHYC
+#base; USBPHYC0 0x04100C00
+#base; USBPHYC1 0x04200800
 #typeend;
 
 ## USB 3 blocks

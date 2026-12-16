@@ -20085,6 +20085,53 @@
   </registers>
   </peripheral>
   <peripheral>
+  <name>USBPHYC0</name>
+  <description>HCI Contgroller and PHY Interface Description</description>
+  <baseAddress>0x04100C00</baseAddress>
+  <registers>
+   <register>
+    <name>HCI_ICR</name>
+    <displayName>HCI_ICR</displayName>
+    <description></description>
+    <addressOffset>0x000</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>HCI_PHY_CTRL</name>
+    <displayName>HCI_PHY_CTRL</displayName>
+    <description></description>
+    <addressOffset>0x010</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>HCI_HSIC_CTRL</name>
+    <displayName>HCI_HSIC_CTRL</displayName>
+    <description></description>
+    <addressOffset>0x018</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>HCI_PHY_TUNE</name>
+    <displayName>HCI_PHY_TUNE</displayName>
+    <description></description>
+    <addressOffset>0x020</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+  </registers>
+  </peripheral>
+  <peripheral derivedFrom="USBPHYC0">
+  <name>USBPHYC1</name>
+  <baseAddress>0x04200800</baseAddress>
+  </peripheral>
+  <peripheral>
   <name>USB0_EHCI</name>
   <description></description>
   <baseAddress>0x04101000</baseAddress>
@@ -20202,7 +20249,7 @@
   </peripheral>
   <peripheral derivedFrom="USB0_EHCI">
   <name>USB1_EHCI</name>
-  <baseAddress>0x04201000</baseAddress>
+  <baseAddress>0x04200000</baseAddress>
   <interrupt>
    <name>USB0_EHCI</name>
    <value>189</value>
@@ -20436,7 +20483,7 @@
   </peripheral>
   <peripheral derivedFrom="USB0_OHCI">
   <name>USB1_OHCI</name>
-  <baseAddress>0x04201400</baseAddress>
+  <baseAddress>0x04200400</baseAddress>
   <interrupt>
    <name>USB0_OHCI</name>
    <value>190</value>
