@@ -214,10 +214,10 @@ extern const unifont_t unifont_Eurostile_ttf_14_raw;
 extern const unifont_t unifont_Eurostile_ttf_14;
 extern const unifont_t unifont_Eurostile_ttf_24_raw;
 extern const unifont_t unifont_Eurostile_ttf_24;
-extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_14_raw;
-extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_14;
-extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_24_raw;
-extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_24;
+extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_40_raw;
+extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_40;
+extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_55_raw;
+extern const unifont_t unifont_DejaVuSansMono_Bold_ttf_55;
 
 // todo: заменить на функции получения размера от шрифта
 #define SMALLCHARH 15 /* Font height */

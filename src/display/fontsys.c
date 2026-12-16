@@ -172,7 +172,7 @@ const unifont_t unifont_big =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_big_raw,
+	.fontraster = & unifont_big_raw,	// "fonts/adafruit_36x54.h"
 	.fontdata = & unifont_big0,
 	.label = "unifont_big"
 };
@@ -186,7 +186,7 @@ const unifont_t unifont_half =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_half_raw,
+	.fontraster = & unifont_half_raw,	// "fonts/adafruit_28x54.h"
 	.fontdata = & unifont_half0,
 	.label = "unifont_half"
 };
@@ -200,7 +200,7 @@ const unifont_t unifont_big2 =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_big2_raw,
+	.fontraster = & unifont_big2_raw,	// "fonts/adafruit_27x40.h"
 	.fontdata = & unifont_big20,
 	.label = "unifont_big2"
 };
@@ -214,7 +214,7 @@ const unifont_t unifont_half2 =
 	.font_drawheight = ufcached_drawheight,
 	.font_drawci = ufcached_drawci,
 	//
-	.fontraster = & unifont_half2_raw,
+	.fontraster = & unifont_half2_raw,	// "fonts/adafruit_21x40.h"
 	.fontdata = & unifont_half20,
 	.label = "unifont_half2"
 };
