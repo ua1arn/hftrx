@@ -131,23 +131,28 @@ void usbh_free_device(usbh_dev_t *dev)
         return;
     }
 
-    /* Recursively free any downstream devices attached to this hub */
+    const uint8_t saved_addr = dev->dev_addr;
     usbh_host_t * const host = dev->host;
-    if (host != NULL && dev->dev_addr != 0)
+
+    /* Clear connected first to prevent re-entrancy during recursive cascade teardown */
+    dev->connected = false;
+    dev->dev_addr  = 0;
+
+    /* Detach class drivers (usbh_hub_disconnect recursively frees child_dev[]) */
+    usbh_core_on_device_detached(dev);
+
+    /* Fallback cleanup for any downstream devices referencing this TT hub address */
+    if (host != NULL && saved_addr != 0)
     {
         for (uint8_t i = 0; i < USBH_MAX_DEVICES; i++)
         {
             usbh_dev_t * const child = &host->devices[i];
-            if (child->connected && child->hub_addr == dev->dev_addr)
+            if (child->connected && child->hub_addr == saved_addr)
             {
                 usbh_free_device(child);
             }
         }
     }
-
-    usbh_core_on_device_detached(dev);
-    dev->connected = false;
-    dev->dev_addr  = 0;
 }
 
 /* ============================================================================
