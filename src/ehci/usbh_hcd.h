@@ -65,7 +65,7 @@ typedef struct USB_OHCI_Capability_Type
 } USB_OHCI_Capability_TypeDef; /* size of structure = 0x058 */
 
 #endif
-#define USBH_MAX_DEVICES        8U
+#define USBH_MAX_DEVICES        16U
 #define USBH_MAX_ENDPOINTS      8U
 #define USBH_ISOC_RING_SIZE     8U
 
