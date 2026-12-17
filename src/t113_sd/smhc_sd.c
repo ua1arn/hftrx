@@ -32,7 +32,7 @@ static void sd_parse_csd(sdhci_t * const sdhci)
     {
         /* CSD Version 2.0 (SDHC / SDXC): C_SIZE is at CSD[69:48] -> csd[2][5:0] : csd[1][31:16] */
         const uint32_t csize = ((csd[2] & 0x3FU) << 16) | ((csd[1] >> 16) & 0xFFFFU);
-        sdhci->capacity_bytes = (uint64_t)(csize + 1U) * 512ULL * 1024ULL;
+        sdhci->capacity_bytes = (uint64_t)(csize + 1U) * UINT64_C(512) * UINT64_C(1024);
     }
     else
     {
