@@ -61,14 +61,15 @@ enum
 #else /* WITHRTTY */
 	PG1 = 0,
 #endif /* WITHRTTY */
-	PG1_1 = PG0 | PG1,
-	PGALL = PG1_1 | REDRSUBSET_MENU,
+	PG0_1 = PG0 | PG1,
+	PGALL = PG0_1 | REDRSUBSET_MENU,
 	PGWFL = PG0,	// страница отображения водопада
 	PGSPE = PG0,	// страница отображения панорамы
 	PGSWR = PG0,	// страница отоюражения S-meter и SWR-meter
 	PGLATCH = REDRSUBSET_LATCH,	// страницы, на которых возможно отображение водопада или панорамы.
 	PGSLP = REDRSUBSET_SLEEP,
 	PGINI = REDRSUBSET_INIT,
+	PGEVENT = REDRSUBSET_EVENT,
 	PGunused
 };
 
@@ -162,12 +163,12 @@ static const dzone_t dzones [] =
 #if WITHMGLOOP
 	{	13,	DLEB, 	10, 5, display2_mla9,		& dzi_compat, PGALL, },
 #endif /* WITHMGLOOP */
-	{	23, DLEB,	6,	5,	display2_thermo,		& dzi_thermo, PG1_1, },	// thermo sensor
-	{	29, DLEB,	4,	5,	display2_usbsts3,		& dzi_usbact, PG1_1, },	// USB host status
-	{	33, DLEB,	3,	5,	display2_btsts2,		& dzi_btact, PG1_1, },	// отображение состояния USB BT
-	{	36, DLEB,	8,	5,	display2_classa7,		& dzi_classa, PG1_1, },	// Class-A power amplifier
-	//{	44, DLEB, 	6,  5, 	display2_rxctcss5, 		& dzi_compat, PG1_1, },
-	{	44, DLEB,	6,	5,	display2_voltlevelV, 	& dzi_voltlevel, PG1_1, },	// voltmeter with "V"
+	{	23, DLEB,	6,	5,	display2_thermo,		& dzi_thermo, PG0_1, },	// thermo sensor
+	{	29, DLEB,	4,	5,	display2_usbsts3,		& dzi_usbact, PG0_1, },	// USB host status
+	{	33, DLEB,	3,	5,	display2_btsts2,		& dzi_btact, PG0_1, },	// отображение состояния USB BT
+	{	36, DLEB,	8,	5,	display2_classa7,		& dzi_classa, PG0_1, },	// Class-A power amplifier
+	//{	44, DLEB, 	6,  5, 	display2_rxctcss5, 		& dzi_compat, PG0_1, },
+	{	44, DLEB,	6,	5,	display2_voltlevelV, 	& dzi_voltlevel, PG0_1, },	// voltmeter with "V"
 	//{	28, DLEB,	10,	5,	display2_freqmeter10, 	& dzi_default, PGALL, },	// измеренная частота опоры
 
 #if WITHMENU
@@ -191,6 +192,9 @@ static const dzone_t dzones [] =
 	{	15, 5, 15, 40, display2_voltmeter_draw, & dzi_compat, PGSLP, },
 	{	5,	DLEB,	13,	4,	display2_datetime12,		& dzi_datetime12, PGSLP, },	// DATE & TIME // DATE&TIME Jan-01 13:40
 	{	20, DLEB,	6,	4,	display2_voltlevelV, 	& dzi_voltlevel, PGSLP, },	// voltmeter with "V"
+
+	{	0, 0, 0, 0, display2_eventmain,	& dzi_default, EVENTSUBSET(DPAGE0) | EVENTSUBSET(DPAGE1) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
+	{	0, 0, 0, 0, display2_eventmenu,	& dzi_default, EVENTSUBSET(PAGEMENU) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
 
 	{	0,	0,	0, 0, display2_showmain,	& dzi_default, REDRSUBSET_SHOW, }, // запись подготовленного изображения на главный дисплей
 };

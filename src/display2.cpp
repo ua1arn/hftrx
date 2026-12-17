@@ -41,6 +41,7 @@ void lv_style_set_margin_all(lv_style_t * style, int32_t value)
 
 /* struct dzone subset field values */
 
+#define PAGEEVENT 11	// bit position
 #define PAGELATCH 12	// bit position
 #define PAGEINIT 13		// bit position
 #define PAGESLEEP 14	// bit position
@@ -48,14 +49,21 @@ void lv_style_set_margin_all(lv_style_t * style, int32_t value)
 
 #define PAGEBITS 16
 
-#define REDRSUBSET(page)		(UINT16_C(1) << (page))	// сдвиги соответствуют номеру отображаемого набора элементов
+#define dis2VIEW UINT16_C(0x80)
+#define dis2EVENT UINT16_C(0x40)
+#define dis2LATCH UINT16_C(0x20)
+
+#define REDRSUBSET(page)		(dis2VIEW | (UINT16_C(1) << (page)))	// сдвиги соответствуют номеру отображаемого набора элементов
+#define EVENTSUBSET(page)		(dis2EVENT | (UINT16_C(1) << (page)))	// сдвиги соответствуют номеру отображаемого набора элементов
+#define LATCHSUBSET(page)		(dis2LATCH | (UINT16_C(1) << (page)))	// сдвиги соответствуют номеру отображаемого набора элементов
 
 #define REDRSUBSET_MENU		REDRSUBSET(PAGEMENU)
 #define REDRSUBSET_SLEEP	REDRSUBSET(PAGESLEEP)
 /* специальные биты */
 #define REDRSUBSET_INIT		REDRSUBSET(PAGEINIT)
-#define REDRSUBSET_LATCH	REDRSUBSET(PAGELATCH)
-#define REDRSUBSET_SHOW		((uint16_t) (~ REDRSUBSET(PAGELATCH) & ~ REDRSUBSET(PAGEINIT)))	// кроме специальных
+#define REDRSUBSET_LATCH	LATCHSUBSET(PAGELATCH)
+#define REDRSUBSET_EVENT	EVENTSUBSET(PAGEEVENT)
+#define REDRSUBSET_SHOW		(dis2VIEW | ((uint16_t) (~ REDRSUBSET(PAGEEVENT) & ~ REDRSUBSET(PAGELATCH) & ~ REDRSUBSET(PAGEINIT))))	// кроме специальных
 
 struct dzone;
 typedef struct dzitem
@@ -10112,7 +10120,7 @@ validforredraw(
 	/* про off-screen composition отрисовываем все элементы вне
 	 * зависимости от группы обновления, но для подходящей страницы.
 	 */
-	if ((dzp->subset & subset) == 0)
+	if ((dzp->subset & subset) != subset)
 		return 0;
 	return 1;
 }
@@ -10127,7 +10135,7 @@ static uint_fast8_t getpageix(
 	return inmenu ? PAGEMENU : menuset;
 }
 
-// выполнение отрисовки всех элементов за раз.
+// выполнение отрисовки/обработки всех элементов за раз.
 // Например при работе в меню
 static void 
 display_walktrough(
@@ -10218,6 +10226,16 @@ uint_fast8_t display2_mouse(uint_fast16_t xe, uint_fast16_t ye, unsigned evcode,
 	return 0;
 #endif
 
+}
+
+void display2_event(
+		uint_fast8_t inmenu,
+		uint_fast8_t menuset,	/* индекс режима отображения (0..DISPLC_MODCOUNT - 1) */
+		dctx_t * pctx
+		)
+{
+	const uint_fast8_t ix = getpageix(inmenu, menuset);	// требуемая страница для показа (включая меню и sleep)
+	display_walktrough(NULL, EVENTSUBSET(ix) | REDRSUBSET_EVENT, pctx);// обновление данных всех элементов за раз. draw buffer не требуется
 }
 
 // Interface functions

@@ -159,6 +159,10 @@
 	#endif
 
 		//{	0, 0,	0, 0, display2_demorect, & dzi_compat, PGALL, },	// voltmeter with "V"
+
+		{	0, 0, 0, 0, display2_eventmain,	& dzi_default, EVENTSUBSET(DPAGE0) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
+		{	0, 0, 0, 0, display2_eventmenu,	& dzi_default, EVENTSUBSET(PAGEMENU) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
+
 		{	0,	0,	0, 0, display2_showmain,	& dzi_compat, REDRSUBSET_SHOW, }, // запись подготовленного изображения на главный дисплей
 	};
 

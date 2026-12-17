@@ -22947,6 +22947,26 @@ static void keyspoolprocess(void * ctx)
 
 #if ! WITHISBOOTLOADER
 
+/* вызов обработчиков, зависящих от режима отображения */
+static void processallevents(inputevent_t * ev)
+{
+	const struct menudef * mp;
+	dctx_t dctx;
+	dctx.type = DCTX_EVENT;
+	dctx.pv = ev;
+	if (0)
+		;
+#if WITHMENU
+	else if (getinmenu(& mp))
+	{
+		display2_event(1, actpageix(), & dctx);			/* вызов обработчиков, зависящих от режима отображения */
+	}
+#endif /* WITHMENU */
+	else
+	{
+		display2_event(0, actpageix(), & dctx);			/* вызов обработчиков, зависящих от режима отображения */
+	}
+}
 // User-mode function. Вызывается для выполнения latch спектра и панорамы
 static void
 dpc_displatch_timer_fn(void * ctx)
@@ -23292,6 +23312,7 @@ hamradio_main_step(void)
 
 	case STHRL_RXTX:
 		// работа с пользователем
+		processallevents(& event);
 	#if WITHAUTOTUNER
 		if (txreq_getreqautotune(& txreqst0) != 0 && gtx != 0)
 		{
@@ -24526,6 +24547,18 @@ void hamradio_split_vfo_swap(void)
 uint_fast8_t hamradio_get_gvfoab(void)
 {
 	return param_val(& xgvfoab);
+}
+
+void display2_eventmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+{
+	inputevent_t * const ev = (inputevent_t *) pctx->pv;
+	ASSERT(pctx->type == DCTX_EVENT);
+}
+
+void display2_eventmenu(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+{
+	inputevent_t * const ev = (inputevent_t *) pctx->pv;
+	ASSERT(pctx->type == DCTX_EVENT);
 }
 
 // основной цикл программы при работе в режиме любительского премника

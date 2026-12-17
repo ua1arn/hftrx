@@ -151,6 +151,10 @@
 		{	20, 25,	5,	0,	display2_voltlevelV, & dzi_voltlevel, PGSLP, },	// voltmeter with "V"
 		{	0,	DLES, 0,	0,	gui_WM_walkthrough, & dzi_default, PGWFL | PGSPE, },
 
+
+		{	0, 0, 0, 0, display2_eventmain,	& dzi_default, EVENTSUBSET(DPAGE0) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
+		{	0, 0, 0, 0, display2_eventmenu,	& dzi_default, EVENTSUBSET(PAGEMENU) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
+
 		{	0,	0,	0, 0, display2_showmain,	& dzi_default, REDRSUBSET_SHOW, }, // запись подготовленного изображения на главный дисплей
 	};
 

@@ -33,12 +33,15 @@ typedef struct editfreq2_tag
 	uint8_t blinkstate;	// в месте редактируемого символа отображается подчёркивание (0 - пробел)
 } editfreq2_t;
 
-enum DCTX_t { DCTX_FREQ, DCTX_MENU };
+enum DCTX_t { DCTX_FREQ, DCTX_MENU,  DCTX_EVENT };
 typedef struct dctx_tag
 {
 	enum DCTX_t type;
 	const void * pv;
 } dctx_t;
+
+void display2_eventmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_eventmenu(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
 
 // копирование растра в видеобуфер отображения
 void display2_vtty(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
@@ -60,6 +63,11 @@ void display2_bgprocess(uint_fast8_t inmenu, uint_fast8_t menuset, dctx_t * ctx)
 void display2_fillbg(const gxdrawb_t * db);	// очистить дисплей
 void display2_initialize(void);	// проход по элементам с необходимостью инициализации
 void display2_latch(void);
+void display2_event(
+		uint_fast8_t inmenu,
+		uint_fast8_t menuset,	/* индекс режима отображения (0..DISPLC_MODCOUNT - 1) */
+		dctx_t * pctx
+		);
 uint_fast8_t display2_mouse(uint_fast16_t x, uint_fast16_t y, unsigned evcode, uint_fast8_t inmenu, uint_fast8_t menuset, dctx_t * ctx);	// Обработка событий тачскрина или мыши
 
 void display2_needupdate(void);
