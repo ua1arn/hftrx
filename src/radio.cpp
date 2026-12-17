@@ -16616,66 +16616,85 @@ static uint_fast8_t processpots(void)
 	return changed;
 }
 
+static uint_fast8_t processanyF1_F2_knobs_buttons(inputevent_t * ev)
+{
+	uint_fast8_t changed = 0;
+#if WITHENCODER_1F
+	{
+		const int_least32_t delta = event_getRotate(& ev->encF1);
+		if (delta)
+		{
+			const encfnitem_t * const ei = & enclabelsENC1FN [param_val(& xenc1f_sel)];
+			bring_enc1f();
+			ASSERT(ei->ondelta);
+			changed |= ei->ondelta(ei->ctx, delta);
+		}
+	}
+#endif /* WITHENCODER_1F */
+#if WITHENCODER_2F
+	{
+		const int_least32_t delta = event_getRotate(& ev->encF2);
+		if (delta)
+		{
+			const encfnitem_t * const ei = & enclabelsENC2FN [param_val(& xenc2f_sel)];
+			bring_enc2f();
+			ASSERT(ei->ondelta);
+			changed |= ei->ondelta(ei->ctx, delta);
+		}
+	}
+#endif /* WITHENCODER_2F */
+	if (ev->frontkeyevent.kbready)
+	{
+		switch (ev->frontkeyevent.kbch)
+		{
+		default:
+			return changed;
+	#if WITHENCODER_1F
+		case KBD_ENC1F_PRESS:
+			bring_enc1f();
+			param_keyclick(& xenc1f_sel);
+			break;
+
+		case KBD_ENC1F_HOLD:
+			bring_enc1f();
+			{
+				const encfnitem_t * const ei = & enclabelsENC1FN [param_val(& xenc1f_sel)];
+				ASSERT(ei->onholded);
+				ei->onholded(ei->ctx, param_val(& xenc1f_sel));
+			}
+			break;
+	#endif /* WITHENCODER_1F */
+
+	#if WITHENCODER_2F
+		case KBD_ENC2F_PRESS:
+			bring_enc2f();
+			param_keyclick(& xenc2f_sel);
+			break;
+
+		case KBD_ENC2F_HOLD:
+			bring_enc2f();
+			{
+				const encfnitem_t * const ei = & enclabelsENC2FN [param_val(& xenc2f_sel)];
+				ASSERT(ei->onholded);
+				ei->onholded(ei->ctx, param_val(& xenc2f_sel));
+			}
+			break;
+	#endif /* WITHENCODER_2F */
+
+		}
+		ev->frontkeyevent.kbready = 0;
+	}
+	return changed;
+}
 static uint_fast8_t processmainFNknobs(inputevent_t * ev)
 {
-	enum { inmenu = 0 };
 	const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
 	const uint_fast8_t submode = getsubmode(bi);
 	const uint_fast8_t mode = submodes [submode].mode;
 	uint_fast8_t changed = 0;
-	// +++ получение состояния органов управления */
-#if WITHENCODER_1F
-	{
-		const int_least32_t delta = event_getRotate(& ev->encF1);
-		if (delta)
-		{
-			const encfnitem_t * const ei = & enclabelsENC1FN [param_val(& xenc1f_sel)];
-			bring_enc1f();
-			ASSERT(ei->ondelta);
-			changed |= ei->ondelta(ei->ctx, delta);
-		}
-	}
-#endif /* WITHENCODER_1F */
-#if WITHENCODER_2F
-	{
-		const int_least32_t delta = event_getRotate(& ev->encF2);
-		if (delta)
-		{
-			const encfnitem_t * const ei = & enclabelsENC2FN [param_val(& xenc2f_sel)];
-			bring_enc2f();
-			ASSERT(ei->ondelta);
-			changed |= ei->ondelta(ei->ctx, delta);
-		}
-	}
-#endif /* WITHENCODER_2F */
-#if WITHENCODER_4F
-	if (inmenu)
-	{
-		/* редактирование параметра в пункте меню */
-	}
-	else
-	{
-		/* редактирование параметра в middle bar */
 
-		const int_least32_t delta = event_getRotate(& ev->encF4);
-		if (delta)
-		{
-			bring_enc4f();
-			unsigned nitems;
-			const unsigned apos = gmiddlepos [mode];
-			const struct paramdefdef * const pd = mdt [mode].middlemenu(& nitems) [gmiddlepos [mode]];
-
-			changed |= param_rotate(pd, delta);	// модификация и сохранение параметра
-		}
-	}
 #endif /* WITHENCODER_4F */
 #if WITHENCODER_3F
-	if (inmenu)
-	{
-		/* навигация по меню */
-
-	}
-	else
 	{
 		/* перемещение по middle bar */
 		const int_least32_t delta = event_getRotate(& ev->encF3);
@@ -16690,51 +16709,7 @@ static uint_fast8_t processmainFNknobs(inputevent_t * ev)
 		}
 	}
 #endif /* WITHENCODER_3F */
-
-	// --- конец получения состояния органов управления */
-	if (changed != 0)
-		updateboard();	/* полная перенастройка (как после смены режима) */
-	return changed;
-}
-
-static uint_fast8_t processmenuFNknobs(inputevent_t * ev)
-{
-	enum { inmenu = 1 };
-	const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
-	const uint_fast8_t submode = getsubmode(bi);
-	const uint_fast8_t mode = submodes [submode].mode;
-	uint_fast8_t changed = 0;
-	// +++ получение состояния органов управления */
-#if WITHENCODER_1F
-	{
-		const int_least32_t delta = event_getRotate(& ev->encF1);
-		if (delta)
-		{
-			const encfnitem_t * const ei = & enclabelsENC1FN [param_val(& xenc1f_sel)];
-			bring_enc1f();
-			ASSERT(ei->ondelta);
-			changed |= ei->ondelta(ei->ctx, delta);
-		}
-	}
-#endif /* WITHENCODER_1F */
-#if WITHENCODER_2F
-	{
-		const int_least32_t delta = event_getRotate(& ev->encF2);
-		if (delta)
-		{
-			const encfnitem_t * const ei = & enclabelsENC2FN [param_val(& xenc2f_sel)];
-			bring_enc2f();
-			ASSERT(ei->ondelta);
-			changed |= ei->ondelta(ei->ctx, delta);
-		}
-	}
-#endif /* WITHENCODER_2F */
 #if WITHENCODER_4F
-	if (inmenu)
-	{
-		/* редактирование параметра в пункте меню */
-	}
-	else
 	{
 		/* редактирование параметра в middle bar */
 
@@ -16749,34 +16724,12 @@ static uint_fast8_t processmenuFNknobs(inputevent_t * ev)
 			changed |= param_rotate(pd, delta);	// модификация и сохранение параметра
 		}
 	}
-#endif /* WITHENCODER_4F */
-#if WITHENCODER_3F
-	if (inmenu)
-	{
-		/* навигация по меню */
 
-	}
-	else
-	{
-		/* перемещение по middle bar */
-		const int_least32_t delta = event_getRotate(& ev->encF3);
-		if (delta)
-		{
-			bring_enc3f();
-			unsigned middlerowsize;
-			mdt [mode].middlemenu(& middlerowsize);
-			gmiddlepos [mode] = calc_delta(gmiddlepos [mode], 0, middlerowsize - 1, delta);
-			save_i8(RMT_MIDDLEMENUPOS_BASE(mode), gmiddlepos [mode]);
-			changed = 1;
-		}
-	}
-#endif /* WITHENCODER_3F */
-
-	// --- конец получения состояния органов управления */
 	if (changed != 0)
 		updateboard();	/* полная перенастройка (как после смены режима) */
 	return changed;
 }
+
 
 dctx_t * display2_getcontext(void)
 {
@@ -20738,259 +20691,6 @@ static uint_fast8_t processknobmenunavigation(inputevent_t * ev, knobevent_t * k
 
 #endif /* WITHENCODER */
 
-/* возврат ненуля - было какое-либо нажатие,
-	требуется обновление дисплея и состояния аппаратуры */
-static uint_fast8_t
-processmenukeyandencoder(inputevent_t * ev)
-{
-	const uint_fast8_t bi = getbankindex_ab_forcontrols(0);
-	const struct menudesc * const pmd = & mdsc0;
-	uint_fast16_t firstitem = gmenufirstitem [gmenulevel];
-	uint_fast16_t lastitem = gmenulastitem [gmenulevel];
-	const struct menudef * mp = gmp0;
-	uint_fast16_t menupos = mp - pmd->menutable;
-	multimenuwnd_t window;
-	const uint_fast8_t itemmask = gmenulevel ? ITEM_VALUE : ITEM_GROUP;
-
-	display2_getmultimenu(& window);
-
-#if WITHENCODER
-
-//	if (kbready && kbch == exitkey)
-//	{
-//		if (gmenulevel != 0)
-//		{
-//			-- gmenulevel;
-//		}
-//		else
-//		{
-//			gmenulevel = 0;
-//			ginmenu = 0;
-//		}
-//		return 0;
-//	}
-
-#if WITHENCODER_3F
-	if (! ev->frontkeyevent.kbready)
-	{
-		if (processknobmenunavigation(ev, & ev->encF3, bring_enc3f))	// перемещение по меню с помощью энкодера
-		{
-			/* обновление отображения пункта */
-			updateboard();
-		}
-	}
-#elif WITHENCODER2
-	if (! ev->frontkeyevent.kbready)
-	{
-		if (processknobmenunavigation(ev, & ev->encFN, NULL)) // перемещение по меню также с помощью 2го энкодера
-		{
-			/* обновление отображения пункта */
-			updateboard();
-		}
-	}
-#endif /* WITHENCODER2 */
-
-	/* редактирование значения с помощью поворота валкодера. */
-	if (param_rotate_knob(mp->pd, & ev->encMAIN, NULL))	// модификация и сохранение параметра
-	{
-		/* обновление отображения пункта */
-		updateboard();
-		return 1;
-	}
-
-#if WITHENCODER_4F
-	/* редактирование значения с помощью поворота валкодера. */
-	if (param_rotate_knob(mp->pd, & ev->encF4, bring_enc4f))	// модификация и сохранение параметра
-	{
-		/* обновление отображения пункта */
-		updateboard();
-		return 1;
-	}
-#endif /* WITHENCODER_4F */
-
-#endif /* WITHENCODER */
-
-	if (! ev->frontkeyevent.kbready)
-		return 0;
-
-	switch (ev->frontkeyevent.kbch)
-	{
-	default:
-		break;
-
-	case KBD_CODE_DISPMODE:
-	case KBD_ENC2_PRESS:
-		if (gmenulevel == 0)
-		{
-			/* выход из меню */
-			setinmenu(0, NULL);
-			updateboard2();			/* настройки валкодера и цветовой схемы дисплея. */
-			encoders_clear();		// предотвратить переход по частоте после изменения паарметров (накопленные delta)
-		}
-		else if (gmenulevel != 0)
-		{
-			gmenulevel = 0;
-			do
-			{
-				/* найти группу в которой находимся */
-				menupos = calc_prev(menupos, 0, pmd->menusize - 1);
-				mp = & pmd->menutable [menupos];
-			}
-			while (ismenukinddp(mp->pd, ITEM_VALUE));
-			setinmenu(1, mp);
-		}
-		ev->frontkeyevent.kbready = 0;
-		return 0;
-
-	case KBD_CODE_MENU:
-	case KBD_ENC2_HOLD:
-		if (gmenulevel == 0 && ismenukinddp(mp->pd, ITEM_GROUP))
-		{
-			/* вход в подменю */
-			const uint_fast16_t first = menupos + 1;	/* следующий за текущим пунктом */
-			const uint_fast16_t last = menulooklast(pmd, first);
-
-			if (ismenukinddp(pmd->menutable [first].pd, ITEM_VALUE))
-			{
-			#if defined (RTC1_TYPE)
-				getstamprtc();
-			#endif /* defined (RTC1_TYPE) */
-				// войти в подменю
-				gmenulevel = 1;
-				gmpgroup = mp;
-				gposnvram = mp->pd->qnvram;	// место в памяти с позицией в текущей группе
-				menupos = loadvfy16up(gposnvram, first, last, first);
-				setinmenu(1, & pmd->menutable [menupos]);
-				gmenufirstitem [1] = first;
-				gmenulastitem [1] = last;
-			}
-			else
-			{
-				// группа без пунктов?
-			}
-		}
-		ev->frontkeyevent.kbready = 0;
-		return 1;	// требуется обновление индикатора
-
-//	case KBD_CODE_LOCK:
-//		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-//		uif_key_lockencoder();
-//		return 1;	// требуется обновление индикатора
-#if WITHDISPLAYSNAPSHOT && WITHUSEAUDIOREC
-	case KBD_CODE_LOCK_HOLDED:
-		/* запись видимого изображения */
-		display_snapshot_req();
-		return 1;	// требуется обновление индикатора
-#endif /* WITHDISPLAYSNAPSHOT && WITHUSEAUDIOREC */
-
-	case KBD_CODE_POWEROFF:
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		uif_pwbutton_press();
-		ev->frontkeyevent.kbready = 0;
-		return 0;
-
-	case KBD_CODE_LDSPTGL:
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		uif_key_loudsp();
-		ev->frontkeyevent.kbready = 0;
-		return 1;	// требуется обновление индикатора
-
-#if WITHTX
-	case KBD_CODE_MOX:
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		/* выключить режим настройки или приём/передача */
-		uif_key_moxclick();
-		ev->frontkeyevent.kbready = 0;
-		return 1;	// требуется обновление индикатора
-
-	case KBD_CODE_TXTUNE:
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		/* выключить режим настройки или приём/передача */
-		uif_key_tune();
-		return 1;	// требуется обновление индикатора
-
-#if WITHAUTOTUNER
-	case KBD_CODE_ATUSTART:
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		uif_key_atunerstart();
-		ev->frontkeyevent.kbready = 0;
-		return 1;	// требуется обновление индикатора
-
-	case KBD_CODE_ATUBYPASS:
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		uif_key_bypasstoggle();
-		ev->frontkeyevent.kbready = 0;
-		return 1;	// требуется обновление индикатора
-#endif /* WITHAUTOTUNER */
-
-#endif /* WITHTX */
-
-	case KBD_CODE_BAND_DOWN:
-#if WITHENCODER2 || WITHENCODER_4F
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		/* переход на следующий (с большей частотой) диапазон или на шаг general coverage */
-		uif_key_click_banddown();
-		ev->frontkeyevent.kbready = 0;
-		return 1;	// требуется обновление индикатора
-#endif /* WITHENCODER2 || WITHENCODER_4F */
-
-	case KBD_CODE_MENU_DOWN:
-		/* переход на предыдущий пункт/группу меню */
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		do
-		{
-			/* проход по определённому типу элементов (itemmask) */
-			menupos = calc_dir(! window.reverse, menupos, firstitem, lastitem);
-			mp = & pmd->menutable [menupos];
-		}
-		while (! ismenukinddp(mp->pd, itemmask));
-		goto menuswitch;
-
-	case KBD_CODE_BAND_UP:
-#if WITHENCODER2 || WITHENCODER_4F
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		/* переход на следующий (с большей частотой) диапазон или на шаг general coverage */
-		uif_key_click_bandup();
-		ev->frontkeyevent.kbready = 0;
-		return 1;	// требуется обновление индикатора
-#endif /* WITHENCODER2 || WITHENCODER_4F */
-
-	case KBD_CODE_MENU_UP:
-		/* переход на следующий пункт/группу меню */
-		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
-		do
-		{
-			/* если спецпункты запрещены - ищем обычный */
-			menupos = calc_dir(window.reverse, menupos, firstitem, lastitem);
-			mp = & pmd->menutable [menupos];
-		}
-		while (! ismenukinddp(mp->pd, itemmask));
-
-	menuswitch:
-		if (gmenulevel == 0)
-		{
-			// проход по группам
-			ASSERT(ITEM_GROUP == itemmask);
-			save_i16(pmd->groupbase, menupos);
-		}
-		else
-		{
-			// проход по пунктам
-			ASSERT(ITEM_VALUE == itemmask);
-			save_i16(gposnvram, menupos);	/* сохраняем номер пункта меню, с которым работаем */
-		}
-		setinmenu(1, mp);
-#if WITHDEBUG
-		PRINTF(PSTR("menu: ")); PRINTF(mp->pd->qlabel); PRINTF(PSTR("\n"));
-#endif /* WITHDEBUG */
-
-		ev->frontkeyevent.kbready = 0;
-		return 0;
-	}
-
-	return 0;
-}
-
 // Вызов конкретного пункта меню на редактирование
 static void
 uif_key_click_menubyname(const char * name, uint_fast8_t exitkey)
@@ -21329,37 +21029,6 @@ process_key_menuset0(uint_fast8_t kbch)
 		uif_key_click_banddown();
 		return 1;	// требуется обновление индикатора
 
-#if WITHENCODER_1F
-	case KBD_ENC1F_PRESS:
-		bring_enc1f();
-		param_keyclick(& xenc1f_sel);
-		return 1;	// требуется обновление индикатора
-
-	case KBD_ENC1F_HOLD:
-		bring_enc1f();
-		{
-			const encfnitem_t * const ei = & enclabelsENC1FN [param_val(& xenc1f_sel)];
-			ASSERT(ei->onholded);
-			ei->onholded(ei->ctx, param_val(& xenc1f_sel));
-		}
-		return 1;	// требуется обновление индикатора
-#endif /* WITHENCODER_1F */
-
-#if WITHENCODER_2F
-	case KBD_ENC2F_PRESS:
-		bring_enc2f();
-		param_keyclick(& xenc2f_sel);
-		return 1;	// требуется обновление индикатора
-
-	case KBD_ENC2F_HOLD:
-		bring_enc2f();
-		{
-			const encfnitem_t * const ei = & enclabelsENC2FN [param_val(& xenc2f_sel)];
-			ASSERT(ei->onholded);
-			ei->onholded(ei->ctx, param_val(& xenc2f_sel));
-		}
-		return 1;	// требуется обновление индикатора
-#endif /* WITHENCODER_2F */
 
 #if WITHENCODER_3F
 	case KBD_ENC3F_PRESS:
@@ -23358,8 +23027,19 @@ void display2_eventmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, ui
 {
 	inputevent_t * const ev = (inputevent_t *) pctx->pv;
 	ASSERT(pctx->type == DCTX_EVENT);
+	uint_fast8_t changedhw = 0;
+	uint_fast8_t changedfq = 0;
 	//
-	if (processmainloopkeyboard(ev) | processmainloopTuneKnobs(ev) | processmainFNknobs(ev))
+	changedhw |= processanyF1_F2_knobs_buttons(ev);
+	changedhw |= processmainFNknobs(ev);
+	changedhw |= processmainloopkeyboard(ev);
+	changedfq |= processmainloopTuneKnobs(ev);
+
+	if (changedfq || changedhw)
+	{
+		updateboard();
+	}
+	else if (changedfq)
 	{
 		updateboard_freq();	/* частичная перенастройка - без смены режима работы. может вызвать полную перенастройку */
 		// Ограничение по скорости обновления дисплея уже заложено в него
@@ -23374,10 +23054,258 @@ void display2_eventmenu(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, ui
 	inputevent_t * const ev = (inputevent_t *) pctx->pv;
 	ASSERT(pctx->type == DCTX_EVENT);
 	//
-	if (processmenukeyandencoder(ev) | processmenuFNknobs(ev))
+	const uint_fast8_t bi = getbankindex_ab_forcontrols(0);
+	const struct menudesc * const pmd = & mdsc0;
+	uint_fast16_t firstitem = gmenufirstitem [gmenulevel];
+	uint_fast16_t lastitem = gmenulastitem [gmenulevel];
+	const struct menudef * mp = gmp0;
+	uint_fast16_t menupos = mp - pmd->menutable;
+	multimenuwnd_t window;
+	const uint_fast8_t itemmask = gmenulevel ? ITEM_VALUE : ITEM_GROUP;
+	const uint_fast8_t submode = getsubmode(bi);
+	const uint_fast8_t mode = submodes [submode].mode;
+	uint_fast8_t changed = 0;
+
+	display2_getmultimenu(& window);
+	changed |= processanyF1_F2_knobs_buttons(ev);
+
+#if WITHENCODER
+	/* редактирование значения с помощью поворота валкодера. */
+	if (param_rotate_knob(mp->pd, & ev->encMAIN, NULL))	// модификация и сохранение параметра
+		changed = 1;
+
+#if WITHENCODER_1F
 	{
-		updateboard();	/* полная перенастройка */
+		const int_least32_t delta = event_getRotate(& ev->encF1);
+		if (delta)
+		{
+			const encfnitem_t * const ei = & enclabelsENC1FN [param_val(& xenc1f_sel)];
+			bring_enc1f();
+			ASSERT(ei->ondelta);
+			changed |= ei->ondelta(ei->ctx, delta);
+		}
 	}
+#endif /* WITHENCODER_1F */
+#if WITHENCODER_2F
+	{
+		const int_least32_t delta = event_getRotate(& ev->encF2);
+		if (delta)
+		{
+			const encfnitem_t * const ei = & enclabelsENC2FN [param_val(& xenc2f_sel)];
+			bring_enc2f();
+			ASSERT(ei->ondelta);
+			changed |= ei->ondelta(ei->ctx, delta);
+		}
+	}
+#endif /* WITHENCODER_2F */
+
+#if WITHENCODER_3F
+	if (! ev->frontkeyevent.kbready)
+	{
+		processknobmenunavigation(ev, & ev->encF3, bring_enc3f);	// перемещение по меню с помощью энкодера - формирует клавишные события
+	}
+#elif WITHENCODER2
+	if (! ev->frontkeyevent.kbready)
+	{
+		processknobmenunavigation(ev, & ev->encFN, NULL); // перемещение по меню также с помощью 2го энкодера
+	}
+#endif /* WITHENCODER2 */
+
+#if WITHENCODER_4F
+	/* редактирование параметра в пункте меню */
+	/* редактирование значения с помощью поворота валкодера. */
+	if (param_rotate_knob(mp->pd, & ev->encF4, bring_enc4f))	// модификация и сохранение параметра
+		changed = 1;
+#endif /* WITHENCODER_4F */
+
+#endif /* WITHENCODER */
+
+	if (ev->frontkeyevent.kbready)
+	{
+		switch (ev->frontkeyevent.kbch)
+		{
+		default:
+			break;
+
+		case KBD_CODE_DISPMODE:
+		case KBD_ENC2_PRESS:
+			if (gmenulevel == 0)
+			{
+				/* выход из меню */
+				setinmenu(0, NULL);
+				updateboard2();			/* настройки валкодера и цветовой схемы дисплея. */
+				encoders_clear();		// предотвратить переход по частоте после изменения паарметров (накопленные delta)
+			}
+			else if (gmenulevel != 0)
+			{
+				gmenulevel = 0;
+				do
+				{
+					/* найти группу в которой находимся */
+					menupos = calc_prev(menupos, 0, pmd->menusize - 1);
+					mp = & pmd->menutable [menupos];
+				}
+				while (ismenukinddp(mp->pd, ITEM_VALUE));
+				setinmenu(1, mp);
+			}
+			ev->frontkeyevent.kbready = 0;
+			break;
+
+		case KBD_CODE_MENU:
+		case KBD_ENC2_HOLD:
+			if (gmenulevel == 0 && ismenukinddp(mp->pd, ITEM_GROUP))
+			{
+				/* вход в подменю */
+				const uint_fast16_t first = menupos + 1;	/* следующий за текущим пунктом */
+				const uint_fast16_t last = menulooklast(pmd, first);
+
+				if (ismenukinddp(pmd->menutable [first].pd, ITEM_VALUE))
+				{
+				#if defined (RTC1_TYPE)
+					getstamprtc();
+				#endif /* defined (RTC1_TYPE) */
+					// войти в подменю
+					gmenulevel = 1;
+					gmpgroup = mp;
+					gposnvram = mp->pd->qnvram;	// место в памяти с позицией в текущей группе
+					menupos = loadvfy16up(gposnvram, first, last, first);
+					setinmenu(1, & pmd->menutable [menupos]);
+					gmenufirstitem [1] = first;
+					gmenulastitem [1] = last;
+				}
+				else
+				{
+					// группа без пунктов?
+				}
+			}
+			ev->frontkeyevent.kbready = 0;
+			break;
+
+	//	case KBD_CODE_LOCK:
+	//		savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+	//		uif_key_lockencoder();
+	//		return 1;	// требуется обновление индикатора
+	#if WITHDISPLAYSNAPSHOT && WITHUSEAUDIOREC
+		case KBD_CODE_LOCK_HOLDED:
+			/* запись видимого изображения */
+			display_snapshot_req();
+			break;
+	#endif /* WITHDISPLAYSNAPSHOT && WITHUSEAUDIOREC */
+
+		case KBD_CODE_POWEROFF:
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			uif_pwbutton_press();
+			ev->frontkeyevent.kbready = 0;
+			changed = 1;
+			break;
+
+		case KBD_CODE_LDSPTGL:
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			uif_key_loudsp();
+			ev->frontkeyevent.kbready = 0;
+			break;
+
+	#if WITHTX
+		case KBD_CODE_MOX:
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			/* выключить режим настройки или приём/передача */
+			uif_key_moxclick();
+			ev->frontkeyevent.kbready = 0;
+			changed = 1;
+			break;
+
+		case KBD_CODE_TXTUNE:
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			/* выключить режим настройки или приём/передача */
+			uif_key_tune();
+			changed = 1;
+			break;
+
+	#if WITHAUTOTUNER
+		case KBD_CODE_ATUSTART:
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			uif_key_atunerstart();
+			ev->frontkeyevent.kbready = 0;
+			changed = 1;
+			break;
+
+		case KBD_CODE_ATUBYPASS:
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			uif_key_bypasstoggle();
+			ev->frontkeyevent.kbready = 0;
+			changed = 1;
+			break;
+	#endif /* WITHAUTOTUNER */
+
+	#endif /* WITHTX */
+
+		case KBD_CODE_BAND_DOWN:
+	#if WITHENCODER2 || WITHENCODER_4F
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			/* переход на следующий (с большей частотой) диапазон или на шаг general coverage */
+			uif_key_click_banddown();
+			ev->frontkeyevent.kbready = 0;
+	#endif /* WITHENCODER2 || WITHENCODER_4F */
+			break;
+
+		case KBD_CODE_MENU_DOWN:
+			/* переход на предыдущий пункт/группу меню */
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			do
+			{
+				/* проход по определённому типу элементов (itemmask) */
+				menupos = calc_dir(! window.reverse, menupos, firstitem, lastitem);
+				mp = & pmd->menutable [menupos];
+			}
+			while (! ismenukinddp(mp->pd, itemmask));
+			goto menuswitch;
+
+		case KBD_CODE_BAND_UP:
+	#if WITHENCODER2 || WITHENCODER_4F
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			/* переход на следующий (с большей частотой) диапазон или на шаг general coverage */
+			uif_key_click_bandup();
+			ev->frontkeyevent.kbready = 0;
+	#endif /* WITHENCODER2 || WITHENCODER_4F */
+			break;
+		case KBD_CODE_MENU_UP:
+			/* переход на следующий пункт/группу меню */
+			savemenuvalue(mp->pd, bi);		/* сохраняем отредактированное значение */
+			do
+			{
+				/* если спецпункты запрещены - ищем обычный */
+				menupos = calc_dir(window.reverse, menupos, firstitem, lastitem);
+				mp = & pmd->menutable [menupos];
+			}
+			while (! ismenukinddp(mp->pd, itemmask));
+
+		menuswitch:
+			if (gmenulevel == 0)
+			{
+				// проход по группам
+				ASSERT(ITEM_GROUP == itemmask);
+				save_i16(pmd->groupbase, menupos);
+			}
+			else
+			{
+				// проход по пунктам
+				ASSERT(ITEM_VALUE == itemmask);
+				save_i16(gposnvram, menupos);	/* сохраняем номер пункта меню, с которым работаем */
+			}
+			setinmenu(1, mp);
+	#if WITHDEBUG
+			PRINTF(PSTR("menu: ")); PRINTF(mp->pd->qlabel); PRINTF(PSTR("\n"));
+	#endif /* WITHDEBUG */
+
+			ev->frontkeyevent.kbready = 0;
+			break;
+
+		}
+	}
+
+	if (changed != 0)
+		updateboard();	/* полная перенастройка (как после смены режима) */
+
 }
 
 // работа в главной машине состояний
