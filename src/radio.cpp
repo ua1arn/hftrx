@@ -5874,9 +5874,14 @@ void hamradio_settemp_viewstyle(uint_fast8_t v)
 
 #if BOARD_FFTZOOM_POW2MAX > 0
 /* уменьшение отображаемого участка спектра */
+static size_t getvaltextspan(char * buff, size_t count, int_fast32_t value)
+{
+	const int_fast32_t bw = ((int_fast64_t) dsp_get_samplerateuacin_rts() * SPECTRUMWIDTH_MULT / SPECTRUMWIDTH_DENOM) >> value;
+	return local_snprintf_P(buff, count, "%" PRIdFAST32 "k", (bw + 500) / 1000);
+}
 static const struct paramdefdef xgzoomxpow2 =
 {
-	QLABEL3("ZOOM PAN", "ZOOM PAN", "ZOOM PAN"), 0, RJ_POW2,	ISTEP1,
+	QLABEL3("SPAN", "SPAN", "SPAN"), 0, RJ_CB,	ISTEP1,
 	ITEM_VALUE,
 	0, BOARD_FFTZOOM_POW2MAX,							/* уменьшение отображаемого участка спектра */
 	OFFSETOF(struct nvmap, bandprops [0].gzoomxpow2),
@@ -5884,7 +5889,7 @@ static const struct paramdefdef xgzoomxpow2 =
 	NULL,
 	& gzoomxpow2,
 	getzerobase, /* складывается со смещением и отображается */
-	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+	getvaltextspan, /* getvaltext получить текст значения параметра - see RJ_CB */
 };
 #endif
 
