@@ -1051,66 +1051,6 @@ static uint_fast8_t genc1div = 1;	/* во сколько раз уменьшае
 
 #endif /* WITHENCODER */
 
-static void inputevent_fill(inputevent_t * e, uint_fast8_t locked)
-{
-	processmessages(& e->frontkeyevent.kbch, & e->frontkeyevent.kbready);
-	wakeup_on_keyevent(& e->frontkeyevent);
-
-	e->dtmfkeyevent.kbready = dtmf_scan(& e->dtmfkeyevent.kbch);
-	wakeup_on_keyevent(& e->dtmfkeyevent);
-
-	if (e->dtmfkeyevent.kbready)
-	{
-		PRINTF("dtmfkey=%02X\n", (unsigned char) e->dtmfkeyevent.kbch);
-	}
-
-#if WITHENCODER
-	// main encoder
-
-	e->encMAIN.delta = encoder_getrotatehires(e->encMAIN.enc, & e->encMAIN.jumpsize);
-#if WITHENCODER_SUB
-	e->encSUB.delta = encoder_getrotatehires(e->encSUB.enc, & e->encSUB.jumpsize);
-#endif /* WITHENCODER_SUB */
-#if WITHENCODER2
-	e->encFN.delta = encoder_get_delta(e->encFN.enc);
-	e->encFN.jumpsize = 1;
-#endif /* WITHENCODER2 */
-#if WITHENCODER_1F
-	e->encF1.delta = encoder_get_delta(e->encF1.enc);
-	e->encF1.jumpsize = 0;
-#endif /* WITHENCODER_1F */
-#if WITHENCODER_2F
-	e->encF2.delta = encoder_get_delta(e->encF2.enc);
-	e->encF2.jumpsize = 0;
-#endif /* WITHENCODER_2F */
-#if WITHENCODER_3F
-	e->encF3.delta = encoder_get_delta(e->encF3.enc);
-	e->encF3.jumpsize = 0;
-#endif /* WITHENCODER_3F */
-#if WITHENCODER_4F
-	e->encF4.delta = encoder_get_delta(e->encF4.enc);
-	e->encF4.jumpsize = 0;
-#endif /* WITHENCODER_4F */
-#endif /* WITHENCODER */
-
-	/* блокировка всего управления, а не только перестройки */
-#if WITHLOCKFULL
-	if (locked && e->frontkeyevent.kbready && e->frontkeyevent.kbch != KBD_CODE_LOCK)
-	{
-		e->frontkeyevent.kbready = 0;
-	}
-	if (locked)
-	{
-		e->encMAIN.delta = 0;
-		e->encSUB.delta = 0;
-		e->encF1.delta = 0;
-		e->encF2.delta = 0;
-		e->encF3.delta = 0;
-		e->encF4.delta = 0;
-	}
-#endif
-}
-
 #if WITHENCODER
 
 // Получить delta для модификации значения параметра в меню в пониженной чувствительности валкодера
@@ -16668,13 +16608,93 @@ static uint_fast8_t processpots(void)
 	}
 #endif /* WITHPOTNOTCH && WITHNOTCHFREQ */
 	// --- конец получения состояния органов управления */
+	return changed;
+}
+
+static uint_fast8_t processmainFNknobs(inputevent_t * ev)
+{
+	enum { inmenu = 0 };
+	const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
+	const uint_fast8_t submode = getsubmode(bi);
+	const uint_fast8_t mode = submodes [submode].mode;
+	uint_fast8_t changed = 0;
+	// +++ получение состояния органов управления */
+#if WITHENCODER_1F
+	{
+		const int_least32_t delta = event_getRotate(& ev->encF1);
+		if (delta)
+		{
+			const encfnitem_t * const ei = & enclabelsENC1FN [param_val(& xenc1f_sel)];
+			bring_enc1f();
+			ASSERT(ei->ondelta);
+			changed |= ei->ondelta(ei->ctx, delta);
+		}
+	}
+#endif /* WITHENCODER_1F */
+#if WITHENCODER_2F
+	{
+		const int_least32_t delta = event_getRotate(& ev->encF2);
+		if (delta)
+		{
+			const encfnitem_t * const ei = & enclabelsENC2FN [param_val(& xenc2f_sel)];
+			bring_enc2f();
+			ASSERT(ei->ondelta);
+			changed |= ei->ondelta(ei->ctx, delta);
+		}
+	}
+#endif /* WITHENCODER_2F */
+#if WITHENCODER_4F
+	if (inmenu)
+	{
+		/* редактирование параметра в пункте меню */
+	}
+	else
+	{
+		/* редактирование параметра в middle bar */
+
+		const int_least32_t delta = event_getRotate(& ev->encF4);
+		if (delta)
+		{
+			bring_enc4f();
+			unsigned nitems;
+			const unsigned apos = gmiddlepos [mode];
+			const struct paramdefdef * const pd = mdt [mode].middlemenu(& nitems) [gmiddlepos [mode]];
+
+			changed |= param_rotate(pd, delta);	// модификация и сохранение параметра
+		}
+	}
+#endif /* WITHENCODER_4F */
+#if WITHENCODER_3F
+	if (inmenu)
+	{
+		/* навигация по меню */
+
+	}
+	else
+	{
+		/* перемещение по middle bar */
+		const int_least32_t delta = event_getRotate(& ev->encF3);
+		if (delta)
+		{
+			bring_enc3f();
+			unsigned middlerowsize;
+			mdt [mode].middlemenu(& middlerowsize);
+			gmiddlepos [mode] = calc_delta(gmiddlepos [mode], 0, middlerowsize - 1, delta);
+			save_i8(RMT_MIDDLEMENUPOS_BASE(mode), gmiddlepos [mode]);
+			changed = 1;
+		}
+	}
+#endif /* WITHENCODER_3F */
+
+	// --- конец получения состояния органов управления */
 	if (changed != 0)
 		updateboard();	/* полная перенастройка (как после смены режима) */
 	return changed;
 }
 
-static uint_fast8_t processmainFNknobs(uint_fast8_t inmenu, inputevent_t * ev)
+static uint_fast8_t processmenuFNknobs(inputevent_t * ev)
 {
+	enum { inmenu = 1 };
 	const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
 	const uint_fast8_t submode = getsubmode(bi);
 	const uint_fast8_t mode = submodes [submode].mode;
@@ -23236,6 +23256,7 @@ scaledialres(int_fast32_t res)
 {
 	return param_val(& xgusefast) ? res * 10 : res;
 }
+
 // производится на каждом цикле получения состояния органов управления
 static void inputevent_init(inputevent_t * e)
 {
@@ -23266,16 +23287,100 @@ static void inputevent_init(inputevent_t * e)
 #endif /* WITHENCODER */
 }
 
+static void inputevent_fill(inputevent_t * e, uint_fast8_t locked)
+{
+	processmessages(& e->frontkeyevent.kbch, & e->frontkeyevent.kbready);
+	wakeup_on_keyevent(& e->frontkeyevent);
+
+	e->dtmfkeyevent.kbready = dtmf_scan(& e->dtmfkeyevent.kbch);
+	wakeup_on_keyevent(& e->dtmfkeyevent);
+
+	if (e->dtmfkeyevent.kbready)
+	{
+		PRINTF("dtmfkey=%02X\n", (unsigned char) e->dtmfkeyevent.kbch);
+	}
+
+#if WITHENCODER
+	// main encoder
+
+	e->encMAIN.delta = encoder_getrotatehires(e->encMAIN.enc, & e->encMAIN.jumpsize);
+#if WITHENCODER_SUB
+	e->encSUB.delta = encoder_getrotatehires(e->encSUB.enc, & e->encSUB.jumpsize);
+#endif /* WITHENCODER_SUB */
+#if WITHENCODER2
+	e->encFN.delta = encoder_get_delta(e->encFN.enc);
+	e->encFN.jumpsize = 1;
+#endif /* WITHENCODER2 */
+#if WITHENCODER_1F
+	e->encF1.delta = encoder_get_delta(e->encF1.enc);
+	e->encF1.jumpsize = 0;
+#endif /* WITHENCODER_1F */
+#if WITHENCODER_2F
+	e->encF2.delta = encoder_get_delta(e->encF2.enc);
+	e->encF2.jumpsize = 0;
+#endif /* WITHENCODER_2F */
+#if WITHENCODER_3F
+	e->encF3.delta = encoder_get_delta(e->encF3.enc);
+	e->encF3.jumpsize = 0;
+#endif /* WITHENCODER_3F */
+#if WITHENCODER_4F
+	e->encF4.delta = encoder_get_delta(e->encF4.enc);
+	e->encF4.jumpsize = 0;
+#endif /* WITHENCODER_4F */
+#endif /* WITHENCODER */
+
+	/* блокировка всего управления, а не только перестройки */
+#if WITHLOCKFULL
+	if (locked && e->frontkeyevent.kbready && e->frontkeyevent.kbch != KBD_CODE_LOCK)
+	{
+		e->frontkeyevent.kbready = 0;
+	}
+	if (locked)
+	{
+		e->encMAIN.delta = 0;
+		e->encSUB.delta = 0;
+		e->encF1.delta = 0;
+		e->encF2.delta = 0;
+		e->encF3.delta = 0;
+		e->encF4.delta = 0;
+	}
+#endif
+}
+
+// обработка органов управления когда находимся в основном экране
+// вызывается из processallevents()
+void display2_eventmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+{
+	inputevent_t * const ev = (inputevent_t *) pctx->pv;
+	ASSERT(pctx->type == DCTX_EVENT);
+	//
+	if (processmainloopkeyboard(ev) | processmainloopTuneKnobs(ev) | processmainFNknobs(ev))
+	{
+		updateboard_freq();	/* частичная перенастройка - без смены режима работы. может вызвать полную перенастройку */
+		// Ограничение по скорости обновления дисплея уже заложено в него
+		sthrl = STHRL_RXTX_FQCHANGED;
+	}
+}
+
+// обработка органов управления когда находимся в основном экране
+// вызывается из processallevents()
+void display2_eventmenu(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+{
+	inputevent_t * const ev = (inputevent_t *) pctx->pv;
+	ASSERT(pctx->type == DCTX_EVENT);
+	//
+	if (processmenukeyandencoder(ev) | processmenuFNknobs(ev))
+	{
+		updateboard();	/* полная перенастройка */
+	}
+}
+
 // работа в главной машине состояний
 static STTE_t
 hamradio_main_step(void)
 {
 	const uint_fast8_t bi_main = getbankindex_ab_fordisplay(0);		/* состояние выбора банков может измениться */
 	const uint_fast8_t bi_sub = getbankindex_ab_fordisplay(1);		/* состояние выбора банков может измениться */
-	const uint_fast8_t locked = glocks [getbankindex_ab_forcontrols(0)];
-	inputevent_t event;
-	inputevent_init(& event);
-	inputevent_fill(& event, locked);
 
 	txreq_process();	/* обработка запросов */
 	switch (sthrl)
@@ -23312,16 +23417,19 @@ hamradio_main_step(void)
 
 	case STHRL_RXTX:
 		// работа с пользователем
-		processallevents(& event);
+		if (processpots())	// переписываем из потенциометров
+		{
+			updateboard();	/* полная перенастройка (как после смены режима) */
+		}
 	#if WITHAUTOTUNER
 		if (txreq_getreqautotune(& txreqst0) != 0 && gtx != 0)
 		{
-#if WITHRTOS
+	#if WITHRTOS
 			tuner_control = 1;
-#else /* WITHRTOS */
+	#else /* WITHRTOS */
 			sthrl = STHRL_TUNE;
 			break;
-#endif /* WITHRTOS */
+	#endif /* WITHRTOS */
 		}
 	#endif /* WITHAUTOTUNER */
 
@@ -23362,50 +23470,13 @@ hamradio_main_step(void)
 			sdcardrecord();
 		}
 	#endif /* WITHUSEAUDIOREC */
-
 		{
-#if WITHMENU
-			if (ginmenu0 && processmenukeyandencoder(& event))
-			{
-		#if WITHTOUCHGUI
-				display_redrawfreqstimed(1);
-		#endif /* WITHTOUCHGUI */
-				//display2_needupdate();			/* Обновление дисплея - всё, включая частоту */
+			const uint_fast8_t locked = glocks [getbankindex_ab_forcontrols(0)];
+			inputevent_t event;
+			inputevent_init(& event);
+			inputevent_fill(& event, locked);
 
-			}
-#endif /* WITHMENU */
-			if (! ginmenu0 && processmainloopkeyboard(& event))
-			{
-		#if WITHTOUCHGUI
-				display_redrawfreqstimed(1);
-		#endif /* WITHTOUCHGUI */
-				//display2_needupdate();			/* Обновление дисплея - всё, включая частоту */
-
-			} // end keyboard processing
-		}
-		if (processpots())
-		{
-			/* обновление индикатора без сохранения состояния диапазона */
-	#if WITHTOUCHGUI
-			display_redrawfreqstimed(1);
-			//display2_needupdate();
-	#endif /* WITHTOUCHGUI */
-
-		} // end potentiometers processing
-
-		if (processmainFNknobs(ginmenu0, & event))
-		{
-	#if WITHTOUCHGUI
-			display_redrawfreqstimed(1);
-	#endif /* WITHTOUCHGUI */
-
-		}
-		// Knobs rotation processing
-		if (! ginmenu0 && processmainloopTuneKnobs(& event))
-		{
-			updateboard_freq();	/* частичная перенастройка - без смены режима работы. может вызвать полную перенастройку */
-			// Ограничение по скорости обновления дисплея уже заложено в него
-			sthrl = STHRL_RXTX_FQCHANGED;
+			processallevents(& event);
 		}
 		break;
 
@@ -24547,18 +24618,6 @@ void hamradio_split_vfo_swap(void)
 uint_fast8_t hamradio_get_gvfoab(void)
 {
 	return param_val(& xgvfoab);
-}
-
-void display2_eventmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
-{
-	inputevent_t * const ev = (inputevent_t *) pctx->pv;
-	ASSERT(pctx->type == DCTX_EVENT);
-}
-
-void display2_eventmenu(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
-{
-	inputevent_t * const ev = (inputevent_t *) pctx->pv;
-	ASSERT(pctx->type == DCTX_EVENT);
 }
 
 // основной цикл программы при работе в режиме любительского премника
