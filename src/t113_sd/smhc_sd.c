@@ -139,7 +139,7 @@ static bool smhc_set_clock(sdhci_t * const sdhci, const uint32_t target_hz)
 }
 /* Issue a standard command and optionally capture response registers */
 static bool smhc_send_cmd(const sdhci_t * const sdhci, const uint32_t cmd_idx,
-        const uint32_t arg, const uint32_t flags, uint32_t * const resp)
+        const uint64_t arg, const uint32_t flags, uint32_t * const resp)
 {
     SMHC_TypeDef * const regs = sdhci->instance;
 
@@ -517,7 +517,7 @@ bool sd_init(sdhci_t * const sdhci, SMHC_TypeDef * const instance, const uint32_
 
 
 /* Read contiguous 512-byte sectors into 32-bit aligned buffer via CPU FIFO */
-bool sd_read_blocks(const sdhci_t * const sdhci, const uint32_t sector,
+bool sd_read_blocks(const sdhci_t * const sdhci, const uint64_t sector,
         const uint32_t count, void * const buf)
 {
    if ((sdhci == NULL) || (sdhci->instance == NULL) || (buf == NULL))
@@ -533,7 +533,7 @@ bool sd_read_blocks(const sdhci_t * const sdhci, const uint32_t sector,
     SMHC_TypeDef * const regs = sdhci->instance;
     uint32_t * const dst = (uint32_t *)buf;
     const uint32_t total_words = (count * 512U) / 4U;
-    const uint32_t addr = sdhci->is_sdhc ? sector : (sector * 512U);
+    const uint64_t addr = sdhci->is_sdhc ? sector : (sector * UINT64_C(512));
 
     /* Flush FIFO pointers before initiating transfer */
     regs->SMHC_CTRL |= SDXC_FIFO_RST;
@@ -596,7 +596,7 @@ bool sd_read_blocks(const sdhci_t * const sdhci, const uint32_t sector,
 
 
 /* Write contiguous 512-byte sectors from 32-bit aligned buffer via CPU FIFO */
-bool sd_write_blocks(const sdhci_t * const sdhci, const uint32_t sector,
+bool sd_write_blocks(const sdhci_t * const sdhci, const uint64_t sector,
         const uint32_t count, const void * const buf)
 {
     if (count == 0)
@@ -612,7 +612,7 @@ bool sd_write_blocks(const sdhci_t * const sdhci, const uint32_t sector,
     SMHC_TypeDef * const regs = sdhci->instance;
     const uint32_t * const src = (const uint32_t *)buf;
     const uint32_t total_words = (count * 512U) / 4U;
-    const uint32_t addr = sdhci->is_sdhc ? sector : (sector * 512U);
+    const uint64_t addr = sdhci->is_sdhc ? sector : (sector * UINT64_C(512));
 
     /* Ensure card has returned to TRAN state before starting transfer */
     if (!sd_wait_card_tran(sdhci, 1000))

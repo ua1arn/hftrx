@@ -89,5 +89,5 @@ typedef struct {
 } sdhci_t;
 
 bool sd_init(sdhci_t * const sdhci, SMHC_TypeDef * const instance, const uint32_t mod_clk_hz);
-bool sd_read_blocks(const sdhci_t * const sdhci, const uint32_t sector, const uint32_t count, void * const buf);
-bool sd_write_blocks(const sdhci_t * const sdhci, const uint32_t sector, const uint32_t count, const void * const buf);
+bool sd_read_blocks(const sdhci_t * const sdhci, const uint64_t sector, const uint32_t count, void * const buf);
+bool sd_write_blocks(const sdhci_t * const sdhci, const uint64_t sector, const uint32_t count, const void * const buf);

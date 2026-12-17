@@ -66,17 +66,17 @@ DRESULT SD_disk_write(
 	UINT count			/* Number of sectors to write */
 	)
 {
-	return sd_write_blocks(&sdhci0, (uint32_t)sector, (uint32_t)count, buff) ? RES_OK : RES_ERROR;
+	return sd_write_blocks(&sdhci0, sector, count, buff) ? RES_OK : RES_ERROR;
 
 	ASSERT(count == 1);
 	static uint8_t b [512];
 	sector += USERFIRSTSBLOCK;
-	if (!sd_write_blocks(&sdhci0, (uint32_t)sector, (uint32_t)1, buff))
+	if (!sd_write_blocks(&sdhci0, sector, 1, buff))
 	{
 		TP();
 		return RES_ERROR;
 	}
-	if (!sd_read_blocks(&sdhci0, (uint32_t)sector, (uint32_t)1, b))
+	if (!sd_read_blocks(&sdhci0, sector, 1, b))
 	{
 		TP();
 		return RES_ERROR;
@@ -101,7 +101,7 @@ DRESULT SD_disk_read(
 	)
 {
 	sector += USERFIRSTSBLOCK;
-	return sd_read_blocks(&sdhci0, (uint32_t)sector, (uint32_t)count, buff) ? RES_OK : RES_ERROR;
+	return sd_read_blocks(&sdhci0, sector, count, buff) ? RES_OK : RES_ERROR;
 }
 
 static int multisectorWriteProblems(UINT count)
