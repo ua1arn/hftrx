@@ -75,7 +75,7 @@ static void usbh_msc_wait_io(BYTE pdrv, usbh_disk_sync_t * sync)
 	}
 }
 
-static bool usbh_msc_xfer_chunk(BYTE pdrv, bool is_write, uint32_t lba, uint16_t count, void * buf)
+static bool usbh_msc_xfer_chunk(BYTE pdrv, bool is_write, uint64_t lba, uint16_t count, void * buf)
 {
 	usbh_disk_sync_t sync = { 0U, 0U };
 
@@ -136,7 +136,7 @@ static DRESULT USB_disk_read(
 	// Fast path: buffer is aligned to DCACHEROWSIZE -> multi-sector zero-copy DMA
 	if (((uintptr_t) buff % DCACHEROWSIZE) == 0)
 	{
-		if (!usbh_msc_xfer_chunk(pdrv, false, (uint32_t) sector, (uint16_t) count, buff))
+		if (!usbh_msc_xfer_chunk(pdrv, false, sector, count, buff))
 			res = usbh_msc_is_ready(pdrv) ? RES_ERROR : RES_NOTRDY;
 	}
 	else
@@ -144,7 +144,7 @@ static DRESULT USB_disk_read(
 		// Safe path: unaligned FatFs buffer -> sector-by-sector via cache-aligned bounce buffer
 		for (UINT i = 0; i < count; ++ i)
 		{
-			if (!usbh_msc_xfer_chunk(pdrv, false, (uint32_t) (sector + i), 1U, g_msc_bounce_buf[pdrv]))
+			if (!usbh_msc_xfer_chunk(pdrv, false, sector + i, 1U, g_msc_bounce_buf[pdrv]))
 			{
 				res = usbh_msc_is_ready(pdrv) ? RES_ERROR : RES_NOTRDY;
 				break;
@@ -185,7 +185,7 @@ static DRESULT USB_disk_write(
 	// Fast path: buffer is aligned to DCACHEROWSIZE -> multi-sector zero-copy DMA
 	if (((uintptr_t) buff % DCACHEROWSIZE) == 0)
 	{
-		if (!usbh_msc_xfer_chunk(pdrv, true, (uint32_t) sector, (uint16_t) count, (void *) buff))
+		if (!usbh_msc_xfer_chunk(pdrv, true, sector, count, (void *) buff))
 			res = usbh_msc_is_ready(pdrv) ? RES_ERROR : RES_NOTRDY;
 	}
 	else
@@ -194,7 +194,7 @@ static DRESULT USB_disk_write(
 		for (UINT i = 0; i < count; ++ i)
 		{
 			memcpy(g_msc_bounce_buf[pdrv], buff + i * sec_size, sec_size);
-			if (!usbh_msc_xfer_chunk(pdrv, true, (uint32_t) (sector + i), 1U, g_msc_bounce_buf[pdrv]))
+			if (!usbh_msc_xfer_chunk(pdrv, true, sector + i, 1U, g_msc_bounce_buf[pdrv]))
 			{
 				res = usbh_msc_is_ready(pdrv) ? RES_ERROR : RES_NOTRDY;
 				break;
@@ -221,7 +221,7 @@ static DRESULT USB_Get_Sector_Count(BYTE pdrv, LBA_t * buff)
 	if (pdrv >= USBH_MSC_MAX_INSTANCES || !usbh_msc_is_ready(pdrv))
 		return RES_NOTRDY;
 
-	* buff = (LBA_t) usbh_msc_get_sector_count(pdrv);
+	* buff = usbh_msc_get_sector_count(pdrv);
 	return RES_OK;
 }
 

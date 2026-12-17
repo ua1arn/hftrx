@@ -19,6 +19,17 @@
 #define CBW_SIGNATURE               0x43425355UL
 #define CSW_SIGNATURE               0x53425355UL
 
+#define SCSI_OP_TEST_UNIT_READY     0x00U
+#define SCSI_OP_REQUEST_SENSE       0x03U
+#define SCSI_OP_INQUIRY             0x12U
+#define SCSI_OP_READ_CAPACITY_10    0x25U
+#define SCSI_OP_READ_10             0x28U
+#define SCSI_OP_WRITE_10            0x2AU
+#define SCSI_OP_READ_16             0x88U
+#define SCSI_OP_WRITE_16            0x8AU
+#define SCSI_OP_SERVICE_ACTION_IN16 0x9EU
+#define SCSI_SA_READ_CAPACITY_16    0x10U
+
 typedef enum
 {
 	BOT_PHASE_IDLE = 0, BOT_PHASE_CBW, BOT_PHASE_DATA, BOT_PHASE_CSW
@@ -31,6 +42,7 @@ typedef enum
 	MSC_INIT_TEST_UNIT_READY,
 	MSC_INIT_REQUEST_SENSE,
 	MSC_INIT_READ_CAPACITY,
+	MSC_INIT_READ_CAPACITY16,
 	MSC_INIT_TEST_READ_LBA0,
 	MSC_INIT_READY
 } msc_init_step_t;
@@ -40,13 +52,79 @@ static usbh_msc_inst_t g_msc_pool[USBH_MSC_MAX_INSTANCES];
 static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
 		usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
 static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok);
+static bool msc_submit_scsi(usbh_msc_inst_t *msc, const uint8_t *cdb,
+		uint8_t cdb_len, bool dir_in, void *data, uint32_t data_len,
+		usbh_msc_io_cb_t cb, void *ctx);
+
+static uint32_t msc_get_be32(const uint8_t *p)
+{
+	return ((uint32_t) p[0] << 24)
+			| ((uint32_t) p[1] << 16)
+			| ((uint32_t) p[2] << 8)
+			| (uint32_t) p[3];
+}
+
+static uint64_t msc_get_be64(const uint8_t *p)
+{
+	return ((uint64_t) msc_get_be32(p) << 32) | (uint64_t) msc_get_be32(p + 4U);
+}
+
+static void msc_put_be32(uint8_t *p, uint32_t v)
+{
+	p[0] = (uint8_t) (v >> 24);
+	p[1] = (uint8_t) (v >> 16);
+	p[2] = (uint8_t) (v >> 8);
+	p[3] = (uint8_t) v;
+}
+
+static void msc_put_be64(uint8_t *p, uint64_t v)
+{
+	msc_put_be32(p, (uint32_t) (v >> 32));
+	msc_put_be32(p + 4U, (uint32_t) v);
+}
+
+static uint8_t msc_fill_rw_cdb(const usbh_msc_inst_t *msc, bool is_write,
+		usbh_lba_t lba, uint16_t count, uint8_t cdb[16])
+{
+	memset(cdb, 0, 16U);
+
+	const bool need_cmd16 = msc->use_cmd16
+			|| (lba > 0xFFFFFFFFULL)
+			|| ((lba + (uint64_t) count - 1ULL) > 0xFFFFFFFFULL);
+
+	if (need_cmd16)
+	{
+		cdb[0] = is_write ? SCSI_OP_WRITE_16 : SCSI_OP_READ_16;
+		msc_put_be64(&cdb[2], lba);
+		msc_put_be32(&cdb[10], (uint32_t) count);
+		return 16U;
+	}
+
+	cdb[0] = is_write ? SCSI_OP_WRITE_10 : SCSI_OP_READ_10;
+	msc_put_be32(&cdb[2], (uint32_t) lba);
+	cdb[7] = (uint8_t) (count >> 8);
+	cdb[8] = (uint8_t) count;
+	return 10U;
+}
+
+static void msc_start_test_read_lba0(usbh_msc_inst_t *msc)
+{
+	uint8_t cdb[16];
+	const uint8_t cdb_len = msc_fill_rw_cdb(msc, false, 0ULL, 1U, cdb);
+
+	msc->init_step = MSC_INIT_TEST_READ_LBA0;
+	msc_submit_scsi(msc, cdb, cdb_len, true, msc->scratch,
+			(msc->block_size <= sizeof(msc->scratch)) ?
+					msc->block_size : USBH_MSC_SECTOR_SIZE,
+			NULL, NULL);
+}
 
 /* Helper to atomically acquire BOT state machine under critical section */
 static bool msc_try_acquire_bot(usbh_msc_inst_t *msc)
 {
 	bool acquired = false;
 	IRQL_t old_irql;
-	RiseIrql(IRQL_SYSTEM, &old_irql); // Use your project's IRQ lock macro/function
+	RiseIrql(IRQL_SYSTEM, &old_irql); /* Use your project's IRQ lock macro/function */
 	if (msc != NULL && msc->in_use && msc->dev != NULL && msc->dev->connected
 			&& msc->bot_phase == BOT_PHASE_IDLE)
 	{
@@ -195,7 +273,7 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 		PRINTF("USBH MSC: Max LUN = %u, sending INQUIRY...\n",
 				(unsigned) msc->max_lun);
 		msc->init_step = MSC_INIT_INQUIRY;
-		cdb[0] = 0x12U; /* INQUIRY */
+		cdb[0] = SCSI_OP_INQUIRY;
 		cdb[4] = 36U;
 		msc_submit_scsi(msc, cdb, 6U, true, msc->scratch, 36U, NULL, NULL);
 		break;
@@ -215,7 +293,7 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 
 		msc->retry_cnt = 0;
 		msc->init_step = MSC_INIT_TEST_UNIT_READY;
-		cdb[0] = 0x00U; /* TEST UNIT READY */
+		cdb[0] = SCSI_OP_TEST_UNIT_READY;
 		msc_submit_scsi(msc, cdb, 6U, false, NULL, 0U, NULL, NULL);
 		break;
 
@@ -224,13 +302,13 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 		{
 			/* Unit may need REQUEST SENSE to clear Unit Attention after power-on */
 			msc->init_step = MSC_INIT_REQUEST_SENSE;
-			cdb[0] = 0x03U; /* REQUEST SENSE */
+			cdb[0] = SCSI_OP_REQUEST_SENSE;
 			cdb[4] = 18U;
 			msc_submit_scsi(msc, cdb, 6U, true, msc->scratch, 18U, NULL, NULL);
 			return;
 		}
 		msc->init_step = MSC_INIT_READ_CAPACITY;
-		cdb[0] = 0x25U; /* READ CAPACITY (10) */
+		cdb[0] = SCSI_OP_READ_CAPACITY_10;
 		msc_submit_scsi(msc, cdb, 10U, true, msc->scratch, 8U, NULL, NULL);
 		break;
 
@@ -244,7 +322,7 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 		if (++msc->retry_cnt < 10U)
 		{
 			msc->init_step = MSC_INIT_TEST_UNIT_READY;
-			cdb[0] = 0x00U; /* Retry TEST UNIT READY */
+			cdb[0] = SCSI_OP_TEST_UNIT_READY;
 			msc_submit_scsi(msc, cdb, 6U, false, NULL, 0U, NULL, NULL);
 		}
 		else
@@ -260,30 +338,56 @@ static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok)
 			return;
 		}
 		{
-			const uint32_t last_lba = ((uint32_t) msc->scratch[0] << 24)
-					| ((uint32_t) msc->scratch[1] << 16)
-					| ((uint32_t) msc->scratch[2] << 8)
-					| (uint32_t) msc->scratch[3];
-			msc->block_size = ((uint32_t) msc->scratch[4] << 24)
-					| ((uint32_t) msc->scratch[5] << 16)
-					| ((uint32_t) msc->scratch[6] << 8)
-					| (uint32_t) msc->scratch[7];
-			msc->block_count = last_lba + 1U;
+			const uint32_t last_lba = msc_get_be32(&msc->scratch[0]);
+			msc->block_size = msc_get_be32(&msc->scratch[4]);
 
-			const uint32_t size_mb = (uint32_t)(
-					((uint64_t) msc->block_count * msc->block_size)
-							/ (1024ULL * 1024ULL));
-			PRINTF("USBH MSC: Capacity = %lu blocks x %lu bytes (%lu MB)\n",
-					(unsigned long) msc->block_count,
-					(unsigned long) msc->block_size, (unsigned long) size_mb);
+			if (last_lba == 0xFFFFFFFFUL)
+			{
+				msc->init_step = MSC_INIT_READ_CAPACITY16;
+				cdb[0] = SCSI_OP_SERVICE_ACTION_IN16;
+				cdb[1] = SCSI_SA_READ_CAPACITY_16;
+				msc_put_be32(&cdb[10], 32U);
+				msc_submit_scsi(msc, cdb, 16U, true, msc->scratch, 32U, NULL,
+						NULL);
+				return;
+			}
+
+			msc->use_cmd16 = false;
+			msc->block_count = (uint64_t) last_lba + 1ULL;
+
+			const uint64_t size_mb = (msc->block_count * (uint64_t) msc->block_size)
+					/ (1024ULL * 1024ULL);
+			PRINTF("USBH MSC: Capacity = %llu blocks x %lu bytes (%llu MB)\n",
+					(unsigned long long) msc->block_count,
+					(unsigned long) msc->block_size,
+					(unsigned long long) size_mb);
 		}
 
-		/* Diagnostic read of LBA 0 (MBR / Boot Sector) */
-		msc->init_step = MSC_INIT_TEST_READ_LBA0;
-		cdb[0] = 0x28U; /* READ (10) */
-		cdb[8] = 1U; /* 1 sector */
-		msc_submit_scsi(msc, cdb, 10U, true, msc->scratch,
-				USBH_MSC_SECTOR_SIZE, NULL, NULL);
+		msc_start_test_read_lba0(msc);
+		break;
+
+	case MSC_INIT_READ_CAPACITY16:
+		if (!prev_ok)
+		{
+			PRINTF("USBH MSC: READ CAPACITY (16) failed\n");
+			return;
+		}
+		{
+			const uint64_t last_lba = msc_get_be64(&msc->scratch[0]);
+			msc->block_size = msc_get_be32(&msc->scratch[8]);
+			msc->block_count = last_lba + 1ULL;
+			msc->use_cmd16 = true;
+
+			const uint64_t size_mb = (msc->block_count * (uint64_t) msc->block_size)
+					/ (1024ULL * 1024ULL);
+			PRINTF(
+					"USBH MSC: Capacity(16) = %llu blocks x %lu bytes (%llu MB)\n",
+					(unsigned long long) msc->block_count,
+					(unsigned long) msc->block_size,
+					(unsigned long long) size_mb);
+		}
+
+		msc_start_test_read_lba0(msc);
 		break;
 
 	case MSC_INIT_TEST_READ_LBA0:
@@ -482,9 +586,9 @@ bool usbh_msc_is_ready(uint8_t lun_idx)
 			&& g_msc_pool[lun_idx].ready;
 }
 
-uint32_t usbh_msc_get_sector_count(uint8_t lun_idx)
+uint64_t usbh_msc_get_sector_count(uint8_t lun_idx)
 {
-	return usbh_msc_is_ready(lun_idx) ? g_msc_pool[lun_idx].block_count : 0U;
+	return usbh_msc_is_ready(lun_idx) ? g_msc_pool[lun_idx].block_count : 0ULL;
 }
 
 uint32_t usbh_msc_get_sector_size(uint8_t lun_idx)
@@ -493,51 +597,44 @@ uint32_t usbh_msc_get_sector_size(uint8_t lun_idx)
 			g_msc_pool[lun_idx].block_size : USBH_MSC_SECTOR_SIZE;
 }
 
-
-bool usbh_msc_read_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
+bool usbh_msc_read_sectors(uint8_t lun_idx, usbh_lba_t lba, uint16_t count,
 		void *buf, usbh_msc_io_cb_t cb, void *ctx)
 {
-	if (!usbh_msc_is_ready(lun_idx) || buf == NULL || count == 0)
+	if (!usbh_msc_is_ready(lun_idx) || buf == NULL || count == 0U)
 	{
 		return false;
 	}
 
 	usbh_msc_inst_t *const msc = &g_msc_pool[lun_idx];
+	if (lba >= msc->block_count || (uint64_t) count > (msc->block_count - lba))
+	{
+		return false;
+	}
 
 	uint8_t cdb[16];
-	memset(cdb, 0, sizeof(cdb));
-	cdb[0] = 0x28U; /* READ (10) */
-	cdb[2] = (uint8_t) (lba >> 24);
-	cdb[3] = (uint8_t) (lba >> 16);
-	cdb[4] = (uint8_t) (lba >> 8);
-	cdb[5] = (uint8_t) (lba);
-	cdb[7] = (uint8_t) (count >> 8);
-	cdb[8] = (uint8_t) (count);
+	const uint8_t cdb_len = msc_fill_rw_cdb(msc, false, lba, count, cdb);
 
-	return msc_submit_scsi(msc, cdb, 10U, true, buf,
+	return msc_submit_scsi(msc, cdb, cdb_len, true, buf,
 			(uint32_t) count * msc->block_size, cb, ctx);
 }
 
-bool usbh_msc_write_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count,
+bool usbh_msc_write_sectors(uint8_t lun_idx, usbh_lba_t lba, uint16_t count,
 		const void *buf, usbh_msc_io_cb_t cb, void *ctx)
 {
-	if (!usbh_msc_is_ready(lun_idx) || buf == NULL || count == 0)
+	if (!usbh_msc_is_ready(lun_idx) || buf == NULL || count == 0U)
 	{
 		return false;
 	}
 
 	usbh_msc_inst_t *const msc = &g_msc_pool[lun_idx];
+	if (lba >= msc->block_count || (uint64_t) count > (msc->block_count - lba))
+	{
+		return false;
+	}
 
 	uint8_t cdb[16];
-	memset(cdb, 0, sizeof(cdb));
-	cdb[0] = 0x2AU; /* WRITE (10) */
-	cdb[2] = (uint8_t) (lba >> 24);
-	cdb[3] = (uint8_t) (lba >> 16);
-	cdb[4] = (uint8_t) (lba >> 8);
-	cdb[5] = (uint8_t) (lba);
-	cdb[7] = (uint8_t) (count >> 8);
-	cdb[8] = (uint8_t) (count);
+	const uint8_t cdb_len = msc_fill_rw_cdb(msc, true, lba, count, cdb);
 
-	return msc_submit_scsi(msc, cdb, 10U, false, (void*) buf,
+	return msc_submit_scsi(msc, cdb, cdb_len, false, (void*) buf,
 			(uint32_t) count * msc->block_size, cb, ctx);
 }

@@ -15,6 +15,8 @@ extern "C" {
 #define USBH_MSC_MAX_INSTANCES      2U
 #define USBH_MSC_SECTOR_SIZE        512U
 
+typedef uint64_t usbh_lba_t;
+
 typedef struct __attribute__((packed)) {
     uint32_t dSignature;
     uint32_t dTag;
@@ -45,11 +47,12 @@ typedef struct {
 
     uint32_t            cbw_tag;
     uint8_t             init_step;
-    volatile uint8_t             bot_phase;
+    volatile uint8_t    bot_phase;
     uint8_t             retry_cnt;
+    bool                use_cmd16;
 
     /* Disk geometry */
-    uint32_t            block_count;
+    uint64_t            block_count;
     uint32_t            block_size;
     char                vendor[9];
     char                product[17];
@@ -74,10 +77,10 @@ void usbh_msc_disconnect(usbh_dev_t *dev);
 
 /* Block I/O & query API (for FatFS diskio.c bridge) */
 bool     usbh_msc_is_ready(uint8_t lun_idx);
-uint32_t usbh_msc_get_sector_count(uint8_t lun_idx);
+uint64_t usbh_msc_get_sector_count(uint8_t lun_idx);
 uint32_t usbh_msc_get_sector_size(uint8_t lun_idx);
-bool     usbh_msc_read_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count, void *buf, usbh_msc_io_cb_t cb, void *ctx);
-bool     usbh_msc_write_sectors(uint8_t lun_idx, uint32_t lba, uint16_t count, const void *buf, usbh_msc_io_cb_t cb, void *ctx);
+bool     usbh_msc_read_sectors(uint8_t lun_idx, usbh_lba_t lba, uint16_t count, void *buf, usbh_msc_io_cb_t cb, void *ctx);
+bool     usbh_msc_write_sectors(uint8_t lun_idx, usbh_lba_t lba, uint16_t count, const void *buf, usbh_msc_io_cb_t cb, void *ctx);
 
 #ifdef __cplusplus
 }
