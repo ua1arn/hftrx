@@ -185,6 +185,12 @@ extern USBD_DFU_MediaTypeDef USBD_DFU_fops_HS;
 
 #endif /* WITHUSBHW && WITHUSBDFU */
 
+#if CPUSTYLE_ALLWINNER
+
+void SetupHostUsbPhyc(USBPHYC_TypeDef * phy);
+void SetupDeviceUsbPhyc(USBPHYC_TypeDef * phy);
+
+#endif
 #ifdef __cplusplus
 }
 #endif

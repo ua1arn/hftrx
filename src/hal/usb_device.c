@@ -126,11 +126,7 @@ uint_fast8_t hardware_usbd_get_vbusnow(void)
   */
 void MX_USB_DEVICE_Init(void)
 {
-#if WITHTINYUSB && CFG_TUD_ENABLED
-	usbdevice_clk_init();
-	tud_init(BOARD_TUD_RHPORT);
-//#else /* WITHTINYUSB && CFG_TUD_ENABLED */
-#elif ! defined CPUSTYLE_ALLWINNER
+#if ! defined CPUSTYLE_ALLWINNER
   /* USER CODE BEGIN USB_DEVICE_Init_PreTreatment */
   /* USER CODE END USB_DEVICE_Init_PreTreatment */
 
