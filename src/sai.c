@@ -2505,13 +2505,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_codec1_rx(void)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
 			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());
-			vtbl->save(addr);		// помещается в очередь
+			vtbl->save(dma_invalidate(vtbl, addr));		// помещается в очередь
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
 			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());
-			vtbl->save(addr);
+			vtbl->save(dma_invalidate(vtbl, addr));
 		}
 	}
 
@@ -2534,13 +2534,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rx(void)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
 			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
-			vtbl->save(addr);
+			vtbl->save(dma_invalidate(vtbl, addr));
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
 			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
-			vtbl->save(addr);
+			vtbl->save(dma_invalidate(vtbl, addr));
 		}
 	}
 
@@ -2563,13 +2563,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_fpga_rts192_rx(void)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
 			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());
-			vtbl->save(addr);
+			vtbl->save(dma_invalidate(vtbl, addr));
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
 			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());
-			vtbl->save(addr);
+			vtbl->save(dma_invalidate(vtbl, addr));
 		}
 	}
 
@@ -2594,13 +2594,13 @@ void RAMFUNC_NONILINE DMA2_Stream7_IRQHandler_wfm_rx(void)
 		{
 			const uintptr_t addr = DMA2_Stream7->M0AR;
 			DMA2_Stream7->M0AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
-			vtbl->save(addr);
+			vtbl->save(dma_invalidate(vtbl, addr));
 		}
 		else
 		{
 			const uintptr_t addr = DMA2_Stream7->M1AR;
 			DMA2_Stream7->M1AR = dma_invalidate(vtbl, vtbl->allocate());		// Destination Address
-			vtbl->save(addr);
+			vtbl->save(dma_invalidate(vtbl, addr));
 		}
 	}
 
