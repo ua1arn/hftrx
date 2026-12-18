@@ -56,8 +56,8 @@
 		PGunused
 	};
 
-	#define DISPLC_WIDTH	9	// количество цифр в отображении частоты
-	#define DISPLC_RJ		0	// количество скрытых справа цифр в отображении частоты
+	#define DISPLC_WIDTH	8	// количество цифр в отображении частоты
+	#define DISPLC_RJ		1	// количество скрытых справа цифр в отображении частоты
 	#define DISPLC_RADIUS 	5	// радиус закругления углов плиток в dzones
 
 	// 480/5 = 96, 800/16=50
@@ -91,30 +91,34 @@
 		{	0,	5,	SM_BG_W_CELLS,	SM_BG_H_CELLS, display2_af_spectre15,		& dzi_compat, PG0, },
 	#endif /* WITHAFSPECTRE */
 
-		{	15,	5,	0, 	0, display2_freqX_init,	& dzi_compat, PGINI, },	// MAIN FREQ Частота (большие цифры)
 		//{	15, 5, 	1, 	8,	display2_freqmode_a, & dzi_default, PGALL, },	// Отображение режима настройки VFO A
-		{	15,	5,	21, 11, display2_freqX_a,	& dzi_compat, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+		{	15, 5,	5, 	5, 	display2_mode3_a,		& dzi_compat,	PGALL, },	// SSB/CW/AM/FM/...
+		{	15,	10,	5, 	5, 	display2_lockstate4_a, 	& dzi_compat, PGALL, },	// LOCK A
+		{	20,	5,	0, 	0, display2_freqX_init,		& dzi_compat, PGINI, },	// MAIN FREQ Частота (большие цифры)
+		{	20,	5,	21, 11, display2_freqX_a,		& dzi_compat, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
 
-		{	40, 0,	10, 9, 	display2_fnblock9,	& dzi_compat, PGALL, },	// FUNC menu item label & value
+		{	15, 15,	5, 	5, 	display2_mode3_b,		& dzi_compat,	PGALL, },	// SSB/CW/AM/FM/...
+		{	15,	20,	5, 	5, 	display2_lockstate4_b, 	& dzi_compat, PGALL, },	// LOCK B
+		{	15,	25,	5, 	5, 	display2_vfomode5,		& dzi_compat, PGALL, },	// SPLIT
+		{	20,	25,	5,	5,	display2_dwatch4,		& dzi_compat, PGALL, },	// DUAL
+		{	25, 25,	4, 	5, 	display2_mainsub3,		& dzi_compat, PGALL, },	// main/sub RX: A/A, A/B, B/A, etc
 
-		{	36, 10,	4, 5, 	display2_mode3_a,		& dzi_compat,	PGALL, },	// SSB/CW/AM/FM/...
-		{	40, 10,	4, 5, 	display2_rxbw3,		& dzi_compat, PGALL, },	// 3.1 / 0,5 / WID / NAR
+		// размещены под S-метром (15 ячеек)
+		{	0, 	25,	6, 5, display2_voltlevelV, 		& dzi_compat, PGALL, },	// voltmeter with "V"
+		{	6, 	25,	8, 5, display2_currlevelA,		& dzi_compat, PGALL, },	// PA drain current d.dd with "A"
+
+		{	20,	17,	12, 8, 	display2_freqX_b_x075,	& dzi_compat, PGALL, },	// SUB FREQ
+
+		{	40, 0,	10, 9, 	display2_fnblock9,		& dzi_compat, PGALL, },	// FUNC menu item label & value
+
+		{	40, 10,	4, 5, 	display2_rxbw3,			& dzi_compat, PGALL, },	// 3.1 / 0,5 / WID / NAR
 		{	44, 10,	6, 5, 	display2_notch5,		& dzi_compat, PGALL, },	// NOTCH on/off
 
-		{	36, 15,	4, 	5, 	display2_nr3,			& dzi_compat, PGALL, },	// NR : was: AGC
 		{	40, 15,	4, 	5, 	display2_datamode3,	& dzi_compat, PGALL, },	// DATA mode indicator
 		{	44, 15,	6, 	5, 	display2_voxtune3,		& dzi_compat, PGALL, },	// VOX
 
-		//{	15, 18, 1, 	8,	display2_freqmode_b, & dzi_default, PGALL, },	// Отображение режима настройки VFO B
-		{	16,	18,	12, 8, 	display2_freqX_b_x075,	& dzi_compat, PGALL, },	// SUB FREQ
-		{	32, 20,	4, 	5, 	display2_mode3_b,		& dzi_compat,	PGALL, },	// SSB/CW/AM/FM/...
-		{	36, 20,	4, 	5, 	display2_mainsub3,	& dzi_compat, PGALL, },	// main/sub RX: A/A, A/B, B/A, etc
-		{	40,	20,	4, 	5, 	display2_vfomode3,	& dzi_compat, PGALL, },	// SPL
-		{	44,	20,	6, 	5, 	display2_lockstate4_a, 	& dzi_compat, PGALL, },	// LOCK
+		{	44, 20,	4, 	5, 	display2_nr3,			& dzi_compat, PGALL, },	// NR : was: AGC
 
-		// размещены под S-метром (15 ячеек)
-		{	0, 	25,	6, 5, display2_voltlevelV, & dzi_compat, PGALL, },	// voltmeter with "V"
-		{	6, 	25,	8, 5, display2_currlevelA, & dzi_compat, PGALL, },	// PA drain current d.dd with "A"
 
 		{	32, 25,	4, 5, display2_rec3,		& dzi_compat, PGALL, },	// Отображение режима записи аудио фрагмента
 		{	36, 25,	4, 5, display2_spk3,		& dzi_compat, PGALL, },	// отображение признака включения динамика
