@@ -11869,7 +11869,7 @@ static uint_fast8_t
 getbankindex_ab_forcontrols(const uint_fast8_t ab)
 {
 	//return getbankindex_ab_fordisplay(ab);
-	return getbankindex_raw(0);
+	return getbankindex_raw(ab);
 }
 
 // VFO mode
@@ -25458,15 +25458,15 @@ application_initialize(void)
 uint_fast8_t
 hamradio_get_lockvalue_a(void)
 {
-	const uint_fast8_t bi_main = getbankindex_ab_forcontrols(0);		/* состояние выбора банков может измениться */
+	const uint_fast8_t bi_main = getbankindex_ab_forcontrols(0);
 	return glocks [bi_main];
 }
 // текущее состояние LOCK
 uint_fast8_t
 hamradio_get_lockvalue_b(void)
 {
-	const uint_fast8_t bi_main = getbankindex_ab_forcontrols(1);		/* состояние выбора банков может измениться */
-	return glocks [bi_main];
+	const uint_fast8_t bi_sub = getbankindex_ab_forcontrols(1);
+	return glocks [bi_sub];
 }
 
 // текущее состояние FAST
