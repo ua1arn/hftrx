@@ -609,6 +609,21 @@ raw_param_setvalue(
 	return 0;
 }
 
+uint_fast8_t
+param_setvalue(
+	const struct paramdefdef * pd,
+	int_fast32_t v
+	)
+{
+	const uint_fast8_t bi = getbankindex_ab_forcontrols(0);	/* VFO A modifications */
+	if (raw_param_setvalue(pd, v, bi))
+	{
+		savemenuvalue(pd, bi);	// ITEM_NOINITNVRAM validation here
+		return 1;
+	}
+	return 0;
+}
+
 /*
  *  Установить значение параметра и сохранить в nvram
  * - возврат не-0  в случае модификации
@@ -620,22 +635,9 @@ cat_param_setvalue(
 	int_fast32_t v
 	)
 {
+	return param_setvalue(pd, v);
 	const uint_fast8_t bi = getbankindex_ab_forcontrols(0);	/* VFO A modifications */
 	return raw_param_setvalue(pd, v, bi);
-}
-
-uint_fast8_t
-param_setvalue(
-	const struct paramdefdef * pd,
-	int_fast32_t v
-	)
-{
-	const uint_fast8_t bi = getbankindex_ab_forcontrols(0);	/* VFO A modifications */
-	if (raw_param_setvalue(pd, v, bi))
-	{
-		savemenuvalue(pd, bi);	// ITEM_NOINITNVRAM validation here
-	}
-	return 0;
 }
 
 // Минимальное и максимальное значение, которое можно передать в param_setvalue
@@ -10898,7 +10900,6 @@ static void savebandmemortstate(uint_fast8_t bp, uint_fast8_t bi, uint_fast8_t m
 
 /* внести новое значение в битовую маску */
 static void
-
 putmodecol(
 	const uint_fast8_t index, 	// moderow
 	const uint_fast8_t col,
@@ -17399,6 +17400,7 @@ catyaesu_processcatmsg(
 			// todo: не очень хорошо, если locatesubmode не находит режима, она обнуляет row.
 			const uint_fast8_t defcol = locatesubmode(defsubmode, & gmoderows [bi]);	/* строка/колонка для SSB. Что делать, если не нашли? */
 			putmodecol(gmoderows [bi], defcol, bi);	/* внести новое значение в битовую маску */
+			storebandstate(getvfoindex(bi), bi); // записать все параметры настройки (кроме частоты) в область данных диапазона */
 			updateboard();	/* полная перенастройка (как после смены режима) */
 			cat_printf("CAT Set result: mode=%s (yaesu=0x%02X)\n", submodes [defsubmode].qlabel, catp [0]);
 			//printhex_titled(0, catp, 5, "CAT Set mode");
@@ -18812,6 +18814,7 @@ catkenwood_processcatmsg(
 			// todo: не очень хорошо, если locatesubmode не находит режима, она обнуляет row.
 			const uint_fast8_t defcol = locatesubmode(defsubmode, & gmoderows [bi]);	/* строка/колонка для SSB. Что делать, если не нашли? */
 			putmodecol(gmoderows [bi], defcol, bi);	/* внести новое значение в битовую маску */
+			storebandstate(getvfoindex(bi), bi); // записать все параметры настройки (кроме частоты) в область данных диапазона */
 			updateboard();	/* полная перенастройка (как после смены режима) */
 
 			rc = 1;
