@@ -6335,7 +6335,7 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 {
 	const buf_vtable_t * const vtbl = & dmabufferuacout48_vtable;
 	const unsigned dmach = DMAC_USBUAC48_RX_Ch;
-	PRINTF("%s: start=%d\n", __func__, !! start);
+	//PRINTF("%s: start=%d\n", __func__, !! start);
 	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	const unsigned NBYTES = vtbl->datasize();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -6417,7 +6417,7 @@ void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 {
 	const buf_vtable_t * const vtbl = & dmabufferuacin48_vtable;
 	const unsigned dmach = DMAC_USBUAC48_TX_Ch;
-	PRINTF("%s: start=%d\n", __func__, !! start);
+	//PRINTF("%s: start=%d\n", __func__, !! start);
 	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	const unsigned NBYTES = vtbl->datasize();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -6496,7 +6496,7 @@ void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 {
 	const buf_vtable_t * const vtbl = & dmabufferuacinrts96_vtable;
 	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
-	PRINTF("%s: start=%d\n", __func__, !! start);
+	//PRINTF("%s: start=%d\n", __func__, !! start);
 	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	const unsigned NBYTES = vtbl->datasize();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -6574,7 +6574,7 @@ void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 {
 	const buf_vtable_t * const vtbl = & dmabufferuacinrts192_vtable;
 	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
-	PRINTF("%s: start=%d\n", __func__, !! start);
+	//PRINTF("%s: start=%d\n", __func__, !! start);
 	if (!start || DMAC->CH [dmach].DMAC_EN_REGN) return;
 	const unsigned NBYTES = vtbl->datasize();
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
