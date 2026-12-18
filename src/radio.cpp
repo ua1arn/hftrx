@@ -7208,7 +7208,7 @@ enum
 	static uint8_t tunertype;
 	static uint8_t tunerwork;	/* начинаем работу с выключенным тюнером */
 	static uint8_t gtunerdelay = 25;
-	static uint_fast16_t mlaparamc;
+	static uint16_t mlaparamc;
 #if WITHAUTOTUNER_N7DDCALGO
 	static uint8_t gn7ddclinearC = 1;
 	static uint8_t gn7ddclinearL;
@@ -16524,7 +16524,6 @@ uif_key_click_xxxx(void)
 // были обработчики кнопок клавиатуры
 ///////////////////////////
 
-#if ! WITHISBOOTLOADER
 // S-METER, SWR-METER, POWER-METER
 /* отображение S-метра или SWR-метра на приёме или передаче */
 // Функция вызывается из display2.c
@@ -16546,6 +16545,7 @@ display2_bars(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t
 #endif /* WITHBARS */
 }
 
+#if ! WITHISBOOTLOADER
 static std::atomic<uint32_t> counterupdatedfreqs;
 //static std::atomic<uint32_t> counterupdatedvolume;
 
@@ -16588,6 +16588,20 @@ refreshperformed_freqs(void)
 
 	counterupdatedfreqs = n;
 }
+
+// обновимть изображение частоты на дисплее
+static void
+display_redrawfreqstimed(
+	uint_fast8_t immed	// Безусловная перерисовка изображения
+	)
+{
+	if (immed || refreshenabled_freqs())
+	{
+		//display2_needupdate();	/* обновление показания частоты */
+		refreshperformed_freqs();
+	}
+}
+#endif /* ! WITHISBOOTLOADER */
 
 static uint_fast8_t processpots(void)
 {
@@ -16710,7 +16724,6 @@ static uint_fast8_t processmainFNknobs(inputevent_t * ev)
 	const uint_fast8_t mode = submodes [submode].mode;
 	uint_fast8_t changed = 0;
 
-#endif /* WITHENCODER_4F */
 #if WITHENCODER_3F
 	{
 		/* перемещение по middle bar */
@@ -16741,6 +16754,7 @@ static uint_fast8_t processmainFNknobs(inputevent_t * ev)
 			changed |= param_rotate(pd, delta);	// модификация и сохранение параметра
 		}
 	}
+#endif /* WITHENCODER_4F */
 
 	if (changed != 0)
 		updateboard();	/* полная перенастройка (как после смены режима) */
@@ -16827,21 +16841,6 @@ static void doadcmirror(void)
 	#endif /* WITHVOLTLEVEL */
 	/* --- переписываем значения из возможно внешних АЦП в кеш значений */
 }
-
-// обновимть изображение частоты на дисплее
-static void
-
-display_redrawfreqstimed(
-	uint_fast8_t immed	// Безусловная перерисовка изображения
-	)
-{
-	if (immed || refreshenabled_freqs())
-	{
-		//display2_needupdate();	/* обновление показания частоты */
-		refreshperformed_freqs();
-	}
-}
-#endif /* ! WITHISBOOTLOADER  */
 
 
 static uint_fast8_t
@@ -24225,7 +24224,7 @@ void hamradio_change_submode(uint_fast8_t newsubmode, uint_fast8_t need_correct_
 		storebandstate(getvfoindex(bi), bi); // записать все параметры настройки (кроме частоты) в область данных диапазона */
 
 	updateboard();	/* полная перенастройка (как после смены режима) */
-	display_redrawfreqstimed(1);
+	//display_redrawfreqstimed(1);
 	//display2_needupdate();
 }
 

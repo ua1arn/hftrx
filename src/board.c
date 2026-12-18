@@ -5175,13 +5175,13 @@ void ua1cei_magloop_initialize(void)
 	static char nmeabuff [NMEA_PARAMS * NMEA_CHARSSMALL];
 	nmeaparser_initialize(& nmeatuner, NMEA_PARAMS, NMEA_CHARSSMALL, nmeabuff);
 
-	HARDWARE_NMEAX_INITIALIZE(0, baudrate, 8, 0, 0);
+	HARDWARE_NMEAX_INITIALIZE(0, baudrate, 8, 0, 0, 0);
 	HARDWARE_NMEAX_SET_SPEED(baudrate);
 	HARDWARE_NMEAX_ENABLERX(1);
 	HARDWARE_NMEAX_ENABLETX(0);
 
 	dpcobj_initialize(& nmeaX_dpc_timed, nmeaX_dpc_spool, NULL, "nmeaX_dpc_timed");
-	ticker_initialize_user(& nmeaX_ticker, 1000, & nmeaX_dpc_timed);
+	ticker_initialize_user(& nmeaX_ticker, 1000, & nmeaX_dpc_timed, "nmeaX_dpc_timed");
 	ticker_add(& nmeaX_ticker);
 
 	ua1cei_magloop_inited = 1;
