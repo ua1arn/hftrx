@@ -25456,9 +25456,16 @@ application_initialize(void)
 
 // текущее состояние LOCK
 uint_fast8_t
-hamradio_get_lockvalue(void)
+hamradio_get_lockvalue_a(void)
 {
 	const uint_fast8_t bi_main = getbankindex_ab_forcontrols(0);		/* состояние выбора банков может измениться */
+	return glocks [bi_main];
+}
+// текущее состояние LOCK
+uint_fast8_t
+hamradio_get_lockvalue_b(void)
+{
+	const uint_fast8_t bi_main = getbankindex_ab_forcontrols(1);		/* состояние выбора банков может измениться */
 	return glocks [bi_main];
 }
 
@@ -25622,7 +25629,7 @@ int infocb_agc(char * b, size_t len, int * pstate)
 
 int infocb_lock(char * b, size_t len, int * pstate)
 {
-	const uint_fast8_t lockv = hamradio_get_lockvalue();
+	const uint_fast8_t lockv = hamradio_get_lockvalue_a();
 	const uint_fast8_t fastv = hamradio_get_usefastvalue();
 
 	static const char text0 [] = "";

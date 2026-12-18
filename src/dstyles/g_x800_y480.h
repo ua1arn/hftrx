@@ -80,9 +80,10 @@
 		{	28,	0,	5, 5, display2_att4,		& dzi_compat, PGALL, },
 		{	33,	0,	4, 5, display2_preovf3,		& dzi_compat, PGALL, },
 	#if WITHBARS
-		{   0, 	5,  0, 0, display2_smeter15_init, & dzi_compat, PGINI, },	//  Инициализация стрелочного прибора
-		{   0, 	5,	SM_BG_W_CELLS, SM_BG_H_CELLS, display2_smeter15, 	& dzi_compat, PGALL, },	// Изображение стрелочного прибора
-		//{   0, 	5,	SM_BG_W_CELLS, SM_BG_H_CELLS, display2_demorect, 	& dzi_compat, PGALL, },	// Изображение стрелочного прибора
+//		{   0, 	5,  0, 0, display2_smeter15_init, & dzi_compat, PGINI, },	//  Инициализация стрелочного прибора
+//		{   0, 	5,	SM_BG_W_CELLS, SM_BG_H_CELLS, display2_smeter15, 	& dzi_compat, PGALL, },	// Изображение стрелочного прибора
+		{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS,	display2_sm_ft857_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
+		{   0, 	5,  SM_BG_W_CELLS, SM_BG_H_CELLS, 	display2_sm_ft857_draw,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
 	#endif /* WITHBARS */
 	#if WITHAFSPECTRE
 		{	0,	5,	0, 0, display2_af_spectre15_init,	& dzi_compat, PGINI, },
@@ -91,8 +92,8 @@
 	#endif /* WITHAFSPECTRE */
 
 		{	15,	5,	0, 	0, display2_freqX_init,	& dzi_compat, PGINI, },	// MAIN FREQ Частота (большие цифры)
-		{	15, 5, 	1, 	8,	display2_freqmode_a, & dzi_default, PGALL, },	// Отображение режима настройки VFO A
-		{	16,	5,	21, 11, display2_freqX_a,	& dzi_compat, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+		//{	15, 5, 	1, 	8,	display2_freqmode_a, & dzi_default, PGALL, },	// Отображение режима настройки VFO A
+		{	15,	5,	21, 11, display2_freqX_a,	& dzi_compat, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
 
 		{	40, 0,	10, 9, 	display2_fnblock9,	& dzi_compat, PGALL, },	// FUNC menu item label & value
 
@@ -104,12 +105,12 @@
 		{	40, 15,	4, 	5, 	display2_datamode3,	& dzi_compat, PGALL, },	// DATA mode indicator
 		{	44, 15,	6, 	5, 	display2_voxtune3,		& dzi_compat, PGALL, },	// VOX
 
-		{	15, 18, 1, 	8,	display2_freqmode_b, & dzi_default, PGALL, },	// Отображение режима настройки VFO B
+		//{	15, 18, 1, 	8,	display2_freqmode_b, & dzi_default, PGALL, },	// Отображение режима настройки VFO B
 		{	16,	18,	12, 8, 	display2_freqX_b_x075,	& dzi_compat, PGALL, },	// SUB FREQ
 		{	32, 20,	4, 	5, 	display2_mode3_b,		& dzi_compat,	PGALL, },	// SSB/CW/AM/FM/...
 		{	36, 20,	4, 	5, 	display2_mainsub3,	& dzi_compat, PGALL, },	// main/sub RX: A/A, A/B, B/A, etc
 		{	40,	20,	4, 	5, 	display2_vfomode3,	& dzi_compat, PGALL, },	// SPL
-		{	44,	20,	6, 	5, 	display2_lockstate4, 	& dzi_compat, PGALL, },	// LOCK
+		{	44,	20,	6, 	5, 	display2_lockstate4_a, 	& dzi_compat, PGALL, },	// LOCK
 
 		// размещены под S-метром (15 ячеек)
 		{	0, 	25,	6, 5, display2_voltlevelV, & dzi_compat, PGALL, },	// voltmeter with "V"

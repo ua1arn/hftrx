@@ -3764,7 +3764,7 @@ static void display_voxtune4(const gxdrawb_t * db,
 }
 
 
-static void display_lockstate3(const gxdrawb_t * db,
+static void display_lockstate3_a(const gxdrawb_t * db,
 		uint_fast8_t x,
 		uint_fast8_t y,
 		uint_fast8_t xspan,
@@ -3772,7 +3772,7 @@ static void display_lockstate3(const gxdrawb_t * db,
 		dctx_t * pctx
 		)
 {
-	const uint_fast8_t lockv = hamradio_get_lockvalue();
+	const uint_fast8_t lockv = hamradio_get_lockvalue_a();
 	const uint_fast8_t fastv = hamradio_get_usefastvalue();
 
 	static const char text0 [] = "";
@@ -3786,7 +3786,7 @@ static void display_lockstate3(const gxdrawb_t * db,
 	display2text_states(db, x, y, labels, dbstylev_4state, lockv * 2 + fastv, xspan, yspan);
 }
 
-static void display2_lockstate4(const gxdrawb_t * db,
+static void display2_lockstate4_a(const gxdrawb_t * db,
 		uint_fast8_t x,
 		uint_fast8_t y,
 		uint_fast8_t xspan,
@@ -3794,7 +3794,7 @@ static void display2_lockstate4(const gxdrawb_t * db,
 		dctx_t * pctx
 		)
 {
-	const uint_fast8_t lockv = hamradio_get_lockvalue();
+	const uint_fast8_t lockv = hamradio_get_lockvalue_a();
 	const uint_fast8_t fastv = hamradio_get_usefastvalue();
 
 	static const char text0 [] = "";
@@ -3817,7 +3817,7 @@ static void display2_lockstate5alt(const gxdrawb_t * db,
 		)
 {
 	enum { chars_W2 = 5 };
-	const uint_fast8_t lockv = hamradio_get_lockvalue();
+	const uint_fast8_t lockv = hamradio_get_lockvalue_a();
 	const uint_fast8_t fastv = hamradio_get_usefastvalue();
 
 	static const char text0 [] = "";
@@ -3836,7 +3836,7 @@ static void display_lockstate1(const gxdrawb_t * db,
 		dctx_t * pctx
 		)
 {
-	display_text(db, x, y, hamradio_get_lockvalue() ? "*" : "", xspan, yspan, & dbstylev_lock);
+	display_text(db, x, y, hamradio_get_lockvalue_a() ? "*" : "", xspan, yspan, & dbstylev_lock);
 }
 
 // RX path bandwidth

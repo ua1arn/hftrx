@@ -863,7 +863,8 @@ uint_fast8_t hamradio_get_gvoxenable(void);
 uint_fast8_t hamradio_get_gzoomxpow2(void);
 uint_fast8_t hamradio_get_high_bp(int_least16_t rotate);
 uint_fast8_t hamradio_get_lfmmode(void);
-uint_fast8_t hamradio_get_lockvalue(void);	// текущее состояние LOCK
+uint_fast8_t hamradio_get_lockvalue_a(void);	// текущее состояние LOCK
+uint_fast8_t hamradio_get_lockvalue_b(void);	// текущее состояние LOCK
 uint_fast8_t hamradio_get_low_bp(int_least16_t rotate);
 uint_fast8_t hamradio_get_mik1level(void);
 uint_fast8_t hamradio_get_notchvalue(int_fast32_t * p);		// Notch filter ON/OFF

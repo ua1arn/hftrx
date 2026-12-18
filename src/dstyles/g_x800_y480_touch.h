@@ -84,7 +84,7 @@
 		{	26,	0,	4,	0,	display2_att4,		& dzi_attenuator, PGALL, },
 		{	31,	0,	3,	0,	display2_preovf3,	& dzi_default, PGALL, },
 		{	35,	0,	1,	0,	display2_genham1,	& dzi_default, PGALL, },	// Отображение режима General Coverage / HAM bands
-		{	38,	0,	4,	0,	display2_lockstate4, & dzi_default, PGALL, },	// LOCK
+		{	38,	0,	4,	0,	display2_lockstate4_a, & dzi_default, PGALL, },	// LOCK
 		{	43, 0,	5,	0,	display2_notch5,	& dzi_default, PGALL, },	// NOTCH on/off
 		{	43, 5,	3,	0,	display2_voxtune3,	& dzi_default, PGALL, },	// VOX
 		{	47, 5,	3,	0,	display2_datamode3,	& dzi_default, PGALL, },	// DATA mode indicator

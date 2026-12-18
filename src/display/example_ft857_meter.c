@@ -190,7 +190,7 @@ void ft857_meter_init_background(const gxdrawb_t * bg_db)
 	};
 
 	static const scale_mark_t swr_marks[] = {
-		{ -22.50f, 0.0f, 0.0f, -6.5f, "SWR" },
+		{ -25.50f, 0.0f, 0.0f, +6.5f, "SWR" },
 		{ -17.67f, 3.5f, 1.1f, -6.5f, "1"   },
 		{  -7.78f, 3.5f, 1.0f, -6.5f, "1.5" },
 		{   0.00f, 3.5f, 1.1f, -6.5f, "2"   },

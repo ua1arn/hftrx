@@ -89,7 +89,7 @@
 		{	9,	0,	4,	0,	display2_att4,		REDRM_MODE, PGALL, },
 		{	14,	0,	3,	0,	display2_preovf3,	REDRM_BARS, PGALL, },
 		{	18,	0,	1,	0,	display2_genham1,	REDRM_BARS, PGALL, },	// Отображение режима General Coverage / HAM bands
-		{	21,	0,	4,	0,	display2_lockstate4, REDRM_MODE, PGALL, },	// LOCK
+		{	21,	0,	4,	0,	display2_lockstate4_a, REDRM_MODE, PGALL, },	// LOCK
 
 	#if WITHENCODER2
 		{	41, 0,	9,	8,	display2_fnblock9,	REDRM_MODE, PGALL, },	// FUNC menu item label & value

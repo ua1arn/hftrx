@@ -113,7 +113,7 @@
 		{	24,	20,	0, 4, display2_freqX_b,		& dzi_freqb, PGALL, },	// SUB FREQ
 		{	37, 20,	0, 4, display2_mode3_b,		& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
 		{	41, 20,	3, 4, display2_voxtune3,	& dzi_default, PGALL, },	// VOX
-		{	45,	20,	4, 4, display2_lockstate4, & dzi_default, PGALL, },	// LOCK
+		{	45,	20,	4, 4, display2_lockstate4_a, & dzi_default, PGALL, },	// LOCK
 
 		// размещены под S-метром (15 ячеек)
 		{	1, 	25,	5, 4, display2_voltlevelV, & dzi_voltlevel, PGALL, },	// voltmeter with "V"
