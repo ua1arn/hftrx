@@ -997,6 +997,8 @@ static void wakeup_on_mouse(mouseevent_t * me)
 	}
 }
 
+#if WITHENCODER
+
 static void wakeup_on_knobevent(knobevent_t * ke)
 {
 	if (ke->delta)
@@ -1005,7 +1007,6 @@ static void wakeup_on_knobevent(knobevent_t * ke)
 	}
 }
 
-#if WITHENCODER
 
 static int_least16_t event_getRotateAccelerated(knobevent_t * e, uint_fast8_t * jsize)
 {
