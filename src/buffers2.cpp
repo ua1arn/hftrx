@@ -101,6 +101,17 @@ static uintptr_t getfilled_dmabuffer16tx(void);
 
 #include <string.h>		// for memset
 
+static inline void smp_rmb(void)
+{
+#if defined (__CORTEX_M) || CPUSTYLE_RISCV
+
+#elif defined(__aarch64__) || (__ARM_ARCH >= 8)
+    __ASM volatile("dmb ishld" : : : "memory");
+#else
+    __ASM volatile("dmb ish" : : : "memory");
+#endif
+}
+
 #if defined CODEC1_TYPE
 	adapter_t afcodecrx;		/* от микрофона */
 	adapter_t afcodectx;		/* к наушникам */
@@ -619,6 +630,7 @@ public:
 			ASSERT3(p->tag2 == p, __FILE__, __LINE__, name);
 			ASSERT3(p->tag3 == p, __FILE__, __LINE__, name);
 			* dest = & p->v;
+			smp_rmb();
 			return true;
 		}
 		IRQLSPIN_UNLOCK(& irqllock, oldIrql);
@@ -641,6 +653,7 @@ public:
 			ASSERT3(p->tag2 == p, __FILE__, __LINE__, name);
 			ASSERT3(p->tag3 == p, __FILE__, __LINE__, name);
 			* dest = & p->v;
+			smp_rmb();
 			return true;
 		}
 #if WITHBUFFERSDEBUG

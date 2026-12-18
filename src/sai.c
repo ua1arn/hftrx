@@ -205,7 +205,7 @@ enum
 
 uintptr_t stm32_dmaswap(volatile uint32_t * reg, uintptr_t newaddr)
 {
-	uintptr_t addr = * reg;
+	const uintptr_t addr = * reg;
 	* reg = newaddr;
 	return addr;
 }
