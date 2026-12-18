@@ -997,6 +997,14 @@ static void wakeup_on_mouse(mouseevent_t * me)
 	}
 }
 
+static void wakeup_on_knobevent(knobevent_t * ke)
+{
+	if (ke->delta)
+	{
+		board_wakeup();
+	}
+}
+
 #if WITHENCODER
 
 static int_least16_t event_getRotateAccelerated(knobevent_t * e, uint_fast8_t * jsize)
@@ -22978,28 +22986,35 @@ static void inputevent_fill(inputevent_t * e, uint_fast8_t locked)
 	// main encoder
 
 	e->encMAIN.delta = encoder_getrotatehires(e->encMAIN.enc, & e->encMAIN.jumpsize);
+	wakeup_on_knobevent(& e->encMAIN);
 #if WITHENCODER_SUB
 	e->encSUB.delta = encoder_getrotatehires(e->encSUB.enc, & e->encSUB.jumpsize);
+	wakeup_on_knobevent(& e->encSUB);
 #endif /* WITHENCODER_SUB */
 #if WITHENCODER2
 	e->encFN.delta = encoder_get_delta(e->encFN.enc);
 	e->encFN.jumpsize = 1;
+	wakeup_on_knobevent(& e->encFN);
 #endif /* WITHENCODER2 */
 #if WITHENCODER_1F
 	e->encF1.delta = encoder_get_delta(e->encF1.enc);
 	e->encF1.jumpsize = 0;
+	wakeup_on_knobevent(& e->encF1);
 #endif /* WITHENCODER_1F */
 #if WITHENCODER_2F
 	e->encF2.delta = encoder_get_delta(e->encF2.enc);
 	e->encF2.jumpsize = 0;
+	wakeup_on_knobevent(& e->encF2);
 #endif /* WITHENCODER_2F */
 #if WITHENCODER_3F
 	e->encF3.delta = encoder_get_delta(e->encF3.enc);
 	e->encF3.jumpsize = 0;
+	wakeup_on_knobevent(& e->encF3);
 #endif /* WITHENCODER_3F */
 #if WITHENCODER_4F
 	e->encF4.delta = encoder_get_delta(e->encF4.enc);
 	e->encF4.jumpsize = 0;
+	wakeup_on_knobevent(& e->encF4);
 #endif /* WITHENCODER_4F */
 #endif /* WITHENCODER */
 
