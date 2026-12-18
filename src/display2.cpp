@@ -3808,6 +3808,28 @@ static void display2_lockstate4_a(const gxdrawb_t * db,
 	display2text_states(db, x, y, labels, dbstylev_4state, lockv * 2 + fastv, xspan, yspan);
 }
 
+static void display2_lockstate4_b(const gxdrawb_t * db,
+		uint_fast8_t x,
+		uint_fast8_t y,
+		uint_fast8_t xspan,
+		uint_fast8_t yspan,
+		dctx_t * pctx
+		)
+{
+	const uint_fast8_t lockv = hamradio_get_lockvalue_b();
+	const uint_fast8_t fastv = hamradio_get_usefastvalue();
+
+	static const char text0 [] = "";
+	static const char text1 [] = "LOCK";
+	static const char text2 [] = "FAST";
+#if LCDMODE_COLORED
+	const char * const labels [4] = { text1, text2, text1, text1, };
+#else /* LCDMODE_COLORED */
+	const char * const labels [4] = { text0, text2, text1, text1, };
+#endif
+	display2text_states(db, x, y, labels, dbstylev_4state, lockv * 2 + fastv, xspan, yspan);
+}
+
 static void display2_lockstate5alt(const gxdrawb_t * db,
 		uint_fast8_t x,
 		uint_fast8_t y,
@@ -4140,7 +4162,7 @@ static void display2_mode3_b(const gxdrawb_t * db,
 		)
 {
 	const char * const labels [1] = { hamradio_get_mode_b_value_P(), };
-	display2text_states(db, x, y, labels, & dbstylev_1freqB, 0, xspan, yspan);
+	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
 }
 
 
