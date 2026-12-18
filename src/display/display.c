@@ -434,6 +434,9 @@ pix_display_value_big(
 	uint_fast8_t i = (j - width);
 	uint_fast8_t z = blinkpos == 255 ? 1 : 0;	// only zeroes
 	uint_fast8_t half = 0;	// отображаем после второй запатой - маленьким шрифтом
+	const int_fast32_t hbig = fontbig->font_drawheight(fontbig);
+	const int_fast32_t hhalf = fonthalf->font_drawheight(fonthalf);
+	const int_fast32_t halfshift = hbig - hhalf;
 	for (; i < j; ++ i)
 	{
 		const ldiv_t res = ldiv(freq, vals10 [i]);
@@ -457,7 +460,7 @@ pix_display_value_big(
 			// эта позиция редактирования частоты. Справа от неё включаем все нули
 			z = 0;
 			if (half)
-				xpix = display_put_char_font(db, xpix, ypix, bc, dbstyle, fonthalf);
+				xpix = display_put_char_font(db, xpix, ypix + halfshift, bc, dbstyle, fonthalf);
 			else
 				xpix = display_put_char_font(db, xpix, ypix, bc, dbstyle, fontbig);
 		}
@@ -467,7 +470,7 @@ pix_display_value_big(
 		{
 			z = 0;
 			if (half)
-				xpix = display_put_char_font(db, xpix, ypix, '0' + res.quot, dbstyle, fonthalf);
+				xpix = display_put_char_font(db, xpix, ypix + halfshift, '0' + res.quot, dbstyle, fonthalf);
 			else
 				xpix = display_put_char_font(db, xpix, ypix, '0' + res.quot, dbstyle, fontbig);
 		}
