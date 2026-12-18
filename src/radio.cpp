@@ -12434,7 +12434,14 @@ catchangefreq(
 	const uint_fast8_t bandset_no_check = 0;
 	const vindex_t b = getfreqband(f, bandset_no_check);	/* определяем по частоте, в какоq диапазон переходим */
 
-	gdialfreqs [bi] = f;
+	if (gdialfreqs [bi] != f)
+	{
+		gdialfreqs [bi] = f;
+		const vindex_t vi = getvfoindex(bi);
+		storebandstate(vi, bi); // записать все параметры настройки (кроме частоты) в область данных диапазона */
+		storebandfreq(vi, bi);	/* сохранение частоты в текущем VFO */
+	}
+
 #if WITHONLYBANDS
 	tune_bottom_active [bi] = get_band_bottom(b);
 	tune_top_active [bi] = get_band_top(b);
