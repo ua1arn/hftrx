@@ -1083,6 +1083,8 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 						const uintptr_t fresh = ehci_isoc_acquire_buf(vt, true);
 						if (fresh != 0)
 						{
+							if (csize > 0)
+								dcache_invalidate(old_addr, csize);
 							vt->save(old_addr);
 							next_addr = fresh;
 						}
@@ -1147,6 +1149,8 @@ static void ehci_process_isoc_rings(usbh_host_t *host, ehci_priv_t *priv)
 						const uintptr_t fresh = ehci_isoc_acquire_buf(vt, true);
 						if (fresh != 0)
 						{
+							if (csize > 0)
+								dcache_invalidate(old_addr, csize);
 							vt->save(old_addr);
 							next_addr = fresh;
 						}
