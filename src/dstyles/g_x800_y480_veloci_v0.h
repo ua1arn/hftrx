@@ -85,17 +85,18 @@ static const dzone_t dzones [] =
 	{	0,	0,	0, 0, display2_preparebg,	& dzi_default, REDRSUBSET_SHOW, }, // Стирание фона
 
 	{	0,	0,	10,	5,	display2_ENC1F,	& dzi_compat, PGALL, },
-	{	10,	0,	9,	5,	display2_ENC2F,	& dzi_compat, PGALL, },
+	{	10,	0,	10,	5,	display2_ENC2F,	& dzi_compat, PGALL, },
 
 //	{	0,	0, 	7,	5,	display2_siglevel7, 	& dzi_siglevel, PGALL, },	// signal level dBm
 	//{	0,	0, 	5,	5,	display2_smeors5, 	& dzi_compat, PGALL, },	// уровень сигнала в баллах S или dBm
 	//{	10,	0,	4,	5,	display2_rxbwval4,	& dzi_rxbwval, PGALL, },	// RX BW value
-	{	19,	0,	3,	5,	display2_txrxstate2, 	& dzi_txrx, PGALL, },
-	{	22,	0,	5,	5,	display2_att4,		& dzi_attenuator, PGALL, },
-	{	27,	0,	4,	5,	display2_preovf3,		& dzi_preamp_ovf, PGALL, },
+	{	20,	0,	3,	5,	display2_txrxstate2, 	& dzi_txrx, PGALL, },
+	{	23,	0,	5,	5,	display2_att4,		& dzi_attenuator, PGALL, },
+	{	28,	0,	4,	5,	display2_preovf3,		& dzi_preamp_ovf, PGALL, },
 
 	{	32,	0,	9,	5,	display2_ENC3F,	& dzi_compat, PGALL, },
 	{	41,	0,	9,	5,	display2_ENC4F,	& dzi_compat, PGALL, },
+
 
 
 #if WITHBARS
@@ -115,24 +116,24 @@ static const dzone_t dzones [] =
 	{	0,	0,	0, 0, 	display2_freqX_init,	& dzi_default, PGINI, },	// MAIN FREQ Частота (большие цифры)
 
 	//{	15, 5, 	1, 	8,	display2_freqmode_a, & dzi_default, PGALL, },	// Отображение режима настройки VFO A
-	{	15, 5,	6,	5,	display2_mode3_a,	& dzi_modea,	PGALL, },	// SSB/CW/AM/FM/...
-	{	15,	10,	6,	5,	display2_lockstate4_a, & dzi_lock, PGALL, },	// LOCK
-	{	15, 15,	6,	5,	display2_mode3_b,	& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
-	{	15,	20,	6,	5,	display2_lockstate4_b, & dzi_lock, PGALL, },	// LOCK
-	{	15,	25, 6,	5,	display2_vfomode5,	& dzi_vfomode, PGALL, },	// SPLIT
-	{	21,	25,	5,	5,	display2_dwatch4,	& dzi_compat, PGALL, },	// DUAL
+	{	15, 5,	5,	5,	display2_mode3_a,	& dzi_modea,	PGALL, },	// SSB/CW/AM/FM/...
+	{	15,	10,	5,	5,	display2_lockstate4_a, & dzi_lock, PGALL, },	// LOCK
+	{	15, 15,	5,	5,	display2_mode3_b,	& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
+	{	15,	20,	5,	5,	display2_lockstate4_b, & dzi_lock, PGALL, },	// LOCK
+	{	15,	25, 5,	5,	display2_vfomode5,	& dzi_vfomode, PGALL, },	// SPLIT
+	{	20,	25,	5,	5,	display2_dwatch4,	& dzi_compat, PGALL, },	// DUAL
 
-	{	21,	5,	18, 11,	display2_freqX_a,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+	{	20,	5,	18, 11,	display2_freqX_a,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
 	//{	15,	8,	14, 8,	display2_freqX_a_x075,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
 
-	//{	44, 5, 	8,	5, 	display_ritxitoffset, & dzi_default, PGALL, },	//
+	{	41, 5, 	8,	5, 	display_ritxitoffset, & dzi_default, PGALL, },	//
 
 	// размещены под S-метром (15 ячеек)
 	//{	0, 	25,	6,	5,	display2_voltlevelV, & dzi_voltlevel, PGALL, },	// voltmeter with "V"
 	{	6, 	25,	6,	5,	display2_currlevelA, & dzi_currlevel, PGALL, },	// PA drain current d.dd with "A"
 
-	{	26,	25,	6,	5,	display2_ant5,	& dzi_antenna, PGALL, },
-	{	33, 25,	4,	5,	display2_byp3,	& dzi_bypass, PGALL, },	// TUNER BYPASS state (optional)
+	{	25,	25,	6,	5,	display2_ant5,	& dzi_antenna, PGALL, },
+	{	31, 25,	4,	5,	display2_byp3,	& dzi_bypass, PGALL, },	// TUNER BYPASS state (optional)
 	////{ 	28, 25, 4,	5,	display2_dummy, & dzi_default, PGALL, },	// Placeholder
 	//{	32, 25,	4,	5,	display2_rec3,	& dzi_rec, PGALL, },	// Отображение режима записи аудио фрагмента
 	{	40, 25,	4,	5,	display2_datamode3,	& dzi_datamode, PGALL, },	// DATA mode indicator
@@ -142,13 +143,12 @@ static const dzone_t dzones [] =
 	//{	44, 10,	6,	5,	display2_agc3,	& dzi_agc, PGALL, },	// AGC mode
 	{	44,	10,	6,	5,	display2_rxbwval4,	& dzi_rxbwval, PGALL, },	// RX BW value
 
-	//{	36, 15,	4,	5,	display2_nr3,	& dzi_nr, PGALL, },	// NR : was: AGC
-	//{	40, 15,	4,	5,	display2_datamode3,	& dzi_datamode, PGALL, },	// DATA mode indicator
+	{	40, 15,	4,	5,	display2_nr3,	& dzi_nr, PGALL, },	// NR
 	{	44, 15,	6,	5,	display2_notch5,	& dzi_notch, PGALL, },	// NOTCH on/off
 
 	////{	24,	20,	12,	5,	display2_freqX_b,	& dzi_freqb, PGALL, },	// SUB FREQ 144.150.000
 	//{	15, 17, 1, 	8,	display2_freqmode_b, & dzi_default, PGALL, },	// Отображение режима настройки VFO B
-	{	21,	17,	14, 8,	display2_freqX_b_x075,	& dzi_freqb_x075, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+	{	20,	17,	14, 8,	display2_freqX_b_x075,	& dzi_freqb_x075, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
 	{	36, 20, 4,	5,	display2_bkin3,	& dzi_bkin, PGALL, },	// BREAK-IN
 	{	40, 20,	4,	5,	display2_voxtune3,	& dzi_voxtune, PGALL, },	// VOX
 
