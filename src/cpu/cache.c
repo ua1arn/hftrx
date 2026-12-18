@@ -286,7 +286,7 @@ void L1_CleanDCache_by_Addr(void * addr, int32_t dsize)
 			op_mva += DCACHEROWSIZE;
 			op_size -= DCACHEROWSIZE;
 		} while (op_size > 0);
-		__DMB();     // ensure the ordering of data cache maintenance operations and their effects
+		__DSB();
 	}
 }
 
@@ -307,7 +307,7 @@ void L1_CleanInvalidateDCache_by_Addr(void * addr, int32_t dsize)
 			op_mva += DCACHEROWSIZE;
 			op_size -= DCACHEROWSIZE;
 		} while (op_size > 0);
-		__DMB();     // ensure the ordering of data cache maintenance operations and their effects
+		__DSB();
 	}
 }
 
@@ -317,6 +317,7 @@ void L1_InvalidateDCache_by_Addr(void * addr, int32_t dsize)
 	{
 		int32_t op_size = dsize + (((uintptr_t) addr) & (DCACHEROWSIZE - 1U));
 		uintptr_t op_mva = (uintptr_t) addr;
+		__DSB();
 		do
 		{
 #if defined(__aarch64__)
@@ -327,7 +328,7 @@ void L1_InvalidateDCache_by_Addr(void * addr, int32_t dsize)
 			op_mva += DCACHEROWSIZE;
 			op_size -= DCACHEROWSIZE;
 		} while (op_size > 0);
-		// Cache Invalidate operation is not follow by memory-writes
+		__DSB();
 	}
 }
 

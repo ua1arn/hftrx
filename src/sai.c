@@ -3793,7 +3793,7 @@ static void DMAC_common_RX_Handler(void * ctx, unsigned dmach, unsigned irqbits)
 	const uintptr_t addr = DMAC_RX_swap(ctx, dmach, newaddr, irqbits);
 
 	/* Enqueue newly received buffer */
-	vtbl->save(addr);
+	vtbl->save(dma_invalidate(vtbl, addr));
 }
 
 /* Universal TX DMA completion handler */
