@@ -5473,10 +5473,10 @@ static void DMAC_I2Sx_TX_initialize(
 
 #if defined (I2S0) && WITHI2S0HW
 
-static dmac_list_t DMAC_I2S0_RX_codec1;
 
 static void DMAC_I2S0_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S0_RX_codec1;
 	const unsigned ix = 0;	// I2S0
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -5531,10 +5531,10 @@ static void DMAC_I2S0_RX_initialize_codec1(const buf_vtable_t * vtbl)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static dmac_list_t DMAC_I2S0_TX_codec1;
 
 static void DMAC_I2S0_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S0_TX_codec1;
 	const unsigned ix = 0;	// I2S0
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -5593,10 +5593,10 @@ static void DMAC_I2S0_TX_initialize_codec1(const buf_vtable_t * vtbl)
 
 #if defined (I2S1) && WITHI2S1HW
 
-static dmac_list_t DMAC_I2S1_RX_codec1;
 
 static void DMAC_I2S1_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S1_RX_codec1;
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -5651,10 +5651,10 @@ static void DMAC_I2S1_RX_initialize_codec1(const buf_vtable_t * vtbl)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static dmac_list_t DMAC_I2S1_TX_codec1;
 
 static void DMAC_I2S1_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S1_TX_codec1;
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -5709,10 +5709,10 @@ static void DMAC_I2S1_TX_initialize_codec1(const buf_vtable_t * vtbl)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static dmac_list_t DMAC_I2S1_TX_hdmi48;
 
 static void DMAC_I2S1_TX_initialize_hdmi48(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S1_TX_hdmi48;
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -5767,10 +5767,10 @@ static void DMAC_I2S1_TX_initialize_hdmi48(const buf_vtable_t * vtbl)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static dmac_list_t DMAC_I2S1_RX_codec1_8k;
 
 static void DMAC_I2S1_RX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S1_RX_codec1_8k;
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -5825,10 +5825,10 @@ static void DMAC_I2S1_RX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static dmac_list_t DMAC_I2S1_TX_codec1_8k;
 
 static void DMAC_I2S1_TX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S1_TX_codec1_8k;
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -5887,10 +5887,10 @@ static void DMAC_I2S1_TX_initialize_codec1_8k(const buf_vtable_t * vtbl)
 
 #if defined (I2S2) && WITHI2S2HW
 
-static dmac_list_t DMAC_I2S2_TX_codec1;
 
 static void DMAC_I2S2_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S2_TX_codec1;
 	const unsigned ix = 2;	// I2S2
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -5948,10 +5948,10 @@ static void DMAC_I2S2_TX_initialize_codec1(const buf_vtable_t * vtbl)
 
 #if defined (I2S1) && WITHI2S1HW
 
-static dmac_list_t DMAC_I2S1_RX_fpga;
 
 static void DMAC_I2S1_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S1_RX_fpga;
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = sizeof (IFADCvalue_t);
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -6013,10 +6013,10 @@ static void DMAC_I2S1_RX_initialize_fpga(const buf_vtable_t * vtbl)
 // Allwinner A64 not support RX on I2S2
 #if ! defined (CPUSTYLE_A64) && ! defined (CPUSTYLE_T507)
 
-static dmac_list_t DMAC_I2S2_RX_codec1;
 
 static void DMAC_I2S2_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S2_RX_codec1;
 	const unsigned ix = 2;	// I2S2
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -6071,10 +6071,10 @@ static void DMAC_I2S2_RX_initialize_codec1(const buf_vtable_t * vtbl)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static dmac_list_t DMAC_I2S2_RX_fpga;
 
 static void DMAC_I2S2_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S2_RX_fpga;
 	const unsigned ix = 2;	// I2S2
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -6135,10 +6135,10 @@ static void DMAC_I2S2_RX_initialize_fpga(const buf_vtable_t * vtbl)
 
 #if WITHI2S1HW
 
-static dmac_list_t DMAC_I2S1_TX_fpga;
 
 static void DMAC_I2S1_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S1_TX_fpga;
 	const unsigned ix = 1;	// I2S1
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -6196,10 +6196,10 @@ static void DMAC_I2S1_TX_initialize_fpga(const buf_vtable_t * vtbl)
 
 #if WITHI2S2HW
 
-static dmac_list_t DMAC_I2S2_TX_fpga;
 
 static void DMAC_I2S2_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S2_TX_fpga;
 	const unsigned ix = 2;	// I2S2
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -6329,10 +6329,9 @@ static unsigned awusbadj(unsigned nbytes)
 //	save_dmabufferuacout48(addr);
 //}
 
-static dmac_list_t DMAC_USB_RX_UACOUT48;
-
 void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 {
+	static dmac_list_t DMAC_USB_RX_UACOUT48;
 	const buf_vtable_t * const vtbl = & dmabufferuacout48_vtable;
 	const unsigned dmach = DMAC_USBUAC48_RX_Ch;
 	//PRINTF("%s: start=%d\n", __func__, !! start);
@@ -6411,10 +6410,10 @@ void DMAC_USB_RX_initialize_UACOUT48(uint_fast8_t ep, int start)
 //	release_dmabufferuacin48(addr);
 //}
 
-static dmac_list_t DMAC_USB_TX_UACIN48;
 
 void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 {
+	static dmac_list_t DMAC_USB_TX_UACIN48;
 	const buf_vtable_t * const vtbl = & dmabufferuacin48_vtable;
 	const unsigned dmach = DMAC_USBUAC48_TX_Ch;
 	//PRINTF("%s: start=%d\n", __func__, !! start);
@@ -6490,10 +6489,10 @@ void DMAC_USB_TX_initialize_UACIN48(uint_fast8_t ep_no, int start)
 //	release_dmabufferuacinrts96(addr);
 //}
 
-static dmac_list_t DMAC_USB_TX_UACINRTS96;
 
 void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 {
+	static dmac_list_t DMAC_USB_TX_UACINRTS96;
 	const buf_vtable_t * const vtbl = & dmabufferuacinrts96_vtable;
 	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
 	//PRINTF("%s: start=%d\n", __func__, !! start);
@@ -6568,10 +6567,10 @@ void DMAC_USB_TX_initialize_UACINRTS96(uint_fast8_t ep_no, int start)
 //	release_dmabufferuacinrts192(addr);
 //}
 
-static dmac_list_t DMAC_USB_TX_UACINRTS192;
 
 void DMAC_USB_TX_initialize_UACINRTS192(uint_fast8_t ep_no, int start)
 {
+	static dmac_list_t DMAC_USB_TX_UACINRTS192;
 	const buf_vtable_t * const vtbl = & dmabufferuacinrts192_vtable;
 	const unsigned dmach = DMAC_USBUACRTS_TX_Ch;
 	//PRINTF("%s: start=%d\n", __func__, !! start);
@@ -7255,10 +7254,10 @@ static void hardware_AudioCodec_enable_codec1(uint_fast8_t state)
 
 #if (CPUSTYLE_T113 || CPUSTYLE_F133)
 
-static dmac_list_t DMAC_AudioCodec_RX_codec1;
 
-static void DMAC_AudioCodec_RX_initialize_codec1(void)
+static void DMAC_AudioCodec_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_AudioCodec_RX_codec1;
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_RX_Ch;
@@ -7327,10 +7326,10 @@ static void DMAC_AudioCodec_RX_initialize_codec1(void)
 
 #endif /* (CPUSTYLE_T113 || CPUSTYLE_F133) */
 
-static dmac_list_t DMAC_AudioCodec_TX_codec1;
 
-static void DMAC_AudioCodec_TX_initialize_codec1(void)
+static void DMAC_AudioCodec_TX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_AudioCodec_TX_codec1;
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_AudioCodec_TX_Ch;
@@ -7502,10 +7501,10 @@ static void hardware_DMIC_enable_codec1(uint_fast8_t state)
 
 #if (CPUSTYLE_T113 || CPUSTYLE_F133)
 
-static dmac_list_t DMAC_DMIC_RX_codec1;
 
-static void DMAC_DMIC_RX_initialize_codec1(void)
+static void DMAC_DMIC_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_DMIC_RX_codec1;
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
 	const unsigned dmach = DMAC_DMIC_RX_Ch;
@@ -7801,10 +7800,10 @@ static const codechw_t fpgacodechw_i2s1_duplex_slave =
 
 #if defined(I2S0) && WITHI2S0HW
 
-static dmac_list_t DMAC_I2S0_RX_fpga;
 
 static void DMAC_I2S0_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S0_RX_fpga;
 	unsigned ix = 0;	// I2S0
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
@@ -7859,10 +7858,10 @@ static void DMAC_I2S0_RX_initialize_fpga(const buf_vtable_t * vtbl)
 	DMAC->CH [dmach].DMAC_EN_REGN = 1;	// 1: Enabled
 }
 
-static dmac_list_t DMAC_I2S0_TX_fpga;
 
 static void DMAC_I2S0_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
+	static dmac_list_t DMAC_I2S0_TX_fpga;
 	const unsigned ix = 0;	// I2S0
 	const size_t dw = vtbl->dw;
 	static ALIGNX_BEGIN RAMNCDESC volatile uint32_t descr0 [DMACRINGSTAGES] [DMAC_DESC_SIZE] ALIGNX_END;
