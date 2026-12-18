@@ -1,6 +1,7 @@
 /*
  * usbh_msc.c
  * USB Mass Storage Class (Bulk-Only Transport) Host Implementation
+ * with STALL (CLEAR_FEATURE ENDPOINT_HALT) and Bulk-Only Reset recovery
  */
 
 #include "hardware.h"
@@ -13,11 +14,18 @@
 #define MSC_SUBCLASS_SCSI           0x06U
 #define MSC_PROTO_BOT               0x50U
 
+#define USB_REQ_CLEAR_FEATURE       0x01U
+#define USB_FEAT_ENDPOINT_HALT      0x00U
+
 #define MSC_REQ_GET_MAX_LUN         0xFEU
 #define MSC_REQ_BOT_RESET           0xFFU
 
 #define CBW_SIGNATURE               0x43425355UL
 #define CSW_SIGNATURE               0x53425355UL
+
+#define CSW_STATUS_PASSED           0x00U
+#define CSW_STATUS_FAILED           0x01U
+#define CSW_STATUS_PHASE_ERROR      0x02U
 
 #define SCSI_OP_TEST_UNIT_READY     0x00U
 #define SCSI_OP_REQUEST_SENSE       0x03U
@@ -32,7 +40,16 @@
 
 typedef enum
 {
-	BOT_PHASE_IDLE = 0, BOT_PHASE_CBW, BOT_PHASE_DATA, BOT_PHASE_CSW
+	BOT_PHASE_IDLE = 0,
+	BOT_PHASE_CBW,
+	BOT_PHASE_DATA,
+	BOT_PHASE_CLEAR_DATA_HALT,
+	BOT_PHASE_CSW,
+	BOT_PHASE_CLEAR_CSW_HALT,
+	BOT_PHASE_CSW_RETRY,
+	BOT_PHASE_RESET,
+	BOT_PHASE_RESET_CLEAR_IN,
+	BOT_PHASE_RESET_CLEAR_OUT
 } msc_bot_phase_t;
 
 typedef enum
@@ -50,6 +67,8 @@ typedef enum
 static usbh_msc_inst_t g_msc_pool[USBH_MSC_MAX_INSTANCES];
 
 static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
+		usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
+static void msc_bot_recovery_cb(usbh_dev_t *dev, uint8_t ep_addr,
 		usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
 static void msc_init_fsm_next(usbh_msc_inst_t *msc, bool prev_ok);
 static bool msc_submit_scsi(usbh_msc_inst_t *msc, const uint8_t *cdb,
@@ -117,6 +136,44 @@ static void msc_start_test_read_lba0(usbh_msc_inst_t *msc)
 			(msc->block_size <= sizeof(msc->scratch)) ?
 					msc->block_size : USBH_MSC_SECTOR_SIZE,
 			NULL, NULL);
+}
+
+static bool msc_submit_clear_halt(usbh_msc_inst_t *msc, uint8_t ep_addr,
+		msc_bot_phase_t next_phase)
+{
+	msc->bot_phase = (uint8_t) next_phase;
+	msc->setup_pkt.bmRequestType = 0x02U; /* Host-to-Device, Standard, Endpoint */
+	msc->setup_pkt.bRequest = USB_REQ_CLEAR_FEATURE;
+	msc->setup_pkt.wValue = USB_FEAT_ENDPOINT_HALT;
+	msc->setup_pkt.wIndex = (uint16_t) ep_addr;
+	msc->setup_pkt.wLength = 0U;
+
+	__DMB();
+	return usbh_control_xfer(msc->dev, &msc->setup_pkt, NULL, 0U,
+			msc_bot_recovery_cb, msc);
+}
+
+static bool msc_start_bot_reset(usbh_msc_inst_t *msc)
+{
+	PRINTF("USBH MSC: Starting Bulk-Only Mass Storage Reset\n");
+	msc->bot_phase = BOT_PHASE_RESET;
+	msc->setup_pkt.bmRequestType = 0x21U; /* Host-to-Device, Class, Interface */
+	msc->setup_pkt.bRequest = MSC_REQ_BOT_RESET;
+	msc->setup_pkt.wValue = 0x0000U;
+	msc->setup_pkt.wIndex = (uint16_t) msc->iface_num;
+	msc->setup_pkt.wLength = 0U;
+
+	__DMB();
+	return usbh_control_xfer(msc->dev, &msc->setup_pkt, NULL, 0U,
+			msc_bot_recovery_cb, msc);
+}
+
+static bool msc_submit_csw(usbh_msc_inst_t *msc, msc_bot_phase_t phase)
+{
+	msc->bot_phase = (uint8_t) phase;
+	__DMB();
+	return usbh_bulk_xfer(msc->dev, msc->ep_in, &msc->csw, sizeof(msc->csw),
+			msc_bot_step_cb, msc);
 }
 
 /* Helper to atomically acquire BOT state machine under critical section */
@@ -200,7 +257,12 @@ static void msc_bot_finish(usbh_msc_inst_t *msc, bool ok)
 	}
 }
 
-static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
+/* USB MSC BBB 5.3.4 Reset Recovery sequence:
+ * 1. Bulk-Only Mass Storage Reset (class control OUT, bRequest = 0xFF)
+ * 2. CLEAR_FEATURE(ENDPOINT_HALT) on Bulk IN
+ * 3. CLEAR_FEATURE(ENDPOINT_HALT) on Bulk OUT
+ */
+static void msc_bot_recovery_cb(usbh_dev_t *dev, uint8_t ep_addr,
 		usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
 	(void) ep_addr;
@@ -211,18 +273,154 @@ static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
 		return;
 	}
 
-	if (dev == NULL || !dev->connected || status != USBH_XFER_OK)
+	if (dev == NULL || !dev->connected)
 	{
-		PRINTF("USBH MSC: BOT abort/error at phase %u (status=%u)\n",
-				(unsigned) msc->bot_phase, (unsigned) status);
 		msc_bot_finish(msc, false);
 		return;
 	}
 
-	bool xfer_ok = false;
-	if (msc->bot_phase == BOT_PHASE_CBW)
+	const msc_bot_phase_t phase = (msc_bot_phase_t) msc->bot_phase;
+
+	if (phase == BOT_PHASE_CLEAR_DATA_HALT)
 	{
-		if (msc->active_data_len > 0 && msc->active_data_buf != NULL)
+		if (status != USBH_XFER_OK)
+		{
+			PRINTF("USBH MSC: CLEAR_HALT(data) failed (status=%u)\n",
+					(unsigned) status);
+			if (!msc_start_bot_reset(msc))
+			{
+				msc_bot_finish(msc, false);
+			}
+			return;
+		}
+		/* Data pipe unstalled: read CSW to complete the BOT transaction */
+		if (!msc_submit_csw(msc, BOT_PHASE_CSW))
+		{
+			msc_bot_finish(msc, false);
+		}
+		return;
+	}
+
+	if (phase == BOT_PHASE_CLEAR_CSW_HALT)
+	{
+		if (status != USBH_XFER_OK)
+		{
+			PRINTF("USBH MSC: CLEAR_HALT(CSW) failed (status=%u)\n",
+					(unsigned) status);
+			if (!msc_start_bot_reset(msc))
+			{
+				msc_bot_finish(msc, false);
+			}
+			return;
+		}
+		/* Retry CSW exactly once per USB MSC BBB 5.3.3.1 */
+		if (!msc_submit_csw(msc, BOT_PHASE_CSW_RETRY))
+		{
+			msc_bot_finish(msc, false);
+		}
+		return;
+	}
+
+	if (phase == BOT_PHASE_RESET)
+	{
+		if (status != USBH_XFER_OK)
+		{
+			PRINTF("USBH MSC: BOT Reset control status=%u, clearing pipes\n",
+					(unsigned) status);
+		}
+		if (!msc_submit_clear_halt(msc, msc->ep_in, BOT_PHASE_RESET_CLEAR_IN))
+		{
+			msc_bot_finish(msc, false);
+		}
+		return;
+	}
+
+	if (phase == BOT_PHASE_RESET_CLEAR_IN)
+	{
+		if (status != USBH_XFER_OK)
+		{
+			PRINTF("USBH MSC: Reset CLEAR_HALT(IN) status=%u\n",
+					(unsigned) status);
+		}
+		if (!msc_submit_clear_halt(msc, msc->ep_out, BOT_PHASE_RESET_CLEAR_OUT))
+		{
+			msc_bot_finish(msc, false);
+		}
+		return;
+	}
+
+	if (phase == BOT_PHASE_RESET_CLEAR_OUT)
+	{
+		if (status != USBH_XFER_OK)
+		{
+			PRINTF("USBH MSC: Reset CLEAR_HALT(OUT) status=%u\n",
+					(unsigned) status);
+		}
+		PRINTF("USBH MSC: BOT Reset recovery complete\n");
+		msc_bot_finish(msc, false);
+		return;
+	}
+
+	msc_bot_finish(msc, false);
+}
+
+static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
+		usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
+{
+	(void) ep_addr;
+	usbh_msc_inst_t *const msc = (usbh_msc_inst_t*) ctx;
+	if (msc == NULL || !msc->in_use)
+	{
+		return;
+	}
+
+	if (dev == NULL || !dev->connected)
+	{
+		msc_bot_finish(msc, false);
+		return;
+	}
+
+	const msc_bot_phase_t phase = (msc_bot_phase_t) msc->bot_phase;
+
+	if (status != USBH_XFER_OK)
+	{
+		PRINTF("USBH MSC: BOT error at phase %u (status=%u)\n",
+				(unsigned) phase, (unsigned) status);
+
+		if (status == USBH_XFER_STALL && phase == BOT_PHASE_DATA)
+		{
+			const uint8_t data_ep = msc->active_dir_in ?
+					msc->ep_in : msc->ep_out;
+			if (!msc_submit_clear_halt(msc, data_ep,
+					BOT_PHASE_CLEAR_DATA_HALT))
+			{
+				msc_bot_finish(msc, false);
+			}
+			return;
+		}
+
+		if (status == USBH_XFER_STALL && phase == BOT_PHASE_CSW)
+		{
+			if (!msc_submit_clear_halt(msc, msc->ep_in,
+					BOT_PHASE_CLEAR_CSW_HALT))
+			{
+				msc_bot_finish(msc, false);
+			}
+			return;
+		}
+
+		/* STALL on CBW, second STALL on CSW retry, or timeout/bus error -> BOT Reset */
+		if (!msc_start_bot_reset(msc))
+		{
+			msc_bot_finish(msc, false);
+		}
+		return;
+	}
+
+	bool xfer_ok = false;
+	if (phase == BOT_PHASE_CBW)
+	{
+		if (msc->active_data_len > 0U && msc->active_data_buf != NULL)
 		{
 			msc->bot_phase = BOT_PHASE_DATA;
 			const uint8_t ep = msc->active_dir_in ? msc->ep_in : msc->ep_out;
@@ -231,28 +429,43 @@ static void msc_bot_step_cb(usbh_dev_t *dev, uint8_t ep_addr,
 		}
 		else
 		{
-			msc->bot_phase = BOT_PHASE_CSW;
-			xfer_ok = usbh_bulk_xfer(dev, msc->ep_in, &msc->csw,
-					sizeof(msc->csw), msc_bot_step_cb, msc);
+			xfer_ok = msc_submit_csw(msc, BOT_PHASE_CSW);
 		}
 	}
-	else if (msc->bot_phase == BOT_PHASE_DATA)
+	else if (phase == BOT_PHASE_DATA)
 	{
-		msc->bot_phase = BOT_PHASE_CSW;
-		xfer_ok = usbh_bulk_xfer(dev, msc->ep_in, &msc->csw, sizeof(msc->csw),
-				msc_bot_step_cb, msc);
+		xfer_ok = msc_submit_csw(msc, BOT_PHASE_CSW);
 	}
-	else if (msc->bot_phase == BOT_PHASE_CSW)
+	else if (phase == BOT_PHASE_CSW || phase == BOT_PHASE_CSW_RETRY)
 	{
-		const bool csw_ok = (msc->csw.dSignature == CSW_SIGNATURE)
-				&& (msc->csw.dTag == msc->cbw.dTag) && (msc->csw.bStatus == 0U);
-		if (!csw_ok)
+		const bool csw_valid = (actual_len == sizeof(msc->csw))
+				&& (msc->csw.dSignature == CSW_SIGNATURE)
+				&& (msc->csw.dTag == msc->cbw.dTag)
+				&& (msc->csw.bStatus <= CSW_STATUS_PHASE_ERROR);
+
+		if (!csw_valid || msc->csw.bStatus == CSW_STATUS_PHASE_ERROR)
 		{
-			PRINTF("USBH MSC: CSW status=%u (sig=%08lX)\n",
-					(unsigned) msc->csw.bStatus,
-					(unsigned long) msc->csw.dSignature);
+			PRINTF(
+					"USBH MSC: Invalid CSW or Phase Error (len=%lu sig=%08lX tag=%08lX status=%u)\n",
+					(unsigned long) actual_len,
+					(unsigned long) msc->csw.dSignature,
+					(unsigned long) msc->csw.dTag,
+					(unsigned) msc->csw.bStatus);
+			if (!msc_start_bot_reset(msc))
+			{
+				msc_bot_finish(msc, false);
+			}
+			return;
 		}
-		msc_bot_finish(msc, csw_ok);
+
+		const bool cmd_ok = (msc->csw.bStatus == CSW_STATUS_PASSED);
+		if (!cmd_ok)
+		{
+			PRINTF("USBH MSC: Command failed (CSW status=%u, residue=%lu)\n",
+					(unsigned) msc->csw.bStatus,
+					(unsigned long) msc->csw.dDataResidue);
+		}
+		msc_bot_finish(msc, cmd_ok);
 		return;
 	}
 
