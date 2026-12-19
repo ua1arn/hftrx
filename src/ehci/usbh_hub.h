@@ -40,6 +40,7 @@ typedef struct {
 
 bool usbh_hub_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len);
 void usbh_hub_disconnect(usbh_dev_t *dev);
+void usbh_hub_poll(void);
 
 #ifdef __cplusplus
 }

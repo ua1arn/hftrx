@@ -52,12 +52,46 @@ typedef enum {
     HUB_STEP_CLEAR_RESET_CHG
 } hub_fsm_step_t;
 
-static usbh_hub_inst_t g_hub_pool[USBH_MAX_HUBS];
+typedef enum {
+    HUB_DELAY_NONE = 0,
+    HUB_DELAY_AFTER_POWER,
+    HUB_DELAY_DEBOUNCE_RESET,
+    HUB_DELAY_RESET_RECOVERY
+} hub_delay_act_t;
+
+typedef struct {
+    hwtimcountfast_t start_ts;
+    uint32_t         ms;
+    uint8_t          act;
+} hub_delay_state_t;
+
+static usbh_hub_inst_t   g_hub_pool[USBH_MAX_HUBS];
+static hub_delay_state_t g_hub_delay[USBH_MAX_HUBS];
 
 static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
 static void hub_intr_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
 
-/* Find immediate parent hub (including for cascaded FS/LS hubs) */
+static void hub_schedule_delay(usbh_hub_inst_t *hub, uint32_t ms, hub_delay_act_t act)
+{
+    const ptrdiff_t idx = hub - g_hub_pool;
+    if (idx >= 0 && idx < (ptrdiff_t)USBH_MAX_HUBS)
+    {
+        g_hub_delay[idx].start_ts = timestamp_get_delta(0);
+        g_hub_delay[idx].ms       = ms;
+        g_hub_delay[idx].act      = (uint8_t)act;
+    }
+}
+
+static void hub_clear_delay(usbh_hub_inst_t *hub)
+{
+    const ptrdiff_t idx = hub - g_hub_pool;
+    if (idx >= 0 && idx < (ptrdiff_t)USBH_MAX_HUBS)
+    {
+        g_hub_delay[idx].ms  = 0U;
+        g_hub_delay[idx].act = (uint8_t)HUB_DELAY_NONE;
+    }
+}
+
 static usbh_hub_inst_t *hub_find_parent(const usbh_dev_t *dev)
 {
     if (dev == NULL)
@@ -103,7 +137,6 @@ static void hub_send_port_req(usbh_hub_inst_t *hub, uint8_t bmReqType, uint8_t b
     usbh_control_xfer(hub->dev, &hub->setup_pkt, buf, len, hub_ctrl_cb, hub);
 }
 
-/* Service next pending port change bit or resume interrupt IN polling */
 static void hub_service_next_port(usbh_hub_inst_t *hub)
 {
     for (uint8_t p = 1U; p <= hub->num_ports; p++)
@@ -120,7 +153,6 @@ static void hub_service_next_port(usbh_hub_inst_t *hub)
     }
     hub_start_intr_poll(hub);
 }
-
 static void hub_intr_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
     (void)dev;
@@ -153,6 +185,7 @@ static void hub_intr_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
 
     hub_start_intr_poll(hub);
 }
+
 static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
     (void)ep_addr;
@@ -197,12 +230,12 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
                 hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */, HUB_FEAT_PORT_POWER, hub->cur_init_port,
                                   NULL, 0U, HUB_STEP_POWER_PORTS);
             }
+            else if (hub->pwr_on_2_pwr_good_ms > 0U)
+            {
+                hub_schedule_delay(hub, hub->pwr_on_2_pwr_good_ms, HUB_DELAY_AFTER_POWER);
+            }
             else
             {
-                if (hub->pwr_on_2_pwr_good_ms > 0U)
-                {
-                    local_delay_ms(hub->pwr_on_2_pwr_good_ms);
-                }
                 hub_start_intr_poll(hub);
             }
             break;
@@ -252,10 +285,10 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
             }
             hub_service_next_port(hub);
             break;
+
         case HUB_STEP_CLEAR_CONN_CHG:
         {
             const uint8_t p = hub->active_port;
-            /* Release any existing downstream device on this port before re-attaching or disconnecting */
             if (p >= 1U && p <= USBH_HUB_MAX_PORTS && hub->child_dev[p - 1U] != NULL)
             {
                 usbh_dev_t * const old_child = hub->child_dev[p - 1U];
@@ -265,10 +298,7 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
 
             if (hub->port_status_buf & HUB_PORT_STAT_CONNECTION)
             {
-                /* USB 2.0 debounce interval (tATTDB >= 100 ms) before port reset */
-                local_delay_ms(100);
-                hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */, HUB_FEAT_PORT_RESET, p,
-                                  NULL, 0U, HUB_STEP_RESET_PORT);
+                hub_schedule_delay(hub, 100U, HUB_DELAY_DEBOUNCE_RESET);
             }
             else
             {
@@ -331,9 +361,8 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
                     hub->child_dev[p - 1U] = child;
                     PRINTF("USBH Hub (addr=%u tier=%u): Port %u device attached (speed=%u)\n",
                            (unsigned)dev->dev_addr, (unsigned)hub->tier, (unsigned)p, (unsigned)spd);
-                    /* USB 2.0 reset recovery time (tRSTRCY >= 10 ms) */
-                    local_delay_ms(20);
-                    usbh_core_on_device_attached(child);
+                    hub_schedule_delay(hub, 20U, HUB_DELAY_RESET_RECOVERY);
+                    return;
                 }
             }
             hub_service_next_port(hub);
@@ -345,6 +374,47 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
             break;
     }
 }
+void usbh_hub_poll(void)
+{
+    for (uint32_t i = 0; i < USBH_MAX_HUBS; i++)
+    {
+        usbh_hub_inst_t * const hub = &g_hub_pool[i];
+        hub_delay_state_t * const dly = &g_hub_delay[i];
+
+        if (!hub->in_use || hub->dev == NULL || !hub->dev->connected || dly->ms == 0U)
+        {
+            continue;
+        }
+        if (timestamp_get_delta(dly->start_ts) < timestamp_get_ms(dly->ms))
+        {
+            continue;
+        }
+
+        const uint8_t act = dly->act;
+        dly->ms  = 0U;
+        dly->act = (uint8_t)HUB_DELAY_NONE;
+
+        if (act == (uint8_t)HUB_DELAY_AFTER_POWER)
+        {
+            hub_start_intr_poll(hub);
+        }
+        else if (act == (uint8_t)HUB_DELAY_DEBOUNCE_RESET)
+        {
+            hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */, HUB_FEAT_PORT_RESET,
+                              hub->active_port, NULL, 0U, HUB_STEP_RESET_PORT);
+        }
+        else if (act == (uint8_t)HUB_DELAY_RESET_RECOVERY)
+        {
+            const uint8_t p = hub->active_port;
+            if (p >= 1U && p <= USBH_HUB_MAX_PORTS && hub->child_dev[p - 1U] != NULL)
+            {
+                usbh_core_on_device_attached(hub->child_dev[p - 1U]);
+            }
+            hub_service_next_port(hub);
+        }
+    }
+}
+
 bool usbh_hub_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
 {
     if (dev == NULL || cfg_desc == NULL || dev->dev_class != 0x09U)
@@ -413,6 +483,7 @@ bool usbh_hub_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
     }
 
     memset(hub, 0, sizeof(*hub));
+    hub_clear_delay(hub);
     hub->in_use        = true;
     hub->dev           = dev;
     hub->tier          = tier;
@@ -436,6 +507,7 @@ void usbh_hub_disconnect(usbh_dev_t *dev)
 
     usbh_hub_inst_t * const hub = (usbh_hub_inst_t *)dev->hub_ctx;
     dev->hub_ctx = NULL;
+    hub_clear_delay(hub);
     hub->in_use  = false;
     hub->dev     = NULL;
 

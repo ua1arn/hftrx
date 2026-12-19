@@ -4,8 +4,10 @@
  */
 
 #include "usbh_hcd_priv.h"
+#include "usbh_hub.h"
 #include "formats.h"
 #include <string.h>
+
 
 /* Weak hooks for usbh_core.c enumeration entry points */
 __attribute__((weak)) void usbh_core_on_device_attached(usbh_dev_t *dev)
@@ -257,6 +259,7 @@ void usbh_poll_task(usbh_host_t *host)
     }
     usbh_ehci_poll(host);
     usbh_ohci_poll(host);
+    usbh_hub_poll();
 }
 
 /* ============================================================================
