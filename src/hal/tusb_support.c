@@ -516,6 +516,62 @@ void usbphyc1_init(void)
 
     /* 6. Подать внешнее питание VBUS 5 В на порт USB1 (GPIO / регулятор) */
 }
+#define CCU_BASE                 0x02002000u
+#define CCU_MSI_LITE2_REG        (CCU_BASE + 0x05A4u)
+#define CCU_AHB_GATE_SW_CFG      (CCU_BASE + 0x05C0u)
+#define CCU_USB1_CLK_REG         (CCU_BASE + 0x1308u)
+#define CCU_USB1_BGR_REG         (CCU_BASE + 0x130Cu)
+#define CCU_USB_REF_CLK_REG      (CCU_BASE + 0x1340u)
+
+#define AHB_MASTER_KEY_VALUE     0x010000FFu
+
+#define USB1_EHCI_BASE           0x04200000u
+#define USB1_HCI_ICR             (USB1_EHCI_BASE + 0x800u)
+#define USB1_HCI_PHY_CTRL        (USB1_EHCI_BASE + 0x810u)
+#define USB1_HCI_PHY_TUNE        (USB1_EHCI_BASE + 0x818u)
+#define USB1_HCI_UTMI_STATUS     (USB1_EHCI_BASE + 0x824u)
+
+static inline void set_bits(uintptr_t addr, uint32_t mask)
+{
+    writel(readl(addr) | mask, addr);
+}
+
+static inline void clr_bits(uintptr_t addr, uint32_t mask)
+{
+    writel(readl(addr) & ~mask, addr);
+}
+
+void sun60iw2_usb1_phy_init(void)
+{
+    uint32_t val;
+
+    /* 1. Общие гейты (если ещё не подняты USB0): msi_lite2, usb_sys_ahb, usb_ref (24 МГц) */
+    set_bits(CCU_MSI_LITE2_REG, 1u << 0);
+    writel((readl(CCU_AHB_GATE_SW_CFG) | (1u << 9)) | AHB_MASTER_KEY_VALUE,
+           CCU_AHB_GATE_SW_CFG);
+    set_bits(CCU_USB_REF_CLK_REG, 1u << 31);
+
+    /* 2. Снять сбросы EHCI1/OHCI1 и открыть гейты шины + CLK_USB1 (пока RST_USB_1_PHY_RSTN ещё 0) */
+    set_bits(CCU_USB1_BGR_REG, (1u << 20) | (1u << 16));
+    set_bits(CCU_USB1_BGR_REG, (1u << 4)  | (1u << 0));
+    set_bits(CCU_USB1_CLK_REG, (1u << 31));
+    local_delay_us(10);
+
+    /* 3. Очистить SIDDQ (бит 3) в 0x04200810 */
+    clr_bits(USB1_HCI_PHY_CTRL, 1u << 3);
+
+    /* 4. Снять сброс USB1 PHY: RST_USB_1_PHY_RSTN = BIT(30) в 0x02003308 */
+    set_bits(CCU_USB1_CLK_REG, 1u << 30);
+    local_delay_us(10);
+
+    /* 5. Подстройка младших 12 бит 0x04200818 как в рабочем дампе (0x8C6) */
+    val = readl(USB1_HCI_PHY_TUNE);
+    val = (val & ~0x00000FFFu) | 0x000008C6u;
+    writel(val, USB1_HCI_PHY_TUNE);
+
+    /* 6. Passby для sun60iw2: биты 15, 11 (INCR16), 9 (INCR4), 8 (INCRX_ALIGN), 0 -> 0x00008B01 */
+    set_bits(USB1_HCI_ICR, (1u << 15) | (1u << 11) | (1u << 9) | (1u << 8) | (1u << 0));
+}
 
 #endif /* CPUSTYLE_A733 */
 
@@ -1023,7 +1079,8 @@ void ohciehci_clk_init(void)
 		//	0x0000000004200820: 0x00240000 0x00000008 0x00000003 0x00000000
 		//	0x0000000004200830: 0x00400011 0x00000000 0x00000000 0x00000000
 
-		usbphyc1_init();
+		//usbphyc1_init();
+		sun60iw2_usb1_phy_init();
 //		USBPHYC1->HCI_ICR =     	0x00008b00;	// pffset=0x000
 //		local_delay_ms(10);
 //		USBPHYC1->HCI_ICR =     	0x00008b01;	// pffset=0x000
@@ -1045,6 +1102,17 @@ void ohciehci_clk_init(void)
 //		local_delay_ms(10);
 //		* (volatile uint32_t *) (USBPHYC1_BASE + 0x024) = 0x00000008;
 //
+
+		/* 1. Снять только сброс MBUS у MSI_LITE2 (не трогая остальные биты и USB0) */
+		writel(readl(0x020025A4u) | (1u << 17), 0x020025A4u);
+
+		/* 2. Изолированный перезапуск только USB1 PHY (USB0 не затрагивается) */
+		writel(readl(0x04200810u) & ~(1u << 3), 0x04200810u); /* SIDDQ = 0 */
+		writel(0x80000000u, 0x02003308u);                     /* RST_USB_1_PHY_RSTN = 0, CLK_USB1 = 1 */
+		local_delay_us(20);
+		writel(0xC0000000u, 0x02003308u);                     /* RST_USB_1_PHY_RSTN = 1, CLK_USB1 = 1 */
+		local_delay_us(50);
+
 //		local_delay_ms(10);
 		if (local_wait32mask(& USBPHYC1->HCI_PHY_STATUS, 0x08, 0x08, 100))
 			TP();
