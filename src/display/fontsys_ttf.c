@@ -259,6 +259,13 @@ ttffont_render_char(
  */
 #include "fonts_ttf/Eurostile_ttf.h"
 
+static const hftrx_TTFfont_t ttfdesc_Eurostile_ttf_14 =
+{
+	.data = Eurostile_ttf,
+	.size = sizeof Eurostile_ttf,
+	.pixel_height = 14.0f
+};
+
 static const hftrx_TTFfont_t ttfdesc_Eurostile_ttf_24 =
 {
 	.data = Eurostile_ttf,
@@ -271,6 +278,21 @@ static const hftrx_TTFfont_t ttfdesc_Eurostile_ttf_40 =
 	.data = Eurostile_ttf,
 	.size = sizeof Eurostile_ttf,
 	.pixel_height = 40.0f
+};
+
+static ttffont_data_t unifontdata_Eurostile_ttf_14;
+
+const unifont_t unifont_Eurostile_ttf_14_raw =
+{
+	.decode = ttffont_decode,
+	.totalci = ttffont_totalci,
+	.font_drawwidthci = ttffont_width,
+	.font_drawheight = ttffont_height,
+	.font_drawci = ttffont_render_char,
+	//
+	.fontraster = & ttfdesc_Eurostile_ttf_14,
+	.fontdata = & unifontdata_Eurostile_ttf_14,
+	.label = "Eurostile_ttf_14_raw"
 };
 
 static ttffont_data_t unifontdata_Eurostile_ttf_24;
@@ -307,6 +329,20 @@ const unifont_t unifont_Eurostile_ttf_40_raw =
  * static const uint8_t my_font_ttf[] = { 0x00, 0x01, ... };
  */
 #include "fonts_ttf/DejaVuSansMono_ttf.h"
+
+static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_14 =
+{
+	.data = DejaVuSansMono_ttf,
+	.size = sizeof DejaVuSansMono_ttf,
+	.pixel_height = 14.0f
+};
+
+static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_24 =
+{
+	.data = DejaVuSansMono_ttf,
+	.size = sizeof DejaVuSansMono_ttf,
+	.pixel_height = 24.0f
+};
 
 static const hftrx_TTFfont_t ttfdesc_DejaVuSansMono_Bold_ttf_55 =
 {
@@ -350,6 +386,36 @@ const unifont_t unifont_DejaVuSansMono_Bold_ttf_40_raw =
 	.fontraster = & ttfdesc_DejaVuSansMono_Bold_ttf_40,
 	.fontdata = & unifontdata_DejaVuSansMono_Bold_ttf_40,
 	.label = "DejaVuSansMono_Bold_ttf_40_raw"
+};
+
+static ttffont_data_t unifontdata_DejaVuSansMono_Bold_ttf_24;
+
+const unifont_t unifont_DejaVuSansMono_Bold_ttf_24_raw =
+{
+	.decode = ttffont_decode,
+	.totalci = ttffont_totalci,
+	.font_drawwidthci = ttffont_width,
+	.font_drawheight = ttffont_height,
+	.font_drawci = ttffont_render_char,
+	//
+	.fontraster = & ttfdesc_DejaVuSansMono_Bold_ttf_24,
+	.fontdata = & unifontdata_DejaVuSansMono_Bold_ttf_24,
+	.label = "DejaVuSansMono_Bold_ttf_24_raw"
+};
+
+static ttffont_data_t unifontdata_DejaVuSansMono_Bold_ttf_14;
+
+const unifont_t unifont_DejaVuSansMono_Bold_ttf_14_raw =
+{
+	.decode = ttffont_decode,
+	.totalci = ttffont_totalci,
+	.font_drawwidthci = ttffont_width,
+	.font_drawheight = ttffont_height,
+	.font_drawci = ttffont_render_char,
+	//
+	.fontraster = & ttfdesc_DejaVuSansMono_Bold_ttf_14,
+	.fontdata = & unifontdata_DejaVuSansMono_Bold_ttf_14,
+	.label = "DejaVuSansMono_Bold_ttf_14_raw"
 };
 
 #endif
