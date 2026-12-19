@@ -97,115 +97,25 @@ dma_flush(const buf_vtable_t * vtbl, uintptr_t addr)
 	dcache_clean_invalidate(addr, sz);
 	return addr;
 }
-#if 0
-// Сейчас в эту память будем читать по DMA
-static uintptr_t 
-dma_invalidate16rx(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabuffer16rx() % DCACHEROWSIZE) == 0);
-	dcache_invalidate(addr, cachesize_dmabuffer16rx());
-	return addr;
-}
-
-// Сейчас эта память будет записываться по DMA куда-то
-// Потом содержимое не требуется
-static uintptr_t
-dma_flush16tx(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabuffer16tx() % DCACHEROWSIZE) == 0);
-	dcache_clean_invalidate(addr, cachesize_dmabuffer16tx());
-	return addr;
-}
-
-// Сейчас эта память будет записываться по DMA куда-то
-// Потом содержимое не требуется
-static uintptr_t
-dma_flushhdmi48tx(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabufferhdmi48tx() % DCACHEROWSIZE) == 0);
-	dcache_clean_invalidate(addr, cachesize_dmabufferhdmi48tx());
-	return addr;
-}
-
-// Сейчас в эту память будем читать по DMA
-static uintptr_t
-dma_invalidate16rx8k(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabuffer16rx8k() % DCACHEROWSIZE) == 0);
-	dcache_invalidate(addr, cachesize_dmabuffer16rx8k());
-	return addr;
-}
-
-// Сейчас эта память будет записываться по DMA куда-то
-// Потом содержимое не требуется
-static uintptr_t
-dma_flush16tx8k(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabuffer16tx8k() % DCACHEROWSIZE) == 0);
-	dcache_clean_invalidate(addr, cachesize_dmabuffer16tx8k());
-	return addr;
-}
-
-// Сейчас в эту память будем читать по DMA
-static uintptr_t
-dma_invalidate32rts192(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabufferuacinrts192() % DCACHEROWSIZE) == 0);
-	dcache_invalidate(addr,  cachesize_dmabuffer32rts192());
-	return addr;
-}
-
-// Сейчас в эту память будем читать по DMA
-uintptr_t
-dma_invalidate32rx(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabuffer32rx() % DCACHEROWSIZE) == 0);
-	dcache_invalidate(addr, cachesize_dmabuffer32rx());
-	return addr;
-}
-
-// Сейчас эта память будет записываться по DMA куда-то
-// Потом содержимое не требуется
-static uintptr_t dma_flush32tx(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabuffer32tx() % DCACHEROWSIZE) == 0);
-	dcache_clean_invalidate(addr, cachesize_dmabuffer32tx());
-	return addr;
-}
-
-// Сейчас эта память будет записываться по DMA куда-то
-// Потом содержимое не требуется
-static uintptr_t dma_flush32tx_sub(uintptr_t addr)
-{
-	ASSERT((addr % DCACHEROWSIZE) == 0);
-	ASSERT((cachesize_dmabuffer32tx_sub() % DCACHEROWSIZE) == 0);
-	dcache_clean_invalidate(addr, cachesize_dmabuffer32tx_sub());
-	return addr;
-}
-#endif
 
 #if CPUSTYLE_STM32F || CPUSTYLE_STM32MP1
 
 /* DMA word length parameter */
-#define FPGAIF_DMA_SxCR_xSIZE		0x02u	// 10: word (32-bit)
-#define FPGARTS_DMA_SxCR_xSIZE		0x02uL	// 10: word (32-bit)
-
-#if CODEC1_FRAMEBITS == 32
-	#define CODEC1_DMA_SxCR_xSIZE		0x01u	// 01: half-word (16-bit)
-
-#else /*  CODEC1_FRAMEBITS == 64 */
-	// 2*32, 2*24
-	#define CODEC1_DMA_SxCR_xSIZE		0x02u	// 10: word (32-bit)
-
-#endif /*  CODEC1_FRAMEBITS == 64 */
+static uint_fast32_t get_sxcr_size(unsigned dw)
+{
+	switch (dw)
+	{
+	case 1:
+		return 0;
+	case 2:
+		return 1;	// 01: half-word (16-bit)
+	case 4:
+		return 2;	// 10: word (32-bit)
+	default:
+		ASSERT(0);
+		return 0;
+	}
+}
 
 #define DMA_SxCR_PL_VALUE 0u		// STM32xxx DMA Priority level
 
@@ -295,7 +205,7 @@ enum
 
 uintptr_t stm32_dmaswap(volatile uint32_t * reg, uintptr_t newaddr)
 {
-	uintptr_t addr = * reg;
+	const uintptr_t addr = * reg;
 	* reg = newaddr;
 	return addr;
 }
@@ -511,8 +421,8 @@ DMA_I2S2_TX_initialize_codec1(const buf_vtable_t * vtbl)
 		0 * DMA_SxCR_PBURST_0 |	// 0: single transfer
 		1 * DMA_SxCR_DIR_0 |	// направление - память - периферия
 		1 * DMA_SxCR_MINC |		// инкремент памяти
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_MSIZE_Pos) |	// длина в памяти - 16b/32b
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_PSIZE_Pos) |	// длина в SPI_DR- 16b/32b
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_MSIZE_Pos) |	// длина в памяти - 16b/32b
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_PSIZE_Pos) |	// длина в SPI_DR- 16b/32b
 		(DMA_SxCR_PL_VALUE << DMA_SxCR_PL_Pos) |		// Priority level - High
 		0 * DMA_SxCR_CT |		// M0AR selected
 		1 * DMA_SxCR_DBM |		// double buffer mode seelcted
@@ -555,8 +465,8 @@ DMA_I2S2ext_rx_init_audio(void)
 		0 * DMA_SxCR_PBURST_0 |	// 0: single transfer
 		0 * DMA_SxCR_DIR_0 |	// 00: Peripheral-to-memory
 		1 * DMA_SxCR_MINC |		//инкремент памяти
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_MSIZE_Pos) |	// длина в памяти - 16b/32b
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_PSIZE_Pos) |	// длина в SPI_DR- 16b/32b
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_MSIZE_Pos) |	// длина в памяти - 16b/32b
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_PSIZE_Pos) |	// длина в SPI_DR- 16b/32b
 		(DMA_SxCR_PL_VALUE << DMA_SxCR_PL_Pos) |		// Priority level - High
 		0 * DMA_SxCR_CT |		// M0AR selected
 		1 * DMA_SxCR_DBM |		// double buffer mode seelcted
@@ -609,8 +519,8 @@ DMA_I2S3_RX_initialize_codec1(const buf_vtable_t * vtbl)
 		0 * DMA_SxCR_PBURST_0 |	// 0: single transfer
 		0 * DMA_SxCR_DIR_0 |	// 00: Peripheral-to-memory
 		1 * DMA_SxCR_MINC |		//инкремент памяти
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_MSIZE_Pos) |	// длина в памяти - 16b/32b
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_PSIZE_Pos) |	// длина в SPI_DR- 16b/32b
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_MSIZE_Pos) |	// длина в памяти - 16b/32b
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_PSIZE_Pos) |	// длина в SPI_DR- 16b/32b
 		(DMA_SxCR_PL_VALUE << DMA_SxCR_PL_Pos) |		// Priority level - High
 		0 * DMA_SxCR_CT |		// M0AR selected
 		1 * DMA_SxCR_DBM |		// double buffer mode seelcted
@@ -672,8 +582,8 @@ DMA_I2S2_RX_initialize_codec1(const buf_vtable_t * vtbl)
 		0 * DMA_SxCR_PBURST_0 |	// 0: single transfer
 		0 * DMA_SxCR_DIR_0 |	// 00: Peripheral-to-memory
 		1 * DMA_SxCR_MINC |		//инкремент памяти
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_MSIZE_Pos) |	// длина в памяти - 16b/32b
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_PSIZE_Pos) |	// длина в SPI_DR- 16b/32b
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_MSIZE_Pos) |	// длина в памяти - 16b/32b
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_PSIZE_Pos) |	// длина в SPI_DR- 16b/32b
 		(DMA_SxCR_PL_VALUE << DMA_SxCR_PL_Pos) |		// Priority level - High
 		0 * DMA_SxCR_CT |		// M0AR selected
 		1 * DMA_SxCR_DBM |		// double buffer mode seelcted
@@ -2795,8 +2705,8 @@ static void DMA_SAI2_A_TX_initialize_codec1(const buf_vtable_t * vtbl)
 		0 * DMA_SxCR_PBURST_0 |	// 0: single transfer
 		1 * DMA_SxCR_DIR_0 | //направление - память - периферия
 		1 * DMA_SxCR_MINC | //инкремент памяти
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_MSIZE_Pos) | //длина в памяти - 16 bit
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_PSIZE_Pos) | //длина в DR - 16 bit
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_MSIZE_Pos) | //длина в памяти - 16 bit
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_PSIZE_Pos) | //длина в DR - 16 bit
 		(DMA_SxCR_PL_VALUE << DMA_SxCR_PL_Pos) |		// Priority level - High
 		0 * DMA_SxCR_CT | // M0AR selected
 		1 * DMA_SxCR_DBM | // double buffer mode seelcted
@@ -2856,8 +2766,8 @@ static void DMA_SAI2_A_TX_initialize_fpga(const buf_vtable_t * vtbl)
 		0 * DMA_SxCR_PBURST_0 |	// 0: single transfer
 		1 * DMA_SxCR_DIR_0 | //направление - память - периферия
 		1 * DMA_SxCR_MINC | //инкремент памяти
-		(FPGAIF_DMA_SxCR_xSIZE << DMA_SxCR_MSIZE_Pos) | //длина в памяти - 32 bit
-		(FPGAIF_DMA_SxCR_xSIZE << DMA_SxCR_PSIZE_Pos) | //длина в DR - 32 bit
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_MSIZE_Pos) | //длина в памяти - 32 bit
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_PSIZE_Pos) | //длина в DR - 32 bit
 		(DMA_SxCR_PL_VALUE << DMA_SxCR_PL_Pos) |		// Priority level - High
 		0 * DMA_SxCR_CT | // M0AR selected
 		1 * DMA_SxCR_DBM | // double buffer mode seelcted
@@ -2980,8 +2890,8 @@ static void DMA_SAI2_B_RX_initialize_codec1(const buf_vtable_t * vtbl)
 		0 * DMA_SxCR_PBURST_0 |	// 0: single transfer
 		0 * DMA_SxCR_DIR_0 |	// 00: Peripheral-to-memory
 		1 * DMA_SxCR_MINC |		//инкремент памяти
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_MSIZE_Pos) | //длина в памяти - 16/32 bit
-		(CODEC1_DMA_SxCR_xSIZE << DMA_SxCR_PSIZE_Pos)  | //длина в DR - 16/32 bit
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_MSIZE_Pos) | //длина в памяти - 16/32 bit
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_PSIZE_Pos)  | //длина в DR - 16/32 bit
 		(DMA_SxCR_PL_VALUE << DMA_SxCR_PL_Pos) |		// Priority level - High
 		0 * DMA_SxCR_CT |	// M0AR selected
 		1 * DMA_SxCR_DBM |	 // double buffer mode seelcted
@@ -3042,8 +2952,8 @@ static void DMA_SAI2_B_RX_initialize_fpga(const buf_vtable_t * vtbl)
 		0 * DMA_SxCR_PBURST_0 |	// 0: single transfer
 		0 * DMA_SxCR_DIR_0 |	// 00: Peripheral-to-memory
 		1 * DMA_SxCR_MINC |		//инкремент памяти
-		(FPGAIF_DMA_SxCR_xSIZE << DMA_SxCR_MSIZE_Pos) | //длина в памяти - 32 bit
-		(FPGAIF_DMA_SxCR_xSIZE << DMA_SxCR_PSIZE_Pos)  | //длина в DR - 32 bit
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_MSIZE_Pos) | //длина в памяти - 32 bit
+		(get_sxcr_size(vtbl->dw) << DMA_SxCR_PSIZE_Pos)  | //длина в DR - 32 bit
 		(DMA_SxCR_PL_VALUE << DMA_SxCR_PL_Pos) |		// Priority level - High
 		0 * DMA_SxCR_CT |	// M0AR selected
 		1 * DMA_SxCR_DBM |	 // double buffer mode seelcted

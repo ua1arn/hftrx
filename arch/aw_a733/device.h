@@ -2767,7 +2767,10 @@ typedef struct SYSCTRL_Type
     __IOM uint32_t PCIE_REFCLK_REG;                   /*!< Offset 0x048 PCIe reference clock selection and internal multiplier control */
     __IOM uint32_t COMBPHY_CTRL_REG;                  /*!< Offset 0x04C Global analog power enable and internal LDO control for PHYs */
     __IOM uint32_t COMBPHY_ISO_REG;                   /*!< Offset 0x050 Analog pad isolation control (Clear bits [1:0] to unblock I2C to PHY) */
-         RESERVED(0x054[0x1000 - 0x0054], uint8_t)
+         RESERVED(0x054[0x0160 - 0x0054], uint8_t)
+    __IOM uint32_t RESCAL_CTRL_REG;                   /*!< Offset 0x160  */
+    __IOM uint32_t RES200_CTRL_REG;                   /*!< Offset 0x164  */
+         RESERVED(0x168[0x1000 - 0x0168], uint8_t)
 } SYSCTRL_TypeDef; /* size of structure = 0x1000 */
 /*
  * @brief S_GPIO
@@ -3157,7 +3160,8 @@ typedef struct USBPHYC_Type
     __IOM uint32_t HCI_HSIC_CTRL;                     /*!< Offset 0x018  */
          RESERVED(0x01C[0x0020 - 0x001C], uint8_t)
     __IOM uint32_t HCI_PHY_TUNE;                      /*!< Offset 0x020  */
-} USBPHYC_TypeDef; /* size of structure = 0x024 */
+    __IOM uint32_t HCI_PHY_STATUS;                    /*!< Offset 0x024  */
+} USBPHYC_TypeDef; /* size of structure = 0x028 */
 /*
  * @brief USB_EHCI_Capability
  */

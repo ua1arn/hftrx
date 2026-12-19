@@ -101,6 +101,46 @@ static uintptr_t getfilled_dmabuffer16tx(void);
 
 #include <string.h>		// for memset
 
+static __INLINE void smp_rmb(void)
+{
+#if CPUSTYLE_RISCV
+	__ASM volatile("fence r, r" : : : "memory");
+#elif defined(__CORTEX_M)
+	__ASM volatile("dmb" : : : "memory");
+#elif defined(__aarch64__)
+	__ASM volatile("dmb ishld" : : : "memory");
+#elif defined(__ARM_ARCH) && (__ARM_ARCH >= 7)
+	__ASM volatile("dmb ish" : : : "memory");
+#else
+	__ASM volatile("" : : : "memory");
+#endif
+}
+static __INLINE void smp_wmb(void)
+{
+#if CPUSTYLE_RISCV
+	__ASM volatile("fence w, w" : : : "memory");
+#elif defined(__CORTEX_M)
+	__ASM volatile("dmb" : : : "memory");
+#elif defined(__aarch64__) || (defined(__ARM_ARCH) && (__ARM_ARCH >= 7))
+	__ASM volatile("dmb ishst" : : : "memory");
+#else
+	__ASM volatile("" : : : "memory");
+#endif
+}
+
+static __INLINE void smp_mb(void)
+{
+#if CPUSTYLE_RISCV
+	__ASM volatile("fence rw, rw" : : : "memory");
+#elif defined(__CORTEX_M)
+	__ASM volatile("dmb" : : : "memory");
+#elif defined(__aarch64__) || (defined(__ARM_ARCH) && (__ARM_ARCH >= 7))
+	__ASM volatile("dmb ish" : : : "memory");
+#else
+	__ASM volatile("" : : : "memory");
+#endif
+}
+
 #if defined CODEC1_TYPE
 	adapter_t afcodecrx;		/* от микрофона */
 	adapter_t afcodectx;		/* к наушникам */
@@ -502,7 +542,7 @@ public:
 
 	// параметры реакции ресэмплера
 	int MINMLEVEL, NORMLEVEL, MAXLEVEL;
-	bool outready;
+	std::atomic<bool> outready;
 
 public:
 //	blists() :
@@ -554,6 +594,7 @@ public:
 	// сохранить в списке свободных
 	void release_buffer(element_t * addr)
 	{
+		smp_mb();
 		buffitem_t * const p = CONTAINING_RECORD(addr, buffitem_t, v);
 		ASSERT3(p->tag0 == this, __FILE__, __LINE__, name);
 		ASSERT3(p->tag2 == p, __FILE__, __LINE__, name);
@@ -570,6 +611,7 @@ public:
 	// сохранить в списке готовых
 	void save_readybuffer(element_t * addr)
 	{
+		smp_wmb();
 		buffitem_t * const p = CONTAINING_RECORD(addr, buffitem_t, v);
 		ASSERT3(p->tag0 == this, __FILE__, __LINE__, name);
 		ASSERT3(p->tag2 == p, __FILE__, __LINE__, name);
@@ -613,7 +655,7 @@ public:
 			fqout.pass(get_datasize() / (element_t::ss * element_t::nch));
 #endif /* WITHBUFFERSDEBUG */
 			IRQLSPIN_UNLOCK(& irqllock, oldIrql);
-
+			smp_rmb();
 			buffitem_t * const p = CONTAINING_RECORD(t, buffitem_t, item);
 			ASSERT3(p->tag0 == this, __FILE__, __LINE__, name);
 			ASSERT3(p->tag2 == p, __FILE__, __LINE__, name);
@@ -636,6 +678,7 @@ public:
 			ASSERT3(freecount != 0, __FILE__, __LINE__, name);
 			-- freecount;
 			IRQLSPIN_UNLOCK(& irqllock, oldIrql);
+			smp_rmb();
 			buffitem_t * const p = CONTAINING_RECORD(t, buffitem_t, item);
 			ASSERT3(p->tag0 == this, __FILE__, __LINE__, name);
 			ASSERT3(p->tag2 == p, __FILE__, __LINE__, name);
@@ -668,11 +711,13 @@ public:
 		}
 		fiforeadyupdate();
 		IRQLSPIN_UNLOCK(& irqllock, oldIrql);
+		smp_rmb();
 		return v;
 	}
 
 	void save_frees(LIST_ENTRY * list)
 	{
+		smp_mb();
 		IRQL_t oldIrql;
 
 		IRQLSPIN_LOCK_YIELD(& irqllock, & oldIrql, irqllockarg);

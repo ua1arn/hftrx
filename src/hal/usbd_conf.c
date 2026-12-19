@@ -21,7 +21,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "hardware.h"
-#include "buffers.h"
+#include "clocks.h"
 #include "formats.h"
 
 #if WITHUSBHW
@@ -677,6 +677,8 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
     arm_hardware_disable_handler(USB0_EHCI_IRQn);
     arm_hardware_disable_handler(USB0_OHCI_IRQn);
 
+	CCU->USB0_USB1_REF_CLK_REG |= (UINT32_C(1) << 31);
+
 	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 20);	// USB0_EHCI_RST
 	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 16);	// USB0_OHCI_RST
 
@@ -689,7 +691,7 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 
 	arm_hardware_set_handler_system(USB0_DEVICE_IRQn, device_OTG_HS_IRQHandler);
 
-	PRINTHEX32(* USBPHYC0);
+	//PRINTHEX32(* USBPHYC0);
 	USBPHYC0->HCI_ICR = 		0x4300CC00;	// offset=0x000
 	USBPHYC0->HCI_PHY_CTRL = 	0x00034830;	// pffset=0x010
 //  work
@@ -700,7 +702,9 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 //	04100C00: 40000000 00000000 00000000 00000000 00034818 00000000 063333D4 00000000
 //	04100C20: 00000001 00000004 00000000 00000000 00000000 00000000 00000000 00000000
 	//printhex32(0x04100800, (void *) 0x04100800, 4096);
-	printhex32(USBPHYC0_BASE, USBPHYC0, 64);
+	if (local_wait32mask(& USBPHYC0->HCI_PHY_STATUS, 0x08, 0x08, 100))
+		TP();
+	//printhex32(USBPHYC0_BASE, USBPHYC0, 64);
 
 #else
 	#error HAL_PCD_MspInit should be implemented

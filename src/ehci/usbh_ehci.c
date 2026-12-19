@@ -219,8 +219,7 @@ void usbh_ehci_init(usbh_host_t *host)
 	ehci_priv_t *const priv = &g_ehci_priv_pool[host->port_idx & 3U];
 	memset(priv, 0, sizeof(*priv));
 	host->ehci_priv = priv;
-	PRINTF("EHCI init: priv=%p async_head=%p\n", (void*) priv,
-			(void*) &priv->async_head);
+//	PRINTF("EHCI init: priv=%p async_head=%p\n", (void*) priv, (void*) &priv->async_head);
 
 	op->USBCMD &= ~EHCI_CMD_RUN;
 	const hwtimcountfast_t t0 = timestamp_get_delta(0);
@@ -722,7 +721,8 @@ static void ehci_process_completed_qhs(usbh_host_t *host, ehci_priv_t *priv)
 
 		const uint32_t rem = (last_token >> 16) & 0x7FFFU;
 		const uint32_t actual =
-				(qh->total_len >= rem) ? (qh->total_len - rem) : 0U;
+				(!is_halted && qh->total_len >= rem) ?
+						(qh->total_len - rem) : 0U;
 
 		if (qh->ep_addr != 0 && st == USBH_XFER_OK)
 		{
@@ -745,6 +745,10 @@ static void ehci_process_completed_qhs(usbh_host_t *host, ehci_priv_t *priv)
 		const uint32_t total_len = qh->total_len;
 		const usbh_xfer_cb_t cb = qh->cb;
 		void *const ctx = qh->ctx;
+		const bool fallback_ohci = (ep_addr == 0U)
+				&& (dev != NULL && dev->dev_addr == 0U && dev->hub_addr == 0U)
+				&& ((err_token & QTD_STS_XACTERR) != 0U)
+				&& (host->root_owner == USBH_HCD_EHCI);
 
 		if (is_intr)
 		{
@@ -760,6 +764,18 @@ static void ehci_process_completed_qhs(usbh_host_t *host, ehci_priv_t *priv)
 
 		IRQLSPIN_UNLOCK(&g_ehci_lock, oldIrql);
 
+		if (fallback_ohci)
+		{
+			PRINTF("EHCI root ep0 XactErr -> handing over to Companion OHCI\n");
+			if (host->root_connected && host->root_owner == USBH_HCD_EHCI)
+			{
+				usbh_hcd_on_root_disconnect(host, USBH_HCD_EHCI);
+			}
+			usbh_hcd_handover_to_ohci(host);
+			IRQLSPIN_LOCK_YIELD(&g_ehci_lock, &oldIrql, USBSYS_IRQL);
+			continue;
+		}
+
 		if (is_in)
 		{
 			ehci_dcache_finish_in(data_buf, total_len);
@@ -774,6 +790,7 @@ static void ehci_process_completed_qhs(usbh_host_t *host, ehci_priv_t *priv)
 
 	IRQLSPIN_UNLOCK(&g_ehci_lock, oldIrql);
 }
+
 
 static void ehci_rebuild_periodic_list(ehci_priv_t *priv)
 {

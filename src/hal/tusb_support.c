@@ -382,98 +382,6 @@ static void USBH_EHCI_IRQHandler(void)
 }
 #endif
 
-#if CPUSTYLE_A733
-#include <stdint.h>
-
-/* База блока HCI/PHY обёртки USB1 (USB1_EHCI_BASE + 0x800) */
-#ifndef USBPHYC1_BASE
-#define USBPHYC1_BASE                 (0x04200000UL + 0x0800UL)
-#endif
-
-#ifndef USBPHYC1
-#define USBPHYC1                      ((USBPHYC_TypeDef *)USBPHYC1_BASE)
-#endif
-
-/* Биты HCI_ICR (offset 0x000) */
-#define USBPHYC_HCI_ICR_ULPI_BYPASS_Pos     0U
-#define USBPHYC_HCI_ICR_ULPI_BYPASS_Msk     (1UL << USBPHYC_HCI_ICR_ULPI_BYPASS_Pos)
-#define USBPHYC_HCI_ICR_AHB_INCRX_ALIGN_Pos 8U
-#define USBPHYC_HCI_ICR_AHB_INCRX_ALIGN_Msk (1UL << USBPHYC_HCI_ICR_AHB_INCRX_ALIGN_Pos)
-#define USBPHYC_HCI_ICR_AHB_INCR4_Pos       9U
-#define USBPHYC_HCI_ICR_AHB_INCR4_Msk       (1UL << USBPHYC_HCI_ICR_AHB_INCR4_Pos)
-#define USBPHYC_HCI_ICR_AHB_INCR8_Pos       10U
-#define USBPHYC_HCI_ICR_AHB_INCR8_Msk       (1UL << USBPHYC_HCI_ICR_AHB_INCR8_Pos)
-
-/* Биты HCI_PHY_CTRL (offset 0x010) */
-#define USBPHYC_HCI_PHY_CTRL_SIDDQ_Pos      3U
-#define USBPHYC_HCI_PHY_CTRL_SIDDQ_Msk      (1UL << USBPHYC_HCI_PHY_CTRL_SIDDQ_Pos)
-
-/* Маска поля калибровки в HCI_PHY_TUNE (offset 0x020) */
-#define USBPHYC_HCI_PHY_TUNE_TRIM_Msk       0x000000FFUL
-
-/* Смещение и битовое поле калибровки USB1 внутри слова eFuse (уточните по DTB/BSP) */
-#ifndef SID_USB_TRIM_OFFSET
-#define SID_USB_TRIM_OFFSET           0x0000UL
-#endif
-
-#ifndef SID_USB1_TRIM_Pos
-#define SID_USB1_TRIM_Pos             0U
-#endif
-
-#ifndef SID_USB1_TRIM_Msk
-#define SID_USB1_TRIM_Msk             0x000000FFUL
-#endif
-
-uint32_t a733_sid_read_usb1_trim(void)
-{
-    uint32_t raw;
-
-    /* Если смещение не задано (0), не перезаписываем заводской дефолт HCI_PHY_TUNE */
-    if (SID_USB_TRIM_OFFSET == 0UL)
-    {
-        return 0UL;
-    }
-
-    raw = allwnr_sid_read(SID_USB_TRIM_OFFSET);
-    return (raw >> SID_USB1_TRIM_Pos) & SID_USB1_TRIM_Msk;
-}
-
-void a733_usb1_phy_init(void)
-{
-    uint32_t trim;
-
-    /* 1. Включить тактирование USB1 PHY, EHCI1, OHCI1 и снять их reset в CCU */
-//    a733_ccu_usb1_enable();
-//    a733_udelay(20U);
-
-    /* 2. Вывести аналоговую часть UTMI PHY из режима SIDDQ (power-down) */
-    USBPHYC1->HCI_PHY_CTRL &= ~USBPHYC_HCI_PHY_CTRL_SIDDQ_Msk;
-    local_delay_us(50U);
-
-    /* 3. Отключить режим HSIC (порт работает как обычный UTMI USB 2.0) */
-    USBPHYC1->HCI_HSIC_CTRL = 0UL;
-
-    /* 4. Включить UTMI bypass и burst-режимы шины AHB/MBUS */
-    USBPHYC1->HCI_ICR |= USBPHYC_HCI_ICR_ULPI_BYPASS_Msk |
-                         USBPHYC_HCI_ICR_AHB_INCRX_ALIGN_Msk |
-                         USBPHYC_HCI_ICR_AHB_INCR4_Msk |
-                         USBPHYC_HCI_ICR_AHB_INCR8_Msk;
-
-    /* 5. Применить заводскую калибровку из SID, если значение ненулевое */
-    trim = a733_sid_read_usb1_trim();
-    if (trim != 0UL)
-    {
-        USBPHYC1->HCI_PHY_TUNE =
-            (USBPHYC1->HCI_PHY_TUNE & ~USBPHYC_HCI_PHY_TUNE_TRIM_Msk) |
-            (trim & USBPHYC_HCI_PHY_TUNE_TRIM_Msk);
-    }
-
-    /* 6. Подать питание 5 В на VBUS разъёма USB1 */
-//    a733_usb1_vbus_set(1);
-//    a733_udelay(100U);
-}
-#endif /* CPUSTYLE_A733 */
-
 // Host clocks intialize
 void ohciehci_clk_init(void)
 {
@@ -926,7 +834,27 @@ void ohciehci_clk_init(void)
 		break;
 	}
 
-    // TODO: add enable clocks
+	if (0)
+	{
+	    const uint32_t ahb_master_key = 0x010000FFu;
+	    /* 1. Common gates and resets (leave USB0 device registers untouched) */
+	    CCU->MSI_LITE2_BGR_REG |= (1u << 17) | (1u << 16) | (1u << 0);
+	    CCU->AHB_MAT_CLK_GATING_REG =
+	        (CCU->AHB_MAT_CLK_GATING_REG | (1u << 9)) | ahb_master_key;
+	    CCU->USB0_USB1_REF_CLK_REG |= (1u << 31);
+	}
+	if (0)
+	{
+		volatile uint32_t *const syscfg_res = (volatile uint32_t *) 0x03000160u;
+
+		//printhex32_titled(0x03000000, (void *) 0x03000000, 512, "baremetal 0x03000000 before");
+		syscfg_res[0] = 0x00C83532u;
+		syscfg_res[1] = 0x00C80000u;
+		syscfg_res[2] = 0x00C80000u;
+		syscfg_res[3] = 0x00000080u;
+		//printhex32_titled(0x03000000, (void *) 0x03000000, 512, "baremetal 0x03000000 after init");
+	}
+   // TODO: add enable clocks
 	switch (ix)
 	{
 	case 0:
@@ -940,40 +868,69 @@ void ohciehci_clk_init(void)
 		CCU->USB0_BGR_REG |= (UINT32_C(1) << 0);	// USB0_OHCI_GATING
 		break;
 	case 1:
-		CCU->USB1_CLK_REG |= (UINT32_C(1) << 31);	// USB1_CLKEN
-		CCU->USB1_CLK_REG |= (UINT32_C(1) << 30);	// USB1_PHY_RSTN
+	    /* 2. Deassert EHCI1/OHCI1 resets, open bus gates and CLK_USB1; hold PHY1 reset */
+	    CCU->USB1_BGR_REG |= (1u << 20) | (1u << 16);
+	    CCU->USB1_BGR_REG |= (1u << 4)  | (1u << 0);
+	    CCU->USB1_CLK_REG = (CCU->USB1_CLK_REG & ~(1u << 30)) | (1u << 31);
+	    local_delay_us(10);
 
-		CCU->USB1_BGR_REG |= (UINT32_C(1) << 20);	// USB1_EHCI_RST
-		CCU->USB1_BGR_REG |= (UINT32_C(1) << 4);	// USB1_EHCI_GATING
-		CCU->USB1_BGR_REG |= (UINT32_C(1) << 16);	// USB1_OHCI_RST
-		CCU->USB1_BGR_REG |= (UINT32_C(1) << 0);	// USB1_OHCI_GATING
+	    /* 3. Clear SIDDQ (bit 3) at 0x04200810, then pulse RST_USB_1_PHY_RSTN (bit 30) */
+	    USBPHYC1->HCI_PHY_CTRL &= ~(1u << 3);
+	    CCU->USB1_CLK_REG = (1u << 31);
+	    local_delay_us(20);
+	    CCU->USB1_CLK_REG = (1u << 31) | (1u << 30);
+	    local_delay_us(50);
 		break;
 	}
     // TODO: add phy enable clocks
 	//printhex32(USBPHYC1_BASE, USBPHYC1, 64);
-	printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 before init");
 	switch (ix)
 	{
 	case 0:
 		break;
 	case 1:
-		//PRINTHEX32(* USBPHYC1);
+
+		//printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 before init");
+		//	USBPHYC1 before init @ 0000000004200800:
+		//	04200800: 00000000 00000101 00000000 00000000 00034818 00000000 063333D4 00000053
+		//	04200820: 00240000 00000004 00000003 00000000 00400011 00000000 00000000 00000000
 		//USBPHYC1->USB_CTRL |= (UINT32_C(1) << 0);	// ULPI_BYPASS
-		//a733_usb1_phy_init();
+//		a733_usb1_phy_init();
+//		printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init v0");
 		//USBPHYC0->HCI_PHY_CTRL = 	0x00034830;	// pffset=0x010
 		//PRINTHEX32(* USBPHYC1);
+		//	printhex32(USBPHYC1_BASE, USBPHYC1, 64);
+		// work system
+		//	0x0000000004200800: 0x00008b01 0x00000101 0x00000000 0x00000000
+		//	0x0000000004200810: 0x00034810 0x00000000 0x063338c6 0x00000053
+		//	0x0000000004200820: 0x00240000 0x00000008 0x00000003 0x00000000
+		//	0x0000000004200830: 0x00400011 0x00000000 0x00000000 0x00000000
+
+	    uint32_t val;
+
+
+
+	    /* 4. Update low 12 bits at 0x04200818 (HCI_HSIC_CTRL in header) to 0x8C6 */
+	    val = USBPHYC1->HCI_HSIC_CTRL;
+	    val = (val & ~0x00000FFFu) | 0x000008C6u;
+	    USBPHYC1->HCI_HSIC_CTRL = val;
+
+	    /* 5. Enable sun60iw2 passby bits (15, 11 = INCR16, 9 = INCR4, 8 = INCRX_ALIGN, 0) */
+	    USBPHYC1->HCI_ICR |= (1u << 15) | (1u << 11) | (1u << 9) | (1u << 8) | (1u << 0);
+//	    USBPHYC1->HCI_ICR = 0x00008301;
+//	    USBPHYC1->HCI_HSIC_CTRL = 0x063333D4;
+
+	    if (local_wait32mask(&USBPHYC1->HCI_PHY_STATUS, 0x08u, 0x08u, 100))
+	        TP();
+
+	    //printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
+
+		// [    0.390663] sunxi-cadence-combophy 6c00000.serdes: Sub System Version v2.0.0
+		//	upported - enabled, mode - V2i_plat-6b00000.phy:[INFO]: resistance calibration s
+		//	ccess0.390949] sunxi:phy_sunxi_plat-6b00000.phy:[INFO]: phy provider register su
+		//PRINTHEX32(* USB1_EHCI);
 		break;
 	}
-//	printhex32(USBPHYC1_BASE, USBPHYC1, 64);
-// work system
-//	0x0000000004200800: 0x0000eb01 0x00000001 0x00000000 0x00000000
-//	0x0000000004200810: 0x00034810 0x00000000 0x063338c6 0x00000053
-//	0x0000000004200820: 0x00240000 0x00000008 0x00000003 0x00000000
-//	0x0000000004200830: 0x00400011 0x00000000 0x00000000 0x00000000
-//	USBPHYC1->HCI_ICR =     	0x0000eb01;	// pffset=0x000
-//	USBPHYC1->HCI_PHY_CTRL = 	0x00034810;	// pffset=0x010
-	USBPHYC1->HCI_ICR |= 1;
-	printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
 	arm_hardware_set_handler_system(WITHUSBHW_EHCI_IRQ, USBH_EHCI_IRQHandler);
 	arm_hardware_set_handler_system(WITHUSBHW_OHCI_IRQ, USBH_OHCI_IRQHandler);
 
