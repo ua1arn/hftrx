@@ -23,6 +23,7 @@
 #include "hardware.h"
 #include "clocks.h"
 #include "formats.h"
+#include "buffers.h"	// STM32 FIFO init support
 
 #if WITHUSBHW
 

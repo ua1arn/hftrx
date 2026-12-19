@@ -4,7 +4,7 @@
  */
 
 #include "hardware.h"
-#if WITHUSBHW && defined (WITHUSBHW_HOST)
+#if WITHUSBHW && defined (WITHUSBHW_EHCI) && defined (WITHUSBHW_OHCI)
 #include "clocks.h"
 #include "usbh_uac.h"
 #include "formats.h"

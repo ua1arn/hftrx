@@ -710,11 +710,6 @@ extern "C" {
 
 	/* Cortex-M targets */
 
-	typedef uint_fast32_t IRQL_t;
-	#define IRQL_EQ(a, b) ((a) == (b))	// A имеет равный приоритет с B
-	#define IRQL_GT(a, b) ((a) < (b))	// A более приоритетно чем B
-	#define IRQL_LT(a, b) ((a) > (b))	// A менее приоритетно чем B
-
 	// The processor does not process any exception with a priority value greater than or equal to BASEPRI.
 	extern uint32_t gARM_OVERREALTIME_PRIORITY;
 	extern uint32_t gARM_REALTIME_PRIORITY;
@@ -723,16 +718,19 @@ extern "C" {
 	extern uint32_t gARM_BASEPRI_ONLY_REALTIME;
 	extern uint32_t gARM_BASEPRI_ONLY_OVERREALTIME;
 	extern uint32_t gARM_BASEPRI_ALL_ENABLED;
+	extern uint32_t gARM_ENCODER_PRIORITY;
 	// See usage of functions NVIC_PriorityGroupConfig and NVIC_SetPriorityGrouping
 	// A lower priority value indicating a higher priority of running handler
 	#define ARM_OVERREALTIME_PRIORITY	((const uint32_t) gARM_OVERREALTIME_PRIORITY)
 	#define ARM_REALTIME_PRIORITY	((const uint32_t) gARM_REALTIME_PRIORITY)
 	#define ARM_SYSTEM_PRIORITY	((const uint32_t) gARM_SYSTEM_PRIORITY)
+	#define ARM_ENCODER_PRIORITY	((const uint32_t) gARM_ENCODER_PRIORITY)
 
 
 	enum
 	{
-		PRIOv_IPC = 0,	/* Приоритет SGI прерывания для синхронизации приоритетов GIC на остальных процессорах */
+		PRIOv_ENCODER = 0,
+		PRIOv_IPC,			/* Приоритет SGI прерывания для синхронизации приоритетов GIC на остальных процессорах */
 		PRIOv_IPC_ONLY,
 		PRIOv_OVERREALTIME,
 		PRIOv_REALTIME,
@@ -749,6 +747,8 @@ extern "C" {
 	#define IRQL_SYSTEM ((NVIC_EncodePriority(NVIC_GetPriorityGrouping(), PRIOv_SYSTEM, 0) << (8 - __NVIC_PRIO_BITS)) & 0xff)	// value for __set_BASEPRI
 	#define IRQL_REALTIME ((NVIC_EncodePriority(NVIC_GetPriorityGrouping(), PRIOv_REALTIME, 0) << (8 - __NVIC_PRIO_BITS)) & 0xff)	// value for __set_BASEPRI
 	#define IRQL_OVERREALTIME ((NVIC_EncodePriority(NVIC_GetPriorityGrouping(), PRIOv_OVERREALTIME, 0) << (8 - __NVIC_PRIO_BITS)) & 0xff)	// value for __set_BASEPRI
+	#define IRQL_ENCODER ((NVIC_EncodePriority(NVIC_GetPriorityGrouping(), PRIOv_ENCODER, 0) << (8 - __NVIC_PRIO_BITS)) & 0xff)	// value for __set_BASEPRI
+	#define IRQL_IDLE ((NVIC_EncodePriority(NVIC_GetPriorityGrouping(), PRIOv_IDLE, 0) << (8 - __NVIC_PRIO_BITS)) & 0xff)	// value for __set_BASEPRI
 	#define IRQL_IPC_ONLY ((NVIC_EncodePriority(NVIC_GetPriorityGrouping(), PRIOv_IPC_ONLY, 0) << (8 - __NVIC_PRIO_BITS)) & 0xff)	// value for __set_BASEPRI
 	#define IRQL_IPC ((NVIC_EncodePriority(NVIC_GetPriorityGrouping(), PRIOv_IPC, 0) << (8 - __NVIC_PRIO_BITS)) & 0xff)	// value for __set_BASEPRI
 
@@ -757,6 +757,18 @@ extern "C" {
 
 	#define global_enableIRQ() do { __enable_irq(); } while (0)
 	#define global_disableIRQ() do { __disable_irq(); } while (0)
+
+	typedef uint_fast32_t IRQL_t;
+	#define IRQL_EQ(a, b) ((a) == (b))	// A имеет равный приоритет с B
+	#define IRQL_GT(a, b) ((a) > (b))	// A более приоритетно чем B
+	#define IRQL_GE(a, b) ((a) >= (b))	// A более приоритетно чем B или равно
+	#define IRQL_LT(a, b) ((a) < (b))	// A менее приоритетно чем B
+	#define IRQL_LE(a, b) ((a) <= (b))	// A менее приоритетно чем B или равно
+	#define IRQL_GET_RUNNING() 0//(GIC_GetRunningPriority())	// возвращает в формате, совпадающим с IRQL_t
+	#define IRQL_GET_CURRENT() 0//(GIC_GetInterfacePriorityMask())	// возвращает в формате, совпадающим с IRQL_t
+	#define IRQL_HIGHEST 		IRQL_ENCODER
+	#define IRQL_LOWEST 		IRQL_IDLE
+	#define IRQL_DECREMENT(v) 	((v) + (1 << ((8 - __NVIC_PRIO_BITS) + 1)))	// получить значение следующего, меньшего приоритета
 
 	/* получение адреса для атомарного доступа к битам (с) demiurg_spb */
 	/*

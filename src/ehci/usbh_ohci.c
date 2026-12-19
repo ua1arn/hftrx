@@ -5,6 +5,7 @@
  */
 
 #include "hardware.h"
+#if WITHUSBHW && defined (WITHUSBHW_EHCI) && defined (WITHUSBHW_OHCI)
 #include "buffers.h"
 #include "clocks.h"
 #include "usbh_hcd_priv.h"
@@ -955,3 +956,4 @@ void usbh_ohci_irq(usbh_host_t *host)
 		ohci_process_done_queue(regs, priv);
 	}
 }
+#endif

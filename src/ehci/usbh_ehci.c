@@ -5,6 +5,7 @@
  */
 
 #include "hardware.h"
+#if WITHUSBHW && defined (WITHUSBHW_EHCI) && defined (WITHUSBHW_OHCI)
 #include "clocks.h"
 #include "usbh_hcd_priv.h"
 #include "formats.h"
@@ -1351,3 +1352,4 @@ void usbh_ehci_irq(usbh_host_t *host)
 	}
 }
 
+#endif

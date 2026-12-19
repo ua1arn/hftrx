@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if WITHUSBHW && defined (WITHUSBHW_EHCI) && defined (WITHUSBHW_OHCI)
 #include "clocks.h"
 #include "usbh_core.h"
 #include "formats.h"
@@ -298,3 +299,4 @@ void usbh_core_on_device_detached(usbh_dev_t *dev)
     usbh_hid_disconnect(dev);
     usbh_msc_disconnect(dev);
 }
+#endif

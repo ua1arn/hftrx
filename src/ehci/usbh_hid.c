@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if WITHUSBHW && defined (WITHUSBHW_EHCI) && defined (WITHUSBHW_OHCI)
 #include "clocks.h"
 #include "usbh_hid.h"
 #include "formats.h"
@@ -595,3 +596,4 @@ void usbh_hid_disconnect(usbh_dev_t *dev)
     }
     dev->hid_ctx = NULL;
 }
+#endif

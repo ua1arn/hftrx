@@ -3,6 +3,8 @@
  * Unified Host Controller Dispatcher & EHCI/OHCI Companion Port Router
  */
 
+#include "hardware.h"
+#if WITHUSBHW && defined (WITHUSBHW_EHCI) && defined (WITHUSBHW_OHCI)
 #include "usbh_hcd_priv.h"
 #include "usbh_hub.h"
 #include "formats.h"
@@ -327,3 +329,4 @@ void usbh_isoc_stop(usbh_dev_t *dev, uint8_t ep_addr)
         usbh_ohci_isoc_stop(dev, ep_addr);
     }
 }
+#endif

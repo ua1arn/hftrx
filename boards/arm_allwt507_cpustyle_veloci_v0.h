@@ -630,6 +630,8 @@
 
 #endif /* (WITHCAT && WITHCAT_MUX && WITHUART5HW) */
 
+#define EMMCHARD_FREQ (allwnr_t507_get_smhc2_freq())
+
 #if WITHSDHCHW && WITHSDHC0HW
 	// SD CARD
 	#define USERFIRSTSBLOCK 0

@@ -1877,6 +1877,18 @@ void save_dmabufferuacout48(uintptr_t addr)
 	uacout48.save_readybuffer(p);
 }
 
+const buf_vtable_t dmabufferuacout48_vtable =
+{
+	allocate_dmabufferuacout48,
+	getfilled_dmabufferuacout48,
+	release_dmabufferuacout48,
+	save_dmabufferuacout48,
+	cachesize_dmabufferuacout48,
+	datasize_dmabufferuacout48,
+	uacout48_t::ss,
+	"dmabufferuacout48_vtable"
+};
+
 // Возвращает количество элементов буфера, обработанных за вызов
 static unsigned getcbf_dmabufferuacout48(uint8_t * b, FLOAT_t * dest)
 {
@@ -1963,7 +1975,8 @@ int_fast32_t datasize_dmabuffereth0io(void) /* parameter for DMA Ethernet0 buffe
 }
 
 #endif
-#if WITHUSBHW && defined (WITHUSBHW_HOST)
+
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI))
 
 // USB HOST AUDIO OUT (Host DSP -> Device)
 
@@ -2052,7 +2065,7 @@ const buf_vtable_t g_uac_host_out48_vt = {
 };
 #endif
 
-#if WITHUSBHW && defined (WITHUSBHW_HOST)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI))
 
 // USB HOST AUDIO IN (Device -> Host DSP)
 
@@ -3831,6 +3844,19 @@ void release_dmabufferuacinX(uintptr_t addr)
 
 	}
 }
+
+const buf_vtable_t dmabufferuacin48_vtable =
+{
+	allocate_dmabufferuacin48,
+	getfilled_dmabufferuacin48,
+	release_dmabufferuacin48,
+	save_dmabufferuacin48,
+	cachesize_dmabufferuacin48,
+	datasize_dmabufferuacin48,
+	uacin48_t::ss,
+	"dmabufferuacin48_vtable"
+};
+
 #endif /* WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE) */
 
 // Выдача в USB UAC (Device)
@@ -5553,30 +5579,6 @@ const buf_vtable_t dmabuffer32tx_sub_vtable =
 	"dmabuffer32tx_sub_vtable"
 };
 #endif
-
-const buf_vtable_t dmabufferuacout48_vtable =
-{
-	allocate_dmabufferuacout48,
-	getfilled_dmabufferuacout48,
-	release_dmabufferuacout48,
-	save_dmabufferuacout48,
-	cachesize_dmabufferuacout48,
-	datasize_dmabufferuacout48,
-	uacout48_t::ss,
-	"dmabufferuacout48_vtable"
-};
-
-const buf_vtable_t dmabufferuacin48_vtable =
-{
-	allocate_dmabufferuacin48,
-	getfilled_dmabufferuacin48,
-	release_dmabufferuacin48,
-	save_dmabufferuacin48,
-	cachesize_dmabufferuacin48,
-	datasize_dmabufferuacin48,
-	uacin48_t::ss,
-	"dmabufferuacin48_vtable"
-};
 
 
 #endif

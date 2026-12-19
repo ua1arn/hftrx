@@ -4,6 +4,7 @@
  */
 
 #include "hardware.h"
+#if WITHUSBHW && defined (WITHUSBHW_EHCI) && defined (WITHUSBHW_OHCI)
 #include "buffers.h"
 #include "usbh_bt.h"
 #include "formats.h"
@@ -824,3 +825,4 @@ void usbh_bt_disconnect(usbh_dev_t *dev)
 	dev->bt_ctx = NULL;
 	usbh_bt_on_detached();
 }
+#endif

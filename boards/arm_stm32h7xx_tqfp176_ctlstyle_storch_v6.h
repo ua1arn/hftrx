@@ -11,6 +11,8 @@
 #ifndef ARM_STM32H7XX_TQFP176_CTLSTYLE_STORCH_V6_H_INCLUDED
 #define ARM_STM32H7XX_TQFP176_CTLSTYLE_STORCH_V6_H_INCLUDED 1
 
+	#define WITHBRANDSTR "Storch"
+
 	#if ! defined(STM32H743xx) && ! defined(STM32H745xx)
 		#error Wrong CPU selected. STM32H743xx or STM32H745xx expected
 	#endif /* ! defined(STM32H743xx) && ! defined(STM32H745xx) */

@@ -5,6 +5,7 @@
  */
 
 #include "hardware.h"
+#if WITHUSBHW && defined (WITHUSBHW_EHCI) && defined (WITHUSBHW_OHCI)
 #include "clocks.h"
 #include "usbh_msc.h"
 #include "formats.h"
@@ -851,3 +852,4 @@ bool usbh_msc_write_sectors(uint8_t lun_idx, usbh_lba_t lba, uint16_t count,
 	return msc_submit_scsi(msc, cdb, cdb_len, false, (void*) buf,
 			(uint32_t) count * msc->block_size, cb, ctx);
 }
+#endif

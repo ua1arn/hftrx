@@ -1816,11 +1816,11 @@ void RAMFUNC_NONILINE DMA2_Stream5_IRQHandler_fpga_rx(void)
 		const uint_fast8_t b = (DMA2_Stream5->CR & DMA_SxCR_CT) != 0;
 		if (b != 0)
 		{
-			save_dmabuffer32rx(stm32_dmaswap(& DMA2_Stream5->M0AR, dma_invalidate(vtbl, vtbl->allocate())));
+			vtbl->save(stm32_dmaswap(& DMA2_Stream5->M0AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 		else
 		{
-			save_dmabuffer32rx(stm32_dmaswap(& DMA2_Stream5->M1AR, dma_invalidate(vtbl, vtbl->allocate())));
+			vtbl->save(stm32_dmaswap(& DMA2_Stream5->M1AR, dma_invalidate(vtbl, vtbl->allocate())));
 		}
 	}
 
@@ -1841,11 +1841,11 @@ void DMA2_Stream1_IRQHandler_fpga_tx(void)
 		const uint_fast8_t b = (DMA2_Stream1->CR & DMA_SxCR_CT) != 0;
 		if (b != 0)
 		{
-			release_dmabuffer32tx(stm32_dmaswap(& DMA2_Stream1->M0AR, dma_flush32tx(getfilled_dmabuffer32tx())));
+			vtbl->release(stm32_dmaswap(& DMA2_Stream1->M0AR, dma_flush(vtbl, vtbl->getfilled())));
 		}
 		else
 		{
-			release_dmabuffer32tx(stm32_dmaswap(& DMA2_Stream1->M1AR, dma_flush32tx(getfilled_dmabuffer32tx())));
+			vtbl->release(stm32_dmaswap(& DMA2_Stream1->M1AR, dma_flush(vtbl, vtbl->getfilled())));
 		}
 	}
 
@@ -1856,7 +1856,7 @@ void DMA2_Stream1_IRQHandler_fpga_tx(void)
 // DMA по передаче SAI1 - инициализация
 // TX	SAI1_A	DMA2	Stream 1	Channel 0
 // Use dcache_clean
-static void DMA_SAI1_A_TX_initialize_fpga(void)
+static void DMA_SAI1_A_TX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	/* SAI1_A - Stream1, Channel0 */ 
 	/* DMA для передачи по I2S2*/
@@ -1882,8 +1882,8 @@ static void DMA_SAI1_A_TX_initialize_fpga(void)
 
 #endif /* CPUSTYLE_STM32MP1 */
 
-	DMA2_Stream1->M0AR = dma_flush32tx(allocate_dmabuffer32tx());
-	DMA2_Stream1->M1AR = dma_flush32tx(allocate_dmabuffer32tx());
+	DMA2_Stream1->M0AR = dma_invalidate(vtbl, vtbl->allocate());
+	DMA2_Stream1->M1AR = dma_invalidate(vtbl, vtbl->allocate());
 	DMA2_Stream1->NDTR = (DMA2_Stream1->NDTR & ~ DMA_SxNDT) |
 		(DMABUFFSIZE32TX * DMA_SxNDT_0);
 
@@ -1919,7 +1919,7 @@ static void DMA_SAI1_A_TX_initialize_fpga(void)
 
 /* DMA для прёма по SAI_1_B  - инициализация */
 // RX	SAI1_B	DMA2	Stream 5	Channel 0
-static void DMA_SAI1_B_RX_initialize_fpga(void)
+static void DMA_SAI1_B_RX_initialize_fpga(const buf_vtable_t * vtbl)
 {
 	/* SAI1_B - Stream5, Channel0 */ 
 #if CPUSTYLE_STM32MP1
@@ -1982,7 +1982,7 @@ static void DMA_SAI1_B_RX_initialize_fpga(void)
 	DMA2_Stream5->CR |= DMA_SxCR_EN;
 }
 
-static void hardware_sai1_master_duplex_initialize_v3d_fpga(void)		/* инициализация SAI1 на STM32F4xx */
+static void hardware_sai1_master_duplex_initialize_v3d_fpga(const buf_vtable_t * vtbl)		/* инициализация SAI1 на STM32F4xx */
 {
 	hardware_sai1_sai2_clock_selection();
 
