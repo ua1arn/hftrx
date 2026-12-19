@@ -819,7 +819,7 @@ void ohciehci_clk_init(void)
 	#warning CPUSTYLE_A133 To be done
 
 #elif CPUSTYLE_A733
-	#warning CPUSTYLE_A733 To be done
+	//#warning CPUSTYLE_A733 To be done
 	const unsigned ix = WITHUSBHW_EHCI_IX;	// 0 - EHCI0/OHCI0
 	switch (ix)
 	{
