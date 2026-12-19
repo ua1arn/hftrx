@@ -49,8 +49,8 @@ void usbh_host_init(usbh_host_t *host,
         return;
     }
 
-    PRINTF("usbh_host_init: ehci_cap_base=%p, ehci_op_base=%p, ohci_base=%p, port_idx=%u\n",
-           (void *)ehci_cap_base, (void *)ehci_op_base, (void *)ohci_base, (unsigned)port_idx);
+//    PRINTF("usbh_host_init: ehci_cap_base=%p, ehci_op_base=%p, ohci_base=%p, port_idx=%u\n",
+//           (void *)ehci_cap_base, (void *)ehci_op_base, (void *)ohci_base, (unsigned)port_idx);
 
     memset(host, 0, sizeof(*host));
     host->ehci_cap   = (USB_EHCI_Capability_TypeDef *)ehci_cap_base;

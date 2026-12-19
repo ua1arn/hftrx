@@ -219,8 +219,7 @@ void usbh_ehci_init(usbh_host_t *host)
 	ehci_priv_t *const priv = &g_ehci_priv_pool[host->port_idx & 3U];
 	memset(priv, 0, sizeof(*priv));
 	host->ehci_priv = priv;
-	PRINTF("EHCI init: priv=%p async_head=%p\n", (void*) priv,
-			(void*) &priv->async_head);
+//	PRINTF("EHCI init: priv=%p async_head=%p\n", (void*) priv, (void*) &priv->async_head);
 
 	op->USBCMD &= ~EHCI_CMD_RUN;
 	const hwtimcountfast_t t0 = timestamp_get_delta(0);

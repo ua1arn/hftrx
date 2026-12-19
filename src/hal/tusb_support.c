@@ -834,6 +834,7 @@ void ohciehci_clk_init(void)
 		break;
 	}
 
+	if (0)
 	{
 	    const uint32_t ahb_master_key = 0x010000FFu;
 	    /* 1. Common gates and resets (leave USB0 device registers untouched) */
@@ -842,7 +843,18 @@ void ohciehci_clk_init(void)
 	        (CCU->AHB_MAT_CLK_GATING_REG | (1u << 9)) | ahb_master_key;
 	    CCU->USB0_USB1_REF_CLK_REG |= (1u << 31);
 	}
-    // TODO: add enable clocks
+	if (0)
+	{
+		volatile uint32_t *const syscfg_res = (volatile uint32_t *) 0x03000160u;
+
+		//printhex32_titled(0x03000000, (void *) 0x03000000, 512, "baremetal 0x03000000 before");
+		syscfg_res[0] = 0x00C83532u;
+		syscfg_res[1] = 0x00C80000u;
+		syscfg_res[2] = 0x00C80000u;
+		syscfg_res[3] = 0x00000080u;
+		//printhex32_titled(0x03000000, (void *) 0x03000000, 512, "baremetal 0x03000000 after init");
+	}
+   // TODO: add enable clocks
 	switch (ix)
 	{
 	case 0:
@@ -878,16 +890,6 @@ void ohciehci_clk_init(void)
 		break;
 	case 1:
 
-	{
-		volatile uint32_t *const syscfg_res = (volatile uint32_t *) 0x03000160u;
-
-	    //printhex32_titled(0x03000000, (void *) 0x03000000, 512, "baremetal 0x03000000 before");
-		syscfg_res[0] = 0x00C83532u;
-		syscfg_res[1] = 0x00C80000u;
-		syscfg_res[2] = 0x00C80000u;
-		syscfg_res[3] = 0x00000080u;
-	    //printhex32_titled(0x03000000, (void *) 0x03000000, 512, "baremetal 0x03000000 after init");
-	}
 		//printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 before init");
 		//	USBPHYC1 before init @ 0000000004200800:
 		//	04200800: 00000000 00000101 00000000 00000000 00034818 00000000 063333D4 00000053

@@ -102,7 +102,6 @@ static void dpc_0p01_s_timer_fn(void * ctx)
 	btstack_run_loop_embedded_execute_once();
 }
 
-static dpcobj_t dpc_mainloop;
 
 static void dpc_bt_init_fn(void * ctx)
 {
@@ -116,6 +115,7 @@ static void dpc_bt_deinit_fn(void * ctx)
     hci_power_control(HCI_POWER_OFF);
 }
 
+static dpcobj_t dpc_mainloop;
 static dpcobj_t dpc_attached;
 static dpcobj_t dpc_detached;
 
@@ -134,23 +134,23 @@ void usbh_bt_on_detached(void)
 /* Bluetooth initialize */
 void bt_initialize(void)
 {
-	PRINTF("bt_initialize start\n");
+	//PRINTF("bt_initialize start\n");
 	btstack_baremetal_init();
 	dpcobj_initialize(& dpc_attached, dpc_bt_init_fn, NULL, "dpc_attached");
 	dpcobj_initialize(& dpc_detached, dpc_bt_deinit_fn, NULL, "dpc_detached");
 	dpcobj_initialize(& dpc_mainloop, dpc_0p01_s_timer_fn, NULL, "dpc_mainloop");
 	board_dpc_addentry(& dpc_mainloop, board_dpc_coreid());
 
-	PRINTF("bt_initialize done\n");
+	//PRINTF("bt_initialize done\n");
 }
 
 void bt_deinitialize(void)
 {
-	PRINTF("bt_deinitialize start\n");
+	//PRINTF("bt_deinitialize start\n");
 	board_dpc_delentry(& dpc_mainloop);
 	btstack_baremetal_deinit();
 
-	PRINTF("bt_deinitialize done\n");
+	//PRINTF("bt_deinitialize done\n");
 }
 
 
