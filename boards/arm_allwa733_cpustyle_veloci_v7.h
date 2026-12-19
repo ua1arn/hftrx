@@ -79,6 +79,12 @@
 		0x18, 0x03, 0x1a
 
 
+	// Also need WITHUSESDCARD
+	#define WITHSDHCHW	1		/* Hardware SD HOST CONTROLLER */
+	#define WITHSDHC0HW	1		/* TF CARD */
+	//#define WITHSDHC1HW	1		/* SDIO */
+	//#define WITHSDHC2HW	1		/* EMMC */
+
 	//#define WITHLTDCHW		1	/* Наличие контроллера дисплея с framebuffer-ом */
 	//#define WITHGPUHW	1	/* Graphic processor unit */
 	#define WITHUSBHW	1	/* Используется встроенная в процессор поддержка USB */
@@ -142,9 +148,9 @@
 
 	// Also need WITHUSESDCARD
 	#define WITHSDHCHW	1		/* Hardware SD HOST CONTROLLER */
-	//#define WITHSDHC0HW	1		/* TF CARD */
+	#define WITHSDHC0HW	1		/* TF CARD */
 	//#define WITHSDHC1HW	1		/* SDIO */
-	#define WITHSDHC2HW	1		/* EMMC */
+	//#define WITHSDHC2HW	1		/* EMMC */
 
 	//#define WITHDCDCFREQCTL	1		// Имеется управление частотой преобразователей блока питания
 	#define WITHBLPWMCTL	1		// Имеется управление яркостью подсветки дисплея через PWM
@@ -639,6 +645,8 @@
 	// SMHC0: SDC0 - TF CARD
 	// SMHC1: SDC1 - SDIO
 	// SMHC2: SDC2 - eMMC
+	// SMHC3: SDC3 - eMMC
+	#define EMMCHARD_FREQ (allwnr_a733_get_smhc3_freq())
 
 	#define	SMHCHARD_IX 0	/* 0 - SMHC0, 1: SMHC1... */
 	#define	SMHCHARD_PTR SMHC0	/* 0 - SMHC0, 1: SMHC1... */

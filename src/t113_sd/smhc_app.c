@@ -248,7 +248,7 @@ DSTATUS EMMC_Initialize (
 )
 {
 	(void)drv;
-	const bool ok = emmc_init(&emmc0, SMHC2, allwnr_t507_get_smhc2_freq());
+	const bool ok = emmc_init(&emmc0, SMHC2, EMMCHARD_FREQ);
 	if (!ok)
 	{
 		PRINTF(PSTR("EMMC_Initialize: emmc_init failure\n"));

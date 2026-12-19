@@ -356,6 +356,11 @@ uint_fast32_t allwnr_a733_get_spi2_freq(void);
 uint_fast32_t allwnr_a733_get_spi3_freq(void);
 uint_fast32_t allwnr_a733_get_spif_freq(void);
 
+uint_fast32_t allwnr_a733_get_smhc0_freq(void);
+uint_fast32_t allwnr_a733_get_smhc1_freq(void);
+uint_fast32_t allwnr_a733_get_smhc2_freq(void);
+uint_fast32_t allwnr_a733_get_smhc3_freq(void);
+
 uint_fast32_t allwnr_a733_get_hdmi_tv_freq(void);
 uint_fast32_t allwnr_a733_get_tcon_dsi0_freq(void);
 uint_fast32_t allwnr_a733_get_tcon_dsi1_freq(void);

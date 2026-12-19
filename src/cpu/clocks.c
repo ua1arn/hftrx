@@ -4612,6 +4612,26 @@ uint_fast32_t allwnr_a733_get_pll_peri0_800M_freq(void)
 	return allwnr_a733_get_sysclk24M_freq() * N / (M1 * P1);
 }
 
+uint_fast32_t allwnr_a733_get_pll_peri1_800M_freq(void)
+{
+	const uint_fast32_t pllreg = CCU->PLL_PERI1_CTRL_REG;
+	const uint_fast32_t N = UINT32_C(1) + ((pllreg >> 8) & 0xFF);
+	const uint_fast32_t P0 = UINT32_C(1) + ((pllreg >> 20) & 0x07);
+	const uint_fast32_t P1 = UINT32_C(1) + ((pllreg >> 16) & 0x07);
+	const uint_fast32_t P2 = UINT32_C(1) + ((pllreg >> 2) & 0x07);
+	const uint_fast32_t M1 = UINT32_C(1) + ((pllreg >> 1) & 0x01);
+	//	PERI1PLL2X = 24MHz*N/M1/P0.
+	//	PERI0_800M = 24MHz*N/M1/P1.
+	//	PERI0_480M = 24MHz*N/M1/P2.
+	//	PERI0_600M = PERI0PLL2X/2.
+	//	PERI0_400M = PERI0PLL2X/3.
+	//	PERI0_300M = PERI0_600M/2.
+	//	PERI0_200M = PERI0_400M/2.
+	//	PERI0_160M = PERI0_480M/3.
+	//	PERI0_150M = PERI0_300M/2.
+	return allwnr_a733_get_sysclk24M_freq() * N / (M1 * P1);
+}
+
 uint_fast32_t allwnr_a733_get_pll_peri0_480M_freq(void)
 {
 	const uint_fast32_t pllreg = CCU->PLL_PERI0_CTRL_REG;
@@ -5072,6 +5092,122 @@ uint_fast32_t allwnr_a733_get_spif_freq(void)
 		return allwnr_a733_get_pll_peri1_160M_freq() / (N * M);
 	case 0x07:
 		return allwnr_a733_get_dcxo_freq() / (N * M);
+	}
+}
+
+uint_fast32_t allwnr_a733_get_smhc0_freq(void)
+{
+	const uint_fast32_t clkreg = CCU->SMHC0_CLK_REG;
+	const uint_fast32_t N = UINT32_C(1) + ((clkreg >> 8) & 0x1F);
+	const uint_fast32_t M = UINT32_C(1) + ((clkreg >> 0) & 0x1F);
+	//	SMHC0_CLK = Clock Source/M/N.
+	//	CLK_SRC_SEL.
+	//	Clock Source Select
+	//	000: SYS_CLK24M
+	//	001: PERI0_400M
+	//	010: PERI0_300M
+	//	011: PERI1_400M
+	//	100: PERI1_300M
+	switch ((clkreg >> 24) & 0x07)
+	{
+	default:
+	case 0x00:
+		return allwnr_a733_get_sysclk24M_freq() / (N * M);
+	case 0x01:
+		return allwnr_a733_get_pll_peri0_400M_freq() / (N * M);
+	case 0x02:
+		return allwnr_a733_get_pll_peri0_300M_freq() / (N * M);
+	case 0x03:
+		return allwnr_a733_get_pll_peri1_400M_freq() / (N * M);
+	case 0x04:
+		return allwnr_a733_get_pll_peri1_300M_freq() / (N * M);
+	}
+}
+
+uint_fast32_t allwnr_a733_get_smhc1_freq(void)
+{
+	const uint_fast32_t clkreg = CCU->SMHC1_CLK_REG;
+	const uint_fast32_t N = UINT32_C(1) + ((clkreg >> 8) & 0x1F);
+	const uint_fast32_t M = UINT32_C(1) + ((clkreg >> 0) & 0x1F);
+	//	SMHC1_CLK = Clock Source/M/N.
+	//	CLK_SRC_SEL.
+	//	Clock Source Select
+	//	000: SYS_CLK24M
+	//	001: PERI0_400M
+	//	010: PERI0_300M
+	//	011: PERI1_400M
+	//	100: PERI1_300M
+	switch ((clkreg >> 24) & 0x07)
+	{
+	default:
+	case 0x00:
+		return allwnr_a733_get_sysclk24M_freq() / (N * M);
+	case 0x01:
+		return allwnr_a733_get_pll_peri0_400M_freq() / (N * M);
+	case 0x02:
+		return allwnr_a733_get_pll_peri0_300M_freq() / (N * M);
+	case 0x03:
+		return allwnr_a733_get_pll_peri1_400M_freq() / (N * M);
+	case 0x04:
+		return allwnr_a733_get_pll_peri1_300M_freq() / (N * M);
+	}
+}
+
+uint_fast32_t allwnr_a733_get_smhc2_freq(void)
+{
+	const uint_fast32_t clkreg = CCU->SMHC2_CLK_REG;
+	const uint_fast32_t N = UINT32_C(1) + ((clkreg >> 8) & 0x1F);
+	const uint_fast32_t M = UINT32_C(1) + ((clkreg >> 0) & 0x1F);
+	//	SMHC2_CLK = Clock Source/M/N.
+	//	CLK_SRC_SEL.
+	//	Clock Source Select
+	//	000: SYS_CLK24M
+	//	001: PERI0_800M
+	//	010: PERI0_600M
+	//	011: PERI1_800M
+	//	100: PERI1_600M
+	switch ((clkreg >> 24) & 0x07)
+	{
+	default:
+	case 0x00:
+		return allwnr_a733_get_sysclk24M_freq() / (N * M);
+	case 0x01:
+		return allwnr_a733_get_pll_peri0_800M_freq() / (N * M);
+	case 0x02:
+		return allwnr_a733_get_pll_peri0_600M_freq() / (N * M);
+	case 0x03:
+		return allwnr_a733_get_pll_peri1_800M_freq() / (N * M);
+	case 0x04:
+		return allwnr_a733_get_pll_peri1_600M_freq() / (N * M);
+	}
+}
+
+uint_fast32_t allwnr_a733_get_smhc3_freq(void)
+{
+	const uint_fast32_t clkreg = CCU->SMHC3_CLK_REG;
+	const uint_fast32_t N = UINT32_C(1) + ((clkreg >> 8) & 0x1F);
+	const uint_fast32_t M = UINT32_C(1) + ((clkreg >> 0) & 0x1F);
+	//	SMHC3_CLK = Clock Source/M/N.
+	//	CLK_SRC_SEL.
+	//	Clock Source Select
+	//	000: SYS_CLK24M
+	//	001: PERI0_800M
+	//	010: PERI0_600M
+	//	011: PERI1_800M
+	//	100: PERI1_600M
+	switch ((clkreg >> 24) & 0x07)
+	{
+	default:
+	case 0x00:
+		return allwnr_a733_get_sysclk24M_freq() / (N * M);
+	case 0x01:
+		return allwnr_a733_get_pll_peri0_800M_freq() / (N * M);
+	case 0x02:
+		return allwnr_a733_get_pll_peri0_600M_freq() / (N * M);
+	case 0x03:
+		return allwnr_a733_get_pll_peri1_800M_freq() / (N * M);
+	case 0x04:
+		return allwnr_a733_get_pll_peri1_600M_freq() / (N * M);
 	}
 }
 
