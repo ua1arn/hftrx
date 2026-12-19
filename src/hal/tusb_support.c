@@ -877,7 +877,18 @@ void ohciehci_clk_init(void)
 	case 0:
 		break;
 	case 1:
-		printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 before init");
+
+	{
+		volatile uint32_t *const syscfg_res = (volatile uint32_t *) 0x03000160u;
+
+	    //printhex32_titled(0x03000000, (void *) 0x03000000, 512, "baremetal 0x03000000 before");
+		syscfg_res[0] = 0x00C83532u;
+		syscfg_res[1] = 0x00C80000u;
+		syscfg_res[2] = 0x00C80000u;
+		syscfg_res[3] = 0x00000080u;
+	    //printhex32_titled(0x03000000, (void *) 0x03000000, 512, "baremetal 0x03000000 after init");
+	}
+		//printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 before init");
 		//	USBPHYC1 before init @ 0000000004200800:
 		//	04200800: 00000000 00000101 00000000 00000000 00034818 00000000 063333D4 00000053
 		//	04200820: 00240000 00000004 00000003 00000000 00400011 00000000 00000000 00000000
@@ -904,11 +915,14 @@ void ohciehci_clk_init(void)
 
 	    /* 5. Enable sun60iw2 passby bits (15, 11 = INCR16, 9 = INCR4, 8 = INCRX_ALIGN, 0) */
 	    USBPHYC1->HCI_ICR |= (1u << 15) | (1u << 11) | (1u << 9) | (1u << 8) | (1u << 0);
+//	    USBPHYC1->HCI_ICR = 0x00008301;
+//	    USBPHYC1->HCI_HSIC_CTRL = 0x063333D4;
 
 	    if (local_wait32mask(&USBPHYC1->HCI_PHY_STATUS, 0x08u, 0x08u, 100))
 	        TP();
 
-	    printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
+	    //printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
+
 		// [    0.390663] sunxi-cadence-combophy 6c00000.serdes: Sub System Version v2.0.0
 		//	upported - enabled, mode - V2i_plat-6b00000.phy:[INFO]: resistance calibration s
 		//	ccess0.390949] sunxi:phy_sunxi_plat-6b00000.phy:[INFO]: phy provider register su
