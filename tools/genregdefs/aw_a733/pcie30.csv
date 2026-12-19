@@ -14,8 +14,12 @@
 
 
 #type; COMBPHY; 
-#base; COMBPHY0 0x06C80000 
-#base; COMBPHY1 0x06CA0000 
+## address space window
+##base; COMBPHY0 0x06C80000 
+##base; COMBPHY1 0x06CA0000 
+#
+#base; COMBPHY0 0x06C01000 
+#base; COMBPHY1 0x06C02000 
 
 #regdef; COMBPHY_CFG_REG; 0x0000;
 #regdef; COMBPHY_CTRL_REG; 0x0004;

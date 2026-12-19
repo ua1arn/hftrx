@@ -933,7 +933,17 @@ void ohciehci_clk_init(void)
 	}
 	arm_hardware_set_handler_system(WITHUSBHW_EHCI_IRQ, USBH_EHCI_IRQHandler);
 	arm_hardware_set_handler_system(WITHUSBHW_OHCI_IRQ, USBH_OHCI_IRQHandler);
+	if (0)
+	{
+		CCU->SERDES_PHY_CFG_CLK_REG |= (UINT32_C(1) << 31);
+		CCU->COMBPHY0_CLK_REG |= (UINT32_C(1) << 31);	// COMBPHY0_CLK_GATING.
+		CCU->COMBPHY1_CLK_REG |= (UINT32_C(1) << 31);	// COMBPHY1_CLK_GATING.
+		printhex32_titled(COMBPHY0_BASE, COMBPHY0, 4096, "COMBPHY0");
+		printhex32_titled(COMBPHY1_BASE, COMBPHY1, 4096, "COMBPHY1");
+//		printhex32_titled(0x06C01000, (void *) 0x06C01000, 4096, "0x06C01000");
+//		printhex32_titled(0x06C02000, (void *) 0x06C02000, 4096, "0x06C02000");
 
+	}
 #else
 
 	#warning ohciehci_clk_init Not implemented for CPUSTYLE_xxxxx

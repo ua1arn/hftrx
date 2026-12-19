@@ -2878,7 +2878,7 @@
   <peripheral>
   <name>COMBPHY0</name>
   <description></description>
-  <baseAddress>0x06C80000</baseAddress>
+  <baseAddress>0x06C01000</baseAddress>
   <registers>
    <register>
     <name>COMBPHY_CFG_REG</name>
@@ -2911,7 +2911,7 @@
   </peripheral>
   <peripheral derivedFrom="COMBPHY0">
   <name>COMBPHY1</name>
-  <baseAddress>0x06CA0000</baseAddress>
+  <baseAddress>0x06C02000</baseAddress>
   </peripheral>
   <peripheral>
   <name>CPUS_INTERRUPT_CTRL</name>

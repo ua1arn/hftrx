@@ -299,8 +299,8 @@ typedef enum IRQn
 #define eDP_REG_PAD_BASE ((uintptr_t) 0x05760000)     /*!< eDP_REG_PAD  Base */
 #define PCIe_BASE ((uintptr_t) 0x06400000)            /*!< PCIe  Base */
 #define USB3P1_DRD_BASE ((uintptr_t) 0x06A00000)      /*!< USB3P1_DRD  Base */
-#define COMBPHY0_BASE ((uintptr_t) 0x06C80000)        /*!< COMBPHY  Base */
-#define COMBPHY1_BASE ((uintptr_t) 0x06CA0000)        /*!< COMBPHY  Base */
+#define COMBPHY0_BASE ((uintptr_t) 0x06C01000)        /*!< COMBPHY  Base */
+#define COMBPHY1_BASE ((uintptr_t) 0x06C02000)        /*!< COMBPHY  Base */
 #define S_PRCM_BASE ((uintptr_t) 0x07010000)          /*!< PRCM Power Reset Clock Management (PRCM) Base */
 #define WDT_CPUS_BASE ((uintptr_t) 0x07021000)        /*!< WDT  Base */
 #define S_PWM_BASE ((uintptr_t) 0x07023000)           /*!< PWM Pulse Width Modulation (PWM) module Base */
