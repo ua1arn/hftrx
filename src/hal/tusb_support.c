@@ -472,6 +472,51 @@ void a733_usb1_phy_init(void)
 //    a733_usb1_vbus_set(1);
 //    a733_udelay(100U);
 }
+
+
+#define USB1_BASE               0x04200000u
+#define SUNXI_USB_PMU_IRQ_EN    (USB1_BASE + 0x800u)
+#define SUNXI_HCI_PHY_CTRL      (USB1_BASE + 0x810u)
+#define SUNXI_HCI_PHY_TUNE      (USB1_BASE + 0x818u)
+#define SUNXI_HCI_UTMI_STATUS   (USB1_BASE + 0x824u)
+
+#define HCI_PHY_CTRL_SIDDQ_BIT  (1u << 3)
+
+#define readl(addr)     (*((volatile uint32_t  *)(addr)))
+#define writel(v, addr) (*((volatile uint32_t  *)(addr)) = (uint32_t)(v))
+
+void usbphyc1_init(void)
+{
+    uint32_t val;
+
+    /* 1. В CCU (до доступа к 0x04200xxx):
+     *    - включить clk_usb_sys_ahb и hosc (24 МГц) для USB1
+     *    - снять reset_hci для EHCI1/OHCI1
+     *    - включить clk_bus_hci для EHCI1 (и clk_ohci при использовании OHCI1)
+     */
+    local_delay_us(10);
+
+    /* 2. Снять SIDDQ (бит 3) в 0x04200810 */
+    val = readl(SUNXI_HCI_PHY_CTRL);
+    val &= ~HCI_PHY_CTRL_SIDDQ_BIT;
+    writel(val, SUNXI_HCI_PHY_CTRL);
+
+    /* 3. В CCU снять reset_phy (shared reset для USB1 PHY) */
+    local_delay_us(10);
+
+    /* 4. Записать тюнинг младших 12 бит в 0x04200818 (как в рабочем дампе: 0x8C6) */
+    val = readl(SUNXI_HCI_PHY_TUNE);
+    val = (val & ~0x00000FFFu) | 0x000008C6u;
+    writel(val, SUNXI_HCI_PHY_TUNE);
+
+    /* 5. Включить passby для SUN60IW2: биты 15, 11, 9, 8, 0 -> 0x00008B01 */
+    val = readl(SUNXI_USB_PMU_IRQ_EN);
+    val |= (1u << 15) | (1u << 11) | (1u << 9) | (1u << 8) | (1u << 0);
+    writel(val, SUNXI_USB_PMU_IRQ_EN);
+
+    /* 6. Подать внешнее питание VBUS 5 В на порт USB1 (GPIO / регулятор) */
+}
+
 #endif /* CPUSTYLE_A733 */
 
 // Host clocks intialize
@@ -928,6 +973,9 @@ void ohciehci_clk_init(void)
 
 	{
 		CCU->USB0_USB1_REF_CLK_REG |= (UINT32_C(1) << 31);
+		CCU->USB2_BGR_REG |= (UINT32_C(1) << 16);	// USB2_RST
+		CCU->USB2_U3_UTMI_CLK_REG |= (UINT32_C(1) << 31);
+		//CCU->USB3_BGR_REG |= (UINT32_C(1) << 16);	// USB2_RST
 	}
     // TODO: add enable clocks
 	switch (ix)
@@ -974,32 +1022,37 @@ void ohciehci_clk_init(void)
 		//	0x0000000004200810: 0x00034810 0x00000000 0x063338c6 0x00000053
 		//	0x0000000004200820: 0x00240000 0x00000008 0x00000003 0x00000000
 		//	0x0000000004200830: 0x00400011 0x00000000 0x00000000 0x00000000
-		USBPHYC1->HCI_ICR =     	0x00008b01;	// pffset=0x000
-		local_delay_ms(10);
-		USBPHYC1->HCI_PHY_CTRL = 	0x00034810;	// pffset=0x010
-		local_delay_ms(10);
 
-		//* (volatile uint32_t *) (USBPHYC1_BASE + 0x010) = 0x00034810;
-		uint32_t val = * (volatile uint32_t *) (USBPHYC1_BASE + 0x010);
-		val &= ~(1u << 3);
-		* (volatile uint32_t *) (USBPHYC1_BASE + 0x010) = val;
-
-		local_delay_ms(10);
-
-		* (volatile uint32_t *) (USBPHYC1_BASE + 0x000) = 0x00008b01;
-		local_delay_ms(10);
-
-		//* (volatile uint32_t *) (USBPHYC1_BASE + 0x018) = 0x063338c6;
-		local_delay_ms(10);
-		* (volatile uint32_t *) (USBPHYC1_BASE + 0x024) = 0x00000008;
-		local_delay_ms(10);
+		usbphyc1_init();
+//		USBPHYC1->HCI_ICR =     	0x00008b00;	// pffset=0x000
+//		local_delay_ms(10);
+//		USBPHYC1->HCI_ICR =     	0x00008b01;	// pffset=0x000
+//		local_delay_ms(10);
+//		USBPHYC1->HCI_PHY_CTRL = 	0x00034810;	// pffset=0x010
+//		local_delay_ms(10);
+//
+//		//* (volatile uint32_t *) (USBPHYC1_BASE + 0x010) = 0x00034810;
+//		uint32_t val = * (volatile uint32_t *) (USBPHYC1_BASE + 0x010);
+//		val &= ~(1u << 3);
+//		* (volatile uint32_t *) (USBPHYC1_BASE + 0x010) = val;
+//
+//		local_delay_ms(10);
+//
+//		* (volatile uint32_t *) (USBPHYC1_BASE + 0x000) = 0x00008b01;
+//		local_delay_ms(10);
+//
+//		//* (volatile uint32_t *) (USBPHYC1_BASE + 0x018) = 0x063338c6;
+//		local_delay_ms(10);
+//		* (volatile uint32_t *) (USBPHYC1_BASE + 0x024) = 0x00000008;
+//
+//		local_delay_ms(10);
 		if (local_wait32mask(& USBPHYC1->HCI_PHY_STATUS, 0x08, 0x08, 100))
 			TP();
 		printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
 		// [    0.390663] sunxi-cadence-combophy 6c00000.serdes: Sub System Version v2.0.0
 		//	upported - enabled, mode - V2i_plat-6b00000.phy:[INFO]: resistance calibration s
 		//	ccess0.390949] sunxi:phy_sunxi_plat-6b00000.phy:[INFO]: phy provider register su
-		PRINTHEX32(* USB1_EHCI);
+		//PRINTHEX32(* USB1_EHCI);
 		break;
 	}
 	arm_hardware_set_handler_system(WITHUSBHW_EHCI_IRQ, USBH_EHCI_IRQHandler);

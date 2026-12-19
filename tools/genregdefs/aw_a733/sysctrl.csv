@@ -18,6 +18,9 @@
 #regdef; COMBPHY_CTRL_REG; 0x004C; Global analog power enable and internal LDO control for PHYs
 #regdef; COMBPHY_ISO_REG; 0x0050;  Analog pad isolation control (Clear bits [1:0] to unblock I2C to PHY)
 
+#regdef; RESCAL_CTRL_REG;	0x0160;	
+#regdef; RES200_CTRL_REG;	0x0164;	
+
 #regdef; align 0; 0x1000; set size
 
 #typeend;

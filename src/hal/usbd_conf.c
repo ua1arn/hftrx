@@ -691,7 +691,7 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 
 	arm_hardware_set_handler_system(USB0_DEVICE_IRQn, device_OTG_HS_IRQHandler);
 
-	PRINTHEX32(* USBPHYC0);
+	//PRINTHEX32(* USBPHYC0);
 	USBPHYC0->HCI_ICR = 		0x4300CC00;	// offset=0x000
 	USBPHYC0->HCI_PHY_CTRL = 	0x00034830;	// pffset=0x010
 //  work
@@ -704,7 +704,7 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 	//printhex32(0x04100800, (void *) 0x04100800, 4096);
 	if (local_wait32mask(& USBPHYC0->HCI_PHY_STATUS, 0x08, 0x08, 100))
 		TP();
-	printhex32(USBPHYC0_BASE, USBPHYC0, 64);
+	//printhex32(USBPHYC0_BASE, USBPHYC0, 64);
 
 #else
 	#error HAL_PCD_MspInit should be implemented

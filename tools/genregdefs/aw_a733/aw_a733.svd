@@ -16650,6 +16650,24 @@
     <access>read-write</access>
     <resetValue>0x00000000</resetValue>
    </register>
+   <register>
+    <name>RESCAL_CTRL_REG</name>
+    <displayName>RESCAL_CTRL_REG</displayName>
+    <description></description>
+    <addressOffset>0x160</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>RES200_CTRL_REG</name>
+    <displayName>RES200_CTRL_REG</displayName>
+    <description></description>
+    <addressOffset>0x164</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
   </registers>
   </peripheral>
   <peripheral>
