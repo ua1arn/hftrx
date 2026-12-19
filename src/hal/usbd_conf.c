@@ -677,6 +677,8 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
     arm_hardware_disable_handler(USB0_EHCI_IRQn);
     arm_hardware_disable_handler(USB0_OHCI_IRQn);
 
+	CCU->USB0_USB1_REF_CLK_REG |= (UINT32_C(1) << 31);
+
 	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 20);	// USB0_EHCI_RST
 	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 16);	// USB0_OHCI_RST
 

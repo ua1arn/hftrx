@@ -926,6 +926,9 @@ void ohciehci_clk_init(void)
 		break;
 	}
 
+	{
+		CCU->USB0_USB1_REF_CLK_REG |= (UINT32_C(1) << 31);
+	}
     // TODO: add enable clocks
 	switch (ix)
 	{
@@ -951,29 +954,52 @@ void ohciehci_clk_init(void)
 	}
     // TODO: add phy enable clocks
 	//printhex32(USBPHYC1_BASE, USBPHYC1, 64);
-	printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 before init");
 	switch (ix)
 	{
 	case 0:
 		break;
 	case 1:
-		//PRINTHEX32(* USBPHYC1);
+		printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 before init");
+		//	USBPHYC1 before init @ 0000000004200800:
+		//	04200800: 00000000 00000101 00000000 00000000 00034818 00000000 063333D4 00000053
+		//	04200820: 00240000 00000004 00000003 00000000 00400011 00000000 00000000 00000000
 		//USBPHYC1->USB_CTRL |= (UINT32_C(1) << 0);	// ULPI_BYPASS
-		//a733_usb1_phy_init();
+//		a733_usb1_phy_init();
+//		printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init v0");
 		//USBPHYC0->HCI_PHY_CTRL = 	0x00034830;	// pffset=0x010
 		//PRINTHEX32(* USBPHYC1);
+		//	printhex32(USBPHYC1_BASE, USBPHYC1, 64);
+		// work system
+		//	0x0000000004200800: 0x00008b01 0x00000101 0x00000000 0x00000000
+		//	0x0000000004200810: 0x00034810 0x00000000 0x063338c6 0x00000053
+		//	0x0000000004200820: 0x00240000 0x00000008 0x00000003 0x00000000
+		//	0x0000000004200830: 0x00400011 0x00000000 0x00000000 0x00000000
+		USBPHYC1->HCI_ICR =     	0x00008b01;	// pffset=0x000
+		local_delay_ms(10);
+		USBPHYC1->HCI_PHY_CTRL = 	0x00034810;	// pffset=0x010
+		local_delay_ms(10);
+
+		//* (volatile uint32_t *) (USBPHYC1_BASE + 0x010) = 0x00034810;
+		uint32_t val = * (volatile uint32_t *) (USBPHYC1_BASE + 0x010);
+		val &= ~(1u << 3);
+		* (volatile uint32_t *) (USBPHYC1_BASE + 0x010) = val;
+
+		local_delay_ms(10);
+
+		* (volatile uint32_t *) (USBPHYC1_BASE + 0x000) = 0x00008b01;
+		local_delay_ms(10);
+
+		//* (volatile uint32_t *) (USBPHYC1_BASE + 0x018) = 0x063338c6;
+		local_delay_ms(10);
+		* (volatile uint32_t *) (USBPHYC1_BASE + 0x024) = 0x00000008;
+		local_delay_ms(10);
+		printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
+		// [    0.390663] sunxi-cadence-combophy 6c00000.serdes: Sub System Version v2.0.0
+		//	upported - enabled, mode - V2i_plat-6b00000.phy:[INFO]: resistance calibration s
+		//	ccess0.390949] sunxi:phy_sunxi_plat-6b00000.phy:[INFO]: phy provider register su
+		PRINTHEX32(* USB1_EHCI);
 		break;
 	}
-//	printhex32(USBPHYC1_BASE, USBPHYC1, 64);
-// work system
-//	0x0000000004200800: 0x0000eb01 0x00000001 0x00000000 0x00000000
-//	0x0000000004200810: 0x00034810 0x00000000 0x063338c6 0x00000053
-//	0x0000000004200820: 0x00240000 0x00000008 0x00000003 0x00000000
-//	0x0000000004200830: 0x00400011 0x00000000 0x00000000 0x00000000
-//	USBPHYC1->HCI_ICR =     	0x0000eb01;	// pffset=0x000
-//	USBPHYC1->HCI_PHY_CTRL = 	0x00034810;	// pffset=0x010
-	USBPHYC1->HCI_ICR |= 1;
-	printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
 	arm_hardware_set_handler_system(WITHUSBHW_EHCI_IRQ, USBH_EHCI_IRQHandler);
 	arm_hardware_set_handler_system(WITHUSBHW_OHCI_IRQ, USBH_OHCI_IRQHandler);
 
