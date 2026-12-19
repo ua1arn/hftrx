@@ -3157,7 +3157,8 @@ typedef struct USBPHYC_Type
     __IOM uint32_t HCI_HSIC_CTRL;                     /*!< Offset 0x018  */
          RESERVED(0x01C[0x0020 - 0x001C], uint8_t)
     __IOM uint32_t HCI_PHY_TUNE;                      /*!< Offset 0x020  */
-} USBPHYC_TypeDef; /* size of structure = 0x024 */
+    __IOM uint32_t HCI_PHY_STATUS;                    /*!< Offset 0x024  */
+} USBPHYC_TypeDef; /* size of structure = 0x028 */
 /*
  * @brief USB_EHCI_Capability
  */

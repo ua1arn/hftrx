@@ -993,6 +993,8 @@ void ohciehci_clk_init(void)
 		local_delay_ms(10);
 		* (volatile uint32_t *) (USBPHYC1_BASE + 0x024) = 0x00000008;
 		local_delay_ms(10);
+		if (local_wait32mask(& USBPHYC1->HCI_PHY_STATUS, 0x08, 0x08, 100))
+			TP();
 		printhex32_titled(USBPHYC1_BASE, USBPHYC1, 64, "USBPHYC1 after init");
 		// [    0.390663] sunxi-cadence-combophy 6c00000.serdes: Sub System Version v2.0.0
 		//	upported - enabled, mode - V2i_plat-6b00000.phy:[INFO]: resistance calibration s

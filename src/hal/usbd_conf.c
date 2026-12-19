@@ -21,7 +21,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "hardware.h"
-#include "buffers.h"
+#include "clocks.h"
 #include "formats.h"
 
 #if WITHUSBHW
@@ -702,6 +702,8 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 //	04100C00: 40000000 00000000 00000000 00000000 00034818 00000000 063333D4 00000000
 //	04100C20: 00000001 00000004 00000000 00000000 00000000 00000000 00000000 00000000
 	//printhex32(0x04100800, (void *) 0x04100800, 4096);
+	if (local_wait32mask(& USBPHYC0->HCI_PHY_STATUS, 0x08, 0x08, 100))
+		TP();
 	printhex32(USBPHYC0_BASE, USBPHYC0, 64);
 
 #else

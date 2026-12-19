@@ -4,5 +4,6 @@
 #regdef; HCI_PHY_CTRL       ;0x010;
 #regdef; HCI_HSIC_CTRL      ;0x018;
 #regdef; HCI_PHY_TUNE       ;0x020;
+#regdef; HCI_PHY_STATUS     ;0x024;
 
 #typeend;
