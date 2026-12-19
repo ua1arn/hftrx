@@ -200,6 +200,18 @@ static const dzone_t dzones [] =
 	{	0,	0,	0, 0, display2_showmain,	& dzi_default, REDRSUBSET_SHOW, }, // запись подготовленного изображения на главный дисплей
 };
 
+static const dzone_t dzones_alt [] =
+{
+	{	0,	0,	0, 0, display2_preparebg,	& dzi_default, REDRSUBSET_SHOW, }, // Стирание фона
+	{	0,	0,	0, 0, display2_garmin_ui_draw,	& dzi_default, PGALL, }, // demo
+
+
+	{	0, 0, 0, 0, display2_eventmain,	& dzi_default, EVENTSUBSET(DPAGE0) | EVENTSUBSET(DPAGE1) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
+	{	0, 0, 0, 0, display2_eventmenu,	& dzi_default, EVENTSUBSET(PAGEMENU) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
+
+	{	0,	0,	0, 0, display2_showmain,	& dzi_default, REDRSUBSET_SHOW, }, // запись подготовленного изображения на главный дисплей
+};
+
 #if WITHMENU
 void display2_getmultimenu(multimenuwnd_t * p)
 {

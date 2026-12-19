@@ -308,6 +308,14 @@ typedef struct
 #endif /* defined (G2D_ROT) */
 
 #endif /* WITHLVGL */
+	void display2_garmin_ui_draw(
+		const gxdrawb_t * db,
+		uint_fast8_t xgrid,
+		uint_fast8_t ygrid,
+		uint_fast8_t xspan,
+		uint_fast8_t yspan,
+		dctx_t * pctx
+		);
 
 #ifdef __cplusplus
 }
