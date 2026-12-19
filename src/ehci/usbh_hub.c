@@ -153,7 +153,6 @@ static void hub_intr_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
 
     hub_start_intr_poll(hub);
 }
-
 static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx)
 {
     (void)ep_addr;
@@ -200,6 +199,10 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
             }
             else
             {
+                if (hub->pwr_on_2_pwr_good_ms > 0U)
+                {
+                    local_delay_ms(hub->pwr_on_2_pwr_good_ms);
+                }
                 hub_start_intr_poll(hub);
             }
             break;
@@ -249,7 +252,6 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
             }
             hub_service_next_port(hub);
             break;
-
         case HUB_STEP_CLEAR_CONN_CHG:
         {
             const uint8_t p = hub->active_port;
@@ -263,6 +265,8 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
 
             if (hub->port_status_buf & HUB_PORT_STAT_CONNECTION)
             {
+                /* USB 2.0 debounce interval (tATTDB >= 100 ms) before port reset */
+                local_delay_ms(100);
                 hub_send_port_req(hub, 0x23U, 0x03U /* SET_FEATURE */, HUB_FEAT_PORT_RESET, p,
                                   NULL, 0U, HUB_STEP_RESET_PORT);
             }
@@ -327,6 +331,8 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
                     hub->child_dev[p - 1U] = child;
                     PRINTF("USBH Hub (addr=%u tier=%u): Port %u device attached (speed=%u)\n",
                            (unsigned)dev->dev_addr, (unsigned)hub->tier, (unsigned)p, (unsigned)spd);
+                    /* USB 2.0 reset recovery time (tRSTRCY >= 10 ms) */
+                    local_delay_ms(20);
                     usbh_core_on_device_attached(child);
                 }
             }
@@ -339,7 +345,6 @@ static void hub_ctrl_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t sta
             break;
     }
 }
-
 bool usbh_hub_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len)
 {
     if (dev == NULL || cfg_desc == NULL || dev->dev_class != 0x09U)
