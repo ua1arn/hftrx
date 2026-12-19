@@ -542,7 +542,7 @@ savemenuvalue(
 	if (ismenukinddp(pd, ITEM_VALUE) && ! ismenukinddp(pd, ITEM_NOINITNVRAM))
 	{
 		unsigned nvalues;
-		const unsigned sel = pd->qselector(& nvalues, bi); // индекс параметра в массиве
+		const unsigned sel = pd->qselector(& nvalues, bi); // смещение к адресу в NVRAM
 		const nvramaddress_t nvram = pd->qnvramoffs(pd->qnvram, sel, bi);
 		const ptrdiff_t offs = pd->valoffs(sel);
 		const uint16_t * const pv16 = pd->apval16 ? pd->apval16 + offs : NULL;
@@ -581,7 +581,7 @@ raw_param_setvalue(
 	if (ismenukinddp(pd, ITEM_VALUE))
 	{
 		unsigned nvalues;
-		const unsigned sel = pd->qselector(& nvalues, bi); // индекс параметра в массиве
+		const unsigned sel = pd->qselector(& nvalues, bi); // смещение к адресу в NVRAM
 		const nvramaddress_t nvram = pd->qnvramoffs(pd->qnvram, sel, bi);
 		const ptrdiff_t offs = pd->valoffs(sel);
 		uint16_t * const pv16 = pd->apval16 ? pd->apval16 + offs : NULL;
@@ -670,7 +670,7 @@ param_val(
 	if (ismenukinddp(pd, ITEM_VALUE))
 	{
 		unsigned nvalues;
-		const unsigned sel = pd->qselector(& nvalues, bi); // индекс параметра в массиве
+		const unsigned sel = pd->qselector(& nvalues, bi); // смещение к адресу в NVRAM
 		//const nvramaddress_t nvram = pd->qnvramoffs(pd->qnvram, sel);
 		const ptrdiff_t offs = pd->valoffs(sel);
 		const uint16_t * const pv16 = pd->apval16 ? pd->apval16 + offs : NULL;
@@ -700,7 +700,7 @@ param_load(
 	if (ismenukinddp(pd, ITEM_VALUE) && ! ismenukinddp(pd, ITEM_NOINITNVRAM))
 	{
 		unsigned nvalues;
-		const unsigned sel = pd->qselector(& nvalues, bi); // индекс параметра в массиве
+		const unsigned sel = pd->qselector(& nvalues, bi); // смещение к адресу в NVRAM
 		const nvramaddress_t nvram = pd->qnvramoffs(pd->qnvram, sel, bi);
 		const ptrdiff_t offs = pd->valoffs(sel);
 		uint16_t * const pv16 = pd->apval16 ? pd->apval16 + offs : NULL;
@@ -829,7 +829,7 @@ static uint_fast8_t
 raw_param_keyclick(const struct paramdefdef * pd, const uint_fast8_t bi)
 {
 	unsigned nvalues;
-	const unsigned sel = pd->qselector(& nvalues, bi); // индекс параметра в массиве
+	const unsigned sel = pd->qselector(& nvalues, bi); // смещение к адресу в NVRAM
 	const nvramaddress_t nvram = pd->qnvramoffs(pd->qnvram, sel, bi);
 	const ptrdiff_t offs = pd->valoffs(sel);
 	uint16_t * const pv16 = pd->apval16 ? pd->apval16 + offs : NULL;
@@ -1092,7 +1092,7 @@ param_rotate_knob(const struct paramdefdef * pd, knobevent_t * e, void (* bring)
 	const uint_fast8_t bi = getbankindex_ab_forcontrols(0);	/* VFO A modifications */
 	/* редактирование паратметра */
 	unsigned nvalues;
-	const unsigned sel = pd->qselector(& nvalues, bi); // индекс параметра в массиве
+	const unsigned sel = pd->qselector(& nvalues, bi); // смещение к адресу в NVRAM
 	const nvramaddress_t nvram = pd->qnvramoffs(pd->qnvram, sel, bi);
 	const ptrdiff_t offs = pd->valoffs(sel);
 	uint16_t * const pv16 = pd->apval16 ? pd->apval16 + offs : NULL;
@@ -1152,7 +1152,7 @@ param_rotate(const struct paramdefdef * pd, int_fast32_t nrotate)
 	const uint_fast8_t bi = getbankindex_ab_forcontrols(0);	/* VFO A modifications */
 	/* редактирование паратметра */
 	unsigned nvalues;
-	const unsigned sel = pd->qselector(& nvalues, bi); // индекс параметра в массиве
+	const unsigned sel = pd->qselector(& nvalues, bi); // смещение к адресу в NVRAM
 	const nvramaddress_t nvram = pd->qnvramoffs(pd->qnvram, sel, bi);
 	const ptrdiff_t offs = pd->valoffs(sel);
 	uint16_t * const pv16 = pd->apval16 ? pd->apval16 + offs : NULL;
@@ -20181,7 +20181,7 @@ param_loadarrays(unsigned bi)
 		{
 			unsigned sel;
 			unsigned nvalues;
-			pd->qselector(& nvalues, bi);
+			pd->qselector(& nvalues, bi);	// смещение к адресу в NVRAM и их количество
 			if (pd->qnvram == MENUNONVRAM)
 				continue;
 			for (sel = 0; sel < nvalues; ++ sel)

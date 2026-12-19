@@ -745,9 +745,9 @@ typedef struct paramdefdef
 	uint16_t qbottom, qupper;	/* ограничения на редактируемое значение (upper - включая) */
 
 	nvramaddress_t qnvram;				/* Если MENUNONVRAM - только меняем в памяти */
-	unsigned (* qselector)(unsigned * count, unsigned bi);
+	unsigned (* qselector)(unsigned * count, unsigned bi);	// смещение к адресу в NVRAM
 	nvramaddress_t (* qnvramoffs)(nvramaddress_t base, unsigned sel, unsigned bi);	/* Смещение при доступе к NVRAM. Нужно при работе с настройками специфическрми для диапазона например */
-	ptrdiff_t (* valoffs)(unsigned sel);		/* индекс для работы с массивом переменных */
+	ptrdiff_t (* valoffs)(unsigned sel);		/* индекс для работы с массивом переменных в памяти */
 
 	uint16_t * apval16;			/* переменная, которую подстраиваем - если она 16 бит */
 	uint8_t * apval8;			/* переменная, которую подстраиваем  - если она 8 бит*/
