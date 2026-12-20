@@ -1244,6 +1244,8 @@ enum
 	CAT_PT_INDEX,		// ptanswer()
 	CAT_IF_INDEX,		// ifanswer()
 	CAT_FW_INDEX,		// fwanswer()
+	CAT_RD_INDEX,		// rdanswer()
+	CAT_RU_INDEX,		// ruanswer()
 #if WITHIF4DSP
 	CAT_ZY_INDEX,		// zyanswer()
 	CAT_ZZ_INDEX,		// zzanswer()
@@ -11743,7 +11745,7 @@ static const struct paramdefdef xgvfoab =
 	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
 };
 
-#define RITXITDELTA (32000)
+#define RITXITDELTA (32000)	// need 99999
 
 static int_fast32_t getrifxitbase(void)
 {
@@ -17954,6 +17956,34 @@ static void fwanswer(uint_fast8_t arg)
 	catkenwood_answer(len);
 }
 
+static void rdanswer(uint_fast8_t arg)
+{
+	static const char fmt_1 [] =
+		"RD"			// 2 characters - status information code
+		"%01d"			// P1 1 characters - 1 ~ 9: Scan speed
+		";";				// 1 char - line terminator
+
+	// answer mode
+	const uint_fast8_t len = local_snprintf_P(cat_ask_buffer, CAT_ASKBUFF_SIZE, fmt_1,
+		(int) 1
+		);
+	catkenwood_answer(len);
+}
+
+static void ruanswer(uint_fast8_t arg)
+{
+	static const char fmt_1 [] =
+		"RU"			// 2 characters - status information code
+		"%01d"			// P1 1 characters - 1 ~ 9: Scan speed
+		";";				// 1 char - line terminator
+
+	// answer mode
+	const uint_fast8_t len = local_snprintf_P(cat_ask_buffer, CAT_ASKBUFF_SIZE, fmt_1,
+		(int) 1
+		);
+	catkenwood_answer(len);
+}
+
 #if WITHIF4DSP
 static void zyanswer(uint_fast8_t arg)
 {
@@ -18494,9 +18524,9 @@ static void ifanswer(uint_fast8_t arg)
 		"IF"			// 2 characters - status information code
 		"%011ld"		// P1 11 characters - freq
 		"     "			// P2 5 chars - unused
-		"+0000"			// P3 5 chars - rit/xit freq
-		"0"				// P4 1 char - rit off/on
-		"0"				// P5 1 char - xit off/on
+		"%+04d"			// P3 5 chars - rit/xit freq
+		"%d"				// P4 1 char - rit off/on
+		"%d"				// P5 1 char - xit off/on
 		" "				// P6 1 char - not used (hundreds of channel number)
 		"00"			// P7 2 char - memory/channel
 		"%1d"			// P8 1 char - tx/rx
@@ -18511,6 +18541,9 @@ static void ifanswer(uint_fast8_t arg)
 
 	const uint_fast8_t len = local_snprintf_P(cat_ask_buffer, CAT_ASKBUFF_SIZE, fmt_5,
 		(signed long) gdialfreqs [getbankindex_tx(gtx)],
+		(int) slmin32(slmax32(param_val(& xgritxitoffset), - 9999), 9999),
+		(int) param_val(& xgsplitmode) == VFOMODES_RIT,
+		(int) param_val(& xgsplitmode) == VFOMODES_XIT,
 		(int) gtx,
 		(int) submodes [gsubmode].qcatmodecode,	// P9
 		(int) 0,	// P10: FR/FT state
@@ -18603,6 +18636,8 @@ static const canapfn catanswers [CAT_MAX_INDEX] =
 	ptanswer,
 	ifanswer,
 	fwanswer,
+	rdanswer,
+	ruanswer,
 #if WITHIF4DSP
 	zyanswer,
 	zzanswer,
@@ -19117,10 +19152,62 @@ catkenwood_processcatmsg(
 			catmux_answer_request(CAT_PA_INDEX);
 		}
 	}
+	else if (pcmd == packcmd2('R', 'C'))
+	{
+		// Clears the RIT/XIT frequency.
+		switch (param_val(& xgsplitmode))
+		{
+		case VFOMODES_RIT:
+		case VFOMODES_XIT:
+			if (cat_param_setvalue(& xgsplitmode, VFOMODES_OFF))
+			{
+				rc = 1;
+				updateboard();	/* полная перенастройка (как после смены режима) */
+			}
+			break;
+		default:
+			catmux_answer_request(CAT_BADCOMMAND_INDEX);
+			break;
+		}
+	}
+	else if (pcmd == packcmd2('R', 'D'))
+	{
+		// Sets and reads the RIT/XIT frequency Up/ Down. Also sets and reads the scan speed in Scan mode.
+		if (catpcount == 5)
+		{
+			const int_fast32_t p1 = catscanint(catp + 0, 4);	// P1: 0000 ~ 9999: Frequency (in Hz) - опечатка 9999
+			const int_fast32_t p2 = catscanint(catp + 4, 1);	// P2: 1 ~ 9: Scan speed
+			const int_fast32_t delta = - vfy32up(p1, 0, RITXITDELTA, 0);
+			if (param_setvalue(& xgritxitoffset, delta))
+				updateboard();	/* полная перенастройка (как после смены режима) */
+		}
+		else if (catpcount == 0)
+		{
+			catmux_answer_request(CAT_RD_INDEX);
+		}
+		rc = 1;
+	}
+	else if (pcmd == packcmd2('R', 'U'))
+	{
+		// Sets and reads the RIT/XIT frequency Up/ Down. Also sets and reads the scan speed in Scan mode.
+		if (catpcount == 5)
+		{
+			const int_fast32_t p1 = catscanint(catp + 0, 4);	// P1: 0000 ~ 9999: Frequency (in Hz) - опечатка 9999
+			const int_fast32_t p2 = catscanint(catp + 4, 1);	// P2: 1 ~ 9: Scan speed
+			const int_fast32_t delta = + vfy32up(p1, 0, RITXITDELTA, 0);
+			if (param_setvalue(& xgritxitoffset, delta))
+				updateboard();	/* полная перенастройка (как после смены режима) */
+		}
+		else if (catpcount == 0)
+		{
+			catmux_answer_request(CAT_RU_INDEX);
+		}
+		rc = 1;
+	}
 #if WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX
 	else if (pcmd == packcmd2('A', 'N'))
 	{
-		// in differencies from documentation, ant1=1, ant2=2
+		// ant1=1, ant2=2
 		// antenna selection set/query
 		if (cathasparam)
 		{
