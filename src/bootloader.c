@@ -319,7 +319,7 @@ void bootloader_fatfs_mainloop(void * ctx)
 	}
 	f_mount(& Fatfs, "", 0);		/* Register volume work area (never fails) */
 	// чтение файла
-	rc = f_open(& Fil, FATFSBOOTDISK_NAME IMAGENAME, FA_READ);
+	rc = f_open(& Fil, IMAGENAME, FA_READ);
 	if (rc != FR_OK)
 	{
 		PRINTF("Can not open file '%s'\n", IMAGENAME);
