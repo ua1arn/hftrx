@@ -684,10 +684,14 @@ extern "C" {
 #endif /* WITHUSBCDCACM */
 
 #if WITHUSBDMTP
-	#define MTP_HS_BINTERVAL 0x10U
+	#define MTP_HS_BINTERVAL 0x0AU
 	#define MTP_FS_BINTERVAL 0x10U
-	#define MTP_DATA_MAX_PACKET_SIZE                                 64U         /* Endpoint IN & OUT Packet size */
-	#define MTP_CMD_PACKET_SIZE                                         8U          /* Control Endpoint Packet size */
+#if WITHUSBDEV_HSDESC
+	#define MTP_DATA_MAX_PACKET_SIZE                   512U         /* Endpoint IN & OUT Packet size */
+#else
+#define MTP_DATA_MAX_PACKET_SIZE                       64U         /* Endpoint IN & OUT Packet size */
+#endif
+	#define MTP_CMD_PACKET_SIZE                        64U // 28U         /* Control Endpoint Packet size */
 #endif /* WITHUSBDMTP */
 
 #if WITHUSBHID

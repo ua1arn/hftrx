@@ -1149,7 +1149,7 @@ void USBD_MTP_OPT_SendObjectInfo(USBD_HandleTypeDef  *pdev, uint8_t *buff, uint3
     case RECEIVE_FIRST_DATA:
       tmp = buff;
 
-      (void)USBD_memcpy(ObjInfo_buff, tmp + 12U,
+      (void)memcpy(ObjInfo_buff, tmp + 12U,
                         (uint16_t)(hmtp->MaxPcktLen - MTP_CONT_HEADER_SIZE));
 
       hmtp->RECEIVE_DATA_STATUS = RECEIVE_REST_OF_DATA;
@@ -1157,13 +1157,13 @@ void USBD_MTP_OPT_SendObjectInfo(USBD_HandleTypeDef  *pdev, uint8_t *buff, uint3
 
     case RECEIVE_REST_OF_DATA:
 
-      (void)USBD_memcpy(ObjInfo_buff + len, buff, hmtp->MaxPcktLen);
+      (void)memcpy(ObjInfo_buff + len, buff, hmtp->MaxPcktLen);
 
       break;
 
     case SEND_RESPONSE:
-      (void)USBD_memcpy((uint8_t *)&ObjectInfo, ObjInfo_buff, dataLength);
-      (void)USBD_memcpy((uint8_t *)&ObjectInfo.Filename, (ObjInfo_buff + dataLength),
+      (void)memcpy((uint8_t *)&ObjectInfo, ObjInfo_buff, dataLength);
+      (void)memcpy((uint8_t *)&ObjectInfo.Filename, (ObjInfo_buff + dataLength),
                         ((uint32_t)(ObjectInfo.Filename_len) * 2U));
 
       obj_format = ObjectInfo.ObjectFormat;
@@ -1221,7 +1221,7 @@ static void MTP_Get_PayloadContent(USBD_HandleTypeDef *pdev)
   {
     case MTP_OP_GET_DEVICE_INFO:
       (void)MTP_Get_DeviceInfo();
-      (void)USBD_memcpy(buffer, (const uint8_t *)&MTP_DeviceInfo, sizeof(MTP_DeviceInfo));
+      (void)memcpy(buffer, (const uint8_t *)&MTP_DeviceInfo, sizeof(MTP_DeviceInfo));
 
       for (i = 0U; i < sizeof(MTP_StorageIDS); i++)
       {
@@ -1231,7 +1231,7 @@ static void MTP_Get_PayloadContent(USBD_HandleTypeDef *pdev)
 
     case MTP_OP_GET_STORAGE_IDS:
       (void)MTP_Get_StorageIDS();
-      (void)USBD_memcpy(buffer, (const uint8_t *)&MTP_StorageIDS, sizeof(MTP_StorageIDS));
+      (void)memcpy(buffer, (const uint8_t *)&MTP_StorageIDS, sizeof(MTP_StorageIDS));
 
       for (i = 0U; i < sizeof(MTP_StorageIDS); i++)
       {
@@ -1241,7 +1241,7 @@ static void MTP_Get_PayloadContent(USBD_HandleTypeDef *pdev)
 
     case MTP_OP_GET_STORAGE_INFO:
       (void)MTP_Get_StorageInfo(pdev);
-      (void)USBD_memcpy(buffer, (const uint8_t *)&MTP_StorageInfo, sizeof(MTP_StorageInfo));
+      (void)memcpy(buffer, (const uint8_t *)&MTP_StorageInfo, sizeof(MTP_StorageInfo));
 
       for (i = 0U; i < sizeof(MTP_StorageInfo); i++)
       {
@@ -1251,7 +1251,7 @@ static void MTP_Get_PayloadContent(USBD_HandleTypeDef *pdev)
 
     case MTP_OP_GET_OBJECT_HANDLES:
       (void)MTP_Get_ObjectHandle(pdev);
-      (void)USBD_memcpy(buffer, (const uint8_t *)&MTP_ObjectHandle, hmtp->ResponseLength);
+      (void)memcpy(buffer, (const uint8_t *)&MTP_ObjectHandle, hmtp->ResponseLength);
 
       for (i = 0U; i < hmtp->ResponseLength; i++)
       {
@@ -1265,7 +1265,7 @@ static void MTP_Get_PayloadContent(USBD_HandleTypeDef *pdev)
 
     case MTP_OP_GET_OBJECT_PROPS_SUPPORTED:
       (void)MTP_Get_ObjectPropSupp();
-      (void)USBD_memcpy(buffer, (const uint8_t *)&MTP_ObjectPropSupp, sizeof(MTP_ObjectPropSupp));
+      (void)memcpy(buffer, (const uint8_t *)&MTP_ObjectPropSupp, sizeof(MTP_ObjectPropSupp));
 
       for (i = 0U; i < sizeof(MTP_ObjectPropSupp); i++)
       {
@@ -1280,7 +1280,7 @@ static void MTP_Get_PayloadContent(USBD_HandleTypeDef *pdev)
 
     case MTP_OP_GET_OBJECT_PROP_REFERENCES:
       MTP_Ref.ref_len = 0U;
-      (void)USBD_memcpy(buffer, (const uint8_t *)&MTP_Ref.ref_len, sizeof(MTP_Ref.ref_len));
+      (void)memcpy(buffer, (const uint8_t *)&MTP_Ref.ref_len, sizeof(MTP_Ref.ref_len));
 
       for (i = 0U; i < sizeof(MTP_Ref.ref_len); i++)
       {
@@ -1303,7 +1303,7 @@ static void MTP_Get_PayloadContent(USBD_HandleTypeDef *pdev)
 
     case MTP_OP_GET_DEVICE_PROP_DESC:
       (void)MTP_Get_DevicePropDesc();
-      (void)USBD_memcpy(buffer, (const uint8_t *)&MTP_DevicePropDesc, sizeof(MTP_DevicePropDesc));
+      (void)memcpy(buffer, (const uint8_t *)&MTP_DevicePropDesc, sizeof(MTP_DevicePropDesc));
       for (i = 0U; i < sizeof(MTP_DevicePropDesc); i++)
       {
         hmtp->GenericContainer.data[i] = buffer[i];
@@ -1312,9 +1312,9 @@ static void MTP_Get_PayloadContent(USBD_HandleTypeDef *pdev)
 
     case MTP_OP_SEND_OBJECT_INFO:
       n_idx = hmtpif->GetNewIndex(obj_format);
-      (void)USBD_memcpy(hmtp->GenericContainer.data, (const uint8_t *)&storage_id, sizeof(uint32_t));
-      (void)USBD_memcpy(hmtp->GenericContainer.data + 4U, (const uint8_t *)&objhandle, sizeof(uint32_t));
-      (void)USBD_memcpy(hmtp->GenericContainer.data + 8U, (const uint8_t *)&n_idx, sizeof(uint32_t));
+      (void)memcpy(hmtp->GenericContainer.data, (const uint8_t *)&storage_id, sizeof(uint32_t));
+      (void)memcpy(hmtp->GenericContainer.data + 4U, (const uint8_t *)&objhandle, sizeof(uint32_t));
+      (void)memcpy(hmtp->GenericContainer.data + 8U, (const uint8_t *)&n_idx, sizeof(uint32_t));
       break;
 
     case MTP_OP_GET_OBJECT:
@@ -1505,7 +1505,7 @@ static void MTP_Get_ObjectPropDesc(USBD_HandleTypeDef  *pdev)
       MTP_ObjectPropDesc.DataType = MTP_DATATYPE_STR;
       MTP_ObjectPropDesc.GetSet = MTP_PROP_GET;
       MTP_FileName.FileName_len = DEFAULT_FILE_NAME_LEN;
-      (void)USBD_memcpy((void *) & (MTP_FileName.FileName), (const void *)DefaultFileName, sizeof(DefaultFileName));
+      (void)memcpy((void *) & (MTP_FileName.FileName), (const void *)DefaultFileName, sizeof(DefaultFileName));
       MTP_ObjectPropDesc.DefValue = (uint8_t *)&MTP_FileName;
       MTP_ObjectPropDesc.GroupCode = 0U;
       MTP_ObjectPropDesc.FormFlag = 0U;
@@ -1534,7 +1534,7 @@ static void MTP_Get_ObjectPropDesc(USBD_HandleTypeDef  *pdev)
       MTP_ObjectPropDesc.DataType = MTP_DATATYPE_STR;
       MTP_ObjectPropDesc.GetSet = MTP_PROP_GET;
       MTP_FileName.FileName_len = DEFAULT_FILE_NAME_LEN;
-      (void)USBD_memcpy((void *) & (MTP_FileName.FileName),
+      (void)memcpy((void *) & (MTP_FileName.FileName),
                         (const void *)DefaultFileName, sizeof(DefaultFileName));
 
       MTP_ObjectPropDesc.DefValue = (uint8_t *)&MTP_FileName;
@@ -1582,33 +1582,33 @@ static uint8_t *MTP_Get_ObjectPropValue(USBD_HandleTypeDef *pdev)
   {
     case MTP_OB_PROP_STORAGE_ID:
       MTP_PropertyValue.u32 = MTP_STORAGE_ID;
-      (void)USBD_memcpy(buf, (const uint8_t *)&MTP_PropertyValue, sizeof(uint32_t));
+      (void)memcpy(buf, (const uint8_t *)&MTP_PropertyValue, sizeof(uint32_t));
       hmtp->ResponseLength = sizeof(uint32_t);
       break;
 
     case MTP_OB_PROP_OBJECT_FORMAT:
       MTP_PropertyValue.u16 = hmtpif->GetObjectFormat(hmtp->OperationsContainer.Param1);
-      (void)USBD_memcpy(buf, (const uint8_t *)&MTP_PropertyValue, sizeof(uint16_t));
+      (void)memcpy(buf, (const uint8_t *)&MTP_PropertyValue, sizeof(uint16_t));
       hmtp->ResponseLength = sizeof(uint16_t);
       break;
 
     case MTP_OB_PROP_OBJ_FILE_NAME:
       MTP_FileName.FileName_len = hmtpif->GetObjectName_len(hmtp->OperationsContainer.Param1);
       hmtpif->GetObjectName(hmtp->OperationsContainer.Param1, MTP_FileName.FileName_len, (uint16_t *)buf);
-      (void)USBD_memcpy(MTP_FileName.FileName, (uint16_t *)buf, ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U);
+      (void)memcpy(MTP_FileName.FileName, (uint16_t *)buf, ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U);
 
       hmtp->ResponseLength = ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U;
       break;
 
     case MTP_OB_PROP_PARENT_OBJECT :
       MTP_PropertyValue.u32 = hmtpif->GetParentObject(hmtp->OperationsContainer.Param1);
-      (void)USBD_memcpy(buf, (const uint8_t *)&MTP_PropertyValue, sizeof(uint32_t));
+      (void)memcpy(buf, (const uint8_t *)&MTP_PropertyValue, sizeof(uint32_t));
       hmtp->ResponseLength = sizeof(uint32_t);
       break;
 
     case MTP_OB_PROP_OBJECT_SIZE :
       MTP_PropertyValue.u64 = hmtpif->GetObjectSize(hmtp->OperationsContainer.Param1);
-      (void)USBD_memcpy(buf, (const uint8_t *)&MTP_PropertyValue, sizeof(uint64_t));
+      (void)memcpy(buf, (const uint8_t *)&MTP_PropertyValue, sizeof(uint64_t));
       hmtp->ResponseLength = sizeof(uint64_t);
       break;
 
@@ -1639,7 +1639,7 @@ static void MTP_Get_ObjectPropList(USBD_HandleTypeDef  *pdev)
 
   MTP_PropertiesList.MTP_Properties_len = SUPP_OBJ_PROP_LEN;
   hmtp->ResponseLength = 4U;    /* size of MTP_PropertiesList.MTP_Properties_len */
-  (void)USBD_memcpy(hmtp->GenericContainer.data,
+  (void)memcpy(hmtp->GenericContainer.data,
                     (const uint8_t *)&MTP_PropertiesList.MTP_Properties_len, hmtp->ResponseLength);
 
   for (i = 0U; i < SUPP_OBJ_PROP_LEN; i++)
@@ -1667,7 +1667,7 @@ static void MTP_Get_ObjectPropList(USBD_HandleTypeDef  *pdev)
         /* MTP_FileName.FileName_len value shall be set before USBD_MTP_FS_GetObjectName */
         MTP_FileName.FileName_len = hmtpif->GetObjectName_len(hmtp->OperationsContainer.Param1);
         hmtpif->GetObjectName(hmtp->OperationsContainer.Param1, MTP_FileName.FileName_len, filename);
-        (void)USBD_memcpy(MTP_FileName.FileName, filename, ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U);
+        (void)memcpy(MTP_FileName.FileName, filename, ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U);
         MTP_PropertiesList.MTP_Properties[i].propval = (uint8_t *)&MTP_FileName;
         break;
 
@@ -1691,7 +1691,7 @@ static void MTP_Get_ObjectPropList(USBD_HandleTypeDef  *pdev)
         /* MTP_FileName.FileName_len value shall be set before USBD_MTP_FS_GetObjectName */
         MTP_FileName.FileName_len = hmtpif->GetObjectName_len(hmtp->OperationsContainer.Param1);
         hmtpif->GetObjectName(hmtp->OperationsContainer.Param1, MTP_FileName.FileName_len, filename);
-        (void)USBD_memcpy(MTP_FileName.FileName, filename, ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U);
+        (void)memcpy(MTP_FileName.FileName, filename, ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U);
         MTP_PropertiesList.MTP_Properties[i].propval = (uint8_t *)&MTP_FileName;
         break;
 
@@ -1775,7 +1775,7 @@ static void MTP_Get_ObjectInfo(USBD_HandleTypeDef  *pdev)
   /* we have to get this value before MTP_ObjectInfo.Filename */
   MTP_ObjectInfo.Filename_len = hmtpif->GetObjectName_len(hmtp->OperationsContainer.Param1);
   hmtpif->GetObjectName(hmtp->OperationsContainer.Param1, MTP_ObjectInfo.Filename_len, filename);
-  (void)USBD_memcpy(MTP_ObjectInfo.Filename, filename, ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U);
+  (void)memcpy(MTP_ObjectInfo.Filename, filename, ((uint32_t)MTP_FileName.FileName_len * 2U) + 1U);
 
   MTP_ObjectInfo.CaptureDate = 0U;
   MTP_ObjectInfo.ModificationDate = 0U;
@@ -1807,32 +1807,32 @@ static uint32_t MTP_build_data_propdesc(USBD_HandleTypeDef  *pdev, MTP_ObjectPro
   uint8_t DefValue_size = (MTP_FileName.FileName_len * 2U) + 1U;
   uint32_t dataLength = offsetof(MTP_ObjectPropDescTypeDef, DefValue);
 
-  (void)USBD_memcpy(hmtp->GenericContainer.data, (const uint8_t *)&def, dataLength);
+  (void)memcpy(hmtp->GenericContainer.data, (const uint8_t *)&def, dataLength);
 
   switch (def.DataType)
   {
     case MTP_DATATYPE_UINT16:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue, sizeof(uint16_t));
+      (void)memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue, sizeof(uint16_t));
       dataLength += sizeof(uint16_t);
       break;
 
     case MTP_DATATYPE_UINT32:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue,  sizeof(uint32_t));
+      (void)memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue,  sizeof(uint32_t));
       dataLength += sizeof(uint32_t);
       break;
 
     case MTP_DATATYPE_UINT64:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue,  sizeof(uint64_t));
+      (void)memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue,  sizeof(uint64_t));
       dataLength += sizeof(uint64_t);
       break;
 
     case MTP_DATATYPE_STR:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue,  DefValue_size);
+      (void)memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue,  DefValue_size);
       dataLength += DefValue_size;
       break;
 
     case MTP_DATATYPE_UINT128:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue, (sizeof(uint64_t) * 2U));
+      (void)memcpy(hmtp->GenericContainer.data + dataLength, def.DefValue, (sizeof(uint64_t) * 2U));
       dataLength += (sizeof(uint64_t) * 2U);
       break;
 
@@ -1840,12 +1840,12 @@ static uint32_t MTP_build_data_propdesc(USBD_HandleTypeDef  *pdev, MTP_ObjectPro
       break;
   }
 
-  (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength,
+  (void)memcpy(hmtp->GenericContainer.data + dataLength,
                     (const uint8_t *)&MTP_ObjectPropDesc.GroupCode, sizeof(MTP_ObjectPropDesc.GroupCode));
 
   dataLength += sizeof(MTP_ObjectPropDesc.GroupCode);
 
-  (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength,
+  (void)memcpy(hmtp->GenericContainer.data + dataLength,
                     (const uint8_t *)&MTP_ObjectPropDesc.FormFlag, sizeof(MTP_ObjectPropDesc.FormFlag));
 
   dataLength += sizeof(MTP_ObjectPropDesc.FormFlag);
@@ -1868,7 +1868,7 @@ static uint32_t MTP_build_data_proplist(USBD_HandleTypeDef  *pdev,
 
   dataLength = offsetof(MTP_PropertiesTypedef, propval);
 
-  (void)USBD_memcpy(hmtp->GenericContainer.data + hmtp->ResponseLength,
+  (void)memcpy(hmtp->GenericContainer.data + hmtp->ResponseLength,
                     (const uint8_t *)&proplist.MTP_Properties[idx], dataLength);
 
   dataLength += hmtp->ResponseLength;
@@ -1876,35 +1876,35 @@ static uint32_t MTP_build_data_proplist(USBD_HandleTypeDef  *pdev,
   switch (proplist.MTP_Properties[idx].Datatype)
   {
     case MTP_DATATYPE_UINT16:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength,
+      (void)memcpy(hmtp->GenericContainer.data + dataLength,
                         proplist.MTP_Properties[idx].propval, sizeof(uint16_t));
 
       dataLength += sizeof(uint16_t);
       break;
 
     case MTP_DATATYPE_UINT32:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength,
+      (void)memcpy(hmtp->GenericContainer.data + dataLength,
                         proplist.MTP_Properties[idx].propval, sizeof(uint32_t));
 
       dataLength += sizeof(uint32_t);
       break;
 
     case MTP_DATATYPE_STR:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength,
+      (void)memcpy(hmtp->GenericContainer.data + dataLength,
                         proplist.MTP_Properties[idx].propval, propval_size);
 
       dataLength += propval_size;
       break;
 
     case MTP_DATATYPE_UINT64:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength,
+      (void)memcpy(hmtp->GenericContainer.data + dataLength,
                         proplist.MTP_Properties[idx].propval, sizeof(uint64_t));
 
       dataLength += sizeof(uint64_t);
       break;
 
     case MTP_DATATYPE_UINT128:
-      (void)USBD_memcpy(hmtp->GenericContainer.data + dataLength,
+      (void)memcpy(hmtp->GenericContainer.data + dataLength,
                         proplist.MTP_Properties[idx].propval, (sizeof(uint64_t) * 2U));
 
       dataLength += (sizeof(uint64_t) * 2U);
@@ -1928,13 +1928,13 @@ static uint32_t MTP_build_data_ObjInfo(USBD_HandleTypeDef *pdev, MTP_ObjectInfoT
     USBD_MTP_HandleTypeDef * const hmtp = & mtpHandle;
   uint32_t ObjInfo_len = offsetof(MTP_ObjectInfoTypeDef, Filename);
 
-  (void)USBD_memcpy(hmtp->GenericContainer.data, (const uint8_t *)&objinfo, ObjInfo_len);
-  (void)USBD_memcpy(hmtp->GenericContainer.data + ObjInfo_len,
+  (void)memcpy(hmtp->GenericContainer.data, (const uint8_t *)&objinfo, ObjInfo_len);
+  (void)memcpy(hmtp->GenericContainer.data + ObjInfo_len,
                     (const uint8_t *)&objinfo.Filename, objinfo.Filename_len * sizeof(uint16_t));
 
   ObjInfo_len = ObjInfo_len + (objinfo.Filename_len * sizeof(uint16_t));
 
-  (void)USBD_memcpy(hmtp->GenericContainer.data + ObjInfo_len,
+  (void)memcpy(hmtp->GenericContainer.data + ObjInfo_len,
                     (const uint8_t *)&objinfo.CaptureDate, sizeof(objinfo.CaptureDate));
 
   ObjInfo_len = ObjInfo_len + sizeof(objinfo.CaptureDate);
@@ -2080,7 +2080,7 @@ uint8_t USBD_MTP_STORAGE_ReadData(USBD_HandleTypeDef  *pdev)
 //                                                                              (uint8_t *)data_buff, &MTP_DataLength);
 
       /* Add the container header to the data buffer */
-//      (void)USBD_memcpy((uint8_t *)data_buff, (uint8_t *)&hmtp->GenericContainer, MTP_CONT_HEADER_SIZE);
+//      (void)memcpy((uint8_t *)data_buff, (uint8_t *)&hmtp->GenericContainer, MTP_CONT_HEADER_SIZE);
 
       /* Start USB data transmission to the host */
 //      (void)USBD_MTP_STORAGE_SendData(pdev, (uint8_t *)data_buff,
@@ -2435,7 +2435,7 @@ static USBD_StatusTypeDef USBD_MTP_Init(USBD_HandleTypeDef *pdev, uint_fast8_t c
 
 
   /* Initialize all variables */
-  (void)USBD_memset(hmtp, 0, sizeof (USBD_MTP_HandleTypeDef));
+  (void)memset(hmtp, 0, sizeof (USBD_MTP_HandleTypeDef));
 
   /* Setup the max packet size according to selected speed */
   if (pdev->dev_speed == USBD_SPEED_HIGH)

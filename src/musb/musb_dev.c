@@ -34,7 +34,9 @@
 #if WITHUSBCDCNCM
 #include "musb_ncm.h"
 #endif
-
+#if WITHUSBDMTP
+#include "musb_mtp.h"
+#endif
 
 #include <string.h>
 
@@ -397,6 +399,24 @@ static uint8_t usb_get_ep(musb_dev_t *dev)
 	return MUSB_EPINDEX(dev->regs) & 0x0F;
 }
 
+void mtp_debug_dump_tx_ep(uint8_t ep_num)
+{
+    musb_dev_t * const dev = g_active_dev;
+    USBOTG_TypeDef * const regs = dev->regs;
+    const uint8_t saved = usb_get_ep(dev);
+
+    usb_select_ep(dev, ep_num & 0x0FU);
+    PRINTF("EP%u IN: TXMAXP=%u TXCSR=0x%04X EPINTE=0x%08lX EPINTF=0x%08lX busy=%u rem=%lu\n",
+           (unsigned)(ep_num & 0x0FU),
+           (unsigned)regs->USB_TXMAXP,
+           (unsigned)regs->USB_TXCSRHI,
+           (unsigned long)regs->USB_EPINTE,
+           (unsigned long)regs->USB_EPINTF,
+           (unsigned)dev->bulk_tx[ep_num & 0x0FU].busy,
+           (unsigned long)dev->bulk_tx[ep_num & 0x0FU].rem_len);
+    usb_select_ep(dev, saved);
+}
+
 static uint32_t aw_log2(uint32_t x)
 {
 	uint32_t input = x;
@@ -497,6 +517,7 @@ void usb_ep_in_open(uint8_t ep_num, uint16_t max_pkt_size,
 	regs->USB_TXCSRHI = csr;
 
 	regs->USB_EPINTE |= (1U << ep_num);
+	ASSERT(regs->USB_EPINTE & (1U << ep_num));
 	regs->USB_EPINTF = (1U << ep_num);
 }
 
@@ -521,6 +542,7 @@ void usb_ep_out_open(uint8_t ep_num, uint16_t max_pkt_size,
 	regs->USB_RXCSRHI = csr;
 
 	regs->USB_EPINTE |= (1U << (ep_num + 16));
+	ASSERT(regs->USB_EPINTE & (1U << (ep_num + 16)));
 	regs->USB_EPINTF = (1U << (ep_num + 16));
 }
 
@@ -1409,6 +1431,11 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 #if WITHUSBCDCNCM
 	ncm_register(dev, INTERFACE_CDCNCM_CONTROL, INTERFACE_CDCNCM_DATA,
 	             USBD_EP_CDCNCM_IN, USBD_EP_CDCNCM_OUT, USBD_EP_CDCNCM_NOTIFY);
+#endif
+#if WITHUSBDMTP
+	mtp_register(dev, INTERFACE_MTP_CONTROL,
+	             USBD_EP_MTP_IN, USBD_EP_MTP_OUT, USBD_EP_MTP_NOTIFY,
+	             &g_mtp_mem_ops);
 #endif
 }
 

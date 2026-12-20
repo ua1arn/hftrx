@@ -4850,7 +4850,7 @@ static unsigned MTP_InterfaceDescControlIf(
 //	LOBYTE(MTP_CMD_PACKET_SIZE),
 //	HIBYTE(MTP_CMD_PACKET_SIZE),
 //	MTP_FS_BINTERVAL                              /* Polling interval in milliseconds */
-static unsigned MTP_EndpointIn(uint_fast8_t fill, uint8_t * buff, unsigned maxsize, int highspeed, uint_fast8_t bEndpointAddress)
+static unsigned MTP_EndpointIn(uint_fast8_t fill, uint8_t * buff, unsigned maxsize, int highspeed, uint_fast8_t bEndpointAddress, const desc_options_t * opts)
 {
 	const uint_fast8_t length = 7;
 	ASSERT(maxsize >= length);
@@ -4871,7 +4871,7 @@ static unsigned MTP_EndpointIn(uint_fast8_t fill, uint8_t * buff, unsigned maxsi
 	return length;
 }
 
-static unsigned MTP_EndpointOut(uint_fast8_t fill, uint8_t * buff, unsigned maxsize, int highspeed, uint_fast8_t bEndpointAddress)
+static unsigned MTP_EndpointOut(uint_fast8_t fill, uint8_t * buff, unsigned maxsize, int highspeed, uint_fast8_t bEndpointAddress, const desc_options_t * opts)
 {
 	const uint_fast8_t length = 7;
 	ASSERT(maxsize >= length);
@@ -4892,7 +4892,7 @@ static unsigned MTP_EndpointOut(uint_fast8_t fill, uint8_t * buff, unsigned maxs
 	return length;
 }
 
-static unsigned MTP_EndpointInt(uint_fast8_t fill, uint8_t * buff, unsigned maxsize, int highspeed, uint_fast8_t bEndpointAddress)
+static unsigned MTP_EndpointInt(uint_fast8_t fill, uint8_t * buff, unsigned maxsize, int highspeed, uint_fast8_t bEndpointAddress, const desc_options_t * opts)
 {
 	const uint_fast8_t length = 7;
 	ASSERT(maxsize >= length);
@@ -4915,13 +4915,14 @@ static unsigned MTP_EndpointInt(uint_fast8_t fill, uint8_t * buff, unsigned maxs
 
 static unsigned fill_MTP_XXXX_function(uint_fast8_t fill, uint8_t * p, unsigned maxsize, const desc_options_t * opts)
 {
+	const uint8_t highspeed = opts->hsdesc;
 	unsigned n = 0;
 	//
 	n += MTP_InterfaceAssociationDesc(fill, p + n, maxsize - n, INTERFACE_MTP_CONTROL, INTERFACE_MTP_count);
 	n += MTP_InterfaceDescControlIf(fill, p + n, maxsize - n, INTERFACE_MTP_CONTROL, 0);	/* INTERFACE_CDC_CONTROL Interface Descriptor 3/0 CDC Control, 1 Endpoint */
-	n += MTP_EndpointIn(fill, p + n, maxsize - n, highspeed, USBD_EP_MTP_IN);
-	n += MTP_EndpointOut(fill, p + n, maxsize - n, highspeed, USBD_EP_MTP_OUT);
-	n += MTP_EndpointInt(fill, p + n, maxsize - n, highspeed, USBD_EP_MTP_NOTIFY);
+	n += MTP_EndpointIn(fill, p + n, maxsize - n, highspeed, USBD_EP_MTP_IN, opts);
+	n += MTP_EndpointOut(fill, p + n, maxsize - n, highspeed, USBD_EP_MTP_OUT, opts);
+	n += MTP_EndpointInt(fill, p + n, maxsize - n, highspeed, USBD_EP_MTP_NOTIFY, opts);
 	//
 	return n;
 }
