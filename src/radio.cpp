@@ -5148,6 +5148,7 @@ static const struct paramdefdef xgcwpitch10 =
 };
 
 #if WITHENCODER
+	static uint8_t gbigstep = (ENCRES_24 >= ENCRES_DEFAULT);    /* модифицируется через меню. */
 	static const struct paramdefdef xgbigstep =
 	{
 		QLABEL3("BIG STEP", "Big Step", "BIG STEP"), 0, RJ_YES,	ISTEP1,
@@ -5190,7 +5191,6 @@ static const struct paramdefdef xgcwpitch10 =
 	};
 
 #else
-	static const uint_fast8_t gbigstep = 0;
 
 #endif
 
@@ -5557,6 +5557,46 @@ static const struct paramdefdef xgethmacaddr =
 	getvaltextethmacaddr, /* getvaltext получить текст значения параметра - see RJ_CB */
 };
 #endif /* WITHLWIP */
+
+static unsigned getselector_bandprops(unsigned * count, unsigned bi)
+{
+	const uint_fast8_t bandset_no_check = 0;
+	const uint_fast32_t freq = gdialfreqs [bi];
+	const uint_fast8_t b = getfreqband(freq, bandset_no_check);
+	* count = HBANDS_COUNT + XBANDS_COUNT;
+	return b;
+}
+
+static nvramaddress_t nvramoffs_bandprops(nvramaddress_t base, unsigned bp, unsigned bi)
+{
+	ASSERT(base != MENUNONVRAM);
+	ASSERT(bi < 2);
+
+	if (base == MENUNONVRAM)
+		return MENUNONVRAM;
+	ASSERT(bp < BANDPROPS_COUNT);
+	//
+	// для диапазонов - вычисляем шаг увеличения индекса по массиву хранения в диапазонах
+	#define RMT_BANDPOS(bp) (OFFSETOF(struct nvmap, bandprops [(bp)].otxants))	/* последний диапазон в группе, куда был переход по кнопке диапазона (индекс в bands). */
+	return base + RMT_BANDPOS(bp) - RMT_BANDPOS(0);
+}
+
+// зависит от выбранной антенны
+static nvramaddress_t nvramoffs_bandprops_rxants(nvramaddress_t base, unsigned bp, unsigned bi)
+{
+	ASSERT(bi < 2);
+	ASSERT(base != MENUNONVRAM);
+
+	if (base == MENUNONVRAM)
+		return MENUNONVRAM;
+	ASSERT(bp < BANDPROPS_COUNT);
+	const uint_fast32_t freq = gdialfreqs [bi];
+	const uint_fast8_t ant = geteffantenna(freq);
+	const uint_fast8_t rxant = geteffrxantenna(freq);
+	//
+	// для диапазонов - вычисляем шаг увеличения индекса по массиву хранения в диапазонах
+	return base + RMT_PAMPBG3_BASE(bp, ant, rxant) - RMT_PAMPBG3_BASE(0, ant, rxant);
+}
 
 #if WITHLO1LEVELADJ
 	static uint8_t lo1level = WITHLO1LEVELADJINITIAL; //100;	/* уровень (амплитуда) LO1 в процентах */
@@ -5981,46 +6021,6 @@ static const struct paramdefdef xgspecpeakhold01tx =
 	getzerobase, /* складывается со смещением и отображается */
 	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
 };
-
-static unsigned getselector_bandprops(unsigned * count, unsigned bi)
-{
-	const uint_fast8_t bandset_no_check = 0;
-	const uint_fast32_t freq = gdialfreqs [bi];
-	const uint_fast8_t b = getfreqband(freq, bandset_no_check);
-	* count = HBANDS_COUNT + XBANDS_COUNT;
-	return b;
-}
-
-static nvramaddress_t nvramoffs_bandprops(nvramaddress_t base, unsigned bp, unsigned bi)
-{
-	ASSERT(base != MENUNONVRAM);
-	ASSERT(bi < 2);
-
-	if (base == MENUNONVRAM)
-		return MENUNONVRAM;
-	ASSERT(bp < BANDPROPS_COUNT);
-	//
-	// для диапазонов - вычисляем шаг увеличения индекса по массиву хранения в диапазонах
-	#define RMT_BANDPOS(bp) (OFFSETOF(struct nvmap, bandprops [(bp)].otxants))	/* последний диапазон в группе, куда был переход по кнопке диапазона (индекс в bands). */
-	return base + RMT_BANDPOS(bp) - RMT_BANDPOS(0);
-}
-
-// зависит от выбранной антенны
-static nvramaddress_t nvramoffs_bandprops_rxants(nvramaddress_t base, unsigned bp, unsigned bi)
-{
-	ASSERT(bi < 2);
-	ASSERT(base != MENUNONVRAM);
-
-	if (base == MENUNONVRAM)
-		return MENUNONVRAM;
-	ASSERT(bp < BANDPROPS_COUNT);
-	const uint_fast32_t freq = gdialfreqs [bi];
-	const uint_fast8_t ant = geteffantenna(freq);
-	const uint_fast8_t rxant = geteffrxantenna(freq);
-	//
-	// для диапазонов - вычисляем шаг увеличения индекса по массиву хранения в диапазонах
-	return base + RMT_PAMPBG3_BASE(bp, ant, rxant) - RMT_PAMPBG3_BASE(0, ant, rxant);
-}
 
 #if WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX
 
