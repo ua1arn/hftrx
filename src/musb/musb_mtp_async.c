@@ -177,6 +177,7 @@ typedef struct {
     uint32_t              data_total;
     uint32_t              data_done;
     uint32_t              send_parent_handle;
+    uint32_t              last_new_handle;
     uint16_t              send_obj_format;
     uint8_t               objinfo_buf[512];
     uint32_t              objinfo_len;
@@ -187,7 +188,7 @@ typedef struct {
     uint8_t               event_buf[MTP_NOTIFY_PACKET_SIZE] __attribute__((aligned(4)));
 
     const musb_mtp_ops_t *ops;
-    dpcobj_t dpc_mainloop;
+    dpcobj_t              dpc_mainloop;
 } musb_mtp_async_ctx_t;
 
 static musb_mtp_async_ctx_t g_mtp = {
@@ -330,19 +331,10 @@ static void send_data_then_response(musb_mtp_async_ctx_t *ctx, uint16_t op_code,
                                     uint32_t payload_len, uint16_t resp_code)
 {
     const uint32_t total = MTP_CONT_HEADER_SIZE + payload_len;
-    bool ok;
 
     write_container_hdr(ctx->tx_buf, total, MTP_CONT_TYPE_DATA, op_code, ctx->cmd.trans_id);
     ctx->pending_op = resp_code;
-    const uint32_t aligned = (total + 3U) & ~3U;
-    ok = usb_bulk_transmit(ctx->ep_in & 0x0FU, ctx->tx_buf, aligned, true, on_bulk_tx_done_isr, ctx);
-    //ok = usb_bulk_transmit(ctx->ep_in & 0x0FU, ctx->tx_buf, total, true, on_bulk_tx_done_isr, ctx);
-    PRINTF("MTP tx data: ep=%u len=%lu mps=%u ok=%u busy=%u\n",
-           (unsigned)(ctx->ep_in & 0x0FU),
-           (unsigned long)total,
-           (unsigned)ctx->mps,
-           (unsigned)ok,
-           (unsigned)usb_bulk_tx_busy(ctx->ep_in));
+    (void)usb_bulk_transmit(ctx->ep_in & 0x0FU, ctx->tx_buf, total, true, on_bulk_tx_done_isr, ctx);
 }
 
 static uint32_t build_device_info(uint8_t *out)
@@ -546,42 +538,6 @@ static uint32_t build_obj_prop_value(const musb_mtp_async_ctx_t *ctx, uint32_t h
     }
 }
 
-static uint32_t build_obj_prop_list(const musb_mtp_async_ctx_t *ctx, uint32_t handle, uint8_t *out)
-{
-    const uint32_t cnt = ARRAY_U16_CNT(k_supp_obj_props);
-    uint32_t off = wr_u32(out, 0U, cnt);
-    uint32_t i;
-
-    for (i = 0U; i < cnt; i++)
-    {
-        const uint16_t prop = k_supp_obj_props[i];
-        uint16_t dtype = MTP_DATATYPE_UINT32;
-
-        if (prop == MTP_OB_PROP_OBJECT_FORMAT || prop == MTP_OB_PROP_PROTECTION_STATUS)
-        {
-            dtype = MTP_DATATYPE_UINT16;
-        }
-        else if (prop == MTP_OB_PROP_OBJECT_SIZE)
-        {
-            dtype = MTP_DATATYPE_UINT64;
-        }
-        else if (prop == MTP_OB_PROP_PERS_UNIQ_OBJ_IDEN)
-        {
-            dtype = MTP_DATATYPE_UINT128;
-        }
-        else if (prop == MTP_OB_PROP_OBJ_FILE_NAME || prop == MTP_OB_PROP_NAME)
-        {
-            dtype = MTP_DATATYPE_STR;
-        }
-
-        off = wr_u32(out, off, handle);
-        off = wr_u16(out, off, prop);
-        off = wr_u16(out, off, dtype);
-        off += build_obj_prop_value(ctx, handle, prop, out + off);
-    }
-    return off;
-}
-
 static uint32_t build_device_prop_desc(uint16_t prop, uint8_t *out)
 {
     uint32_t off = wr_u16(out, 0U, prop);
@@ -671,7 +627,7 @@ static void process_tx_done_task(musb_mtp_async_ctx_t *ctx)
         send_response(ctx, rc, NULL, 0U);
         return;
     }
-    PRINTF("process_tx_done_task: tx->state=%d\n", (int) ctx->state);
+
     arm_rx(ctx);
 }
 
@@ -734,281 +690,264 @@ static uint32_t append_single_obj_props(const musb_mtp_async_ctx_t *ctx,
 
 static void handle_command_task(musb_mtp_async_ctx_t *ctx)
 {
-	uint8_t *const payload = ctx->tx_buf + MTP_CONT_HEADER_SIZE;
-	const uint32_t max_payload = (uint32_t) MTP_TX_BUF_SIZE
-			- MTP_CONT_HEADER_SIZE;
+    uint8_t * const payload = ctx->tx_buf + MTP_CONT_HEADER_SIZE;
+    const uint32_t max_payload = (uint32_t)MTP_TX_BUF_SIZE - MTP_CONT_HEADER_SIZE;
 
-	PRINTF(
-			"MTP cmd=0x%04X tid=%lu p0=0x%08lX p1=0x%08lX p2=0x%08lX p3=0x%08lX p4=0x%08lX\n",
-			(unsigned) ctx->cmd.code, (unsigned long) ctx->cmd.trans_id,
-			(unsigned long) ctx->cmd.param[0],
-			(unsigned long) ctx->cmd.param[1],
-			(unsigned long) ctx->cmd.param[2],
-			(unsigned long) ctx->cmd.param[3],
-			(unsigned long) ctx->cmd.param[4]);
+    ctx->cancelled = false;
 
-	ctx->cancelled = false;
+    switch (ctx->cmd.code)
+    {
+    case MTP_OP_GET_DEVICE_INFO:
+    {
+        const uint32_t n = build_device_info(payload);
+        send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        break;
+    }
 
-	switch (ctx->cmd.code)
-	{
-	case MTP_OP_GET_DEVICE_INFO:
-	{
-		const uint32_t n = build_device_info(payload);
-		send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_OPEN_SESSION:
+        if (ctx->cmd.param[0] == 0U)
+        {
+            send_response(ctx, MTP_RESPONSE_INVALID_PARAMETER, NULL, 0U);
+        }
+        else if (ctx->session_open)
+        {
+            send_response(ctx, MTP_RESPONSE_SESSION_ALREADY_OPEN, NULL, 0U);
+        }
+        else
+        {
+            ctx->session_open = true;
+            send_response(ctx, MTP_RESPONSE_OK, NULL, 0U);
+        }
+        break;
 
-	case MTP_OP_OPEN_SESSION:
-		if (ctx->cmd.param[0] == 0U)
-		{
-			send_response(ctx, MTP_RESPONSE_INVALID_PARAMETER, NULL, 0U);
-		}
-		else if (ctx->session_open)
-		{
-			send_response(ctx, MTP_RESPONSE_SESSION_ALREADY_OPEN, NULL, 0U);
-		}
-		else
-		{
-			ctx->session_open = true;
-			send_response(ctx, MTP_RESPONSE_OK, NULL, 0U);
-		}
-		break;
+    case MTP_OP_CLOSE_SESSION:
+        ctx->session_open = false;
+        send_response(ctx, MTP_RESPONSE_OK, NULL, 0U);
+        break;
 
-	case MTP_OP_CLOSE_SESSION:
-		ctx->session_open = false;
-		send_response(ctx, MTP_RESPONSE_OK, NULL, 0U);
-		break;
+    case MTP_OP_GET_STORAGE_IDS:
+    {
+        uint32_t off = wr_u32(payload, 0U, 1U);
+        off = wr_u32(payload, off, MTP_STORAGE_ID);
+        send_data_then_response(ctx, ctx->cmd.code, off, MTP_RESPONSE_OK);
+        break;
+    }
 
-	case MTP_OP_GET_STORAGE_IDS:
-	{
-		uint32_t off = wr_u32(payload, 0U, 1U);
-		off = wr_u32(payload, off, MTP_STORAGE_ID);
-		send_data_then_response(ctx, ctx->cmd.code, off, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_GET_STORAGE_INFO:
+    {
+        if (ctx->cmd.param[0] != MTP_STORAGE_ID)
+        {
+            send_response(ctx, MTP_RESPONSE_INVALID_STORAGE_ID, NULL, 0U);
+            break;
+        }
+        const uint32_t n = build_storage_info(ctx, payload);
+        send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        break;
+    }
 
-	case MTP_OP_GET_STORAGE_INFO:
-	{
-		if (ctx->cmd.param[0] != MTP_STORAGE_ID)
-		{
-			send_response(ctx, MTP_RESPONSE_INVALID_STORAGE_ID, NULL, 0U);
-			break;
-		}
-		const uint32_t n = build_storage_info(ctx, payload);
-		send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_GET_NUM_OBJECTS:
+    {
+        uint32_t handles[MTP_MAX_OBJECT_HANDLES];
+        const uint32_t cnt = (ctx->ops && ctx->ops->GetIdx)
+            ? ctx->ops->GetIdx(ctx->cmd.param[2], handles, MTP_MAX_OBJECT_HANDLES)
+            : 0U;
+        send_response(ctx, MTP_RESPONSE_OK, &cnt, 1U);
+        break;
+    }
 
-	case MTP_OP_GET_NUM_OBJECTS:
-	{
-		uint32_t handles[MTP_MAX_OBJECT_HANDLES];
-		const uint32_t cnt =
-				(ctx->ops && ctx->ops->GetIdx) ?
-						ctx->ops->GetIdx(ctx->cmd.param[2], handles,
-								MTP_MAX_OBJECT_HANDLES) :
-						0U;
-		send_response(ctx, MTP_RESPONSE_OK, &cnt, 1U);
-		break;
-	}
+    case MTP_OP_GET_OBJECT_HANDLES:
+    {
+        uint32_t handles[MTP_MAX_OBJECT_HANDLES];
+        const uint32_t cnt = (ctx->ops && ctx->ops->GetIdx)
+            ? ctx->ops->GetIdx(ctx->cmd.param[2], handles, MTP_MAX_OBJECT_HANDLES)
+            : 0U;
+        uint32_t off = wr_u32(payload, 0U, cnt);
+        uint32_t i;
 
-	case MTP_OP_GET_OBJECT_HANDLES:
-	{
-		uint32_t handles[MTP_MAX_OBJECT_HANDLES];
-		const uint32_t cnt =
-				(ctx->ops && ctx->ops->GetIdx) ?
-						ctx->ops->GetIdx(ctx->cmd.param[2], handles,
-								MTP_MAX_OBJECT_HANDLES) :
-						0U;
-		uint32_t off = wr_u32(payload, 0U, cnt);
-		uint32_t i;
+        for (i = 0U; i < cnt && (off + 4U) <= max_payload; i++)
+        {
+            off = wr_u32(payload, off, handles[i]);
+        }
+        send_data_then_response(ctx, ctx->cmd.code, off, MTP_RESPONSE_OK);
+        break;
+    }
 
-		for (i = 0U; i < cnt && (off + 4U) <= max_payload; i++)
-		{
-			off = wr_u32(payload, off, handles[i]);
-		}
-		send_data_then_response(ctx, ctx->cmd.code, off, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_GET_OBJECT_INFO:
+    {
+        const uint32_t n = build_object_info(ctx, ctx->cmd.param[0], payload);
+        send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        break;
+    }
 
-	case MTP_OP_GET_OBJECT_INFO:
-	{
-		const uint32_t n = build_object_info(ctx, ctx->cmd.param[0], payload);
-		send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_GET_OBJECT:
+    {
+        const uint64_t sz = (ctx->ops && ctx->ops->GetObjectSize)
+            ? ctx->ops->GetObjectSize(ctx->cmd.param[0])
+            : 0ULL;
+        ctx->data_total = (uint32_t)sz;
+        ctx->data_done = 0U;
+        ctx->state = MTP_STATE_STREAM_IN;
+        stream_next_object_chunk(ctx, true);
+        break;
+    }
 
-	case MTP_OP_GET_OBJECT:
-	{
-		const uint64_t sz =
-				(ctx->ops && ctx->ops->GetObjectSize) ?
-						ctx->ops->GetObjectSize(ctx->cmd.param[0]) : 0ULL;
-		ctx->data_total = (uint32_t) sz;
-		ctx->data_done = 0U;
-		ctx->state = MTP_STATE_STREAM_IN;
-		stream_next_object_chunk(ctx, true);
-		break;
-	}
+    case MTP_OP_DELETE_OBJECT:
+    {
+        const uint32_t target = ctx->cmd.param[0];
+        const uint16_t rc = (ctx->ops && ctx->ops->DeleteObject)
+            ? ctx->ops->DeleteObject(target)
+            : MTP_RESPONSE_OPERATION_NOT_SUPPORTED;
+        send_response(ctx, rc, NULL, 0U);
+        if (rc == MTP_RESPONSE_OK)
+        {
+            (void)mtp_send_event(MTP_EVENT_OBJECTREMOVED, target);
+        }
+        break;
+    }
 
-	case MTP_OP_DELETE_OBJECT:
-	{
-		const uint16_t rc =
-				(ctx->ops && ctx->ops->DeleteObject) ?
-						ctx->ops->DeleteObject(ctx->cmd.param[0]) :
-						MTP_RESPONSE_OPERATION_NOT_SUPPORTED;
-		send_response(ctx, rc, NULL, 0U);
-		break;
-	}
+    case MTP_OP_SEND_OBJECT_INFO:
+        ctx->send_parent_handle = (ctx->cmd.param[1] == 0xFFFFFFFFU) ? 0U : ctx->cmd.param[1];
+        ctx->objinfo_len = 0U;
+        ctx->data_total = 0U;
+        ctx->data_done = 0U;
+        ctx->state = MTP_STATE_WAIT_DATA_OUT;
+        arm_rx(ctx);
+        break;
 
-	case MTP_OP_SEND_OBJECT_INFO:
-		ctx->send_parent_handle =
-				(ctx->cmd.param[1] == 0xFFFFFFFFU) ? 0U : ctx->cmd.param[1];
-		ctx->objinfo_len = 0U;
-		ctx->data_total = 0U;
-		ctx->data_done = 0U;
-		ctx->state = MTP_STATE_WAIT_DATA_OUT;
-		arm_rx(ctx);
-		break;
+    case MTP_OP_SEND_OBJECT:
+        ctx->data_total = 0U;
+        ctx->data_done = 0U;
+        ctx->state = MTP_STATE_WAIT_DATA_OUT;
+        arm_rx(ctx);
+        break;
 
-	case MTP_OP_SEND_OBJECT:
-		ctx->data_total = 0U;
-		ctx->data_done = 0U;
-		ctx->state = MTP_STATE_WAIT_DATA_OUT;
-		arm_rx(ctx);
-		break;
+    case MTP_OP_GET_OBJECT_PROPS_SUPPORTED:
+    {
+        const uint32_t n = wr_u16_arr(payload, 0U, k_supp_obj_props, ARRAY_U16_CNT(k_supp_obj_props));
+        send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        break;
+    }
 
-	case MTP_OP_GET_OBJECT_PROPS_SUPPORTED:
-	{
-		const uint32_t n = wr_u16_arr(payload, 0U, k_supp_obj_props,
-				ARRAY_U16_CNT(k_supp_obj_props));
-		send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_GET_OBJECT_PROP_DESC:
+    {
+        const uint32_t n = build_obj_prop_desc((uint16_t)ctx->cmd.param[0], payload);
+        if (n == 0U)
+        {
+            send_response(ctx, MTP_RESPONSE_OBJECT_PROP_NOT_SUPPORTED, NULL, 0U);
+        }
+        else
+        {
+            send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        }
+        break;
+    }
 
-	case MTP_OP_GET_OBJECT_PROP_DESC:
-	{
-		const uint32_t n = build_obj_prop_desc((uint16_t) ctx->cmd.param[0],
-				payload);
-		if (n == 0U)
-		{
-			send_response(ctx, MTP_RESPONSE_OBJECT_PROP_NOT_SUPPORTED, NULL,
-					0U);
-		}
-		else
-		{
-			send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		}
-		break;
-	}
+    case MTP_OP_GET_OBJECT_PROP_VALUE:
+    {
+        const uint32_t n = build_obj_prop_value(ctx, ctx->cmd.param[0],
+                                                (uint16_t)ctx->cmd.param[1], payload);
+        send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        break;
+    }
 
-	case MTP_OP_GET_OBJECT_PROP_VALUE:
-	{
-		const uint32_t n = build_obj_prop_value(ctx, ctx->cmd.param[0],
-				(uint16_t) ctx->cmd.param[1], payload);
-		send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_SET_OBJECT_PROP_VALUE:
+        ctx->data_total = 0U;
+        ctx->data_done = 0U;
+        ctx->state = MTP_STATE_WAIT_DATA_OUT;
+        arm_rx(ctx);
+        break;
 
-	case MTP_OP_SET_OBJECT_PROP_VALUE:
-		ctx->data_total = 0U;
-		ctx->data_done = 0U;
-		ctx->state = MTP_STATE_WAIT_DATA_OUT;
-		arm_rx(ctx);
-		break;
+    case MTP_OP_GET_OBJECT_PROPLIST:
+    {
+        /*
+         * param[0]: ObjectHandle (0x00000000 = all objects, 0xFFFFFFFF = root)
+         * param[1]: ObjectFormatCode (0 = all)
+         * param[2]: ObjectPropCode (0xFFFFFFFF = all, 0 = use group code)
+         * param[3]: ObjectPropGroupCode
+         * param[4]: Depth (0 = object only, 1 = direct children, 0xFFFFFFFF = subtree)
+         */
+        const uint32_t req_handle = ctx->cmd.param[0];
+        const uint32_t req_prop = ctx->cmd.param[2];
+        const uint32_t group_code = ctx->cmd.param[3];
+        uint32_t handles[MTP_MAX_OBJECT_HANDLES];
+        uint32_t h_cnt = 0U;
+        uint32_t elem_cnt = 0U;
+        uint32_t off = 4U;
+        uint32_t i;
 
-	case MTP_OP_GET_OBJECT_PROPLIST:
-	{
-		/*
-		 * param[0]: ObjectHandle (0x00000000 = all objects, 0xFFFFFFFF = root)
-		 * param[1]: ObjectFormatCode (0 = all)
-		 * param[2]: ObjectPropCode (0xFFFFFFFF = all, 0 = use group code)
-		 * param[3]: ObjectPropGroupCode
-		 * param[4]: Depth (0 = object only, 1 = direct children, 0xFFFFFFFF = subtree)
-		 */
-		const uint32_t req_handle = ctx->cmd.param[0];
-		const uint32_t req_prop = ctx->cmd.param[2];
-		const uint32_t group_code = ctx->cmd.param[3];
-		uint32_t handles[MTP_MAX_OBJECT_HANDLES];
-		uint32_t h_cnt = 0U;
-		uint32_t elem_cnt = 0U;
-		uint32_t off = 4U;
-		uint32_t i;
+        if (req_prop == 0U && group_code != 0U)
+        {
+            /* Specification_By_Group_Unsupported (0xA807) */
+            send_response(ctx, 0xA807U, NULL, 0U);
+            break;
+        }
 
-		if (req_prop == 0U && group_code != 0U)
-		{
-			/* Specification_By_Group_Unsupported (0xA807) */
-			send_response(ctx, 0xA807U, NULL, 0U);
-			break;
-		}
+        if (req_handle == 0x00000000U || req_handle == 0xFFFFFFFFU)
+        {
+            if (ctx->ops && ctx->ops->GetIdx)
+            {
+                h_cnt = ctx->ops->GetIdx(req_handle, handles, MTP_MAX_OBJECT_HANDLES);
+            }
+        }
+        else
+        {
+            handles[0] = req_handle;
+            h_cnt = 1U;
+        }
 
-		if (req_handle == 0x00000000U || req_handle == 0xFFFFFFFFU)
-		{
-			if (ctx->ops && ctx->ops->GetIdx)
-			{
-				h_cnt = ctx->ops->GetIdx(req_handle, handles,
-						MTP_MAX_OBJECT_HANDLES);
-			}
-		}
-		else
-		{
-			handles[0] = req_handle;
-			h_cnt = 1U;
-		}
+        for (i = 0U; i < h_cnt; i++)
+        {
+            off = append_single_obj_props(ctx, handles[i], req_prop, payload,
+                                          off, max_payload, &elem_cnt);
+        }
 
-		for (i = 0U; i < h_cnt; i++)
-		{
-			off = append_single_obj_props(ctx, handles[i], req_prop, payload,
-					off, max_payload, &elem_cnt);
-		}
+        (void)wr_u32(payload, 0U, elem_cnt);
+        send_data_then_response(ctx, ctx->cmd.code, off, MTP_RESPONSE_OK);
+        break;
+    }
 
-		(void) wr_u32(payload, 0U, elem_cnt);
-		send_data_then_response(ctx, ctx->cmd.code, off, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_GET_OBJECT_PROP_REFERENCES:
+    {
+        const uint32_t n = wr_u32(payload, 0U, 0U);
+        send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        break;
+    }
 
-	case MTP_OP_GET_OBJECT_PROP_REFERENCES:
-	{
-		const uint32_t n = wr_u32(payload, 0U, 0U);
-		send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		break;
-	}
+    case MTP_OP_GET_DEVICE_PROP_DESC:
+    {
+        const uint32_t n = build_device_prop_desc((uint16_t)ctx->cmd.param[0], payload);
+        if (n == 0U)
+        {
+            send_response(ctx, MTP_RESPONSE_DEVICEPROP_NOT_SUPPORTED, NULL, 0U);
+        }
+        else
+        {
+            send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        }
+        break;
+    }
 
-	case MTP_OP_GET_DEVICE_PROP_DESC:
-	{
-		const uint32_t n = build_device_prop_desc((uint16_t) ctx->cmd.param[0],
-				payload);
-		if (n == 0U)
-		{
-			send_response(ctx, MTP_RESPONSE_DEVICEPROP_NOT_SUPPORTED, NULL, 0U);
-		}
-		else
-		{
-			send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		}
-		break;
-	}
+    case MTP_OP_GET_DEVICE_PROP_VALUE:
+        if (ctx->cmd.param[0] == MTP_DEV_PROP_BATTERY_LEVEL)
+        {
+            const uint32_t n = wr_u8(payload, 0U, 100U);
+            send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        }
+        else if (ctx->cmd.param[0] == MTP_DEV_PROP_DEVICE_FRIENDLY_NAME)
+        {
+            const uint32_t n = wr_mtp_str(payload, 0U, k_prop_cur, (uint8_t)ARRAY_U16_CNT(k_prop_cur));
+            send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
+        }
+        else
+        {
+            send_response(ctx, MTP_RESPONSE_DEVICEPROP_NOT_SUPPORTED, NULL, 0U);
+        }
+        break;
 
-	case MTP_OP_GET_DEVICE_PROP_VALUE:
-		if (ctx->cmd.param[0] == MTP_DEV_PROP_BATTERY_LEVEL)
-		{
-			const uint32_t n = wr_u8(payload, 0U, 100U);
-			send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		}
-		else if (ctx->cmd.param[0] == MTP_DEV_PROP_DEVICE_FRIENDLY_NAME)
-		{
-			const uint32_t n = wr_mtp_str(payload, 0U, k_prop_cur,
-					(uint8_t) ARRAY_U16_CNT(k_prop_cur));
-			send_data_then_response(ctx, ctx->cmd.code, n, MTP_RESPONSE_OK);
-		}
-		else
-		{
-			send_response(ctx, MTP_RESPONSE_DEVICEPROP_NOT_SUPPORTED, NULL, 0U);
-		}
-		break;
-
-	default:
-		send_response(ctx, MTP_RESPONSE_OPERATION_NOT_SUPPORTED, NULL, 0U);
-		break;
-	}
+    default:
+        send_response(ctx, MTP_RESPONSE_OPERATION_NOT_SUPPORTED, NULL, 0U);
+        break;
+    }
 }
 
 static void finish_send_object_info_task(musb_mtp_async_ctx_t *ctx)
@@ -1039,11 +978,18 @@ static void finish_send_object_info_task(musb_mtp_async_ctx_t *ctx)
     new_handle = (ctx->ops && ctx->ops->GetNewIndex)
         ? ctx->ops->GetNewIndex(ctx->send_obj_format)
         : 1U;
+    ctx->last_new_handle = new_handle;
 
     resp_params[0] = MTP_STORAGE_ID;
     resp_params[1] = ctx->send_parent_handle;
     resp_params[2] = new_handle;
     send_response(ctx, rc, resp_params, 3U);
+
+    /* Folders (associations) have no subsequent SendObject phase */
+    if (rc == MTP_RESPONSE_OK && info.ObjectFormat == MTP_OBJ_FORMAT_ASSOCIATION)
+    {
+        (void)mtp_send_event(MTP_EVENT_OBJECTADDED, new_handle);
+    }
 }
 
 static void process_rx_done_task(musb_mtp_async_ctx_t *ctx, uint32_t recv_len)
@@ -1133,6 +1079,10 @@ static void process_rx_done_task(musb_mtp_async_ctx_t *ctx, uint32_t recv_len)
                     }
                     ctx->state = MTP_STATE_IDLE;
                     send_response(ctx, MTP_RESPONSE_OK, NULL, 0U);
+                    if (ctx->last_new_handle != 0U)
+                    {
+                        (void)mtp_send_event(MTP_EVENT_OBJECTADDED, ctx->last_new_handle);
+                    }
                 }
             }
             else
@@ -1197,10 +1147,6 @@ static void mtp_configure_endpoints(uint16_t *fifo_addr, void *arg)
 
     /* Defer ops->Init() and first arm_rx() into task context */
     post_event(ctx, MTP_EVT_INIT);
-
-    PRINTF("MTP EP cfg: in=0x%02X out=0x%02X notify=0x%02X mps=%u fifo_start=%u\n",
-           (unsigned)ctx->ep_in, (unsigned)ctx->ep_out,
-           (unsigned)ctx->ep_notify, (unsigned)ctx->mps, (unsigned)(*fifo_addr));
 }
 
 static bool mtp_handle_class_request(const usb_setup_t *setup, void *arg)
@@ -1282,18 +1228,15 @@ void mtp_set_wake_callback(mtp_wake_cb_t cb, void *wake_ctx)
     IRQLSPIN_UNLOCK(&g_mtp.lock, old_irql);
 }
 
-void mtp_debug_dump_tx_ep(uint8_t ep_num);
-
-static void mtp_task_poll(void * ctx)
+static void mtp_task_poll(void *ctx)
 {
-	musb_mtp_async_ctx_t * const mtp = (musb_mtp_async_ctx_t *) ctx;
+    musb_mtp_async_ctx_t * const mtp = (musb_mtp_async_ctx_t *)ctx;
     IRQL_t old_irql;
     uint32_t evts;
     uint32_t rx_len;
     uint32_t cancel_phase;
 
     IRQLSPIN_LOCK_YIELD(&mtp->lock, &old_irql, USBSYS_IRQL);
-    //mtp_debug_dump_tx_ep(mtp->ep_in);
     evts = mtp->pending_events;
     mtp->pending_events = MTP_EVT_NONE;
     rx_len = mtp->pending_rx_len;
@@ -1372,8 +1315,8 @@ void mtp_register(musb_dev_t *dev,
     g_mtp.mps = 512U;
     g_mtp.ops = ops;
     musb_register_function(dev, &g_mtp.node, &k_mtp_async_vtable, &g_mtp);
-	dpcobj_initialize(& g_mtp.dpc_mainloop, mtp_task_poll, & g_mtp, "mtp_mainloop");
-	board_dpc_addentry(& g_mtp.dpc_mainloop, board_dpc_coreid());
+    dpcobj_initialize(&g_mtp.dpc_mainloop, mtp_task_poll, &g_mtp, "mtp_mainloop");
+    board_dpc_addentry(&g_mtp.dpc_mainloop, board_dpc_coreid());
 }
 
 bool mtp_send_event(uint16_t event_code, uint32_t param1)
