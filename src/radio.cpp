@@ -19126,33 +19126,34 @@ catkenwood_processcatmsg(
 		{
 			if (catpcount == 3)
 			{
+				int changed = 0;
 				const uint_fast8_t p1 = catscanint(catp + 0, 1);	// 1 - ANT1, 2 - ANT2, 9 - NO CHANGE
 				const uint_fast8_t p2 = catscanint(catp + 1, 1);	// 0: RX ANT is not used, 1: RX ANT is used, 9 - NO CHANGE
 				const uint_fast8_t p3 = catscanint(catp + 2, 1);	// 0: Drive Out OFF, 1: Drive Out ON, 9: No change
 				if (p1 != 9)
 				{
 	#if WITHANTSELECTRX || WITHANTSELECT1RX || WITHANTSELECT
-					const uint32_t gantennaval = vfy32up(p1, 1, ANTMODE_COUNT, 1) - 1;	/* 0..1 */;	// one step or fully attenuated
-					if (cat_param_setvalue(& xgrxantenna, gantennaval))
-						updateboard();	/* полная перенастройка (как после смены режима) */
+					const int_fast32_t ant = vfy32up(p1, 1, ANTMODE_COUNT, 1) - 1;	/* 0..1 */;	// one step or fully attenuated
+					changed |= cat_param_setvalue(& xgantenna, ant);
 	#endif /* WITHANTSELECTRX || WITHANTSELECT1RX || WITHANTSELECT */
 				}
 				if (p2 != 9)
 				{
 	#if WITHANTSELECTRX || WITHANTSELECT1RX
-					if (cat_param_setvalue(& xgrxantenna, p2 == 1))
-						updateboard();	/* полная перенастройка (как после смены режима) */
+					changed |= cat_param_setvalue(& xgrxantenna, p2 == 1);
 	#endif /* WITHANTSELECTRX || WITHANTSELECT1RX */
 				}
 				if (p3 != 9)
 				{
 	#if WITHTX
 					gtxgate = p3 == 1;
+					changed = 1;
 	#endif /* WITHTX */
 
 				}
 				// изменение частоты вызывает обязательное чтение новых настроек тюнера
 				// и выбраных антенн
+				if (changed)
 				{
 					const uint_fast8_t bandset_no_check = 0;
 					const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
