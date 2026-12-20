@@ -1246,6 +1246,8 @@ enum
 	CAT_FW_INDEX,		// fwanswer()
 	CAT_RD_INDEX,		// rdanswer()
 	CAT_RU_INDEX,		// ruanswer()
+	CAT_RT_INDEX,		// rtanswer()
+	CAT_XT_INDEX,		// xtanswer()
 #if WITHIF4DSP
 	CAT_ZY_INDEX,		// zyanswer()
 	CAT_ZZ_INDEX,		// zzanswer()
@@ -11674,27 +11676,29 @@ uif_encoder2_rotate(
 #endif /* WITHENCODER2 */
 
 // FUNC menu item label & value
-void display2_fnblock9(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+void display2_fnblock9(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHENCODER2 && ! WITHTOUCHGUI
 	const char * const label = pd_getenc2label(enc2menus [enc2pos]);
-	char bval [xspan + 1];	// тут формируется текст для отображения
+	char bval [32];	// тут формируется текст для отображения
 	switch (enc2state)
 	{
 	case ENC2STATE_INITIALIZE:
-		display_2fmenuslines(db, x, y, xspan, yspan, 0, "", "");
+		display_2fmenuslines_pix(db, x0pix, y0pix, xspanpix, yspanpix, 0, "", "");
 		break;
 	case ENC2STATE_SELECTITEM:
 		param_format(enc2menus [enc2pos], bval, ARRAY_SIZE(bval), param_val(enc2menus [enc2pos]));
-		display_2fmenuslines(db, x, y, xspan, yspan, 0, label, bval);
+		display_2fmenuslines_pix(db, x0pix, y0pix, xspanpix, yspanpix, 0, label, bval);
 		break;
 	case ENC2STATE_EDITITEM:
 		param_format(enc2menus [enc2pos], bval, ARRAY_SIZE(bval), param_val(enc2menus [enc2pos]));
-		display_2fmenuslines(db, x, y, xspan, yspan, 1, label, bval);
+		display_2fmenuslines_pix(db, x0pix, y0pix, xspanpix, yspanpix, 1, label, bval);
 		break;
 	}
 #else
-	display_2fmenuslines(db, x, y, xspan, yspan, 1, "FMENU9", "FVALUE9");
+	display_2fmenuslines_pix(db, x0pix, y0pix, xspanpix, yspanpix, 1, "FMENU9", "FVALUE9");
 
 #endif /* WITHENCODER2 && ! WITHTOUCHGUI */
 }
@@ -15298,7 +15302,6 @@ static void updateboard_freq(void)
 
 #endif /* ! WITHISBOOTLOADER */
 
-#if WITHKEYBOARD
 ///////////////////////////
 // обработчики кнопок клавиатуры
 
@@ -15366,6 +15369,7 @@ uint_fast8_t hamradio_get_voxvalue(void)
 
 #endif /* WITHVOX && WITHTX */
 
+#if WITHKEYBOARD
 #endif /* WITHKEYBOARD */
 
 #if WITHANTSELECT1RX
@@ -15419,7 +15423,6 @@ const char * hamradio_get_ant5_value(void)
 }
 #endif /* WITHANTSELECT || WITHANTSELECTRX */
 
-#if WITHKEYBOARD
 // включение режима split (возможо, с расстройко от текущей частоты)
 static void
 uif_key_spliton(uint_fast8_t holded)
@@ -16089,6 +16092,7 @@ uif_key_atunerstart(void)
 	updateboard();
 }
 
+#if WITHKEYBOARD
 
 #endif /* WITHKEYBOARD */
 
@@ -16530,7 +16534,9 @@ uif_key_click_xxxx(void)
 /* отображение S-метра или SWR-метра на приёме или передаче */
 // Функция вызывается из display2.c
 void
-display2_bars(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+display2_bars(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHBARS
 	if (userfsg)
@@ -16538,11 +16544,11 @@ display2_bars(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t
 	}
 	else if (gtx)
 	{
-		display2_bars_tx(db, x, y, xspan, yspan, pctx);
+		display2_bars_tx(db, x0pix, y0pix, xspanpix, yspanpix, pctx, pbg);
 	}
 	else
 	{
-		display2_bars_rx(db, x, y, xspan, yspan, pctx);
+		display2_bars_rx(db, x0pix, y0pix, xspanpix, yspanpix, pctx, pbg);
 	}
 #endif /* WITHBARS */
 }
@@ -17653,6 +17659,7 @@ void catkenwood_parsechar(uint_fast8_t c)
 	static uint_fast8_t cathasparam;
 	static uint_fast8_t catp [CATPCOUNTSIZE];
 	static uint_fast8_t catpcount;
+	PRINTF("%c", (char) c);
 	//PRINTF("K0x%02X ", c);
 	//PRINTF(PSTR("c=%02x, catstatein=%d, c1=%02X, c2=%02X\n"), c, catstatein, catcommand1, catcommand2);
 	ticker_timeout_restart(& cat_ticker, CATYAESU_TIMEOUT);	// Перезапуск тайм-аута
@@ -17980,6 +17987,34 @@ static void ruanswer(uint_fast8_t arg)
 	// answer mode
 	const uint_fast8_t len = local_snprintf_P(cat_ask_buffer, CAT_ASKBUFF_SIZE, fmt_1,
 		(int) 1
+		);
+	catkenwood_answer(len);
+}
+
+static void rtanswer(uint_fast8_t arg)
+{
+	static const char fmt_1 [] =
+		"RT"			// 2 characters - status information code
+		"%01d"			// P1 1 characters - 1: RIT ON, o: XIT RIT
+		";";				// 1 char - line terminator
+
+	// answer mode
+	const uint_fast8_t len = local_snprintf_P(cat_ask_buffer, CAT_ASKBUFF_SIZE, fmt_1,
+			(int) param_val(& xgsplitmode) == VFOMODES_RIT
+		);
+	catkenwood_answer(len);
+}
+
+static void xtanswer(uint_fast8_t arg)
+{
+	static const char fmt_1 [] =
+		"XT"			// 2 characters - status information code
+		"%01d"			// P1 1 characters - 1: XIT ON, o: XIT OFF
+		";";				// 1 char - line terminator
+
+	// answer mode
+	const uint_fast8_t len = local_snprintf_P(cat_ask_buffer, CAT_ASKBUFF_SIZE, fmt_1,
+			(int) param_val(& xgsplitmode) == VFOMODES_XIT
 		);
 	catkenwood_answer(len);
 }
@@ -18638,6 +18673,8 @@ static const canapfn catanswers [CAT_MAX_INDEX] =
 	fwanswer,
 	rdanswer,
 	ruanswer,
+	rtanswer,
+	xtanswer,
 #if WITHIF4DSP
 	zyanswer,
 	zzanswer,
@@ -19201,6 +19238,50 @@ catkenwood_processcatmsg(
 		else if (catpcount == 0)
 		{
 			catmux_answer_request(CAT_RU_INDEX);
+		}
+		rc = 1;
+	}
+	else if (pcmd == packcmd2('R', 'T'))
+	{
+		// Sets and reads the RIT function status.
+		if (catpcount == 1)
+		{
+			const int_fast32_t p1 = catscanint(catp + 0, 1);	// P1: 0: RIT OFF, 1: RIT ON
+			if (cat_param_setvalue(& xgsplitmode, p1 ? VFOMODES_RIT : VFOMODES_OFF))
+			{
+				rc = 1;
+				updateboard();	/* полная перенастройка (как после смены режима) */
+			}
+		}
+		else if (catpcount == 0)
+		{
+			catmux_answer_request(CAT_RT_INDEX);
+		}
+		else
+		{
+			catmux_answer_request(CAT_BADCOMMAND_INDEX);
+		}
+		rc = 1;
+	}
+	else if (pcmd == packcmd2('X', 'T'))
+	{
+		// Sets and reads the XIT function status.
+		if (catpcount == 1)
+		{
+			const int_fast32_t p1 = catscanint(catp + 0, 1);	// P1: 0: RIT OFF, 1: RIT ON
+			if (cat_param_setvalue(& xgsplitmode, p1 ? VFOMODES_XIT : VFOMODES_OFF))
+			{
+				rc = 1;
+				updateboard();	/* полная перенастройка (как после смены режима) */
+			}
+		}
+		else if (catpcount == 0)
+		{
+			catmux_answer_request(CAT_XT_INDEX);
+		}
+		else
+		{
+			catmux_answer_request(CAT_BADCOMMAND_INDEX);
 		}
 		rc = 1;
 	}
@@ -20302,45 +20383,45 @@ param_loadarrays(unsigned bi)
 
 // название редактируемого параметра
 // если группа - ничего не отображаем
-static void display2_menu_lblng(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, const struct menudef * mp, uint_fast8_t xspan, uint_fast8_t yspan, const char * (* getlabel)(const struct paramdefdef * pd), const gxstyle_t * dbstyle)
+static void display2_menu_lblng_pix(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, const struct menudef * mp, uint_fast16_t xspanpix, uint_fast16_t yspanpix, const char * (* getlabel)(const struct paramdefdef * pd), const gxstyle_t * dbstyle)
 {
 	multimenuwnd_t window;
 
 	display2_getmultimenu(& window);
 	if (ismenukinddp(mp->pd, ITEM_VALUE) == 0)
 		return;
-	display_text(db, xcell, ycell, getlabel(mp->pd), xspan, yspan, dbstyle);
+	display_text_pix(db, x0pix, y0pix, getlabel(mp->pd), xspanpix, yspanpix, dbstyle);
 }
 
 // группа, в которой находится редактируемый параметр
-static void display2_menu_group(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, const struct menudef * mp, uint_fast8_t xspan, uint_fast8_t yspan, const char * (* getlabel)(const struct paramdefdef * pd), const gxstyle_t * dbstyle)
+static void display2_menu_group_pix(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, const struct menudef * mp, uint_fast16_t xspanpix, uint_fast16_t yspanpix, const char * (* getlabel)(const struct paramdefdef * pd), const gxstyle_t * dbstyle)
 {
 	multimenuwnd_t window;
 
 	display2_getmultimenu(& window);
 	while (ismenukinddp(mp->pd, ITEM_GROUP) == 0)
 		-- mp;
-	display_text(db, xcell, ycell, getlabel(mp->pd), xspan, yspan, dbstyle);
+	display_text_pix(db, x0pix, y0pix, getlabel(mp->pd), xspanpix, yspanpix, dbstyle);
 }
 
 // Отображение многострочного меню для больших экранов (группы)
-static void display2_multilinemenu_block_groups(const struct menudesc * pmd, const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx, const char * (* getlabel)(const struct paramdefdef * pd))
+static void display2_multilinemenu_block_groups(const struct menudesc * pmd, const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, const char * (* getlabel)(const struct paramdefdef * pd))
 {
 	const struct menudef * const mp = (const struct menudef *) pctx->pv;
 	const uint_fast16_t index = (int) (mp - pmd->menutable);
-	uint_fast16_t y_position_groups = ycell;
-	uint_fast16_t index_groups = 0;
-	uint_fast16_t selected_group_left_margin; // первый элемент группы
-	uint_fast16_t el;
+	int_fast32_t y_position_groups_pix = y0pix;
+	int_fast32_t index_groups = 0;
+	int_fast32_t selected_group_left_margin; // первый элемент группы
+	int_fast32_t el;
 	multimenuwnd_t window;
 	gxstyle_t dbstylev;
 	gxstyle_initialize(& dbstylev);
 
 	display2_getmultimenu(& window);
-	const uint_fast8_t rowspan = window.ystep;
+	const int_fast32_t rowspanpix = GRID2Y(window.ystep);
 
 	//ищем границы текущей группы параметров
-	uint_fast16_t selected_group_finder = index;
+	int_fast32_t selected_group_finder = index;
 	while (selected_group_finder > 0 && ! ismenukinddp(pmd->menutable [selected_group_finder].pd, ITEM_GROUP))
 		selected_group_finder --;
 	selected_group_left_margin = selected_group_finder;
@@ -20359,7 +20440,7 @@ static void display2_multilinemenu_block_groups(const struct menudesc * pmd, con
 		}
 	}
 	index_groups = 0;
-	const uint_fast16_t menu_block_scroll_offset_groups = window.multilinemenu_max_rows * (selected_group_index / window.multilinemenu_max_rows);
+	const int_fast32_t menu_block_scroll_offset_groups = window.multilinemenu_max_rows * (selected_group_index / window.multilinemenu_max_rows);
 
 	// выводим на экран блок с параметрами
 	for (el = 0; el < pmd->menusize; el ++)
@@ -20383,38 +20464,42 @@ static void display2_multilinemenu_block_groups(const struct menudesc * pmd, con
 				//снять отметку
 				gxstyle_textcolor(& dbstylev, DSGN_MENUCOLOR, DSGN_MENUBGCOLOR);
 			}
-			display2_menu_group(db, xcell, y_position_groups, mv, xspan, rowspan, getlabel, & dbstylev); // название группы
+			display2_menu_group_pix(db, x0pix, y_position_groups_pix, mv, xspanpix, rowspanpix, getlabel, & dbstylev); // название группы
 
-			y_position_groups += window.ystep;
+			y_position_groups_pix += GRID2Y(window.ystep);
 		}
 	}
 
 	//стираем ненужные имена групп, оставшиеся от предыдущей страницы
 	gxstyle_textcolor(& dbstylev, DSGN_MENUCOLOR, DSGN_MENUBGCOLOR);
 	for (;
-			index_groups - menu_block_scroll_offset_groups < window.multilinemenu_max_rows;
-			++ index_groups, y_position_groups += window.ystep)
+			(index_groups - menu_block_scroll_offset_groups) < window.multilinemenu_max_rows;
+			++ index_groups, y_position_groups_pix += GRID2Y(window.ystep)
+					)
 	{
-		display_text(db, xcell, y_position_groups, "", xspan, rowspan, & dbstylev);
+		display_text_pix(db, x0pix, y_position_groups_pix, "", xspanpix, GRID2Y(window.ystep), & dbstylev);
 	}
 }
 
 // Отображение многострочного меню для больших экранов (параметры)
-static void display2_multilinemenu_block_params(const struct menudesc * pmd, const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx, const char * (* getlabel)(const struct paramdefdef * pd))
+static void display2_multilinemenu_block_params(const struct menudesc * pmd,
+		const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, const char * (* getlabel)(const struct paramdefdef * pd))
 {
 	const struct menudef * const mp = (const struct menudef *) pctx->pv;
-	const uint_fast16_t index = (int) (mp - pmd->menutable);
-	uint_fast8_t y_position_params = ycell;
-	uint_fast16_t index_params = 0;
-	uint_fast16_t selected_group_left_margin; // первый элемент группы
-	uint_fast16_t selected_group_right_margin; // последний элемент группы
-	uint_fast16_t el;
+	const int_fast32_t index = (int) (mp - pmd->menutable);
+	int_fast32_t y_position_params_pix = y0pix;
+	int_fast32_t index_params = 0;
+	int_fast32_t selected_group_left_margin; // первый элемент группы
+	int_fast32_t selected_group_right_margin; // последний элемент группы
+	int_fast32_t el;
 	multimenuwnd_t window;
 	gxstyle_t dbstylev;
 	gxstyle_initialize(& dbstylev);
 
 	display2_getmultimenu(& window);
-	const uint_fast8_t rowspan = window.ystep;
+	const int_fast32_t rowspanpix = GRID2Y(window.ystep);
 
 	// ищем границы текущей группы параметров
 	uint_fast16_t selected_group_finder = index;
@@ -20441,7 +20526,7 @@ static void display2_multilinemenu_block_params(const struct menudesc * pmd, con
 		}
 	}
 	index_params = 0;
-	const uint_fast16_t menu_block_scroll_offset_params = window.multilinemenu_max_rows * (selected_params_index / window.multilinemenu_max_rows);
+	const int_fast32_t menu_block_scroll_offset_params = window.multilinemenu_max_rows * (selected_params_index / window.multilinemenu_max_rows);
 
 	// выводим на экран блок с параметрами
 	for (el = 0; el < pmd->menusize; el ++)
@@ -20481,9 +20566,9 @@ static void display2_multilinemenu_block_params(const struct menudesc * pmd, con
 				//снять подсветку
 				gxstyle_textcolor(& dbstylev, DSGN_MENUCOLOR, DSGN_MENUBGCOLOR);
 			}
-			display2_menu_lblng(db, xcell, y_position_params, mv, xspan, rowspan, getlabel, & dbstylev); // название редактируемого параметра
+			display2_menu_lblng_pix(db, x0pix, y_position_params_pix, mv, xspanpix, rowspanpix, getlabel, & dbstylev); // название редактируемого параметра
 
-            y_position_params += window.ystep;
+            y_position_params_pix += GRID2Y(window.ystep);
 		}
 	}
 
@@ -20492,28 +20577,30 @@ static void display2_multilinemenu_block_params(const struct menudesc * pmd, con
 	gxstyle_textcolor(& dbstylev, DSGN_MENUCOLOR, DSGN_MENUBGCOLOR);
 	for (;
 			index_params - menu_block_scroll_offset_params < window.multilinemenu_max_rows;
-			++ index_params, y_position_params += window.ystep)
+			++ index_params, y_position_params_pix += GRID2Y(window.ystep))
 	{
-		display_text(db, xcell, y_position_params, "", xspan, rowspan, & dbstylev);
+		display_text_pix(db, x0pix, y_position_params_pix, "", xspanpix, rowspanpix, & dbstylev);
 	}
 }
 
 // Отображение многострочного меню для больших экранов (значения)
-static void display2_multilinemenu_block_vals(const struct menudesc * pmd, const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_multilinemenu_block_vals(const struct menudesc * pmd, const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx)
 {
 	const struct menudef * const mp = (const struct menudef *) pctx->pv;
-	const uint_fast16_t index = (int) (mp - pmd->menutable);
-	uint_fast8_t y_position_params = y;
-	uint_fast16_t index_params = 0;
-	uint_fast16_t selected_group_left_margin; // первый элемент группы
-	uint_fast16_t selected_group_right_margin; // последний элемент группы
-	uint_fast16_t el;
+	const int_fast32_t index = (int) (mp - pmd->menutable);
+	uint_fast16_t y_position_params_pix = y0pix;
+	int_fast32_t index_params = 0;
+	int_fast32_t selected_group_left_margin; // первый элемент группы
+	int_fast32_t selected_group_right_margin; // последний элемент группы
+	int_fast32_t el;
 	multimenuwnd_t window;
 	gxstyle_t dbstylev;
 	gxstyle_initialize(& dbstylev);
 
 	display2_getmultimenu(& window);
-	const uint_fast8_t rowspan = window.ystep;
+	const uint_fast16_t rowspanpix = GRID2Y(window.ystep);
 
 	//ищем границы текущей группы параметров
 	uint_fast16_t selected_group_finder = index;
@@ -20540,7 +20627,7 @@ static void display2_multilinemenu_block_vals(const struct menudesc * pmd, const
 		}
 	}
 	index_params = 0;
-	const uint_fast16_t menu_block_scroll_offset_params = window.multilinemenu_max_rows * (selected_params_index / window.multilinemenu_max_rows);
+	const int_fast32_t menu_block_scroll_offset_params = window.multilinemenu_max_rows * (selected_params_index / window.multilinemenu_max_rows);
 
 	// выводим на экран блок с параметрами
 	for (el = 0; el < pmd->menusize; el ++)
@@ -20566,12 +20653,12 @@ static void display2_multilinemenu_block_vals(const struct menudesc * pmd, const
             {
                 gxstyle_textcolor(& dbstylev, DSGN_MENUCOLOR, DSGN_MENUBGCOLOR);
             }
-        	char buff [xspan + 1];
+        	char buff [32];
 
-        	param_format(pd, buff, xspan + 1, param_val(pd));
-        	display_text(db, x, y_position_params, buff, xspan, rowspan, & dbstylev);
+        	param_format(pd, buff, ARRAY_SIZE(buff), param_val(pd));
+        	display_text_pix(db, x0pix, y_position_params_pix, buff, xspanpix, rowspanpix, & dbstylev);
 
-			y_position_params += window.ystep;
+			y_position_params_pix += GRID2Y(window.ystep);
 		}
 	}
 
@@ -20580,52 +20667,54 @@ static void display2_multilinemenu_block_vals(const struct menudesc * pmd, const
 	gxstyle_textcolor(& dbstylev, DSGN_MENUCOLOR, DSGN_MENUBGCOLOR);
 	for (;
 			index_params - menu_block_scroll_offset_params < window.multilinemenu_max_rows;
-			++ index_params, y_position_params += window.ystep)
+			++ index_params, y_position_params_pix += GRID2Y(window.ystep))
 	{
-		display_text(db, x, y_position_params, "", xspan, rowspan, & dbstylev);
+		display_text_pix(db, x0pix, y_position_params_pix, "", xspanpix, rowspanpix, & dbstylev);
 	}
 }
 
 // вызывается по dzones
-void display2_multilinemenu_block(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+void display2_multilinemenu_block(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	const struct menudesc * const pmd = & mdsc0;
 	if (pctx == NULL || pctx->type != DCTX_MENU)
 		return;
 	multimenuwnd_t w;
 
-	if (xspan == 0)
+	if (xspanpix == 0)
 		return;
 	display2_getmultimenu(& w);
 	/* параметры полей вывода значений в меню */
-	const uint_fast8_t VALUEW = w.valuew;
+	const int_fast32_t VALUEW = w.valuew;
 
 	if (w.xspan < 50)
 	{
 		// compact view
-		const uint_fast8_t groupx = xcell;
-		const uint_fast8_t namesx = groupx + VALUEW + 1;
-		const uint_fast8_t valuesx = namesx + VALUEW + 1;
-		const uint_fast8_t groupspan = namesx - groupx;
-		const uint_fast8_t namesspan = valuesx - namesx;
-		const uint_fast8_t valuesspan = xspan - valuesx;
+		const int_fast32_t groupxpix = x0pix;
+		const int_fast32_t namesxpix = groupxpix + GRID2X(VALUEW + 1);
+		const int_fast32_t valuesxpix = namesxpix + GRID2X(VALUEW + 1);
+		const int_fast32_t groupspan = namesxpix - groupxpix;
+		const int_fast32_t namesspan = valuesxpix - namesxpix;
+		const int_fast32_t valuesspan = xspanpix - valuesxpix;
 
-		display2_multilinemenu_block_groups(pmd, db, groupx, ycell, groupspan, yspan, pctx, pd_getshortlabel);
-		display2_multilinemenu_block_params(pmd, db, namesx, ycell, namesspan, yspan, pctx, pd_getshortlabel);
-		display2_multilinemenu_block_vals(pmd, db, valuesx, ycell, valuesspan, yspan, pctx);
+		display2_multilinemenu_block_groups(pmd, db, groupxpix, y0pix, groupspan, yspanpix, pctx, pd_getshortlabel);
+		display2_multilinemenu_block_params(pmd, db, namesxpix, y0pix, namesspan, yspanpix, pctx, pd_getshortlabel);
+		display2_multilinemenu_block_vals(pmd, db, valuesxpix, y0pix, valuesspan, yspanpix, pctx);
 	}
 	else
 	{
-		const uint_fast8_t groupx = xcell + 1;
-		const uint_fast8_t namesx = groupx + VALUEW + 5;
-		const uint_fast8_t valuesx = namesx + VALUEW + 5;
-		const uint_fast8_t groupspan = namesx - groupx;
-		const uint_fast8_t namesspan = valuesx - namesx;
-		const uint_fast8_t valuesspan = xspan - 1 - valuesx;
+		const int_fast32_t groupxpix = x0pix + GRID2X(1);//xcell + 1;
+		const int_fast32_t namesxpix = groupxpix + GRID2X(VALUEW + 5);
+		const int_fast32_t valuesxpix = namesxpix + GRID2X(VALUEW + 5);
+		const int_fast32_t groupspan = namesxpix - groupxpix;
+		const int_fast32_t namesspan = valuesxpix - namesxpix;
+		const int_fast32_t valuesspan = xspanpix - GRID2X(1) - valuesxpix;
 
-		display2_multilinemenu_block_groups(pmd, db, groupx, ycell, groupspan, yspan, pctx, pd_getlonglabel);
-		display2_multilinemenu_block_params(pmd, db, namesx, ycell, namesspan, yspan, pctx, pd_getlonglabel);
-		display2_multilinemenu_block_vals(pmd, db, valuesx, ycell, valuesspan, yspan, pctx);
+		display2_multilinemenu_block_groups(pmd, db, groupxpix, y0pix, groupspan, yspanpix, pctx, pd_getlonglabel);
+		display2_multilinemenu_block_params(pmd, db, namesxpix, y0pix, namesspan, yspanpix, pctx, pd_getlonglabel);
+		display2_multilinemenu_block_vals(pmd, db, valuesxpix, y0pix, valuesspan, yspanpix, pctx);
 	}
 }
 #endif /* WITHMENU */
@@ -20998,7 +21087,7 @@ static void dispvfocode(
 	uint_fast32_t freq = getvcoranges(vco, top);
 	synth_lo1_setfreq(0, freq, getlo1div(gtx));
 
-	display_text(db, 0, 1, label, MSGYCELLS, & dbstylev);
+	display_text(db, 0, 1, label, MSGYCELLSPIX, & dbstylev);
 	display_menu_digit(db, 0, 0, freq, 9, 3, 0);
 
 }
@@ -22191,7 +22280,7 @@ keyboard_test(void)
 	return 0;
 }
 
-#define MSGYCELLS 5
+#define MSGYCELLSPIX 128
 /* вызывается при разрешённых прерываниях. */
 // не-0: требуется сбросить NVRAM
 static uint_fast8_t nvramdiags(void)
@@ -22230,7 +22319,7 @@ static uint_fast8_t nvramdiags(void)
 #endif /* WITHLCDBACKLIGHT */
 #if ! LCDMODE_DUMMY
 		display2_fillbg(& dbv);
-		display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLS, & dbstylev);
+		display_text_pix(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
 		colmain_nextfb();
 #endif /*  ! LCDMODE_DUMMY */
 		PRINTF(PSTR("%s\n"), msg);
@@ -22264,7 +22353,7 @@ static uint_fast8_t nvramdiags(void)
 		local_snprintf_P(msg, ARRAY_SIZE(msg), "TOO LARGE nvmap %d", (int) sizeof (struct nvmap));
 
 		display2_fillbg(& dbv);
-		display_text(& dbv, 0, 1, msg, strlen(msg), MSGYCELLS, & dbstylev);
+		display_text_pix(& dbv, 0, 1, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
 		colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -22282,7 +22371,7 @@ static uint_fast8_t nvramdiags(void)
 		static const char msg  [] = "nvmap size";
 
 		display_menu_digit(sizeof (struct nvmap), 9, 0, 0);
-		display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLS, & dbstylev);
+		display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
 		colmain_nextfb();
 		local_delay_ms(2000);
 		*/
@@ -22330,7 +22419,7 @@ static uint_fast8_t nvramdiags(void)
 #if ! LCDMODE_DUMMY
 			static const char msg [] = "ERASE: Press SPL";
 			display2_fillbg(& dbv);
-			display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLS, & dbstylev);
+			display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
 			colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -22378,8 +22467,8 @@ static uint_fast8_t nvramdiags(void)
 			char msg [32];
 			local_snprintf_P(msg, ARRAY_SIZE(msg), "NVRAM fault1 %d", (int) (NVRAM_END + 1));
 			display2_fillbg(& dbv);
-			display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLS, & dbstylev);
-			display_text(& dbv, 10, 20, msg, strlen(msg), MSGYCELLS, & dbstylev);
+			display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
+			display_text(& dbv, 10, 20, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
 			colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -22418,7 +22507,7 @@ static uint_fast8_t nvramdiags(void)
 #if ! LCDMODE_DUMMY
 			static const char msg [] = "ERASE: Press SPL";
 			display2_fillbg(& dbv);
-			display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLS, & dbstylev);
+			display_text_pix(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
 			colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -22464,8 +22553,8 @@ static uint_fast8_t nvramdiags(void)
 			const int n = local_snprintf_P(msg, ARRAY_SIZE(msg), "NVRAM fault %d", (int) (NVRAM_END + 1));
 			display2_fillbg(& dbv);
 			PRINTF("Error: '%s'\n", msg);
-			display_text(& dbv, 0, 0, msg, n, MSGYCELLS, & dbstylev);
-			display_text(& dbv, 10, 20, msg, n, MSGYCELLS, & dbstylev);
+			display_text_pix(& dbv, 0, 0, msg, n, MSGYCELLSPIX, & dbstylev);
+			display_text_pix(& dbv, 32, 32, msg, n, MSGYCELLSPIX, & dbstylev);
 			colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -23136,7 +23225,9 @@ static void inputevent_fill(inputevent_t * e, uint_fast8_t locked)
 
 // обработка органов управления когда находимся в основном экране
 // вызывается из processallevents()
-void display2_eventmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+void display2_eventmain(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	inputevent_t * const ev = (inputevent_t *) pctx->pv;
 	ASSERT(pctx->type == DCTX_EVENT);
@@ -23162,7 +23253,9 @@ void display2_eventmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, ui
 
 // обработка органов управления когда находимся в основном экране
 // вызывается из processallevents()
-void display2_eventmenu(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+void display2_eventmenu(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	inputevent_t * const ev = (inputevent_t *) pctx->pv;
 	ASSERT(pctx->type == DCTX_EVENT);

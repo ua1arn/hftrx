@@ -3541,27 +3541,29 @@ colpip_const_mem_at_debug(
 
 // Нарисовать вертикальную цветную полосу
 void
-colpip_set_vline(
-	const gxdrawb_t * db,
-	uint_fast16_t col,	// горизонтальная координата начального пикселя (0..dx-1) слева направо
-	uint_fast16_t row0,	// вертикальная координата начального пикселя (0..dy-1) сверху вниз
-	uint_fast16_t h,	// высота
-	COLORPIP_T color
-	)
+colpip_set_vline_debug(
+		const gxdrawb_t * db,
+		int_fast32_t x,	// горизонтальная координата начального пикселя (0..dx-1) слева направо
+		int_fast32_t y,	// вертикальная координата начального пикселя (0..dy-1) сверху вниз
+		int_fast32_t h,	// высота
+		COLORPIP_T color,
+		const char * file,
+		int line
+		)
 {
 	/* рисуем прямоугольник шириной в 1 пиксель */
-	//colpip_fillrect(db, col, row0, 1, h, color);
+	//colpip_fillrect(db, x, y, 1, h, color);
 	while (h --)
-		colpip_point(db, col, row0 ++, color);
+		colpip_point_debug(db, x, y ++, color, file, line);
 }
 
 // Нарисовать горизонтальную цветную полосу
 void
 colpip_set_hline(
 	const gxdrawb_t * db,
-	uint_fast16_t col0,	// горизонтальная координата начального пикселя (0..dx-1) слева направо
-	uint_fast16_t row0,	// вертикальная координата начального пикселя (0..dy-1) сверху вниз
-	uint_fast16_t w,	// ширина
+	int_fast32_t col0,	// горизонтальная координата начального пикселя (0..dx-1) слева направо
+	int_fast32_t row0,	// вертикальная координата начального пикселя (0..dy-1) сверху вниз
+	int_fast32_t w,	// ширина
 	COLORPIP_T color
 	)
 {

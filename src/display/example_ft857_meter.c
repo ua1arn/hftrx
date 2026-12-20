@@ -320,19 +320,8 @@ static needle_dirty_rect_t d1, d2;
 
 // ширина занимаемого места - 15 ячеек (240/16 = 15)
 void
-display2_sm_ft857_init(
-	const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+display2_sm_ft857_init(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	const uint_fast16_t x0pix = GRID2X(xgrid);
-	const uint_fast16_t y0pix = GRID2Y(ygrid);
-	const uint_fast16_t xspanpix = GRID2X(xspan);
-	const uint_fast16_t yspanpix = GRID2Y(yspan);
 
 	gxdrawb_initialize(& smbg, smbg_fb, xspanpix, yspanpix);
 	ft857_meter_init_background(& smbg);
@@ -340,20 +329,9 @@ display2_sm_ft857_init(
 }
 
 void
-display2_sm_ft857_draw(
-	const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+display2_sm_ft857_draw(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const uint_fast8_t pathi = 0;
-	const uint_fast16_t x0pix = GRID2X(xgrid);
-	const uint_fast16_t y0pix = GRID2Y(ygrid);
-	const uint_fast16_t xspanpix = GRID2X(xspan);
-	const uint_fast16_t yspanpix = GRID2Y(yspan);
 	int_fast16_t tracemaxi10;
 	const int_fast16_t rssi10 = dsp_rssi10(& tracemaxi10, pathi);	/* получить значение уровня сигнала для s-метра в 0.1 дБмВт */
 	const int_fast16_t agcfence10 = dsp_agcfence10();	// may be INT16_MAX
@@ -673,20 +651,9 @@ void draw_mechanical_clock(
 }
 
 void
-display2_clock_draw(
-	const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+display2_clock_draw(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const uint_fast8_t pathi = 0;
-	const uint_fast16_t x0pix = GRID2X(xgrid);
-	const uint_fast16_t y0pix = GRID2Y(ygrid);
-	const uint_fast16_t xspanpix = GRID2X(xspan);
-	const uint_fast16_t yspanpix = GRID2Y(yspan);
 	uint_fast8_t hour, minute, seconds;
 
 	board_rtc_cached_gettime(& hour, & minute, & seconds);
@@ -1049,20 +1016,9 @@ void draw_vma961_voltmeter(
 }
 
 void
-display2_voltmeter_draw(
-	const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+display2_voltmeter_draw(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const uint_fast8_t pathi = 0;
-	const uint_fast16_t x0pix = GRID2X(xgrid);
-	const uint_fast16_t y0pix = GRID2Y(ygrid);
-	const uint_fast16_t xspanpix = GRID2X(xspan);
-	const uint_fast16_t yspanpix = GRID2Y(yspan);
 	const uint_fast16_t size = ulmin(xspanpix, yspanpix);
 
 	/* Подставьте актуальную функцию чтения напряжения питания в вашем проекте */

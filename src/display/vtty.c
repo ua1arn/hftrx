@@ -56,7 +56,6 @@ static __NO_INIT ALIGNX_BEGIN vtty_t vtty0 ALIGNX_END;
 int display_vtty_putchar(char ch);
 void display_vtty_printf(const char * format, ...);
 void display_vtty_printf_irq(const char * format, ...);
-void display2_vtty(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
 void display_vtty_clrscr(void);
 void display_vtty_gotoxy(unsigned x, unsigned y);
 
@@ -164,7 +163,7 @@ static void display_vtty_show(const gxdrawb_t * tdb,
 	}
 }
 
-void display2_vtty(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+void display2_vtty(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	for (;;)
 	{
@@ -180,14 +179,10 @@ void display2_vtty(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_
 		display_vtty_cout(vt, c);
 
 	}
-	display_vtty_show(db, GRID2X(x0), GRID2Y(y0), GRID2X(colspan), GRID2Y(rowspan));
+	display_vtty_show(db, x0pix, y0pix, xspanpix, yspanpix);
 }
 
-void display2_vtty_init(
-		const gxdrawb_t * db_unused, 	// NULL
-		uint_fast8_t x0, uint_fast8_t y0,
-		uint_fast8_t colspan, uint_fast8_t rowspan,
-		dctx_t * pctx)
+void display2_vtty_init(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg)
 {
 	vtty_t * const vt = & vtty0;
 	const unifont_t * font = & unifont_gothic_11x13;
@@ -197,8 +192,8 @@ void display2_vtty_init(
 	vt->font = font;
 	vt->VTTY_CHARPIX = textw;	// количество пикселей по горизонтали на один символ текста
 	vt->VTTY_ROWSPIX = texth;	// количество пикселей по вертикали на одну строку текста
-	vt->VTTY_DX = GRID2X(colspan);
-	vt->VTTY_DY = GRID2Y(rowspan);
+	vt->VTTY_DX = xspan;
+	vt->VTTY_DY = yspan;
 	vt->VTTY_COLS = vt->VTTY_DX / vt->VTTY_CHARPIX;
 	vt->VTTY_ROWS = vt->VTTY_DY / vt->VTTY_ROWSPIX;
 	if (vt->VTTY_COLS == 0 || vt->VTTY_ROWS == 0)

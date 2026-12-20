@@ -581,20 +581,8 @@ void display2_garmin_ui_init_bg(const gxdrawb_t * bg_db)
 /* =========================================================================
  * 2. Table-Driven Frame Render (Blit Background + Iterate g_ui_widgets)
  * ========================================================================= */
-void display2_garmin_ui_draw(
-	const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+void display2_garmin_ui_draw(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	(void)xgrid;
-	(void)ygrid;
-	(void)xspan;
-	(void)yspan;
-	(void)pctx;
 
 	static PACKEDCOLORPIP_T bg_fb[GXSIZE(UI_W, UI_H)];
 	static gxdrawb_t bg_db;

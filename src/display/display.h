@@ -281,7 +281,7 @@ uint32_t display_get_lvformat(void);	/* получить LVGL код форма�
 void display_gpu_initialize(void);		/* g2d/mdma/gpu/dma2d initialize */
 
 // Используется при выводе на графический индикатор с кординатами и размерами по сетке
-void display_text(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, const char * s, uint_fast8_t xspan, uint_fast8_t yspan, const gxstyle_t * dbstyle);		// Выдача строки из ОЗУ в указанное место экрана.
+void display_text_pix(const gxdrawb_t * db, uint_fast16_t x0, uint_fast16_t y0, const char * s, uint_fast16_t xspan, uint_fast16_t yspan, const gxstyle_t * dbstyle);		// Выдача строки из ОЗУ в указанное место экрана.
 // Используется при выводе на графический индикатор с кординатами и размерами в пикселях
 // Многострочное отображение
 void pix_display_texts(const gxdrawb_t * db, int_fast32_t xpix, int_fast32_t ypix, int_fast32_t w, int_fast32_t h, const gxstyle_t * dbstyle, const char * const * slines, unsigned nlines);
@@ -485,10 +485,10 @@ uint_fast8_t colpip_hasalpha(void);
 void
 colmain_rounded_rect(
 	const gxdrawb_t * db,
-	uint_fast16_t x1,
-	uint_fast16_t y1,
-	uint_fast16_t x2,
-	uint_fast16_t y2,
+	int_fast32_t x1,
+	int_fast32_t y1,
+	int_fast32_t x2,
+	int_fast32_t y2,
 	uint_fast8_t r,		// радиус закругления углов
 	COLORPIP_T color,
 	uint_fast8_t fill
@@ -496,10 +496,10 @@ colmain_rounded_rect(
 
 void
 polar_to_dek(
-	uint_fast16_t xc,
-	uint_fast16_t yc,
-	uint_fast16_t gs,
-	uint_fast16_t r,
+		int_fast32_t xc,
+		int_fast32_t yc,
+		int_fast32_t gs,
+		int_fast32_t r,
 	uint_fast16_t * x,
 	uint_fast16_t * y,
 	uint_fast8_t style);
@@ -526,21 +526,24 @@ colpip_segm(
 
 // Нарисовать вертикальную цветную полосу
 void
-colpip_set_vline(
+colpip_set_vline_debug(
 	const gxdrawb_t * db,
-	uint_fast16_t x,	// горизонтальная координата начального пикселя (0..dx-1) слева направо
-	uint_fast16_t y,	// вертикальная координата начального пикселя (0..dy-1) сверху вниз
-	uint_fast16_t h,	// высота
-	COLORPIP_T color
+	int_fast32_t x,	// горизонтальная координата начального пикселя (0..dx-1) слева направо
+	int_fast32_t y,	// вертикальная координата начального пикселя (0..dy-1) сверху вниз
+	int_fast32_t h,	// высота
+	COLORPIP_T color,
+	const char * file,
+	int line
 	);
 
+#define colpip_set_vline(db, x, y, h, c) do { colpip_set_vline_debug((db), (x), (y), (h), (c), __FILE__, __LINE__); } while (0)
 // Нарисовать горизонтальную цветную полосу
 void
 colpip_set_hline(
 	const gxdrawb_t * db,
-	uint_fast16_t x,	// горизонтальная координата начального пикселя (0..dx-1) слева направо
-	uint_fast16_t y,	// вертикальная координата начального пикселя (0..dy-1) сверху вниз
-	uint_fast16_t w,	// ширина
+	int_fast32_t x,	// горизонтальная координата начального пикселя (0..dx-1) слева направо
+	int_fast32_t y,	// вертикальная координата начального пикселя (0..dy-1) сверху вниз
+	int_fast32_t w,	// ширина
 	COLORPIP_T color
 	);
 

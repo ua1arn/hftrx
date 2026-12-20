@@ -1,16 +1,4 @@
 
-#if WITHSHOWSWRPWR	/* на дисплее одновременно отображаются SWR-meter и PWR-meter */
-	//					"012345678901234567890123"
-	#define SWRPWRMAP	"1   2   3   4  0% | 100%"
-	#define SWRMAX	(SWRMIN * 40 / 10)	// 4.0 - значение на полной шкале
-#else
-	//					"012345678901234567890123"
-	#define POWERMAP	"0    25    50   75   100"
-	#define SWRMAP		"1   |   2  |   3   |   4"	//
-	#define SWRMAX	(SWRMIN * 40 / 10)	// 4.0 - значение на полной шкале
-#endif
-//						"012345678901234567890123"
-#define SMETERMAP		"1  3  5  7  9 +20 +40 60"
 enum
 {
 	BDTH_ALLRXBARS = 24,	// ширина зоны для отображение барграфов на индикаторе

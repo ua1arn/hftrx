@@ -78,13 +78,19 @@ typedef struct dzitem
 	const char * id;	// html id
 } dzitem_t;
 
+typedef struct dcbg_tag
+{
+	void * p;
+
+} dcbg_t;
+
 typedef struct dzone
 {
-	uint8_t x; // левый верхний угол
-	uint8_t y;
-	uint8_t colspan;
-	uint8_t rowspan;
-	void (* redraw)(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);	// функция отображения элемента
+	uint16_t x0cell; // левый верхний угол
+	uint16_t y0cell;
+	uint16_t xspancell;
+	uint16_t yspancell;
+	void (* redraw)(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);	// функция отображения элемента
 	const dzitem_t * dzip;
 	uint16_t subset;	// битовая маска страниц
 } dzone_t;
@@ -1252,7 +1258,7 @@ static const COLORPIP_T colors_2state_alt [2] = { COLORPIP_GRAY, COLORPIP_WHITE,
 static const COLORPIP_T color_alt_red = COLORPIP_RED;
 
 // Стирание фона (REDRSUBSET_SHOW)
-static void display2_preparebg(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+static void display2_preparebg(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHLVGL
 	return;
@@ -1263,7 +1269,7 @@ static void display2_preparebg(const gxdrawb_t * db, uint_fast8_t xcell, uint_fa
 }
 
 // запись подготовленного изображения на главный дисплей (REDRSUBSET_SHOW)
-static void display2_showmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+static void display2_showmain(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHLVGL
 	return;
@@ -1277,7 +1283,7 @@ static void display2_showmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t
 }
 
 // запись подготовленного изображения на второй дисплей (REDRSUBSET_SHOW)
-static void display2_showhdmi(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+static void display2_showhdmi(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHLVGL
 	return;
@@ -1287,7 +1293,7 @@ static void display2_showhdmi(const gxdrawb_t * db, uint_fast8_t xcell, uint_fas
 #endif
 }
 
-void layout_label1_medium(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, const char * str, size_t slen, uint_fast8_t chars_W2, COLORPIP_T color_fg, COLORPIP_T color_bg);
+void layout_label1_medium_pix(const gxdrawb_t * db, uint_fast16_t xx, uint_fast16_t yy, const char * str, size_t slen, uint_fast8_t chars_W2, COLORPIP_T color_fg, COLORPIP_T color_bg);
 
 
 #if WITHALTERNATIVELAYOUT
@@ -1311,7 +1317,7 @@ static label_bg_t label_bg [] = {
 		{ 7, & colors_2state_alt [1], },
 };
 
-void layout_init(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+void layout_init(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t i = 0;
 
@@ -1364,15 +1370,13 @@ static void local_strtrim(char * s)
 	}
 }
 
-void layout_label1_medium(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, const char * str, size_t slen, uint_fast8_t chars_W2, COLORPIP_T color_fg, COLORPIP_T color_bg)
+void layout_label1_medium_pix(const gxdrawb_t * db, uint_fast16_t xx, uint_fast16_t yy, const char * str, size_t slen, uint_fast8_t chars_W2, COLORPIP_T color_fg, COLORPIP_T color_bg)
 {
 #if WITHALTERNATIVEFONTS
 	const unifont_t * const font = & unifont_gothic_12x16p;
 #else /* WITHALTERNATIVEFONTS */
 	const unifont_t * const font = & unifont_small2;
 #endif /* WITHALTERNATIVEFONTS */
-	uint_fast16_t xx = GRID2X(xgrid);
-	uint_fast16_t yy = GRID2Y(ygrid);
 	label_bg_t * lbl_bg = NULL;
 	uint_fast8_t i = 0;
 	char buf [slen + 1];
@@ -1419,7 +1423,7 @@ void layout_label1_medium(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t
 
 }
 #else
-void layout_label1_medium(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, const char * str, size_t slen, uint_fast8_t chars_W2, COLORPIP_T color_fg, COLORPIP_T color_bg)
+void layout_label1_medium_pix(const gxdrawb_t * db, uint_fast16_t xx, uint_fast16_t yy, const char * str, size_t slen, uint_fast8_t chars_W2, COLORPIP_T color_fg, COLORPIP_T color_bg)
 {
 }
 #endif /* WITHALTERNATIVELAYOUT */
@@ -1429,21 +1433,21 @@ void layout_label1_medium(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t
 
 // формирование данных спектра для последующего отображения
 // спектра или водопада
-static void display2_gcombo(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
-static void display2_latchcombo(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
-static void display2_wfl_init(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
-static void display2_spectrum(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
-static void display2_waterfall(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
+static void display2_gcombo(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+static void display2_latchcombo(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+static void display2_wfl_init(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+static void display2_spectrum(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+static void display2_waterfall(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
 // Отображение шкалы S-метра и других измерителей
-static void display2_legend(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
+static void display2_legend(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
 // Отображение шкалы S-метра
-static void display2_legend_rx(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
+static void display2_legend_rx(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
 // Отображение шкалы SWR-метра и других измерителе
-static void display2_legend_tx(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
+static void display2_legend_tx(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
 
-static void display2_af_spectre15_init(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);		// вызывать после display2_smeter15_init
-static void display2_af_spectre15_latch(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
-static void display2_af_spectre15(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
+static void display2_af_spectre15_init(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);		// вызывать после display2_smeter15_init
+static void display2_af_spectre15_latch(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+static void display2_af_spectre15(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
 
 #if COLORSTYLE_RED
 	static uint_fast8_t glob_colorstyle = GRADIENT_BLACK_RED;
@@ -2699,28 +2703,22 @@ pix_display2_smeter15(const gxdrawb_t * db,
 
 // ширина занимаемого места - 15 ячеек (240/16 = 15)
 static void
-display2_smeter15(const gxdrawb_t * db,
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+display2_smeter15(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const uint_fast8_t pathi = 0;	// тракт, испольуемый для показа s-метра
-	pix_display2_smeter15(db, GRID2X(xgrid), GRID2Y(ygrid), GRID2X(xspan), GRID2Y(yspan), pathi);
+	pix_display2_smeter15(db, x0pix, y0pix, xspanpix, yspanpix, pathi);
 }
 
 #endif /* LCDMODE_LTDC */
 
 // Отображение цифр в поле "больших цифр" - индикатор основной частоты настройки аппарата.
 static void
-display2_freq_big(
+display2_freq_big_pix(
 	const gxdrawb_t * db,
-	uint_fast8_t xcell,	// x координата начала вывода значения
-	uint_fast8_t ycell,	// y координата начала вывода значения
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
+	uint_fast16_t x0pix,	// x координата начала вывода значения
+	uint_fast16_t y0pix,	// y координата начала вывода значения
+	uint_fast16_t xspanpix,
+	uint_fast16_t yspanpix,
 	int_fast32_t freq,
 	uint_fast8_t width, // = 8;	// full width
 	uint_fast8_t comma, // = 2;	// comma position (from right, inside width)
@@ -2732,16 +2730,16 @@ display2_freq_big(
 	const gxstyle_t * dbstylep	/* foreground and background colors, text alignment */
 	)
 {
-	pix_display_value_big(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), freq, width, comma, comma2, rj, blinkpos, blinkstate, withhalf, dbstylep, & unifont_big, & unifont_half, '#');
+	pix_display_value_big(db, x0pix, y0pix, xspanpix, yspanpix, freq, width, comma, comma2, rj, blinkpos, blinkstate, withhalf, dbstylep, & unifont_big, & unifont_half, '#');
 }
 // Отображение цифр в поле "больших цифр" - индикатор основной частоты настройки аппарата.
 static void
-display2_freq_big_x075(
+display2_freq_big_x075_pix(
 	const gxdrawb_t * db,
-	uint_fast8_t xcell,	// x координата начала вывода значения
-	uint_fast8_t ycell,	// y координата начала вывода значения
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
+	uint_fast16_t x0pix,	// x координата начала вывода значения
+	uint_fast16_t y0pix,	// y координата начала вывода значения
+	uint_fast16_t xspanpix,
+	uint_fast16_t yspanpix,
 	int_fast32_t freq,
 	uint_fast8_t width, // = 8;	// full width
 	uint_fast8_t comma, // = 2;	// comma position (from right, inside width)
@@ -2753,17 +2751,11 @@ display2_freq_big_x075(
 	const gxstyle_t * dbstylep	/* foreground and background colors, text alignment */
 	)
 {
-	pix_display_value_big(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), freq, width, comma, comma2, rj, blinkpos, blinkstate, withhalf, dbstylep, & unifont_big2, & unifont_half2, '#');
+	pix_display_value_big(db, x0pix, y0pix, xspanpix, yspanpix, freq, width, comma, comma2, rj, blinkpos, blinkstate, withhalf, dbstylep, & unifont_big2, & unifont_half2, '#');
 }
 
 // Отображение частоты. Герцы так же большим шрифтом.
-static void display2_freqXa_big(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_freqXa_big(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t rj;
 	uint_fast8_t fullwidth = display_getfreqformat(& rj);
@@ -2779,7 +2771,7 @@ static void display2_freqXa_big(const gxdrawb_t * db,
 		const editfreq2_t * const efp = (const editfreq2_t *) pctx->pv;
 
 
-		display2_freq_big(db, x, y, xspan, yspan, efp->freq, fullwidth, comma, comma + 3, rj, efp->blinkpos + 1, efp->blinkstate, 0, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_pix(db, x0pix, y0pix, xspanpix, yspanpix, efp->freq, fullwidth, comma, comma + 3, rj, efp->blinkpos + 1, efp->blinkstate, 0, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 #endif /* WITHDIRECTFREQENER */
 	else
@@ -2788,20 +2780,15 @@ static void display2_freqXa_big(const gxdrawb_t * db,
 
 		const uint_fast32_t freq = hamradio_get_freq_a();
 
-		display2_freq_big(db, x, y, xspan, yspan, freq, fullwidth, comma, comma + 3, rj, blinkpos, blinkstate, 0, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_pix(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, comma + 3, rj, blinkpos, blinkstate, 0, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 }
 
 
 // Подготовка отображения частоты. Герцы маленьким шрифтом.
-static void display2_freqX_init(
-	const gxdrawb_t * db_unused,	// NULL
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_freqX_init(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHPRERENDER
 	rendered_value_big_initialize(& dbstylev_1freqA, & dbstylev_1freqB);
@@ -2809,14 +2796,9 @@ static void display2_freqX_init(
 }
 
 // Отображение частоты. Герцы маленьким шрифтом.
-static void display2_freqX_a(
-	const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_freqX_a(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t rj;
 	uint_fast8_t fullwidth = display_getfreqformat(& rj);
@@ -2830,7 +2812,7 @@ static void display2_freqX_a(
 	else if (pctx != NULL && pctx->type == DCTX_FREQ)
 	{
 		const editfreq2_t * const efp = (const editfreq2_t *) pctx->pv;
-		display2_freq_big(db, xcell, ycell, xspan, yspan, efp->freq, fullwidth, comma, comma + 3, rj, efp->blinkpos + 1, efp->blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_pix(db, x0pix, y0pix, xspanpix, yspanpix, efp->freq, fullwidth, comma, comma + 3, rj, efp->blinkpos + 1, efp->blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 #endif /* WITHDIRECTFREQENER */
 	else
@@ -2839,19 +2821,14 @@ static void display2_freqX_a(
 
 		const uint_fast32_t freq = hamradio_get_freq_a();
 
-		display2_freq_big(db, xcell, ycell, xspan, yspan, freq, fullwidth, comma, comma + 3, rj, blinkpos, blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_pix(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, comma + 3, rj, blinkpos, blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 }
 
 // Отображение частоты. Герцы маленьким шрифтом.
-static void display2_freqX_a_x075(
-	const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_freqX_a_x075(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t rj;
 	uint_fast8_t fullwidth = display_getfreqformat(& rj);
@@ -2865,7 +2842,7 @@ static void display2_freqX_a_x075(
 	else if (pctx != NULL && pctx->type == DCTX_FREQ)
 	{
 		const editfreq2_t * const efp = (const editfreq2_t *) pctx->pv;
-		display2_freq_big_x075(db, xcell, ycell, xspan, yspan, efp->freq, fullwidth, comma, comma + 3, rj, efp->blinkpos + 1, efp->blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_x075_pix(db, x0pix, y0pix, xspanpix, yspanpix, efp->freq, fullwidth, comma, comma + 3, rj, efp->blinkpos + 1, efp->blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 #endif /* WITHDIRECTFREQENER */
 	else
@@ -2874,19 +2851,14 @@ static void display2_freqX_a_x075(
 
 		const uint_fast32_t freq = hamradio_get_freq_a();
 
-		display2_freq_big_x075(db, xcell, ycell, xspan, yspan, freq, fullwidth, comma, comma + 3, rj, blinkpos, blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_x075_pix(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, comma + 3, rj, blinkpos, blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 }
 
 // Отображение частоты. Герцы маленьким шрифтом.
-static void display2_freqX_b_x075(
-	const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_freqX_b_x075(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t rj;
 	uint_fast8_t fullwidth = display_getfreqformat(& rj);
@@ -2900,7 +2872,7 @@ static void display2_freqX_b_x075(
 	else if (pctx != NULL && pctx->type == DCTX_FREQ)
 	{
 		const editfreq2_t * const efp = (const editfreq2_t *) pctx->pv;
-		display2_freq_big_x075(db, xcell, ycell, xspan, yspan, efp->freq, fullwidth, comma, comma + 3, rj, efp->blinkpos + 1, efp->blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_x075_pix(db, x0pix, y0pix, xspanpix, yspanpix, efp->freq, fullwidth, comma, comma + 3, rj, efp->blinkpos + 1, efp->blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 #endif /* WITHDIRECTFREQENER */
 	else
@@ -2909,20 +2881,15 @@ static void display2_freqX_b_x075(
 
 		const uint_fast32_t freq = hamradio_get_freq_b();
 
-		display2_freq_big_x075(db, xcell, ycell, xspan, yspan, freq, fullwidth, comma, comma + 3, rj, blinkpos, blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_x075_pix(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, comma + 3, rj, blinkpos, blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 }
 
 // Верстия отображения без точки между мегагерцами и сотнями килогерц (для текстовых дисплееев)
 // FREQ B
-static void display2_freqchr_a(
-	const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_freqchr_a(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t rj;
 	uint_fast8_t fullwidth = display_getfreqformat(& rj);
@@ -2937,7 +2904,7 @@ static void display2_freqchr_a(
 	{
 		const editfreq2_t * const efp = (const editfreq2_t *) pctx->pv;
 
-		display2_freq_big(db, xcell, ycell, xspan, yspan, efp->freq, fullwidth, comma, 255, rj, efp->blinkpos + 1, efp->blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_pix(db, x0pix, y0pix, xspanpix, yspanpix, efp->freq, fullwidth, comma, 255, rj, efp->blinkpos + 1, efp->blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 #endif /* WITHDIRECTFREQENER */
 	else
@@ -2946,19 +2913,15 @@ static void display2_freqchr_a(
 
 		const uint_fast32_t freq = hamradio_get_freq_a();
 
-		display2_freq_big(db, xcell, ycell, xspan, yspan, freq, fullwidth, comma, 255, rj, blinkpos, blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
+		display2_freq_big_pix(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, 255, rj, blinkpos, blinkstate, 1, & dbstylev_1freqA);	// отрисовываем верхнюю часть строки
 	}
 }
 
 // Верстия отображения без точки между мегагерцами и сотнями килогерц (для текстовых дисплееев)
 // FREQ B
 static void display2_freqchr_b(const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-)
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t rj;
 	uint_fast8_t fullwidth = display_getfreqformat(& rj);
@@ -2973,7 +2936,7 @@ static void display2_freqchr_b(const gxdrawb_t * db,
 	{
 		const editfreq2_t * const efp = (const editfreq2_t *) pctx->pv;
 
-		display2_freq_big(db, xcell, ycell, xspan, yspan, efp->freq, fullwidth, comma, UINT8_MAX, rj, efp->blinkpos + 1, efp->blinkstate, 1, dbstylep);	// отрисовываем верхнюю часть строки
+		display2_freq_big_pix(db, x0pix, y0pix, xspanpix, yspanpix, efp->freq, fullwidth, comma, UINT8_MAX, rj, efp->blinkpos + 1, efp->blinkstate, 1, dbstylep);	// отрисовываем верхнюю часть строки
 	}
 #endif /* WITHDIRECTFREQENER */
 	else
@@ -2982,17 +2945,13 @@ static void display2_freqchr_b(const gxdrawb_t * db,
 
 		const uint_fast32_t freq = hamradio_get_freq_b();
 
-		display2_freq_big(db, xcell, ycell, xspan, yspan, freq, fullwidth, comma, UINT8_MAX, 1, blinkpos, blinkstate, 1, dbstylep);	// отрисовываем верхнюю часть строки
+		display2_freq_big_pix(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, UINT8_MAX, 1, blinkpos, blinkstate, 1, dbstylep);	// отрисовываем верхнюю часть строки
 	}
 }
 
 static void display2_freqX_b(const gxdrawb_t * db,
-		uint_fast8_t xcell,
-		uint_fast8_t ycell,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t rj;
 	uint_fast8_t fullwidth = display_getfreqformat(& rj);
@@ -3003,20 +2962,16 @@ static void display2_freqX_b(const gxdrawb_t * db,
 
 	const uint_fast32_t freq = hamradio_get_freq_b();
 
-	//pix_display_value_small(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), freq, fullwidth, comma, comma + 3, rj, dbstylep);
-	pix_display_value_big(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), freq, fullwidth, comma, comma2, rj, 255, 0, 1, dbstylep, dbstylep->gfont, dbstylep->gfont, ' ');
-	//pix_display_value_big(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), freq, fullwidth, comma, comma2, rj, 255, 0, 1, dbstylep, & unifont_big2, & unifont_half2, '#');
+	//pix_display_value_small(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, comma + 3, rj, dbstylep);
+	pix_display_value_big(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, comma2, rj, 255, 0, 1, dbstylep, dbstylep->gfont, dbstylep->gfont, ' ');
+	//pix_display_value_big(db, x0pix, y0pix, xspanpix, yspanpix, freq, fullwidth, comma, comma2, rj, 255, 0, 1, dbstylep, & unifont_big2, & unifont_half2, '#');
 
 }
 
 // отладочная функция измерителя опорной частоты
 static void display2_freqmeter10(const gxdrawb_t * db,
-		uint_fast8_t xcell,
-		uint_fast8_t ycell,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHFQMETER
 	char buf2 [11];
@@ -3027,40 +2982,34 @@ static void display2_freqmeter10(const gxdrawb_t * db,
 		(unsigned long) board_get_fqmeter()
 		);
 
-	display_text(db, xcell, ycell, buf2, xspan, yspan, & dbstylev_1state);
+	display_text_pix(db, x0pix, y0pix, buf2, xspanpix, yspanpix, & dbstylev_1state);
 #endif /* WITHFQMETER */
 }
 
 // отображение текста с атрибутами по состоянию
 static void
-display2text_states(const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
+display2text_states_pix(const gxdrawb_t * db,
+	uint_fast16_t x0,
+	uint_fast16_t y0,
 	const char * const * labels,	// массив указателей на текст
 	const gxstyle_t * dbstylep,			// массив стилей
 	uint_fast8_t state,
-	uint_fast8_t width,				/* ширина поляЮ в которую должно быть вписано значение */
-	uint_fast8_t yspan				/* ширина поляЮ в которую должно быть вписано значение */
+	uint_fast16_t xspanpix,				/* ширина поляЮ в которую должно быть вписано значение */
+	uint_fast16_t yspanpix				/* ширина поляЮ в которую должно быть вписано значение */
 	)
 {
 	#if LCDMODE_COLORED
 	#else /* LCDMODE_COLORED */
 	#endif /* LCDMODE_COLORED */
 #if WITHALTERNATIVELAYOUT
-	layout_label1_medium(db, xcell, ycell, labels [state], strlen(labels [state]), 5, COLORPIP_BLACK, dbstylep->textcolor);
+	layout_label1_medium_pix(db, x0, y0, labels [state], strlen(labels [state]), 5, COLORPIP_BLACK, dbstylep->textcolor);
 #else
-	display_text(db, xcell, ycell, labels [state], width, yspan, dbstylep + state);
+	display_text_pix(db, x0, y0, labels [state], xspanpix, yspanpix, dbstylep + state);
 #endif /* WITHALTERNATIVELAYOUT */
 }
 
 // Отображение режимов TX / RX
-static void display2_txrxstate2(const gxdrawb_t * db,
-		uint_fast8_t xcell,
-		uint_fast8_t ycell,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_txrxstate2(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	const uint_fast8_t state = hamradio_get_tx();
@@ -3068,18 +3017,12 @@ static void display2_txrxstate2(const gxdrawb_t * db,
 	static const char text0 [] = "RX";
 	static const char text1 [] = "TX";
 	const char * const labels [2] = { text0, text1 };
-	display2text_states(db, xcell, ycell, labels, dbstylev_2rxtx, state, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix,labels, dbstylev_2rxtx, state, xspanpix, yspanpix);
 #endif /* WITHTX */
 }
 
 // Отображение режимов TX / RX
-static void display_txrxstate5alt(const gxdrawb_t * db,
-		uint_fast8_t xcell,
-		uint_fast8_t ycell,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_txrxstate5alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	const uint_fast8_t state = hamradio_get_tx();
@@ -3087,18 +3030,12 @@ static void display_txrxstate5alt(const gxdrawb_t * db,
 	static const char text0 [] = "RX";
 	static const char text1 [] = "TX";
 	const char * const labels [2] = { text0, text1 };
-	layout_label1_medium(db, xcell, ycell, labels [state], 2, 5, state ? COLORPIP_WHITE : COLORPIP_BLACK, state ? COLORPIP_RED : COLORPIP_GRAY);
+	layout_label1_medium_pix(db, x0pix, y0pix, labels [state], 2, 5, state ? COLORPIP_WHITE : COLORPIP_BLACK, state ? COLORPIP_RED : COLORPIP_GRAY);
 #endif /* WITHTX */
 }
 
 // Отображение режима записи аудио фрагмента
-static void display2_rec3(const gxdrawb_t * db,
-		uint_fast8_t xcell,
-		uint_fast8_t ycell,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_rec3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHUSEAUDIOREC
 
@@ -3108,80 +3045,72 @@ static void display2_rec3(const gxdrawb_t * db,
 	const char * const labels [2] = { text_pau, text_rec };
 
 	/* формирование мигающей надписи REC */
-	display2text_states(db, xcell, ycell, labels, hamradio_get_blinkphase50() ? dbstylev_2state_rec : dbstylev_2state, state, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, hamradio_get_blinkphase50() ? dbstylev_2state_rec : dbstylev_2state, state, xspanpix, yspanpix);
 
 #endif /* WITHUSEAUDIOREC */
 }
 
-static void display_2states(const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
+static void display_2states_pix(const gxdrawb_t * db,
+	uint_fast16_t x0pix,
+	uint_fast16_t y0pix,
 	uint_fast8_t state,
 	const char * state1,	// активное
 	const char * state0,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan
+	uint_fast16_t xspanpix,
+	uint_fast16_t yspanpix
 	)
 {
 	const char * const labels [2] = { state0, state1, };
-	display2text_states(db, xcell, ycell, labels, dbstylev_2state, state, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_2state, state, xspanpix, yspanpix);
 }
 
-static void display_2statesStyled(const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
+static void display_2statesStyled_pix(const gxdrawb_t * db,
+	uint_fast16_t x0pix,
+	uint_fast16_t y0pix,
 	uint_fast8_t state,
 	const char * state1,	// активное
 	const char * state0,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
+	uint_fast16_t xspanpix,
+	uint_fast16_t yspanpix,
 	const gxstyle_t * style
 	)
 {
 	const char * const labels [2] = { state0, state1, };
-	display2text_states(db, xcell, ycell, labels, style, state, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, style, state, xspanpix, yspanpix);
 }
 
 // Параметры, не меняющие состояния цветом
-static void display_1state(const gxdrawb_t * db,
-	uint_fast8_t x, 
-	uint_fast8_t y, 
+static void display_1state_pix(const gxdrawb_t * db,
+	uint_fast16_t x0pix,
+	uint_fast16_t y0pix,
 	const char * label,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan
+	uint_fast16_t xspanpix,
+	uint_fast16_t yspanpix
 	)
 {
-	display2text_states(db, x, y, & label, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, & label, & dbstylev_1state, 0, xspanpix, yspanpix);
 }
 
-void display_2fmenuslines(
+void display_2fmenuslines_pix(
 	const gxdrawb_t * db,
-	uint_fast8_t x,
-	uint_fast8_t y,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
+	uint_fast16_t x0pix,
+	uint_fast16_t y0pix,
+	uint_fast16_t xspanpix,
+	uint_fast16_t yspanpix,
 	uint_fast8_t active,
 	const char * label,
 	const char * value
 	)
 {
 	const char * strings [] = { label, value, };
-	pix_display_texts(db, GRID2X(x), GRID2Y(y), GRID2X(xspan), GRID2Y(yspan), & dbstylev_2fmenu [active], strings,ARRAY_SIZE(strings));
+	pix_display_texts(db, x0pix, y0pix, xspanpix, yspanpix, & dbstylev_2fmenu [active], strings,ARRAY_SIZE(strings));
 }
 
 /* Middle bar rendering */
-void display2_midbar(const gxdrawb_t * db,
-	uint_fast8_t x0,
-	uint_fast8_t y0,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+void display2_midbar(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	const uint_fast16_t x0pix = GRID2X(x0);
-	const uint_fast16_t y0pix = GRID2Y(y0);				// смещение по вертикали в пикселях части отведенной спектру
-	const uint_fast16_t alldx = GRID2X(xspan);
-	const uint_fast16_t alldy = GRID2Y(yspan);				// размер по вертикали в пикселях части отведенной спектру
+	const uint_fast16_t alldx = xspanpix;
+	const uint_fast16_t alldy = yspanpix;				// размер по вертикали в пикселях части отведенной спектру
 	const uint_fast16_t cellwidth = alldx / MIDCELLS;
 
 	uint_fast8_t section;
@@ -3201,13 +3130,7 @@ void display2_midbar(const gxdrawb_t * db,
 }
 
 // отображение состояния CTCSS
-void display2_rxctcss5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+void display2_rxctcss5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHSUBTONES
 	uint_fast32_t freq;
@@ -3217,51 +3140,39 @@ void display2_rxctcss5(const gxdrawb_t * db,
 		char b [32];
 		//local_snprintf_P(b, ARRAY_SIZE(b), "%d", (int) (freq));
 		local_snprintf_P(b, ARRAY_SIZE(b), "%d.%d", (int) (freq / 10), (int) (freq % 10));
-		display_2states(db, x, y, active, b, b, xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, active, b, b, xspanpix, yspanpix);
 	}
 	else
 	{
-		display_2states(db, x, y, active, "-", "-", xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, active, "-", "-", xspanpix, yspanpix);
 	}
 #endif /* WITHSUBTONES */
 }
 
 // отображение состояния USB BT
-static void display2_btsts2(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_btsts2(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHUSEUSBBT && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI))
 	const uint_fast8_t active = hamradio_get_usbbth_active();
 	#if LCDMODE_COLORED
 		static const char text_bt [] = "BT";
-		display_2states(db, x, y, active, text_bt, text_bt, xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, active, text_bt, text_bt, xspanpix, yspanpix);
 	#else /* LCDMODE_COLORED */
-		display_text(db, x, y, active ? "BT" : "", xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, active ? "BT" : "", xspanpix, yspanpix, & dbstylev);
 	#endif /* LCDMODE_COLORED */
 #endif /* WITHUSEUSBBT && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI)) */
 }
 
 // отображение состояния USB HOST
-static void display2_usbsts3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_usbsts3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI)
 	const uint_fast8_t active = hamradio_get_usbmsc_active();
 	#if LCDMODE_COLORED
 		static const char text_usb [] = "USB";
-		display_2states(db, x, y, active, text_usb, text_usb, xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, active, text_usb, text_usb, xspanpix, yspanpix);
 	#else /* LCDMODE_COLORED */
-		display_text(db, x, y, active ? "USB" : "", xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, active ? "USB" : "", xspanpix, yspanpix, & dbstylev);
 	#endif /* LCDMODE_COLORED */
 #endif /* defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) */
 }
@@ -3269,71 +3180,47 @@ static void display2_usbsts3(const gxdrawb_t * db,
 //////////////
 
 // Отображение остояния ENC1F
-static void display2_ENC1F(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_ENC1F(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	char buf2 [10];
 	const uint_fast8_t active = hamradio_get_bringENC1F();
 	(void) pctx;
 
 	hamradio_get_label_ENC1F(active, buf2, ARRAY_SIZE(buf2));
-	display_2states(db, x, y, active, buf2, buf2, xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, active, buf2, buf2, xspanpix, yspanpix);
 }
 
 // Отображение остояния ENC2F
-static void display2_ENC2F(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_ENC2F(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	char buf2 [10];
 	const uint_fast8_t active = hamradio_get_bringENC2F();
 	(void) pctx;
 
 	hamradio_get_label_ENC2F(active, buf2, ARRAY_SIZE(buf2));
-	display_2states(db, x, y, active, buf2, buf2, xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, active, buf2, buf2, xspanpix, yspanpix);
 }
 
 // Отображение остояния ENC4F
-static void display2_ENC3F(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_ENC3F(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	char buf2 [10];
 	const uint_fast8_t active = hamradio_get_bringENC3F();
 	(void) pctx;
 
 	hamradio_get_label_ENC3F(active, buf2, ARRAY_SIZE(buf2));
-	display_2states(db, x, y, active, buf2, buf2, xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, active, buf2, buf2, xspanpix, yspanpix);
 }
 
 // Отображение остояния ENC4F
-static void display2_ENC4F(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_ENC4F(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	char buf2 [10];
 	const uint_fast8_t active = hamradio_get_bringENC4F();
 	(void) pctx;
 
 	hamradio_get_label_ENC4F(active, buf2, ARRAY_SIZE(buf2));
-	display_2states(db, x, y, active, buf2, buf2, xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, active, buf2, buf2, xspanpix, yspanpix);
 }
 
 /////////////
@@ -3348,59 +3235,35 @@ static const char text_nul3 [] = "   ";
 static const char text_nul5 [] = "     ";
 
 // Отображение режима NR ON/OFF
-static void display2_nr3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_nr3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHIF4DSP
 	int_fast32_t grade;
 	const uint_fast8_t state = hamradio_get_nrvalue(& grade);
-	display_2states(db, x, y, state, "NR", "", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "NR", "", xspanpix, yspanpix);
 #endif /* WITHIF4DSP */
 }
 
 /* Отображение включенного режима CW BREAK-IN */
-static void display2_bkin3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_bkin3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHELKEY
 	const uint_fast8_t state = hamradio_get_bkin_value();
-	display_2states(db, x, y, state, "BKN", "", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "BKN", "", xspanpix, yspanpix);
 	(void) pctx;
 #endif /* WITHELKEY */
 }
 
 /* Отображение включенного динамика */
-static void display2_spk3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_spk3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	static const char text_spk [] = "SPK";
 	const uint_fast8_t state = hamradio_get_spkon_value();	// не-0: динамик включен
-	display_2states(db, x, y, state, text_spk, text_spk, xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, text_spk, text_spk, xspanpix, yspanpix);
 	(void) pctx;
 }
 
-static void display2_wpm5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_wpm5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHELKEY
 	const uint_fast8_t value = hamradio_get_cw_wpm();	// не-0: динамик включен
@@ -3408,301 +3271,199 @@ static void display2_wpm5(const gxdrawb_t * db,
 	const char * const labels [1] = { buf2, };
 
 	local_snprintf_P(buf2, ARRAY_SIZE(buf2), "%2dwpm", (int) value);
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 	(void) pctx;
 #endif /* WITHELKEY */
 }
 
 // Отображение типа режима NOCH и ON/OFF
-static void display2_notch5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_notch5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHNOTCHONOFF || WITHNOTCHFREQ
 	int_fast32_t freq;
 	const uint_fast8_t state = hamradio_get_notchvalue(& freq);
 	const char * const label = hamradio_get_notchtype5_P();
 	const char * const labels [2] = { label, label, };
-	display2text_states(db, x, y, labels, dbstylev_2state, state, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_2state, state, xspanpix, yspanpix);
 #endif /* WITHNOTCHONOFF || WITHNOTCHFREQ */
 }
 
 // Отображение типа режима NOCH и ON/OFF
-static void display2_notch7alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_notch7alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHNOTCHONOFF || WITHNOTCHFREQ
 	int_fast32_t freq;
 	const uint_fast8_t state = hamradio_get_notchvalue(& freq);
 	const char * const label = hamradio_get_notchtype5_P();
 	const char * const labels [2] = { label, label, };
-	layout_label1_medium(db, x, y, label, strlen(label), 7, COLORPIP_BLACK, colors_2state_alt [state]);
+	layout_label1_medium_pix(db, x0pix, y0pix, label, strlen(label), 7, COLORPIP_BLACK, colors_2state_alt [state]);
 #endif /* WITHNOTCHONOFF || WITHNOTCHFREQ */
 }
 
 // Отображение частоты NOCH
-static void display2_notchfreq5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_notchfreq5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHNOTCHONOFF || WITHNOTCHFREQ
 	int_fast32_t freq;
 	const uint_fast8_t state = hamradio_get_notchvalue(& freq);
 	char buf2 [6];
 	local_snprintf_P(buf2, ARRAY_SIZE(buf2), "%5u", (unsigned) freq);
-	display_2states(db, x, y, state, buf2, "", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, buf2, "", xspanpix, yspanpix);
 #endif /* WITHNOTCHONOFF || WITHNOTCHFREQ */
 }
 
 // Отображение режима NOCH ON/OFF
-static void display_notch3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_notch3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHNOTCHONOFF || WITHNOTCHFREQ
 	int_fast32_t freq;
 	const uint_fast8_t state = hamradio_get_notchvalue(& freq);
-	display_2states(db, x, y, state, "NCH", "", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "NCH", "", xspanpix, yspanpix);
 #endif /* WITHNOTCHONOFF || WITHNOTCHFREQ */
 }
 
 
 // VFO mode
-static void display2_vfomode3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_vfomode3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	static const char text_SPL [] = "SPL";
 	uint_fast8_t state;
 	hamradio_get_vfomode3_value(& state);
-	display_2statesStyled(db, x, y, state, text_SPL, text_SPL, xspan, yspan, dbstylev_2state_rec);
+	display_2statesStyled_pix(db, x0pix, y0pix, state, text_SPL, text_SPL, xspanpix, yspanpix, dbstylev_2state_rec);
 	(void) pctx;
 }
 
 // VFO mode
-static void display2_vfomode5alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_vfomode5alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t state;	// state - признак активного SPLIT (0/1)
 	const char * const labels [1] = { hamradio_get_vfomode3_value(& state), };
-	layout_label1_medium(db, x, y, labels [0], strlen(labels [0]), 5, COLORPIP_BLACK, colors_2state_alt [state]);
+	layout_label1_medium_pix(db, x0pix, y0pix, labels [0], strlen(labels [0]), 5, COLORPIP_BLACK, colors_2state_alt [state]);
 }
 
 // VFO mode with memory ch info
-static void display2_vfomode5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_vfomode5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t state;
 	const char * const label = hamradio_get_vfomode5_value(& state);
-	display_2statesStyled(db, x, y, state, label, label, xspan, yspan, dbstylev_2state_rec);
+	display_2statesStyled_pix(db, x0pix, y0pix, state, label, label, xspanpix, yspanpix, dbstylev_2state_rec);
 	(void) pctx;
 }
 
-void display_ritxitoffset(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+void display_ritxitoffset(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast8_t state;
 	const int offs = hamradio_getritxitoffset2(0, & state);
 	const div_t d = div(offs, 1000);
-	char b [xspan + 1];
+	char b [32];
 
 	if (state)
 	{
 		local_snprintf_P(b, ARRAY_SIZE(b), "%+2d.%03d", d.quot, iabs(d.rem));
-		display_2statesStyled(db, x, y, state, b, b, xspan, yspan, dbstylev_2state_rec);
+		display_2statesStyled_pix(db, x0pix, y0pix, state, b, b, xspanpix, yspanpix, dbstylev_2state_rec);
 	}
 }
 
 // Отображение режима передачи аудио с USB
-static void display_datamode4(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_datamode4(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	#if WITHIF4DSP && WITHUSBUAC && WITHDATAMODE
 		const uint_fast8_t state = hamradio_get_datamode();
-		display_2states(db, x, y, state, "DATA", "", xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, state, "DATA", "", xspanpix, yspanpix);
 	#endif /* WITHIF4DSP && WITHUSBUAC && WITHDATAMODE */
 #endif /* WITHTX */
 }
 
 // Отображение режима передачи аудио с USB
-static void display2_datamode3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_datamode3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	#if WITHIF4DSP && WITHUSBUAC && WITHDATAMODE
 		const uint_fast8_t state = hamradio_get_datamode();
-		display_2states(db, x, y, state, "DAT", "", xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, state, "DAT", "", xspanpix, yspanpix);
 	#endif /* WITHIF4DSP && WITHUSBUAC && WITHDATAMODE */
 #endif /* WITHTX */
 }
 
 // Отображение режима автонастройки
-static void display2_atu3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_atu3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	#if WITHAUTOTUNER
 		const uint_fast8_t state = hamradio_get_atuvalue();
-		display_2states(db, x, y, state, "ATU", "", xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, state, "ATU", "", xspanpix, yspanpix);
 	#endif /* WITHAUTOTUNER */
 #endif /* WITHTX */
 }
 
 // Отображение режима автонастройки
-static void display2_atu4alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_atu4alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	#if WITHAUTOTUNER
 		const uint_fast8_t state = hamradio_get_atuvalue();
-		display_2states(db, x, y, state, "ATU", "", xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, state, "ATU", "", xspanpix, yspanpix);
 	#endif /* WITHAUTOTUNER */
 #endif /* WITHTX */
 }
 
 
 // Отображение режима General Coverage / HAM bands
-static void display2_genham1(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_genham1(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHBCBANDS
 
 	const uint_fast8_t state = hamradio_get_genham_value();
 
-	display_2states(db, x, y, state, "G", "H", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "G", "H", xspanpix, yspanpix);
 
 #endif /* WITHBCBANDS */
 }
 
 // Отображение режима обхода тюнера
-static void display2_byp3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_byp3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	#if WITHAUTOTUNER
 	const uint_fast8_t state = hamradio_get_bypvalue();
-	display_2states(db, x, y, state, "BYP", "TNR", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "BYP", "TNR", xspanpix, yspanpix);
 	#endif /* WITHAUTOTUNER */
 #endif /* WITHTX */
 }
 
 // Отображение режима обхода тюнера
-static void display2_byp4alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_byp4alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	#if WITHAUTOTUNER
 	const uint_fast8_t state = hamradio_get_bypvalue();
-	display_2states(db, x, y, state, "BYP", "TNR", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "BYP", "TNR", xspanpix, yspanpix);
 	#endif /* WITHAUTOTUNER */
 #endif /* WITHTX */
 }
 
 // Отображение режима VOX
-static void display_vox3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_vox3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	#if WITHVOX
 		const uint_fast8_t state = hamradio_get_voxvalue();
-		display_2states(db, x, y, state, "VOX", "", xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, state, "VOX", "", xspanpix, yspanpix);
 	#endif /* WITHVOX */
 #endif /* WITHTX */
 }
 
-static void display2_dwatch4(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_dwatch4(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHUSEDUALWATCH
 	const uint_fast8_t state = hamradio_get_dwatchenenable();
-	display_2states(db, x, y, state, "DUAL", "DUAL", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "DUAL", "DUAL", xspanpix, yspanpix);
 #endif /* WITHUSEDUALWATCH */
 }
 // Отображение режимов VOX и TUNE
 // Если VOX не предусмотрен, только TUNE
-static void display2_voxtune3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_voxtune3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 
@@ -3721,13 +3482,13 @@ static void display2_voxtune3(const gxdrawb_t * db,
 		const char * const labels [4] = { text_nul, text_vox, text_tun, text_tun, };
 	#endif /* LCDMODE_COLORED */
 
-	display2text_states(db, x, y, labels, dbstylev_4state, tunev * 2 + voxv, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_4state, tunev * 2 + voxv, xspanpix, yspanpix);
 
 #else /* WITHVOX */
 
 	const uint_fast8_t state = hamradio_get_tunemodevalue();
 
-	display_2states(db, x, y, state, "TUN", "", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "TUN", "", xspanpix, yspanpix);
 
 #endif /* WITHVOX */
 #endif /* WITHTX */
@@ -3736,13 +3497,7 @@ static void display2_voxtune3(const gxdrawb_t * db,
 // Отображение режимов VOX и TUNE
 // Длинный текст
 // Если VOX не предусмотрен, только TUNE
-static void display_voxtune4(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_voxtune4(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 #if WITHVOX
@@ -3752,25 +3507,19 @@ static void display_voxtune4(const gxdrawb_t * db,
 	static const char text0 [] = "VOX ";
 	static const char text1 [] = "TUNE";
 	const char * const labels [4] = { text0, text0, text1, text1, };
-	display2text_states(db, x, y, labels, dbstylev_4state, tunev * 2 + voxv, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_4state, tunev * 2 + voxv, xspanpix, yspanpix);
 
 #else /* WITHVOX */
 
 	const uint_fast8_t state = hamradio_get_tunemodevalue();
-	display_2states(db, x, y, state, "TUNE", "", xspan, yspan);
+	display_2states_pix(db, x0pix, y0pix, state, "TUNE", "", xspanpix, yspanpix);
 
 #endif /* WITHVOX */
 #endif /* WITHTX */
 }
 
 
-static void display_lockstate3_a(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_lockstate3_a(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const uint_fast8_t lockv = hamradio_get_lockvalue_a();
 	const uint_fast8_t fastv = hamradio_get_usefastvalue();
@@ -3783,16 +3532,10 @@ static void display_lockstate3_a(const gxdrawb_t * db,
 #else /* LCDMODE_COLORED */
 	const char * const labels [4] = { text0, text2, text1, text1, };
 #endif
-	display2text_states(db, x, y, labels, dbstylev_4state, lockv * 2 + fastv, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_4state, lockv * 2 + fastv, xspanpix, yspanpix);
 }
 
-static void display2_lockstate4_a(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_lockstate4_a(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const uint_fast8_t lockv = hamradio_get_lockvalue_a();
 	const uint_fast8_t fastv = hamradio_get_usefastvalue();
@@ -3805,16 +3548,10 @@ static void display2_lockstate4_a(const gxdrawb_t * db,
 #else /* LCDMODE_COLORED */
 	const char * const labels [4] = { text0, text2, text1, text1, };
 #endif
-	display2text_states(db, x, y, labels, dbstylev_4state, lockv * 2 + fastv, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_4state, lockv * 2 + fastv, xspanpix, yspanpix);
 }
 
-static void display2_lockstate4_b(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_lockstate4_b(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const uint_fast8_t lockv = hamradio_get_lockvalue_b();
 	const uint_fast8_t fastv = hamradio_get_usefastvalue();
@@ -3827,16 +3564,10 @@ static void display2_lockstate4_b(const gxdrawb_t * db,
 #else /* LCDMODE_COLORED */
 	const char * const labels [4] = { text0, text2, text1, text1, };
 #endif
-	display2text_states(db, x, y, labels, dbstylev_4state, lockv * 2 + fastv, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_4state, lockv * 2 + fastv, xspanpix, yspanpix);
 }
 
-static void display2_lockstate5alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_lockstate5alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	enum { chars_W2 = 5 };
 	const uint_fast8_t lockv = hamradio_get_lockvalue_a();
@@ -3846,176 +3577,122 @@ static void display2_lockstate5alt(const gxdrawb_t * db,
 	static const char text1 [] = "LOCK";
 	static const char text2 [] = "FAST";
 
-	layout_label1_medium(db, x, y, fastv ? text2 : text1, 4, chars_W2, COLORPIP_BLACK, colors_2state_alt [lockv || fastv]);
+	layout_label1_medium_pix(db, x0pix, y0pix, fastv ? text2 : text1, 4, chars_W2, COLORPIP_BLACK, colors_2state_alt [lockv || fastv]);
 }
 
 
-static void display_lockstate1(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_lockstate1(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	display_text(db, x, y, hamradio_get_lockvalue_a() ? "*" : "", xspan, yspan, & dbstylev_lock);
+	display_text_pix(db, x0pix, y0pix, hamradio_get_lockvalue_a() ? "*" : "", xspanpix, yspanpix, & dbstylev_lock);
 }
 
 // RX path bandwidth
-static void display2_rxbwval4(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_rxbwval4(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * const labels [1] = { hamradio_get_rxbw_value4(), };
-	display2text_states(db, x, y, labels, & dbstylev_1statePSU, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1statePSU, 0, xspanpix, yspanpix);
 }
 
 // RX path bandwidth
-static void display2_rxbwval6alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_rxbwval6alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * const labels [1] = { hamradio_get_rxbw_value4(), };
 	enum { state = 0 };
-	layout_label1_medium(db, x, y, labels [state], 4, 6, state ? COLORPIP_WHITE : COLORPIP_BLACK, state ? COLORPIP_RED : COLORPIP_GRAY);
+	layout_label1_medium_pix(db, x0pix, y0pix, labels [state], 4, 6, state ? COLORPIP_WHITE : COLORPIP_BLACK, state ? COLORPIP_RED : COLORPIP_GRAY);
 }
 
 
 // RX path bandwidth name
-static void display2_rxbw3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_rxbw3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * const labels [1] = { hamradio_get_rxbw_label3(), };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 }
 
 // текущее состояние DUAL WATCH
-static void display2_mainsub3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_mainsub3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHUSEDUALWATCH
 	const char * const labels [1] = { hamradio_get_mainsubrxmode3_value_P(), };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 #endif /* WITHUSEDUALWATCH */
 }
 
 
 // RX preamplifier
-static void display_pre3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_pre3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * const labels [1] = { hamradio_get_pre_value(), };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 }
 
 // переполнение АЦП (надо показывать как REDRM_BARS - с таймерным обновлением)
-static void display2_ovf3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_ovf3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHDSPEXTDDC
 	gxstyle_t dbstylev;
 	gxstyle_initialize(& dbstylev);
 	//const char * const labels [1] = { hamradio_get_pre_value(), };
-	//display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	//display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 
 	const char * labels [1];
 	if (hamradio_get_bringSWR(labels))
 	{
  		gxstyle_textcolor(& dbstylev, DSGN_BGCOLOR, DSGN_OVFCOLOR);
-		display_text(db, x, y, labels [0], xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, labels [0], xspanpix, yspanpix, & dbstylev);
 	}
 	else if (boad_fpga_adcoverflow() != 0)
 	{
 		gxstyle_textcolor(& dbstylev, DSGN_BGCOLOR, DSGN_OVFCOLOR);
-		display_text(db, x, y, "OVF", xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, "OVF", xspanpix, yspanpix, & dbstylev);
 	}
 	else if (boad_mike_adcoverflow() != 0)
 	{
 		gxstyle_textcolor(& dbstylev, DSGN_BGCOLOR, DSGN_OVFCOLOR);
-		display_text(db, x, y, "MIK", xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, "MIK", xspanpix, yspanpix, & dbstylev);
 	}
 	else if (hamradio_get_bringINFO(labels))
 	{
 		gxstyle_textcolor(& dbstylev, DSGN_LABELACTIVETEXT, DSGN_LABELACTIVEBACK);
-		display_text(db, x, y, labels [0], xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, labels [0], xspanpix, yspanpix, & dbstylev);
 	}
 	else
 	{
 		// в этом поле ничего иначе не выводится
 //		gxstyle_textcolor(& dbstylev, DSGN_BGCOLOR, DSGN_BGCOLOR);
-//		display_text(db, x, y, "", xspan, yspan, & dbstylev);
+//		display_text_pix(db, x0pix, y0pix, "", xspanpix, yspanpix, & dbstylev);
 	}
 #endif /* WITHDSPEXTDDC */
 }
 
 // RX preamplifier или переполнение АЦП (надо показывать как REDRM_BARS - с таймерным обновлением)
-static void display2_preovf3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_preovf3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * label;
 	if (hamradio_get_bringSWR(& label))
 	{
-		display_text(db, x, y, label, xspan, yspan, & dbstylev_ovf);
+		display_text_pix(db, x0pix, y0pix, label, xspanpix, yspanpix, & dbstylev_ovf);
 	}
 	else if (boad_fpga_adcoverflow() != 0)
 	{
-		display_text(db, x, y, "OVF", xspan, yspan, & dbstylev_ovf);
+		display_text_pix(db, x0pix, y0pix, "OVF", xspanpix, yspanpix, & dbstylev_ovf);
 	}
 	else if (boad_mike_adcoverflow() != 0)
 	{
-		display_text(db, x, y, "MIK", xspan, yspan, & dbstylev_ovf);
+		display_text_pix(db, x0pix, y0pix, "MIK", xspanpix, yspanpix, & dbstylev_ovf);
 	}
 	else if (hamradio_get_bringINFO(& label))
 	{
-		display_text(db, x, y, label, xspan, yspan, & dbstylev_1state);
+		display_text_pix(db, x0pix, y0pix, label, xspanpix, yspanpix, & dbstylev_1state);
 	}
 	else
 	{
 		// поля отображения, не имеющие вариантов по состоянию вкл/выкл
-		display_text(db, x, y, hamradio_get_pre_value(), xspan, yspan, & dbstylev_1state);
+		display_text_pix(db, x0pix, y0pix, hamradio_get_pre_value(), xspanpix, yspanpix, & dbstylev_1state);
 	}
 }
 
-static void display2_preovf5alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_preovf5alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if ! LCDMODE_DUMMY
 	enum { chars_W2 = 5 };
@@ -4023,213 +3700,135 @@ static void display2_preovf5alt(const gxdrawb_t * db,
 	if (boad_fpga_adcoverflow() != 0)
 	{
 		const char str [] = "OVF";
-		layout_label1_medium(db, x, y, str, 3, chars_W2, COLORPIP_WHITE, DSGN_OVFCOLOR);
+		layout_label1_medium_pix(db, x0pix, y0pix, str, 3, chars_W2, COLORPIP_WHITE, DSGN_OVFCOLOR);
 	}
 	else if (boad_mike_adcoverflow() != 0)
 	{
 		const char str [] = "MIC";
-		layout_label1_medium(db, x, y, str, 3, chars_W2, COLORPIP_WHITE, DSGN_OVFCOLOR);
+		layout_label1_medium_pix(db, x0pix, y0pix, str, 3, chars_W2, COLORPIP_WHITE, DSGN_OVFCOLOR);
 	}
 	else
 	{
 		const char * str = hamradio_get_pre_value();
-		layout_label1_medium(db, x, y, str, strlen(str), chars_W2, COLORPIP_BLACK, colors_2state_alt [1]);
+		layout_label1_medium_pix(db, x0pix, y0pix, str, strlen(str), chars_W2, COLORPIP_BLACK, colors_2state_alt [1]);
 	}
 #endif /* ! LCDMODE_DUMMY */
 }
 
 // display antenna
-static void display2_ant5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_ant5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHANTSELECTRX || WITHANTSELECT1RX || WITHANTSELECT2
 	const char * const labels [1] = { hamradio_get_ant5_value(), };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 #elif WITHANTSELECT
 	const char * const labels [1] = { hamradio_get_ant5_value(), };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 #endif /* WITHANTSELECT */
 }
 
 // display antenna
-static void display2_ant7alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_ant7alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHANTSELECTRX || WITHANTSELECT1RX || WITHANTSELECT2
 	const char * const labels [1] = { hamradio_get_ant5_value(), };
-	layout_label1_medium(db, x, y, labels [0], strlen(labels [0]), 7, COLORPIP_BLACK, colors_2state_alt [1]);
+	layout_label1_medium_pix(db, x0pix, y0pix, labels [0], strlen(labels [0]), 7, COLORPIP_BLACK, colors_2state_alt [1]);
 #elif WITHANTSELECT
 	const char * const labels [1] = { hamradio_get_ant5_value(), };
-	layout_label1_medium(db, x, y, labels [0], strlen(labels [0]), 7, COLORPIP_BLACK, colors_2state_alt [1]);
+	layout_label1_medium_pix(db, x0pix, y0pix, labels [0], strlen(labels [0]), 7, COLORPIP_BLACK, colors_2state_alt [1]);
 #endif /* WITHANTSELECT */
 }
 
 // RX att (or att/pre)
-static void display2_att4(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_att4(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * const labels [1] = { hamradio_get_att_value_P(), };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 }
 
 // RX att (or att/pre)
-static void display2_att5alt(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_att5alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * const labels [1] = { hamradio_get_att_value_P(), };
-	layout_label1_medium(db, x, y, labels [0], strlen(labels [0]), 5, COLORPIP_BLACK, colors_2state_alt [1]);
+	layout_label1_medium_pix(db, x0pix, y0pix, labels [0], strlen(labels [0]), 5, COLORPIP_BLACK, colors_2state_alt [1]);
 }
 
 // RX att, при передаче показывает TX
-static void display_att_tx3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_att_tx3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const uint_fast8_t tx = hamradio_get_tx();
 	const char * text = tx ? "TX" : hamradio_get_att_value_P();
 
-	display_text(db, x, y, text, xspan, yspan, & dbstylev_1state);
+	display_text_pix(db, x0pix, y0pix, text, xspanpix, yspanpix, & dbstylev_1state);
 }
 
 // RX agc
-static void display2_agc3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_agc3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	display_1state(db, x, y, hamradio_get_agc3_value(), xspan, yspan);
+	display_1state_pix(db, x0pix, y0pix, hamradio_get_agc3_value(), xspanpix, yspanpix);
 }
 
 // RX agc
-static void display_agc4(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_agc4(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	display_1state(db, x, y, hamradio_get_agc4_value(), xspan, yspan);
+	display_1state_pix(db, x0pix, y0pix, hamradio_get_agc4_value(), xspanpix, yspanpix);
 }
 
 // SSB/CW/AM/FM/...
-static void display2_mode3_a(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_mode3_a(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * const labels [1] = { hamradio_get_mode_a_value_P(), };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 }
 
 // SSB/CW/AM/FM/...
-static void display2_mode3_b(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_mode3_b(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	const char * const labels [1] = { hamradio_get_mode_b_value_P(), };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 }
 
 
-static void display2_demorect(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_demorect(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	colpip_fillrect(db, 0, 0, DIM_X / 2, DIM_Y, COLORPIP_RED);
 	colpip_fillrect(db, DIM_X / 2, 0, DIM_X / 2, DIM_Y, COLORPIP_BLUE);
 }
 
 // dd.dV - 5 places
-static void display2_voltlevelV(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_voltlevelV(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHVOLTLEVEL
 	uint_fast8_t volt = hamradio_get_volt_value();	// Напряжение в сотнях милливольт т.е. 151 = 15.1 вольта
 	//PRINTF("display2_voltlevelV: volt=%u\n", volt);
-	char b [xspan + 1];
+	char b [32];
 	const div_t v = div(volt, 10);
 	local_snprintf_P(b, ARRAY_SIZE(b), "%d.%dV", v.quot, v.rem);
-	display_text(db, x, y, b, xspan, yspan, & dbstylev_1statePSU);
+	display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1statePSU);
 #endif /* WITHVOLTLEVEL */
 }
 
 // dd.d - 4 places
-static void display_voltlevel(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_voltlevel(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHVOLTLEVEL
 	const uint_fast8_t volt = hamradio_get_volt_value();	// Напряжение в сотнях милливольт т.е. 151 = 15.1 вольта
 	//PRINTF("display_voltlevel: volt=%u\n", volt);
-	char b [xspan + 1];
+	char b [32];
 	const div_t v = div(volt, 10);
 	local_snprintf_P(b, ARRAY_SIZE(b), "%d.%d", v.quot, v.rem);
-	display_text(db, x, y, b, xspan, yspan, & dbstylev_1statePSU);
+	display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1statePSU);
 #endif /* WITHVOLTLEVEL */
 }
 
 // отображение градусов с десятыми долями без отрицательных температур
-static void display2_thermo(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_thermo(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if (WITHTHERMOLEVEL || WITHTHERMOLEVEL2)
 	int_fast16_t tempv = hamradio_get_PAtemp_value();	// Градусы в десятых долях
 	gxstyle_t dbstylev;
 	gxstyle_initialize(& dbstylev);
-	char b [xspan + 1];
+	char b [32];
 
 	if (tempv != INT16_MAX)
 	{
@@ -4250,30 +3849,24 @@ static void display2_thermo(const gxdrawb_t * db,
 		else
 			gxstyle_textcolor(& dbstylev, COLORPIP_GREEN, dbstylev_1statePSU.bgcolor);
 
-		display_text(db, x, y, b, xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev);
 	}
 	else
 	{
 		// термодатчик не подключен
-		display_text(db, x, y, "T--", xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, "T--", xspanpix, yspanpix, & dbstylev);
 	}
 #endif /* (WITHTHERMOLEVEL || WITHTHERMOLEVEL2) */
 }
 
 // отображение градусов с десятыми долями и "C" без отрицательных температур
-static void display2_thermoC(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_thermoC(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if (WITHTHERMOLEVEL || WITHTHERMOLEVEL2)
 	int_fast16_t tempv = hamradio_get_PAtemp_value();	// Градусы в десятых долях
 	gxstyle_t dbstylev;
 	gxstyle_initialize(& dbstylev);
-	char b [xspan + 1];
+	char b [32];
 
 	if (tempv != INT16_MAX)
 	{
@@ -4294,12 +3887,12 @@ static void display2_thermoC(const gxdrawb_t * db,
 		else
 			gxstyle_textcolor(& dbstylev, COLORPIP_GREEN, display2_getbgcolor());
 
-		display_text(db, x , y, b, xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev);
 	}
 	else
 	{
 		// термодатчик не подключен
-		display_text(db, x , y, "T--", xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, "T--", xspanpix, yspanpix, & dbstylev);
 	}
 #endif /* (WITHTHERMOLEVEL || WITHTHERMOLEVEL2) */
 }
@@ -4307,30 +3900,24 @@ static void display2_thermoC(const gxdrawb_t * db,
 // Signed value display
 // +d.ddA - 6 places (with "A")
 // +dd.dA - 6 places (with "A")
-static void display2_currlevelA(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_currlevelA(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHCURRLEVEL || WITHCURRLEVEL2
 	#if (WITHCURRLEVEL_ACS712_30A || WITHCURRLEVEL_ACS712_20A)
 		// dd.d
 		int_fast16_t drain = hamradio_get_pacurrent_value() / 10;	// Ток в десятках милиампер), может быть отрицательным
 		const div_t v = div(drain, 10);
-		char b [xspan + 1];
+		char b [32];
 		local_snprintf_P(b, ARRAY_SIZE(b), "%d.%01dA", v.quot, iabs(v.rem));
-		display_text(db, x, y, b, xspan, yspan, & dbstylev_1statePSU);
+		display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1statePSU);
 
 	#else /* WITHCURRLEVEL_ACS712_30A */
 		// d.dd
 		int_fast16_t drain = hamradio_get_pacurrent_value();	// Ток в десятках милиампер, может быть отрицательным
 		const div_t v = div(drain, 100);
-		char b [xspan + 1];
+		char b [32];
 		local_snprintf_P(b, ARRAY_SIZE(b), "%d.%02dA", v.quot, iabs(v.rem));
-		display_text(db, x, y, b, xspan, yspan, & dbstylev_1statePSU);
+		display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1statePSU);
 
 	#endif /* WITHCURRLEVEL_ACS712_30A */
 #endif /* WITHCURRLEVEL || WITHCURRLEVEL2 */
@@ -4338,64 +3925,46 @@ static void display2_currlevelA(const gxdrawb_t * db,
 
 // +d.dd - 5 places (without "A")
 // +dd.d - 5 places (without "A")
-static void display2_currlevel(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_currlevel(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHCURRLEVEL || WITHCURRLEVEL2
 	#if (WITHCURRLEVEL_ACS712_30A || WITHCURRLEVEL_ACS712_20A)
 		// dd.d
 		int_fast16_t drain = hamradio_get_pacurrent_value() / 10;	// Ток в десятках милиампер), может быть отрицательным
 		const div_t v = div(drain, 10);
-		char b [xspan + 1];
+		char b [32];
 		local_snprintf_P(b, ARRAY_SIZE(b), "%d.%01d", v.quot, iabs(v.rem));
-		display_text(db, x, y, b, xspan, yspan, & dbstylev_1statePSU);
+		display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1statePSU);
 
 	#else /* WITHCURRLEVEL_ACS712_30A */
 		// d.dd
 		int_fast16_t drain = hamradio_get_pacurrent_value();	// Ток в десятках милиампер, может быть отрицательным
 		const div_t v = div(drain, 100);
-		char b [xspan + 1];
+		char b [32];
 		local_snprintf_P(b, ARRAY_SIZE(b), "%d.%02d", v.quot, iabs(v.rem));
-		display_text(db, x, y, b, xspan, yspan, & dbstylev_1statePSU);
+		display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1statePSU);
 
 	#endif /* WITHCURRLEVEL_ACS712_30A */
 #endif /* WITHCURRLEVEL || WITHCURRLEVEL2 */
 }
 
 // Class-A power amplifier
-static void display2_classa7(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_classa7(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHPACLASSA
 	const uint_fast8_t active = hamradio_get_classa();
 	#if LCDMODE_COLORED
 		static const char classa_text [] = "CLASS A";
 		static const char classa_null [] = "";
-		display_2states(db, x, y, active, classa_text, classa_text, xspan, yspan);
+		display_2states_pix(db, x0pix, y0pix, active, classa_text, classa_text, xspanpix, yspanpix);
 	#else /* LCDMODE_COLORED */
-		display_text(db, x, y, active ? classa_text : classa_null, xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, active ? classa_text : classa_null, xspanpix, yspanpix, & dbstylev);
 	#endif /* LCDMODE_COLORED */
 #endif /* WITHPACLASSA */
 }
 
 // Class-A power amplifier
-static void display2_classa3(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_classa3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHPACLASSA
 	const uint_fast8_t active = hamradio_get_classa();
@@ -4403,22 +3972,16 @@ static void display2_classa3(const gxdrawb_t * db,
 		static const char classa_text [] = "CLA";
 		static const char classb_text [] = "CLB";
 		static const char classa_null [] = "";
-		//display_2states(db, x, y, active, classa_text, classb_text);
-		display_2states(db, x, y, 1, active ? classa_text : classb_text, classa_null, xspan, yspan);
+		//display_2states_pix(db, x0pix, y0pix, active, classa_text, classb_text);
+		display_2states_pix(db, x0pix, y0pix, 1, active ? classa_text : classb_text, classa_null, xspanpix, yspanpix);
 	#else /* LCDMODE_COLORED */
-		display_text(db, x, y, active ? classa_text : classa_null, xspan, yspan, & dbstylev);
+		display_text_pix(db, x0pix, y0pix, active ? classa_text : classa_null, xspanpix, yspanpix, & dbstylev);
 	#endif /* LCDMODE_COLORED */
 #endif /* WITHPACLASSA */
 }
 
 // Отображение уровня сигнала в dBm
-static void display2_siglevel7(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_siglevel7(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHIF4DSP
 	int_fast16_t tracemaxi10;
@@ -4428,19 +3991,12 @@ static void display2_siglevel7(const gxdrawb_t * db,
 	// в формате при наличии знака числа ширина формата отностися ко всему полю вместе со знаком
 	local_snprintf_P(buf2, ARRAY_SIZE(buf2), "%-+4d" "dBm", (int) (tracemaxi10 / 10));
 	const char * const labels [1] = { buf2, };
-	display2text_states(db, x, y, labels, & dbstylev_1statePSU, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1statePSU, 0, xspanpix, yspanpix);
 #endif /* WITHIF4DSP */
 }
 
 // Отображение уровня сигнала в dBm
-static void display2_siglevel4(
-	const gxdrawb_t * db,
-	uint_fast8_t x,
-	uint_fast8_t y,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_siglevel4(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHIF4DSP
 	int_fast16_t tracemaxi10;
@@ -4450,13 +4006,13 @@ static void display2_siglevel4(
 	// в формате при наличии знака числа ширина формата отностися ко всему полю вместе со знаком
 	int j = local_snprintf_P(buf2, ARRAY_SIZE(buf2), "%-+4d", (int) (tracemaxi10 / 10));
 	const char * const labels [1] = { buf2, };
-	display2text_states(db, x, y, labels, & dbstylev_1statePSU, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1statePSU, 0, xspanpix, yspanpix);
 #endif /* WITHIF4DSP */
 }
 
 unsigned volatile nmeamgloop_status, nmeamgloop_position;
 
-void display2_mla9(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+void display2_mla9(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHMGLOOP
 	char b [xspan + 1];
@@ -4465,25 +4021,25 @@ void display2_mla9(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fa
 		(unsigned) nmeamgloop_position,
 		(unsigned) nmeamgloop_status
 		);
-	display_text(db, x, y, b, xspan, yspan, & dbstylev_1statePSU);
+	display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1statePSU);
 #endif /* WITHMGLOOP */
 }
 
 // Отображение КСВ в меню
-void display2_swrsts20(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+void display2_swrsts20(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHTX
 	adcvalholder_t r;
 	adcvalholder_t f;
 	const uint_fast16_t swr = tuner_get_swr0(TUS_SWRMAX, & r, & f);
-	char b [xspan + 1];
+	char b [32];
 
 	local_snprintf_P(b, ARRAY_SIZE(b), "%u.%02u f=%-5u r=%-5u",
 		(unsigned) (swr + TUS_SWRMIN) / TUS_SWRMIN,
 		(unsigned) (swr + TUS_SWRMIN) % TUS_SWRMIN,
 		f,
 		r);
-	display_text(db, x, y, b, xspan, yspan, & dbstylev_1statePSU);
+	display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1statePSU);
 #endif /* WITHTX */
 }
 
@@ -4495,13 +4051,7 @@ int_fast32_t display2_zoomedbw(void)
 #endif /* WITHIF4DSP */
 
 /* полоса обзора панорамы */
-static void display2_span9(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_span9(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHIF4DSP
 
@@ -4509,20 +4059,13 @@ static void display2_span9(const gxdrawb_t * db,
 
 	local_snprintf_P(buf2, ARRAY_SIZE(buf2), "SPAN:%3dk", (int) ((display2_zoomedbw() + 0) / 1000));
 	const char * const labels [1] = { buf2, };
-	display2text_states(db, x, y, labels, & dbstylev_1statePSU, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1statePSU, 0, xspanpix, yspanpix);
 
 #endif /* WITHIF4DSP */
 }
 // Отображение уровня сигнала в баллах шкалы S
 // S9+60
-static void display_smeter5(
-	const gxdrawb_t * db,
-	uint_fast8_t x,
-	uint_fast8_t y,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display_smeter5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHIF4DSP
 	int_fast16_t tracemaxi10;
@@ -4574,38 +4117,26 @@ static void display_smeter5(
 		local_snprintf_P(buf2, ARRAY_SIZE(buf2), "S9+%02d", v - (- 73));
 	}
 	const char * const labels [1] = { buf2, };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 #endif /* WITHIF4DSP */
 }
 
 // Отображение уровня сигнала в dBm или S-memter (в зависимости от настроек)
-static void display2_smeors5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_smeors5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	if (glob_showdbm != 0)
 	{
-		display2_siglevel4(db, x, y, xspan, yspan, pctx);
+		display2_siglevel4(db, x0pix, y0pix, xspanpix, yspanpix, pctx, pbg);
 	}
 	else
 	{
-		display_smeter5(db, x, y, xspan, yspan, pctx);
+		display_smeter5(db, x0pix, y0pix, xspanpix, yspanpix, pctx, pbg);
 	}
 }
 
 #if 0
 
-static void display2_freqdelta8(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_freqdelta8(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHINTEGRATEDDSP
 	int_fast32_t deltaf;
@@ -4615,23 +4146,17 @@ static void display2_freqdelta8(const gxdrawb_t * db,
 	{
 		char b [xspan + 1];
 		local_snprintf_P(b, ARRAY_SIZE(b), "%+" PRIiFAST32 "", deltaf);
-		display_text(db, x, y, b, xspan, yspan, & dbstylev_1state);
+		display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1state);
 	}
 	else
 	{
-		display_text(db, x, y, "", xspan, yspan, & dbstylev_1state);
+		display_text_pix(db, x0pix, y0pix, "", xspanpix, yspanpix, & dbstylev_1state);
 	}
 #endif /* WITHINTEGRATEDDSP */
 }
 
 /* Получить информацию об ошибке настройки в режиме SAM */
-static void display_samfreqdelta8(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_samfreqdelta8(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHINTEGRATEDDSP
 	int_fast32_t deltaf;
@@ -4641,11 +4166,11 @@ static void display_samfreqdelta8(const gxdrawb_t * db,
 	{
 		char b [xspan + 1];
 		local_snprintf_P(b, ARRAY_SIZE(b), "%+" PRIiFAST32 "", deltaf);
-		display_text(db, x, y, b, xspan, yspan, & dbstylev_1state);
+		display_text_pix(db, x0pix, y0pix, b, xspanpix, yspanpix, & dbstylev_1state);
 	}
 	else
 	{
-		display_text(db, x, y, "", xspan, yspan, & dbstylev_1state);
+		display_text_pix(db, x0pix, y0pix, "", xspanpix, yspanpix, & dbstylev_1state);
 	}
 #endif /* WITHINTEGRATEDDSP */
 }
@@ -4653,58 +4178,40 @@ static void display_samfreqdelta8(const gxdrawb_t * db,
 
 // d.d - 3 places
 // текущее значение верхней частоты среза НЧ фильтра АМ/ЧМ
-static void display_amfmhighcut4(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_amfmhighcut4(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHINTEGRATEDDSP
 	uint_fast8_t flag;
 	const uint_fast8_t v = hamradio_get_amfm_highcut10_value(& flag);	// текущее значение верхней частоты среза НЧ фильтра АМ/ЧМ (в десятках герц)
 	const div_t d = div(v, 10);
-	char b [xspan + 1];
+	char b [32];
 	local_snprintf_P(b, ARRAY_SIZE(b), "%d.%d", d.quot, d.rem);
 	const char * const labels [2] = { b, b, };
-	display2text_states(db, x, y, labels, dbstylev_2state, flag, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_2state, flag, xspanpix, yspanpix);
 #endif /* WITHINTEGRATEDDSP */
 }
 
 // dd.d - 4 places
 // текущее значение верхней частоты среза НЧ фильтра АМ/ЧМ
-static void display_amfmhighcut5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_amfmhighcut5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHINTEGRATEDDSP
 	uint_fast8_t flag;
 	const uint_fast8_t v = hamradio_get_amfm_highcut10_value(& flag);	// текущее значение верхней частоты среза НЧ фильтра АМ/ЧМ (в десятках герц)
 	const div_t d = div(v, 10);
-	char b [xspan + 1];
+	char b [32];
 	local_snprintf_P(b, ARRAY_SIZE(b), "%d.%d", d.quot, d.rem);
 	const char * const labels [2] = { b, b, };
-	display2text_states(db, x, y, labels, dbstylev_2state, flag, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, dbstylev_2state, flag, xspanpix, yspanpix);
 #endif /* WITHINTEGRATEDDSP */
 }
 
 // Печать времени - часы, минуты и секунды
-static void display_time8(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_time8(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if defined (RTC1_TYPE)
 	uint_fast8_t hour, minute, seconds;
-	char buf2 [xspan + 1];
+	char buf2 [32];
 
 	board_rtc_cached_gettime(& hour, & minute, & seconds);
 	local_snprintf_P(buf2, ARRAY_SIZE(buf2), "%02d:%02d:%02d",
@@ -4712,18 +4219,12 @@ static void display_time8(const gxdrawb_t * db,
 		);
 
 	const char * const labels [1] = { buf2, };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 #endif /* defined (RTC1_TYPE) */
 }
 
 // Печать времени - только часы и минуты, без секунд
-static void display_time5(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display_time5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if defined (RTC1_TYPE)
 	uint_fast8_t hour, minute, seconds;
@@ -4737,7 +4238,7 @@ static void display_time5(const gxdrawb_t * db,
 		);
 
 	const char * const labels [1] = { buf2, };
-	display2text_states(db, x, y, labels, & dbstylev_1stateTime, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1stateTime, 0, xspanpix, yspanpix);
 
 #endif /* defined (RTC1_TYPE) */
 }
@@ -4770,13 +4271,7 @@ void hamradio_tick_sof(void)
 }
 
 // Печать частоты SOF пакетов USB device.
-static void display2_freqsof9(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_freqsof9(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	char buf2 [13];
 	unsigned v = hamradio_get_getsoffreq();
@@ -4786,18 +4281,12 @@ static void display2_freqsof9(const gxdrawb_t * db,
 		);
 
 	const char * const labels [1] = { buf2, };
-	display2text_states(db, x, y, labels, & dbstylev_1state, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1state, 0, xspanpix, yspanpix);
 }
 
 // Печать времени - только часы и минуты, без секунд
 // Jan-01 13:40
-static void display2_datetime12(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_datetime12(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if defined (RTC1_TYPE)
 	char buf2 [13];
@@ -4832,55 +4321,34 @@ static void display2_datetime12(const gxdrawb_t * db,
 		);
 
 	const char * const labels [1] = { buf2, };
-	display2text_states(db, x, y, labels, & dbstylev_1stateTime, 0, xspan, yspan);
+	display2text_states_pix(db, x0pix, y0pix, labels, & dbstylev_1stateTime, 0, xspanpix, yspanpix);
 #endif /* defined (RTC1_TYPE) */
 }
 
 // Отображение места для какого-либо элемента
-static void display2_dummy(
-	const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_dummy(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if ! LCDMODE_DUMMY
-	colpip_fillrect(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), COLORPIP_DARKCYAN);
-	//display_text(db, x, y, "", xspan, yspan, & dbstylev_2rxtx [1]);
+	colpip_fillrect(db, x0pix, y0pix, xspanpix, yspanpix, COLORPIP_DARKCYAN);
+	//display_text_pix(db, x0pix, y0pix, "", xspanpix, yspanpix, & dbstylev_2rxtx [1]);
 #endif
 }
 
 // Отображение режима настройки VFO A
-static void display2_freqmode_a(
-	const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_freqmode_a(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if ! LCDMODE_DUMMY
-	colpip_fillrect(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), COLORPIP_DARKCYAN);
-	//display_text(db, x, y, "", xspan, yspan, & dbstylev_2rxtx [1]);
+	colpip_fillrect(db, x0pix, y0pix, xspanpix, yspanpix, COLORPIP_DARKCYAN);
+	//display_text_pix(db, x0pix, y0pix, "", xspanpix, yspanpix, & dbstylev_2rxtx [1]);
 #endif
 }
 
 // Отображение режима настройки VFO B
-static void display2_freqmode_b(
-	const gxdrawb_t * db,
-	uint_fast8_t xcell,
-	uint_fast8_t ycell,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	)
+static void display2_freqmode_b(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if ! LCDMODE_DUMMY
-	colpip_fillrect(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), COLORPIP_DARKCYAN);
-	//display_text(db, x, y, "", xspan, yspan, & dbstylev_2rxtx [1]);
+	colpip_fillrect(db, x0pix, y0pix, xspanpix, yspanpix, COLORPIP_DARKCYAN);
+	//display_text_pix(db, x0pix, y0pix, "", xspanpix, yspanpix, & dbstylev_2rxtx [1]);
 #endif
 }
 
@@ -5082,38 +4550,26 @@ static void display_smeter(const gxdrawb_t * db,
 //--- bars
 
 // Отображение шкалы S-метра и других измерителей
-static void display2_legend_rx(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_legend_rx(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if defined(SMETERMAP)
-	display_text(db, x + 0, y, SMETERMAP, BDTH_LEFTRX, yspan, & dbstylev_smlabel);
-	display_text(db, x + BDTH_LEFTRX, y, SMETERMAP + BDTH_LEFTRX, xspan - BDTH_LEFTRX, yspan, & dbstylev_smlabelplus);
+	display_text_pix(db, x0pix + GRID2X(0), y0pix, SMETERMAP, GRID2X(BDTH_LEFTRX), yspanpix, & dbstylev_smlabel);
+	display_text_pix(db, x0pix + GRID2X(BDTH_LEFTRX), y0pix, GRID2X(SMETERMAP + BDTH_LEFTRX), xspanpix - GRID2X(BDTH_LEFTRX), yspanpix, & dbstylev_smlabelplus);
 #endif /* defined(SMETERMAP) */
 }
 
 // Отображение шкалы SWR-метра и других измерителей
-static void display2_legend_tx(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_legend_tx(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 #if defined(SWRPWRMAP) && WITHTX && (WITHSWRMTR || WITHSHOWSWRPWR)
 	#if WITHSWRMTR
 		#if WITHSHOWSWRPWR /* на дисплее одновременно отображаются SWR-meter и PWR-meter */
-				display_text(db, x, y, SWRPWRMAP, xspan, yspan, & dbstylev_smlabel);
+				display_text_pix(db, x0pix, y0pix, SWRPWRMAP, xspanpix, yspanpix, & dbstylev_smlabel);
 		#else
 				if (swrmode) 	// Если TUNE то показываем шкалу КСВ
-					display_text(db, x, y, SWRMAP, xspan, yspan, & dbstylev_smlabel);
+					display_text_pix(db, x0pix, y0pix, SWRMAP, xspanpix, yspanpix, & dbstylev_smlabel);
 				else
-					display_text(db, x, y, POWERMAP, xspan, yspan, & dbstylev_smlabel);
+					display_text_pix(db, x0pix, y0pix, POWERMAP, xspanpix, yspanpix, & dbstylev_smlabel);
 		#endif
 	#else
 		#warning No TX indication
@@ -5124,18 +4580,12 @@ static void display2_legend_tx(const gxdrawb_t * db,
 
 
 // Отображение шкалы S-метра и других измерителей
-static void display2_legend(const gxdrawb_t * db,
-		uint_fast8_t x,
-		uint_fast8_t y,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		)
+static void display2_legend(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
 	if (hamradio_get_tx())
-		display2_legend_tx(db, x, y, xspan, yspan, pctx);
+		display2_legend_tx(db, x0pix, y0pix, xspanpix, yspanpix, pctx, pbg);
 	else
-		display2_legend_rx(db, x, y, xspan, yspan, pctx);
+		display2_legend_rx(db, x0pix, y0pix, xspanpix, yspanpix, pctx, pbg);
 }
 
 
@@ -7137,9 +6587,9 @@ static void wfsetupnew(void)
 #include "dsp/window_functions.h"
 
 static void
-display2_wfl_init(
-		const gxdrawb_t * db_unused, 	// NULL
-		uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+display2_wfl_init(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	static subscribeint32_t rtsregister;
 
@@ -7358,12 +6808,12 @@ display_colorgrid_3dss(
 
 // формирование данных спектра для последующего отображения
 // спектра или водопада
-static void display2_latchcombo(
-		const gxdrawb_t * db_unused, 	// NULL
-		uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_latchcombo(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	uint_fast16_t x, y;
-	const uint_fast16_t alldx = GRID2X(xspan);
+	const uint_fast16_t alldx = xspanpix;
 
 	// Сдвиг изображения при необходимости (перестройка/переклбчение диапащонов или масштаба).
 	//const uint_fast8_t pathi = 0;	// RX A
@@ -7477,9 +6927,6 @@ static void display2_latchcombo(
 //	wfhscroll += hscroll;
 //	wfvscroll = wfvscroll < NROWSWFL ? wfvscroll + 1 : NROWSWFL;
 //	wfclear = hclear;
-	(void) x0;
-	(void) y0;
-	(void) yspan;
 	(void) pctx;
 }
 
@@ -7500,18 +6947,16 @@ static void display2_polilyne_power(const gxdrawb_t * db, uint_fast16_t x0pix, u
 }
 
 // подготовка изображения спектра
-static void display2_spectrum(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_spectrum(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	const uint_fast16_t x0pix = GRID2X(x0);
-	const uint_fast16_t y0pix = GRID2Y(y0);				// смещение по вертикали в пикселях части отведенной спектру
-	const uint_fast16_t alldx = GRID2X(xspan);
-	const uint_fast16_t alldy = GRID2Y(yspan);				// размер по вертикали в пикселях части отведенной спектру
+	const uint_fast16_t alldx = xspanpix;
+	const uint_fast16_t alldy = yspanpix;				// размер по вертикали в пикселях части отведенной спектру
 	// Спектр на цветных дисплеях, не поддерживающих ускоренного
 	// построения изображения по bitmap с раскрашиванием
 
 	//uint_fast8_t pathi = 0;	// RX A
 
-	if (yspan == 0)
+	if (yspanpix == 0)
 		return;
 
 	const uint_fast32_t f0 = latched_dm.f0;	/* frequency at middle of spectrum */
@@ -7694,12 +7139,10 @@ mapscene_y(
 }
 
 // отрисовка изображения спектра в 3D проекции
-static void display2_3dss_alt(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_3dss_alt(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	const int_fast16_t x0pix = GRID2X(x0);
-	const int_fast16_t y0pix = GRID2Y(y0);
-	const int_fast16_t alldx = GRID2X(xspan);
-	const int_fast16_t alldy = GRID2Y(yspan);
+	const int_fast16_t alldx = xspanpix;
+	const int_fast16_t alldy = yspanpix;
 	const uint_fast32_t f0 = latched_dm.f0;	/* frequency at middle of spectrum */
 	const int_fast32_t bw = latched_dm.bw;
 	// координаты наблюдателя относительно левого верхнего угла параллелепипеда с 3dss историей
@@ -7772,18 +7215,18 @@ static void display2_3dss_alt(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_
 #if WITHVIEW_3DSS
 
 // подготовка изображения спектра
-static void display2_3dss(const gxdrawb_t * db0, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_3dss(const gxdrawb_t * db0,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
-	const uint_fast16_t x0pix = GRID2X(x0);
-	const uint_fast16_t y0pix = GRID2Y(y0);
 	PACKEDCOLORPIP_T * const colorpip = colpip_mem_at(db0, x0pix, y0pix);
 	gxdrawb_t dbv;
 	gxdrawb_initialize(& dbv, colpip_mem_at(db0, x0pix, y0pix), db0->dx, db0->dy - y0pix);
-	const uint_fast16_t alldx = GRID2X(xspan);
-	const uint_fast16_t alldy = GRID2Y(yspan);
-	const uint_fast16_t SPY_3DSS = GRID2Y(yspan);	// was: SPDY
+	const uint_fast16_t alldx = xspanpix;
+	const uint_fast16_t alldy = yspanpix;
+	const uint_fast16_t SPY_3DSS = yspanpix;	// was: SPDY
 	const uint_fast16_t SPY_3DSS_H = SPY_3DSS / 4;
-	const uint_fast16_t SPY = GRID2Y(yspan) - 15;	// 15 - высота шрифта частотных маркеров
+	const uint_fast16_t SPY = yspanpix - 15;	// 15 - высота шрифта частотных маркеров
 	const uint_fast16_t HORMAX_3DSS = SPY - MAX_3DSS_STEP * Z_STEP_3DSS - 2;
 	const uint_fast32_t f0 = latched_dm.f0;	/* frequency at middle of spectrum */
 	const int_fast32_t bw = latched_dm.bw;
@@ -7889,7 +7332,7 @@ static void display2_3dss(const gxdrawb_t * db0, uint_fast8_t x0, uint_fast8_t y
 		ylast_sp = y1;
 	}
 
-	display_colorgrid_3dss(& dbv, x0, SPY - SPY_3DSS_H + 3, alldx, SPY_3DSS_H, & latched_dm);
+	display_colorgrid_3dss(& dbv, x0pix, SPY - SPY_3DSS_H + 3, alldx, SPY_3DSS_H, & latched_dm);
 	(void) pctx;
 
 #if WITHVIEW_3DSS
@@ -7902,13 +7345,10 @@ static void display2_3dss(const gxdrawb_t * db0, uint_fast8_t x0, uint_fast8_t y
 #endif /* WITHVIEW_3DSS */
 
 // Подготовка изображения водопада
-static void display2_waterfall(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_waterfall(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	const uint_fast16_t x0pix = GRID2X(x0);				// смещение по вертикали в пикселях части отведенной водопаду
-	const uint_fast16_t y0pix = GRID2Y(y0);				// смещение по вертикали в пикселях части отведенной водопаду
-	const uint_fast8_t xBDCV_WFLRX = yspan;				// вертикальный размер водопада в ячейках
-	const uint_fast16_t wfdy = GRID2Y(xBDCV_WFLRX);		// размер по вертикали в пикселях части отведенной водопаду
-	const uint_fast16_t wfdx = GRID2X(xspan);
+	const uint_fast16_t wfdy = yspanpix;		// размер по вертикали в пикселях части отведенной водопаду
+	const uint_fast16_t wfdx = xspanpix;
 	gxdrawb_t wfjdbv;
 	gxdrawb_initialize(& wfjdbv, scbf.scrollcolor.bf(), ALLDX, NROWSWFL);
 
@@ -7921,7 +7361,7 @@ static void display2_waterfall(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8
 	const uint_fast16_t p1y = y0pix;
 	const uint_fast16_t p2y = y0pix + p1h;
 
-	if (yspan == 0)
+	if (yspanpix == 0)
 		return;
 	if (p1h != 0)	// всегда есть хоть одна строка
 	{
@@ -8008,34 +7448,27 @@ static void display2_waterfall(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8
 
 #endif /*  */
 
-	(void) x0;
-	(void) y0;
 	(void) pctx;
 }
 
 
 
 // подготовка изображения спектра и волрада
-static void display2_gcombo(const gxdrawb_t * db, uint_fast8_t xgrid, uint_fast8_t ygrid, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_gcombo(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-	const uint_fast16_t x0pix = GRID2X(xgrid);
-	const uint_fast16_t y0pix = GRID2Y(xgrid);
-	const uint_fast16_t alldx = GRID2X(xspan);
-	const uint_fast16_t alldy = GRID2Y(yspan);
-	const uint_fast8_t hspectrum = (uint_fast16_t) yspan * glob_spectrumpart / 100;
-	const uint_fast16_t hspectrumpix = (uint_fast32_t) alldy * glob_spectrumpart / 100;
+	const uint_fast16_t hspectrumpix = (uint_fast32_t) yspanpix * glob_spectrumpart / 100;
 	switch (glob_view_style)
 	{
 #if WITHVIEW_3DSS
 	case VIEW_3DSS:
-		display2_3dss(db, xgrid, ygrid, xspan, yspan, pctx);
-		//display2_3dss_alt(db, xgrid, ygrid, xspan, yspan, pctx);
+		display2_3dss(db, x0pix, y0pix, xspanpix, yspanpix, pctx, pbg);
+		//display2_3dss_alt(db, x0pix, y0pix, xspanpix, yspanpix, pctx, pbg);
 		break;
 #endif /* WITHVIEW_3DSS */
 	default:
 		// Делим отведённый размер между двумя панелями отображения
-		display2_spectrum(db, xgrid, ygrid + 0, xspan, hspectrum, pctx);
-		display2_waterfall(db, xgrid, ygrid + hspectrum, xspan, yspan - hspectrum, pctx);
+		display2_spectrum(db, x0pix, y0pix + 0, xspanpix, hspectrumpix, pctx, pbg);
+		display2_waterfall(db, x0pix, y0pix + hspectrumpix, xspanpix, yspanpix - hspectrumpix, pctx, pbg);
 		break;
 	}
 }
@@ -8062,27 +7495,37 @@ PACKEDCOLORPIP_T * getscratchwnd(const gxdrawb_t * db,
 }
 
 // Stub
-static void display2_latchcombo(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_latchcombo(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 }
 
 // Stub
-static void display2_spectrum(PACKEDCOLORPIP_T * const colorpipu, int_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_spectrum(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 }
 
 // Stub
-static void display2_waterfall(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_waterfall(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 }
 
 // Stub
-static void display2_gcombo(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_gcombo(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 }
 
 // Stub
-static void display2_wfl_init(const gxdrawb_t * db, uint_fast8_t x0, uint_fast8_t y0, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx)
+static void display2_wfl_init(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 
 }
@@ -10173,7 +9616,7 @@ display_walktrough(
 
 		if (validforredraw(dzp, subset) == 0)
 			continue;
-		(* dzp->redraw)(db, dzp->x, dzp->y, dzp->colspan, dzp->rowspan, pctx);
+		(* dzp->redraw)(db, GRID2X(dzp->x0cell), GRID2Y(dzp->y0cell), GRID2X(dzp->xspancell), GRID2Y(dzp->yspancell), pctx, NULL);
 	}
 }
 // выполнение отрисовки всех элементов за раз.
@@ -10193,7 +9636,7 @@ display_walktrough_redraw(
 
 		if (validforredraw(dzp, subset) != 0)
 		{
-			(* dzp->redraw)(db, dzp->x, dzp->y, dzp->colspan, dzp->rowspan, pctx);
+			(* dzp->redraw)(db, GRID2X(dzp->x0cell), GRID2Y(dzp->y0cell), GRID2X(dzp->xspancell), GRID2Y(dzp->yspancell), pctx, NULL);
 			iredraw = (iredraw + 1) % WALKCOUNT;
 			break;
 
@@ -10231,10 +9674,10 @@ uint_fast8_t display2_mouse(uint_fast16_t xe, uint_fast16_t ye, unsigned evcode,
 	for (i = 0; i < WALKCOUNT; ++ i)
 	{
 		const struct dzone * const dzp = & dzones [i];
-		const uint_fast16_t x = GRID2X(dzp->x);
-		const uint_fast16_t y = GRID2Y(dzp->y);
-		const uint_fast16_t w = GRID2X(dzp->colspan);
-		const uint_fast16_t h = GRID2Y(dzp->rowspan);
+		const uint_fast16_t x = GRID2X(dzp->x0cell);
+		const uint_fast16_t y = GRID2Y(dzp->y0cell);
+		const uint_fast16_t w = GRID2X(dzp->xspancell);
+		const uint_fast16_t h = GRID2Y(dzp->yspancell);
 		if (validforredraw(dzp, subset) == 0)
 			continue;
 		if (x < xe || (x + w) < xe)

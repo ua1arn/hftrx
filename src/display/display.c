@@ -284,7 +284,6 @@ void pix_display_texts(const gxdrawb_t * db, int_fast32_t xpixB, int_fast32_t yp
 {
 	size_t len;
 	const unifont_t * const font = dbstylep->gfont;
-
 #if ! WITHLVGL
 	if (font == NULL)
 		return;
@@ -642,10 +641,10 @@ colpip_radius(
 
 void
 polar_to_dek(
-		uint_fast16_t xc,
-		uint_fast16_t yc,
-		uint_fast16_t gs,
-		uint_fast16_t r,
+		int_fast32_t xc,
+		int_fast32_t yc,
+		int_fast32_t gs,
+		int_fast32_t r,
 		uint_fast16_t * x,
 		uint_fast16_t * y,
 		uint_fast8_t style)
@@ -715,10 +714,10 @@ colpip_segm(
 /* Нарисовать прямоугольник со скругленными углами */
 void colmain_rounded_rect(
 	const gxdrawb_t * db,
-	uint_fast16_t x1,
-	uint_fast16_t y1,
-	uint_fast16_t x2,
-	uint_fast16_t y2,
+	int_fast32_t x1,
+	int_fast32_t y1,
+	int_fast32_t x2,
+	int_fast32_t y2,
 	uint_fast8_t r,		// радиус закругления углов
 	COLORPIP_T color,
 	uint_fast8_t fill
@@ -1841,13 +1840,13 @@ void display_do_AA(
 }
 
 #endif /* LCDMODE_LTDC */
-
-// Используется при выводе на графический индикатор с кординатами и размерами по сетке
-void
-display_text(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, const char * s, uint_fast8_t xspan, uint_fast8_t yspan, const gxstyle_t * dbstylep)
+// Выдача строки из ОЗУ в указанное место экрана.
+void display_text_pix(const gxdrawb_t * db,
+		uint_fast16_t x0, uint_fast16_t y0, const char * s, uint_fast16_t xspan, uint_fast16_t yspan,
+		const gxstyle_t * dbstyle)
 {
 	ASSERT(db);
-	pix_display_texts(db, GRID2X(xcell), GRID2Y(ycell), GRID2X(xspan), GRID2Y(yspan), dbstylep, & s, 1);
+	pix_display_texts(db, x0, y0, xspan, yspan, dbstyle, & s, 1);
 }
 
 void gxstyle_setfont(gxstyle_t * dbstyle, const unifont_t * font, const void * lvglfont)

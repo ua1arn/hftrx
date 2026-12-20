@@ -39,21 +39,22 @@ typedef struct dctx_tag
 	enum DCTX_t type;
 	const void * pv;
 } dctx_t;
+typedef struct dcbg_tag dcbg_t;
 
-void display2_eventmain(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
-void display2_eventmenu(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_eventmain(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+void display2_eventmenu(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
 
 // копирование растра в видеобуфер отображения
-void display2_vtty(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
-void display2_vtty_init(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_vtty(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+void display2_vtty_init(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
 
 // FUNC menu item label & value
-void display2_fnblock9(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_fnblock9(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
 
-void display2_swrsts20(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_swrsts20(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
 
 // вызывается по dzones
-void display2_multilinemenu_block(const gxdrawb_t * db, uint_fast8_t xcell, uint_fast8_t ycell, uint_fast8_t xspan, uint_fast8_t yspan, dctx_t * pctx);
+void display2_multilinemenu_block(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
 
 uint_fast8_t display_getpagesmax(void);	// количество разных вариантов отображения (menuset)
 uint_fast8_t display_getpagesleep(void);	// номер варианта отображения для "сна"
@@ -73,63 +74,32 @@ uint_fast8_t display2_mouse(uint_fast16_t x, uint_fast16_t y, unsigned evcode, u
 void display2_needupdate(void);
 
 // Вызывается из display2.c
-void
-display2_bars(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_bars(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
 // Вызывается из display2.c
-void
-display2_bars_rx(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_bars_rx(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
 // Вызывается из display2.c
-void
-display2_bars_tx(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_bars_tx(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
 // Вызывается из display2.c
-void
-display2_adctest(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_adctest(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
 
-void layout_init(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
-void gui_WM_walkthrough(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void layout_init(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void gui_WM_walkthrough(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
 
-void display2_sm_ft857_init(const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	);
-void display2_sm_ft857_draw(const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	);
-void
-display2_clock_draw(
-	const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	);
-void
-display2_voltmeter_draw(
-	const gxdrawb_t * db,
-	uint_fast8_t xgrid,
-	uint_fast8_t ygrid,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
-	dctx_t * pctx
-	);
+void display2_sm_ft857_init(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_sm_ft857_draw(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_clock_draw(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_voltmeter_draw(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_garmin_ui_draw(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
 
 // Параметры отображения многострочного меню для больших экранов
 typedef struct multimenuwnd_tag
 {
-	uint8_t multilinemenu_max_rows;
-	uint8_t menurow_count;
-	uint8_t ystep;
-	uint8_t reverse;	// 0/1
-	uint8_t valuew;	/* количество текстовых символов занимаемых полем вывола значения в меню. */
-	uint8_t xspan;	/* количество знакомест по горизонтали, отдаваемое под меню */
+	int32_t multilinemenu_max_rows;
+	int32_t menurow_count;
+	int32_t ystep;
+	int32_t reverse;	// 0/1
+	int32_t valuew;	/* количество текстовых символов занимаемых полем вывола значения в меню. */
+	int32_t xspan;	/* количество знакомест по горизонтали, отдаваемое под меню */
 } multimenuwnd_t;
 
 void display2_getmultimenu(multimenuwnd_t * p); /* получение параметров окна для меню */
@@ -138,12 +108,12 @@ uint_fast8_t display2_getswrmax(void);
 
 // FUNC menu
 
-void display_2fmenuslines(
+void display_2fmenuslines_pix(
 	const gxdrawb_t * db,
-	uint_fast8_t x,
-	uint_fast8_t y,
-	uint_fast8_t xspan,
-	uint_fast8_t yspan,
+	uint_fast16_t x0pix,
+	uint_fast16_t y0pix,
+	uint_fast16_t xspanpix,
+	uint_fast16_t yspanpix,
 	uint_fast8_t active,
 	const char * label,
 	const char * value
@@ -308,14 +278,6 @@ typedef struct
 #endif /* defined (G2D_ROT) */
 
 #endif /* WITHLVGL */
-	void display2_garmin_ui_draw(
-		const gxdrawb_t * db,
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
-		);
 
 #ifdef __cplusplus
 }
