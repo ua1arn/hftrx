@@ -8,8 +8,8 @@
 #include "fontsys.h"
 
 /* Dial geometry for 240 x 100 px window */
-#define METER_W             240u
-#define METER_H             100u
+#define METER_W             SM_BG_W_PIX
+#define METER_H             SM_BG_H_PIX
 #define METER_PIVOT_CX      120.0f
 #define METER_PIVOT_CY      236.0f
 
@@ -314,7 +314,7 @@ void ft857_meter_render_frame(
 }
 
 
-static PACKEDCOLORPIP_T smbg_fb [GXSIZE(GRID2X(SM_BG_W_CELLS), GRID2Y(SM_BG_H_CELLS))];
+static PACKEDCOLORPIP_T smbg_fb [GXSIZE(SM_BG_W_PIX, SM_BG_H_PIX)];
 static gxdrawb_t smbg;
 static needle_dirty_rect_t d1, d2;
 
@@ -322,7 +322,8 @@ static needle_dirty_rect_t d1, d2;
 void
 display2_sm_ft857_init(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-
+	ASSERT(xspanpix == SM_BG_W_PIX);
+	ASSERT(yspanpix == SM_BG_H_PIX);
 	gxdrawb_initialize(& smbg, smbg_fb, xspanpix, yspanpix);
 	ft857_meter_init_background(& smbg);
 	dcache_clean(smbg.cachebase, smbg.cachesize);
@@ -331,6 +332,8 @@ display2_sm_ft857_init(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t 
 void
 display2_sm_ft857_draw(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
+	ASSERT(xspanpix == SM_BG_W_PIX);
+	ASSERT(yspanpix == SM_BG_H_PIX);
 	const uint_fast8_t pathi = 0;
 	int_fast16_t tracemaxi10;
 	const int_fast16_t rssi10 = dsp_rssi10(& tracemaxi10, pathi);	/* получить значение уровня сигнала для s-метра в 0.1 дБмВт */

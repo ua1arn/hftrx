@@ -101,17 +101,17 @@ static const dzone_t dzones [] =
 
 
 #if WITHBARS
-	{   0, 	25,  SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5,	display2_sm_ft857_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
-	{   0, 	25,  SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5, 	display2_sm_ft857_draw,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
-//	{   0, 	25,  SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5,	display2_smeter15_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
-//	{   0, 	25,  SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5, 	display2_smeter15,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
+	{   0, 	25,  SM_BG_W_PIX, SM_BG_H_PIX,	display2_sm_ft857_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
+	{   0, 	25,  SM_BG_W_PIX, SM_BG_H_PIX, 	display2_sm_ft857_draw,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
+//	{   0, 	25,  SM_BG_W_PIX, SM_BG_H_PIX,	display2_smeter15_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
+//	{   0, 	25,  SM_BG_W_PIX, SM_BG_H_PIX, 	display2_smeter15,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
 
 	//	{   0, 	25,	240,	95,	display2_dummy, 		& dzi_smtr2, PGALL, },	// Placeholder
 #endif /* WITHBARS */
 #if WITHAFSPECTRE
 	{	0,	25,	0,	0,	display2_af_spectre15_init,		NULL, PGINI, },
 	{	0,	25,	0,	0,	display2_af_spectre15_latch,	NULL,	PGLATCH, },
-	{	0,	25,	SM_BG_W_CELLS * 16,	SM_BG_H_CELLS * 5,	display2_af_spectre15,			& dzi_compat, PGALL, },
+	{	0,	25,	SM_BG_W_PIX,	SM_BG_H_PIX,	display2_af_spectre15,			& dzi_compat, PGALL, },
 #endif /* WITHAFSPECTRE */
 
 	{	0,	0,	0, 0, 	display2_freqX_init,	& dzi_default, PGINI, },	// MAIN FREQ Частота (большие цифры)

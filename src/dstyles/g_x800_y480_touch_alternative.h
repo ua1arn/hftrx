@@ -96,12 +96,12 @@
 		{	736, 100,	48,	0,	display2_rec3,		& dzi_default, PGALL, },	// Отображение режима записи аудио фрагмента
 #if WITHBARS
 		{    0, 20,  0,	0,	display2_smeter15_init,& dzi_default, PGINI, },	//  Инициализация стрелочного прибора
-		{    0, 20,  SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5, display2_smeter15, 	& dzi_compat, PGALL, },	// Изображение стрелочного прибора
+		{    0, 20,  SM_BG_W_PIX, SM_BG_H_PIX, display2_smeter15, 	& dzi_compat, PGALL, },	// Изображение стрелочного прибора
 #endif /* WITHBARS */
 #if WITHAFSPECTRE
 		{	0,	20,	0,	0,	display2_af_spectre15_init,	& dzi_default, PGINI, },
 		{	0,	20,	0,	0,	display2_af_spectre15_latch,	& dzi_default,	PGLATCH, },
-		{	0,	20,	SM_BG_W_CELLS * 16,	SM_BG_H_CELLS * 5,	display2_af_spectre15,		& dzi_default, PGSPE, },
+		{	0,	20,	SM_BG_W_PIX,	SM_BG_H_PIX,	display2_af_spectre15,		& dzi_default, PGSPE, },
 #endif /* WITHAFSPECTRE */
 		{   0,  0,  0,	0,	layout_init,		& dzi_default, PGINI, },
 //		{   752, 100, 48,	0,	display2_bkin3,		& dzi_default, PGALL, },

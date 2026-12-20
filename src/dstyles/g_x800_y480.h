@@ -82,14 +82,14 @@
 		{	528,	0,	64, 25, display2_preovf3,		& dzi_compat, PGALL, },
 	#if WITHBARS
 	//		{   0, 	25,  0, 0, display2_smeter15_init, & dzi_compat, PGINI, },	//  Инициализация стрелочного прибора
-	//		{   0, 	25,	SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5, display2_smeter15, 	& dzi_compat, PGALL, },	// Изображение стрелочного прибора
-		{   0, 	25,  SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5,	display2_sm_ft857_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
-		{   0, 	25,  SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5, 	display2_sm_ft857_draw,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
+	//		{   0, 	25,	SM_BG_W_PIX, SM_BG_H_PIX, display2_smeter15, 	& dzi_compat, PGALL, },	// Изображение стрелочного прибора
+		{   0, 	25,  SM_BG_W_PIX, SM_BG_H_PIX,	display2_sm_ft857_init,	NULL, PGINI, },	//  Инициализация стрелочного прибора
+		{   0, 	25,  SM_BG_W_PIX, SM_BG_H_PIX, 	display2_sm_ft857_draw,		& dzi_compat, PGALL, },	//  Инициализация стрелочного прибора
 	#endif /* WITHBARS */
 	#if WITHAFSPECTRE
 		{	0,	25,	0, 0, display2_af_spectre15_init,	& dzi_compat, PGINI, },
 		{	0,	25,	0, 0, display2_af_spectre15_latch,	& dzi_compat,	PGLATCH, },
-		{	0,	25,	SM_BG_W_CELLS * 16,	SM_BG_H_CELLS * 5, display2_af_spectre15,		& dzi_compat, PG0, },
+		{	0,	25,	SM_BG_W_PIX,	SM_BG_H_PIX, display2_af_spectre15,		& dzi_compat, PG0, },
 	#endif /* WITHAFSPECTRE */
 
 		{	240,	25,	0, 	0, display2_freqX_init,	& dzi_compat, PGINI, },	// MAIN FREQ Частота (большие цифры)

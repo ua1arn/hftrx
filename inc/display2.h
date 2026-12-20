@@ -76,9 +76,13 @@ void display2_needupdate(void);
 // Вызывается из display2.c
 void display2_bars(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
 // Вызывается из display2.c
-void display2_bars_rx(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_bars_rx(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 // Вызывается из display2.c
-void display2_bars_tx(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_bars_tx(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 // Вызывается из display2.c
 void display2_adctest(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
 
@@ -907,7 +911,7 @@ typedef struct
 
 #define MIDCELLS 8
 // Размеры S-метра
-#define SM_BG_W_CELLS 15
-#define SM_BG_H_CELLS 20
+#define SM_BG_W_PIX 240
+#define SM_BG_H_PIX (100 - GXSTYLE_BACKOFF)
 
 #endif /* BOARD_H_INCLUDED */

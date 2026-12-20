@@ -81,13 +81,13 @@
 		{	496,	0,	80, 25, display2_dummy,		& dzi_attenuator, PGALL, },
 		{	576,	0,	80, 25, display2_dummy,		& dzi_preamp_ovf, PGALL, },
 	#if WITHBARS
-		{   0, 	25,  SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5, display2_smeter15_init, & dzi_default, PGINI, },	//  Инициализация стрелочного прибора
-		{   0, 	25,	SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5, display2_smeter15, 	& dzi_smtr2, PGALL, },	// Изображение стрелочного прибора
+		{   0, 	25,  SM_BG_W_PIX, SM_BG_H_PIX, display2_smeter15_init, & dzi_default, PGINI, },	//  Инициализация стрелочного прибора
+		{   0, 	25,	SM_BG_W_PIX, SM_BG_H_PIX, display2_smeter15, 	& dzi_smtr2, PGALL, },	// Изображение стрелочного прибора
 	#endif /* WITHBARS */
 	#if WITHAFSPECTRE
-		{	0,	25,	SM_BG_W_CELLS * 16, SM_BG_H_CELLS * 5, display2_af_spectre15_init,	& dzi_default, PGINI, },
+		{	0,	25,	SM_BG_W_PIX, SM_BG_H_PIX, display2_af_spectre15_init,	& dzi_default, PGINI, },
 		{	0,	25,	0, 0, display2_af_spectre15_latch,	& dzi_default,	PGLATCH, },
-		{	0,	25,	SM_BG_W_CELLS * 16,	SM_BG_H_CELLS * 5, display2_af_spectre15,		& dzi_default, PG0, },
+		{	0,	25,	SM_BG_W_PIX,	SM_BG_H_PIX, display2_af_spectre15,		& dzi_default, PG0, },
 	#endif /* WITHAFSPECTRE */
 
 		{	240,	35,	336, 75, display2_dummy,		& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.

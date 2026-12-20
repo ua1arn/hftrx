@@ -1821,10 +1821,9 @@ enum {
 
 
 #define SM_YCENTEROFFS 120	// Расстояние от верха поля до оси стрелки S-метра
-enum { SM_BG_W = GRID2X(SM_BG_W_CELLS), SM_BG_H = GRID2Y(SM_BG_H_CELLS) };
 
 enum { SM_AF_H = GRID2Y(9) };	// высота, занятая индикатором спектра AF (cвязать с r1, r2)
-enum { SM_AFSP_VOFFS0 = SM_BG_H - GRID2Y(1) };	// смещение линии нулевого уровня AF spectre - нижний край
+enum { SM_AFSP_VOFFS0 = SM_BG_H_PIX - GRID2Y(1) };	// смещение линии нулевого уровня AF spectre - нижний край
 
 
 /* точки на шкале s-метра, к которым надо привязать измеренное значение. Значения в 0.1 дБмВт*/
@@ -1836,7 +1835,7 @@ static const int32_t smeterpointsRX10 [] =
 	- 130,	// S9+60 level -13.0 dBm
 };
 
-typedef PACKEDCOLORPIP_T smeter_bg_t [GXSIZE(SM_BG_W, SM_BG_H)];
+typedef PACKEDCOLORPIP_T smeter_bg_t [GXSIZE(SM_BG_W_PIX, SM_BG_H_PIX)];
 
 typedef struct smeter_params_tag
 {
@@ -1882,7 +1881,7 @@ display2_smeter15_layout_dial_rle(smeter_params_t * smpr)
 	smpr->step2 = 4;	// шаг для оцифровки плюсов
 	smpr->step3 = 20;	// swr
 
-	smpr->xcneddle = SM_BG_W / 2;
+	smpr->xcneddle = SM_BG_W_PIX / 2;
 	smpr->ycneddle = SM_YCENTEROFFS;
 }
 
@@ -1986,7 +1985,7 @@ static void sm_draw_dial_tx_rle(const gxdrawb_t * db, uint_fast16_t x0, uint_fas
 	smeter_arrow_rle(db, gp, x0, y0, smeter_bg_new.width, smeter_bg_new.height, COLOR_GRAY);
 	smeter_arrow_rle(db, gptrace, x0, y0, smeter_bg_new.width, smeter_bg_new.height, COLOR_DARKGRAY);
 #if WITHAA
-	display_do_AA(db, x0, y0, SM_BG_W, SM_BG_H);
+	display_do_AA(db, x0, y0, SM_BG_W_PIX, SM_BG_H_PIX);
 #endif /* WITHAA */
 
 }
@@ -2018,7 +2017,7 @@ static void sm_draw_dial_rx_rle(const gxdrawb_t * db, uint_fast16_t x0, uint_fas
 
 	smeter_arrow_rle(db, gv, x0, y0, smeter_bg_new.width, smeter_bg_new.height, COLOR_GRAY);
 #if WITHAA
-	display_do_AA(db, x0, y0, SM_BG_W, SM_BG_H);
+	display_do_AA(db, x0, y0, SM_BG_W_PIX, SM_BG_H_PIX);
 #endif /* WITHAA */
 
 }
@@ -2029,7 +2028,7 @@ display2_smeter15_dimensions_tx_dial_rle(smeter_params_t * const smpr)
 	display2_smeter15_layout_dial_rle(smpr);
 	// Raster buffers
 	gxdrawb_t * const db = & smpr->smbgdb;
-	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W, SM_BG_H);
+	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W_PIX, SM_BG_H_PIX);
 
 	graw_picture_RLE_buf(db, 0, 0, & smeter_bg_new, smeterbgcolor);
 
@@ -2047,7 +2046,7 @@ display2_smeter15_dimensions_rx_dial_rle(smeter_params_t * const smpr)
 	display2_smeter15_layout_dial_rle(smpr);
 	// Raster buffers
 	gxdrawb_t * const db = & smpr->smbgdb;
-	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W, SM_BG_H);
+	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W_PIX, SM_BG_H_PIX);
 
 	graw_picture_RLE_buf(db, 0, 0, & smeter_bg_new, smeterbgcolor);
 
@@ -2061,30 +2060,30 @@ display2_smeter15_dimensions_rx_dial_rle(smeter_params_t * const smpr)
 
 static void display2_smeter15_fillbg_dial(const gxdrawb_t * db)
 {
-	colpip_fillrect(db, 0, 0, SM_BG_W, SM_BG_H, smeterbgcolor);
+	colpip_fillrect(db, 0, 0, SM_BG_W_PIX, SM_BG_H_PIX, smeterbgcolor);
 }
 
 static void display2_smeter15_fillbg_bars(const gxdrawb_t * db)
 {
-	colpip_fillrect(db, 0, 0, SM_BG_W, SM_BG_H, smeterbgcolor);
+	colpip_fillrect(db, 0, 0, SM_BG_W_PIX, SM_BG_H_PIX, smeterbgcolor);
 }
 
 #else /* WITHRLEDECOMPRESS */
 
 static void display2_smeter15_fillbg_dial(const gxdrawb_t * db)
 {
-//	colpip_fillrect(db, 0, 0, SM_BG_W, SM_BG_H, smeterbgcolor);
-	colpip_rect(db, 0, 0, SM_BG_W - 1, SM_BG_H - 1, smeterbgcolor, 1);
-	colpip_rect(db, 0, 0, SM_BG_W - 1, SM_BG_H - 1, COLORPIP_GRAY, 0);
-//	colpip_rect(db, 0, 0, SM_BG_W - 1, SM_BG_H / 2, COLORPIP_WHITE, 0);
+//	colpip_fillrect(db, 0, 0, SM_BG_W_PIX, SM_BG_H_PIX, smeterbgcolor);
+	colpip_rect(db, 0, 0, SM_BG_W_PIX - 1, SM_BG_H_PIX - 1, smeterbgcolor, 1);
+	colpip_rect(db, 0, 0, SM_BG_W_PIX - 1, SM_BG_H_PIX - 1, COLORPIP_GRAY, 0);
+//	colpip_rect(db, 0, 0, SM_BG_W_PIX - 1, SM_BG_H_PIX / 2, COLORPIP_WHITE, 0);
 }
 
 static void display2_smeter15_fillbg_bars(const gxdrawb_t * db)
 {
-	colpip_fillrect(db, 0, 0, SM_BG_W, SM_BG_H, smeterbgcolor);
-//	colpip_rect(db, 0, 0, SM_BG_W - 1, SM_BG_H - 1, smeterbgcolor, 1);
-//	colpip_rect(db, 0, 0, SM_BG_W - 1, SM_BG_H - 1, COLORPIP_GRAY, 0);
-//	colpip_rect(db, 0, 0, SM_BG_W - 1, SM_BG_H / 2, COLORPIP_WHITE, 0);
+	colpip_fillrect(db, 0, 0, SM_BG_W_PIX, SM_BG_H_PIX, smeterbgcolor);
+//	colpip_rect(db, 0, 0, SM_BG_W_PIX - 1, SM_BG_H_PIX - 1, smeterbgcolor, 1);
+//	colpip_rect(db, 0, 0, SM_BG_W_PIX - 1, SM_BG_H_PIX - 1, COLORPIP_GRAY, 0);
+//	colpip_rect(db, 0, 0, SM_BG_W_PIX - 1, SM_BG_H_PIX / 2, COLORPIP_WHITE, 0);
 }
 
 static void
@@ -2105,7 +2104,7 @@ display2_smeter15_dimensions_dial(smeter_params_t * smpr)
 	smpr->step2 = 4;	// шаг для оцифровки плюсов
 	smpr->step3 = 20;	// swr
 
-	smpr->xcneddle = SM_BG_W / 2;
+	smpr->xcneddle = SM_BG_W_PIX / 2;
 	smpr->ycneddle = SM_YCENTEROFFS;
 }
 
@@ -2161,7 +2160,7 @@ static void sm_draw_dial_rx(const gxdrawb_t * db, uint_fast16_t x0, uint_fast16_
 		colpip_radius(db, xc + 1, yc, gv, smpr->rv1, smpr->rv2, color, 0, 1);
 	}
 #if WITHAA
-	display_do_AA(db, x0, y0, SM_BG_W, SM_BG_H);
+	display_do_AA(db, x0, y0, SM_BG_W_PIX, SM_BG_H_PIX);
 #endif /* WITHAA */
 
 }
@@ -2206,7 +2205,7 @@ display2_smeter15_layout_rx_dial(smeter_params_t * const smpr)
 
 	// Raster buffers
 	gxdrawb_t * const db = & smpr->smbgdb;
-	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W, SM_BG_H);
+	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W_PIX, SM_BG_H_PIX);
 	// Angles (positions)
 	int32_t * const smeteranglesRX = smpr->smeterangles;
 
@@ -2313,7 +2312,7 @@ static void sm_draw_dial_tx(const gxdrawb_t * db, uint_fast16_t x0, uint_fast16_
 	colpip_radius(db, xc + 1, 	yc, gp, smpr->rv1, smpr->rv2, color1, 0, 1);
 
 #if WITHAA
-	display_do_AA(db, x0, y0, SM_BG_W, SM_BG_H);
+	display_do_AA(db, x0, y0, SM_BG_W_PIX, SM_BG_H_PIX);
 #endif /* WITHAA */
 }
 
@@ -2349,7 +2348,7 @@ display2_smeter15_layout_tx_dial(smeter_params_t * const smpr)
 
 	// Raster buffers
 	gxdrawb_t * const db = & smpr->smbgdb;
-	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W, SM_BG_H);
+	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W_PIX, SM_BG_H_PIX);
 	// Angles (positions)
 	int32_t * const smeteranglesTX = smpr->smeterangles;
 	display2_smeter15_fillbg_dial(db);	// Фон для TX
@@ -2482,8 +2481,8 @@ display2_smeter15_dimensions_bars(smeter_params_t * smpr)
 	smpr->step1 = 10;	// шаг для оцифровки S
 	smpr->step2 = 14;	// шаг для оцифровки плюсов
 	smpr->step3 = 67;	// swr
-	smpr->r1 = SM_BG_H / 4;					// горизонталь первой шкалы
-	smpr->r2 = SM_BG_H - smpr->r1; 	// горизонталь второй шкалы
+	smpr->r1 = SM_BG_H_PIX / 4;					// горизонталь первой шкалы
+	smpr->r2 = SM_BG_H_PIX - smpr->r1; 	// горизонталь второй шкалы
 }
 
 static void
@@ -2515,13 +2514,13 @@ display2_smeter15_layout_tx_bars(smeter_params_t * const smpr)
 
 	// SMETER_TYPE_DIAL data
 	// координаты оси стрелки
-	const uint_fast16_t xb = SM_BG_W / 2, yb = SM_YCENTEROFFS;	// In pixels
+	const uint_fast16_t xb = SM_BG_W_PIX / 2, yb = SM_YCENTEROFFS;	// In pixels
 	unsigned p;
 	unsigned i;
 
 	// Raster buffers
 	gxdrawb_t * const db = & smpr->smbgdb;
-	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W, SM_BG_H);
+	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W_PIX, SM_BG_H_PIX);
 	// Angles (positions)
 	int32_t * const smeteranglesTX = smpr->smeterangles;
 
@@ -2606,7 +2605,7 @@ display2_smeter15_layout_rx_bars(smeter_params_t * const smpr)
 
 	// Raster buffers
 	gxdrawb_t * const db = & smpr->smbgdb;
-	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W, SM_BG_H);
+	gxdrawb_initialize(db, smpr->smeter_bg, SM_BG_W_PIX, SM_BG_H_PIX);
 	// Angles (positions)
 	int32_t * const smeteranglesRX = smpr->smeterangles;
 
@@ -4385,41 +4384,35 @@ static uint_fast16_t display_getpwrfullwidth(void)
 
 #endif /* WITHBARS */
 
-static uint_fast16_t display2_cell2pix(uint_fast8_t xcell, uint_fast8_t ycell, uint_fast16_t * yp)
-{
-	* yp = GRID2Y(ycell);
-	return GRID2X(xcell);
-}
-
 // Адресация для s-meter
-static uint_fast8_t
+static uint_fast16_t
 display_bars_x_rx(
-	uint_fast8_t x,
-	uint_fast8_t xoffs	// grid
+	uint_fast16_t x,
+	uint_fast16_t xoffs	// grid
 	)
 {
 	return x + xoffs;
 }
 
 // Адресация для swr-meter
-static uint_fast8_t
+static uint_fast16_t
 display_bars_x_swr(
-	uint_fast8_t x,
-	uint_fast8_t xoffs	// grid
+	uint_fast16_t x,
+	uint_fast16_t xoffs	// grid
 	)
 {
 	return display_bars_x_rx(x, xoffs);
 }
 
 // Адресация для pwr-meter
-static uint_fast8_t
+static uint_fast16_t
 display_bars_x_pwr(
-	uint_fast8_t x,
-	uint_fast8_t xoffs	// grid
+	uint_fast16_t x,
+	uint_fast16_t xoffs	// grid
 	)
 {
 #if WITHSHOWSWRPWR	/* на дисплее одновременно отображаются SWR-meter и PWR-meter */
-	return display_bars_x_rx(x, xoffs + BDTH_ALLSWR + BDTH_SPACESWR);
+	return display_bars_x_rx(x, xoffs + GRID2X(BDTH_ALLSWR + BDTH_SPACESWR));
 #else
 	return display_bars_x_rx(x, xoffs);
 #endif
@@ -4427,13 +4420,13 @@ display_bars_x_pwr(
 
 // координаьы для общего блока PWR & SWR
 void display_swrmeter(const gxdrawb_t * db,
-	uint_fast8_t x,
-	uint_fast8_t y,
-	uint_fast8_t colspan,
-	uint_fast8_t rowspan,
+	uint_fast16_t x0pix,
+	uint_fast16_t y0pix,
+	uint_fast16_t colspanpix,
+	uint_fast16_t rowspanpix,
 	adcvalholder_t f,	// forward,
 	adcvalholder_t r,	// reflected (скорректированное)
-	uint_fast16_t minforward
+	adcvalholder_t minforward
 	)
 {
 #if WITHBARS && WITHTX
@@ -4458,16 +4451,13 @@ void display_swrmeter(const gxdrawb_t * db,
 	gxstyle_initialize(& dbstylev);
 	gxstyle_textcolor(& dbstylev, DSGN_SWRCOLOR, DSGN_BGCOLOR);
 
-	uint_fast16_t ypix;
-	uint_fast16_t xpix = display2_cell2pix(display_bars_x_swr(x, 0), y, & ypix);
-	display_bar(db, xpix, ypix, BDTH_ALLSWR, rowspan, mapleftval, fullscale, fullscale, PATTERN_BAR_FULL, PATTERN_BAR_FULL, PATTERN_BAR_EMPTYFULL, & dbstylev);
+	display_bar(db, x0pix, y0pix, GRID2X(BDTH_ALLSWR), rowspanpix, mapleftval, fullscale, fullscale, PATTERN_BAR_FULL, PATTERN_BAR_FULL, PATTERN_BAR_EMPTYFULL, & dbstylev);
 
 	if (BDTH_SPACESWR != 0)
 	{
 		// заполняем пустое место за индикаторм КСВ
-		uint_fast16_t ypix;
-		uint_fast16_t xpix = display2_cell2pix(display_bars_x_swr(x, BDTH_ALLSWR), y, & ypix);
-		display_bar(db, xpix, ypix, BDTH_SPACESWR, rowspan, 0, 1, 1, PATTERN_SPACE, PATTERN_SPACE, PATTERN_SPACE, & dbstylev);
+		const uint_fast16_t xpix = display_bars_x_swr(x0pix, GRID2X(BDTH_ALLSWR));
+		display_bar(db, xpix, y0pix, GRID2X(BDTH_SPACESWR), rowspanpix, 0, 1, 1, PATTERN_SPACE, PATTERN_SPACE, PATTERN_SPACE, & dbstylev);
 	}
 
 #endif /* WITHBARS && WITHTX */
@@ -4475,10 +4465,10 @@ void display_swrmeter(const gxdrawb_t * db,
 
 // координаьы для общего блока PWR & SWR
 static void display_pwrmeter(const gxdrawb_t * db,
-	uint_fast8_t x,
-	uint_fast8_t y,
-	uint_fast8_t colspan,
-	uint_fast8_t rowspan,
+		uint_fast16_t x0pix,
+		uint_fast16_t y0pix,
+		uint_fast16_t colspanpix,
+		uint_fast16_t rowspanpix,
 	uint_fast8_t value,			// текущее значение
 	uint_fast8_t tracemax,		// max hold значение
 	uint_fast8_t maxpwrcali		// значение для отклонения на всю шкалу
@@ -4495,28 +4485,26 @@ static void display_pwrmeter(const gxdrawb_t * db,
 	gxstyle_initialize(& dbstylev);
 	gxstyle_textcolor(& dbstylev, DSGN_PWRCOLOR, DSGN_BGCOLOR);
 
-	uint_fast16_t ypix;
-	uint_fast16_t xpix = display2_cell2pix(display_bars_x_pwr(x, 0), y, & ypix);
-	display_bar(db, xpix, ypix, BDTH_ALLPWR, rowspan, mapleftval, mapleftmax, fullscale, PATTERN_BAR_HALF, PATTERN_BAR_FULL, PATTERN_BAR_EMPTYHALF, & dbstylev);
+	const uint_fast16_t xpix = display_bars_x_pwr(x0pix, 0);
+	display_bar(db, xpix, y0pix, BDTH_ALLPWR, rowspanpix, mapleftval, mapleftmax, fullscale, PATTERN_BAR_HALF, PATTERN_BAR_FULL, PATTERN_BAR_EMPTYHALF, & dbstylev);
 
 	if (BDTH_SPACEPWR != 0)
 	{
 		// заполняем пустое место за индикаторм мощности
-		uint_fast16_t ypix;
-		uint_fast16_t xpix = display2_cell2pix(display_bars_x_pwr(x, BDTH_ALLPWR), y, & ypix);
-		display_bar(db, xpix, ypix, BDTH_SPACEPWR, rowspan, 0, 1, 1, PATTERN_SPACE, PATTERN_SPACE, PATTERN_SPACE, & dbstylev);
+		const uint_fast16_t xpix = display_bars_x_pwr(x0pix, GRID2X(BDTH_ALLPWR));
+		display_bar(db, xpix, y0pix, BDTH_SPACEPWR, rowspanpix, 0, 1, 1, PATTERN_SPACE, PATTERN_SPACE, PATTERN_SPACE, & dbstylev);
 	}
 
 #endif /* WITHBARS */
 }
 
 static void display_smeter(const gxdrawb_t * db,
-	uint_fast8_t x,
-	uint_fast8_t y,
+	uint_fast16_t x0pix,
+	uint_fast16_t y0pix,
 	int_fast16_t value10,		// текущее значение в dBm
 	int_fast16_t tracemax10,	// метка запомненного максимума в dBm
-	uint_fast8_t colspan,
-	uint_fast8_t rowspan
+	uint_fast16_t colspanpix,
+	uint_fast16_t rowspanpix
 	)
 {
 #if WITHBARS
@@ -4530,19 +4518,16 @@ static void display_smeter(const gxdrawb_t * db,
 	const int_fast16_t maprightval = display_mapbar(value10, level9, level9 + delta2, 0, value10 - level9, delta2);
 	const int_fast16_t maprightmax = display_mapbar(tracemax10, level9, level9 + delta2, delta2, tracemax10 - level9, delta2); // delta2 - invisible
 
-	uint_fast16_t ypix;
-	uint_fast16_t xpix = display2_cell2pix(display_bars_x_rx(x, 0), y, & ypix);
-	display_bar(db, xpix, ypix, BDTH_LEFTRX, rowspan, mapleftval, mapleftmax, delta1, PATTERN_BAR_HALF, PATTERN_BAR_FULL, PATTERN_BAR_EMPTYHALF, & dbstylev_smbar);		//ниже 9 баллов ничего
+	const uint_fast16_t xpix = display_bars_x_rx(x0pix, GRID2X(0));
+	display_bar(db, xpix, y0pix, BDTH_LEFTRX, rowspanpix, mapleftval, mapleftmax, delta1, PATTERN_BAR_HALF, PATTERN_BAR_FULL, PATTERN_BAR_EMPTYHALF, & dbstylev_smbar);		//ниже 9 баллов ничего
 	//
-	uint_fast16_t ypix2;
-	uint_fast16_t xpix2 = display2_cell2pix(display_bars_x_rx(x, BDTH_LEFTRX), y, & ypix2);
-	display_bar(db, xpix2, ypix2, BDTH_RIGHTRX, rowspan, maprightval, maprightmax, delta2, PATTERN_BAR_FULL, PATTERN_BAR_FULL, PATTERN_BAR_EMPTYFULL, & dbstylev_smbarplus);		// выше 9 баллов ничего нет.
+	const uint_fast16_t xpix2 = display_bars_x_rx(x0pix, GRID2X(BDTH_LEFTRX));
+	display_bar(db, xpix2, y0pix, BDTH_RIGHTRX, rowspanpix, maprightval, maprightmax, delta2, PATTERN_BAR_FULL, PATTERN_BAR_FULL, PATTERN_BAR_EMPTYFULL, & dbstylev_smbarplus);		// выше 9 баллов ничего нет.
 
 	if (BDTH_SPACERX != 0)
 	{
-		uint_fast16_t ypix;
-		uint_fast16_t xpix = display2_cell2pix(display_bars_x_pwr(x, BDTH_ALLRX), y, & ypix);
-		display_bar(db, xpix, ypix, BDTH_SPACERX, rowspan, 0, 1, 1, PATTERN_SPACE, PATTERN_SPACE, PATTERN_SPACE, & dbstylev_smbarplus);
+		const uint_fast16_t xpix = display_bars_x_pwr(x0pix, GRID2X(BDTH_ALLRX));
+		display_bar(db, xpix, y0pix, BDTH_SPACERX, rowspanpix, 0, 1, 1, PATTERN_SPACE, PATTERN_SPACE, PATTERN_SPACE, & dbstylev_smbarplus);
 	}
 
 #endif /* WITHBARS */
@@ -4694,7 +4679,7 @@ typedef struct {
 	FLOAT_t fft_buf [WITHFFTSIZEAF * 2];		// комплексные числа
 	std::atomic<int> is_ready;		// флаг заполнения буфера
 	FLOAT_t max_val;
-	FLOAT_t val_array [SM_BG_W];	// Больше, чем пикселей под s-meter - не будет
+	FLOAT_t val_array [SM_BG_W_PIX];	// Больше, чем пикселей под s-meter - не будет
 	ARM_MORPH(arm_rfft_fast_instance) rfft_instance;
 	subscribefloat_t afspectreregister;
 } afsp_t;
@@ -5445,7 +5430,7 @@ display2_af_spectre15(const gxdrawb_t * db,
 							DSGN_AFSPECTRE_COLOR);
 				}
 #if WITHAA
-				display_do_AA(db, GRID2X(xgrid), GRID2Y(ygrid), SM_BG_W, SM_BG_H);
+				display_do_AA(db, GRID2X(xgrid), GRID2Y(ygrid), SM_BG_W_PIX, SM_BG_H_PIX);
 #endif /* WITHAA */
 			}
 		}
@@ -10270,12 +10255,14 @@ uint_fast8_t display_getfreqformat(
 /* отображение S-метра на приёме или передаче */
 // Функция вызывается из display2.c
 void
-display2_bars_rx(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+display2_bars_rx(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHBARS
 	int_fast16_t tracemaxi10;
 	const int_fast16_t rssi10 = dsp_rssi10(& tracemaxi10, 0);	/* получить значение уровня сигнала для s-метра в 0.1 дБмВт */
-	display_smeter(db, x, y, rssi10, tracemaxi10, colspan, rowspan);
+	display_smeter(db, x0pix, y0pix, rssi10, tracemaxi10, xspanpix, yspanpix);
 #endif /* WITHBARS */
 }
 
@@ -10283,7 +10270,9 @@ display2_bars_rx(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast
 /* отображение P-метра и SWR-метра на приёме или передаче */
 // Функция вызывается из display2.c
 void
-display2_bars_tx(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx)
+display2_bars_tx(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 #if WITHBARS
 #if WITHTX
@@ -10293,13 +10282,13 @@ display2_bars_tx(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast
 		adcvalholder_t reflected;
 		const adcvalholder_t forward = board_getswrmeter_cached(& reflected, swrcalibr);
 		#if WITHSHOWSWRPWR
-			display_swrmeter(db, x, y, colspan, rowspan, forward, reflected, minforward);
-			display_pwrmeter(db, x, y, colspan, rowspan, pwr, pwrtrace, maxpwrcali);
+			display_swrmeter(db, x0pix, y0pix, xspanpix, yspanpix, forward, reflected, minforward);
+			display_pwrmeter(db, x0pix, y0pix, xspanpix, yspanpix, pwr, pwrtrace, maxpwrcali);
 		#else
 			if (swrmode || getactualtune())
-				display_swrmeter(db, x, y, colspan, rowspan, forward, reflected, minforward);
+				display_swrmeter(db, x0pix, y0pix, xspanpix, yspanpix, forward, reflected, minforward);
 			else
-				display_pwrmeter(db, x, y, colspan, rowspan, pwr, pwrtrace, maxpwrcali);
+				display_pwrmeter(db, x0pix, y0pix, xspanpix, yspanpix, pwr, pwrtrace, maxpwrcali);
 		#endif
 	#endif
 

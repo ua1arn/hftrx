@@ -261,6 +261,8 @@ typedef struct gxstyle_tag
 #endif /* WITHLVGL */
 } gxstyle_t;
 
+#define GXSTYLE_BACKOFF 2	// на столько пикселей уменьшается высота и ширина при наличии радиуса в стиле
+
 void gxstyle_initialize(gxstyle_t * dbstyle);
 void gxstyle_textcolor(gxstyle_t * dbstyle, COLORPIP_T fg, COLORPIP_T bg);
 void gxstyle_texthalign(gxstyle_t * dbstyle, enum gxstyle_texthalign a);
@@ -387,14 +389,14 @@ void display_bar(
 
 
 void display_swrmeter(const gxdrawb_t * db,
-	uint_fast8_t x,
-	uint_fast8_t y,
-	uint_fast8_t colspan,
-	uint_fast8_t rowspan,
-	adcvalholder_t forward,
-	adcvalholder_t reflected, // скорректированное
-	uint_fast16_t minforward
-	);
+		uint_fast16_t x0pix,
+		uint_fast16_t y0pix,
+		uint_fast16_t colspanpix,
+		uint_fast16_t rowspanpix,
+		adcvalholder_t f,	// forward,
+		adcvalholder_t r,	// reflected (скорректированное)
+		adcvalholder_t minforward
+		);
 
 /* рисование линии на основном экране произвольным цветом
 */

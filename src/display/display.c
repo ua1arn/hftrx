@@ -44,10 +44,10 @@ void display_clear(const gxdrawb_t * db)
 
 void display_bar(
 	const gxdrawb_t * db,
-	uint_fast16_t x,
-	uint_fast16_t y,
-	uint_fast8_t width,	/* количество знакомест, занимаемых индикатором */
-	uint_fast8_t rowspan,	/* количество ячеек по вертикали, занимаемых индикатором */
+	uint_fast16_t x0pix,
+	uint_fast16_t y0pix,
+	uint_fast16_t xspanpix,	/* количество знакомест, занимаемых индикатором */
+	uint_fast16_t yspanpix,	/* количество ячеек по вертикали, занимаемых индикатором */
 	int_fast16_t value,		/* значение, которое надо отобразить */
 	int_fast16_t tracevalue,		/* значение маркера, которое надо отобразить */
 	int_fast16_t topvalue,	/* значение, соответствующее полностью заполненному индикатору */
@@ -59,16 +59,16 @@ void display_bar(
 {
 	ASSERT(value <= topvalue);
 	ASSERT(tracevalue <= topvalue);
-	const uint_fast16_t wfull = GRID2X(width);
-	const uint_fast16_t h = GRID2Y(rowspan);
-	const uint_fast16_t wpart = (int_fast32_t) wfull * value / topvalue;
-	const uint_fast16_t wmark = (int_fast32_t) wfull * tracevalue / topvalue;
+	const uint_fast16_t wfullpix = xspanpix;
+	const uint_fast16_t h = yspanpix;
+	const uint_fast16_t wpartpix = (int_fast32_t) wfullpix * value / topvalue;
+	const uint_fast16_t wmarkpix = (int_fast32_t) wfullpix * tracevalue / topvalue;
 	const uint_fast8_t hpattern = 0x33;
 
-	colpip_fillrect(db, 	x, y, 			wpart, h, 			dbstyle->textcolor);
-	colpip_fillrect(db, 	x + wpart, y, 	wfull - wpart, h, 	dbstyle->bgcolor);
-	if (wmark < wfull && wmark >= wpart)
-		colpip_fillrect(db, x + wmark, y, 	1, h, 				dbstyle->textcolor);
+	colpip_fillrect(db, 	x0pix, y0pix, 				wpartpix, h, 			dbstyle->textcolor);
+	colpip_fillrect(db, 	x0pix + wpartpix, y0pix, 	wfullpix - wpartpix, h, 	dbstyle->bgcolor);
+	if (wmarkpix < wfullpix && wmarkpix >= wpartpix)
+		colpip_fillrect(db, x0pix + wmarkpix, y0pix, 	1, h, 				dbstyle->textcolor);
 }
 
 // Выдать один цветной пиксель (фон/символ)
@@ -1880,7 +1880,6 @@ void gxstyle_setbgrfilled(gxstyle_t * dbstyle, unsigned f)
 	dbstyle->bgfilled = f;
 }
 
-#define GXSTYLE_BACKOFF 2	// на столько пикселей уменьшается высота и ширина при наличии радиуса в стиле
 
 void gxstyle_initialize(gxstyle_t * dbstyle)
 {
