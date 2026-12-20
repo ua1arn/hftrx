@@ -5148,7 +5148,6 @@ static const struct paramdefdef xgcwpitch10 =
 };
 
 #if WITHENCODER
-	static uint8_t gbigstep = (ENCRES_24 >= ENCRES_DEFAULT);	/* модифицируется через меню. */
 	static const struct paramdefdef xgbigstep =
 	{
 		QLABEL3("BIG STEP", "Big Step", "BIG STEP"), 0, RJ_YES,	ISTEP1,
@@ -5710,72 +5709,6 @@ static const struct paramdefdef xgethmacaddr =
 		getzerobase, /* складывается со смещением и отображается */
 		NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
 	};
-	static uint8_t gspecpeakhold01rx = 20;
-	static const struct paramdefdef xgspecpeakhold01rx =
-	{
-		QLABEL("PHOLD RX"),  1, RJ_UNSIGNED,	ISTEP1,
-		ITEM_VALUE,
-		5, 100,							/* beta - парамеры видеофильтра водопада */
-		OFFSETOF(struct nvmap, gspecpeakhold01rx),
-		getselector0, nvramoffs0, valueoffs0,
-		NULL,
-		& gspecpeakhold01rx,
-		getzerobase, /* складывается со смещением и отображается */
-		NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
-	};
-	static uint8_t gspecpeakhold01tx = 20;
-	static const struct paramdefdef xgspecpeakhold01tx =
-	{
-		QLABEL("PHOLD TX"),  1, RJ_UNSIGNED,	ISTEP1,
-		ITEM_VALUE,
-		5, 100,							/* beta - парамеры видеофильтра водопада */
-		OFFSETOF(struct nvmap, gspecpeakhold01tx),
-		getselector0, nvramoffs0, valueoffs0,
-		NULL,
-		& gspecpeakhold01tx,
-		getzerobase, /* складывается со смещением и отображается */
-		NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
-	};
-
-	static unsigned getselector_bandprops(unsigned * count, unsigned bi)
-	{
-		const uint_fast8_t bandset_no_check = 0;
-		const uint_fast32_t freq = gdialfreqs [bi];
-		const uint_fast8_t b = getfreqband(freq, bandset_no_check);
-		* count = HBANDS_COUNT + XBANDS_COUNT;
-		return b;
-	}
-
-	static nvramaddress_t nvramoffs_bandprops(nvramaddress_t base, unsigned bp, unsigned bi)
-	{
-		ASSERT(base != MENUNONVRAM);
-		ASSERT(bi < 2);
-
-		if (base == MENUNONVRAM)
-			return MENUNONVRAM;
-		ASSERT(bp < BANDPROPS_COUNT);
-		//
-		// для диапазонов - вычисляем шаг увеличения индекса по массиву хранения в диапазонах
-		#define RMT_BANDPOS(bp) (OFFSETOF(struct nvmap, bandprops [(bp)].otxants))	/* последний диапазон в группе, куда был переход по кнопке диапазона (индекс в bands). */
-		return base + RMT_BANDPOS(bp) - RMT_BANDPOS(0);
-	}
-
-	// зависит от выбранной антенны
-	static nvramaddress_t nvramoffs_bandprops_rxants(nvramaddress_t base, unsigned bp, unsigned bi)
-	{
-		ASSERT(bi < 2);
-		ASSERT(base != MENUNONVRAM);
-
-		if (base == MENUNONVRAM)
-			return MENUNONVRAM;
-		ASSERT(bp < BANDPROPS_COUNT);
-		const uint_fast32_t freq = gdialfreqs [bi];
-		const uint_fast8_t ant = geteffantenna(freq);
-		const uint_fast8_t rxant = geteffrxantenna(freq);
-		//
-		// для диапазонов - вычисляем шаг увеличения индекса по массиву хранения в диапазонах
-		return base + RMT_PAMPBG3_BASE(bp, ant, rxant) - RMT_PAMPBG3_BASE(0, ant, rxant);
-	}
 
 static const char * const view_types [VIEW_count] =
 {
@@ -6022,6 +5955,72 @@ void hamradio_set_spectrumpart(uint8_t v)
 #endif
 
 #endif /* WITHSPECTRUMWF */
+static uint8_t gspecpeakhold01rx = 20;
+static const struct paramdefdef xgspecpeakhold01rx =
+{
+	QLABEL("PHOLD RX"),  1, RJ_UNSIGNED,	ISTEP1,
+	ITEM_VALUE,
+	5, 100,							/* beta - парамеры видеофильтра водопада */
+	OFFSETOF(struct nvmap, gspecpeakhold01rx),
+	getselector0, nvramoffs0, valueoffs0,
+	NULL,
+	& gspecpeakhold01rx,
+	getzerobase, /* складывается со смещением и отображается */
+	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+};
+static uint8_t gspecpeakhold01tx = 20;
+static const struct paramdefdef xgspecpeakhold01tx =
+{
+	QLABEL("PHOLD TX"),  1, RJ_UNSIGNED,	ISTEP1,
+	ITEM_VALUE,
+	5, 100,							/* beta - парамеры видеофильтра водопада */
+	OFFSETOF(struct nvmap, gspecpeakhold01tx),
+	getselector0, nvramoffs0, valueoffs0,
+	NULL,
+	& gspecpeakhold01tx,
+	getzerobase, /* складывается со смещением и отображается */
+	NULL, /* getvaltext получить текст значения параметра - see RJ_CB */
+};
+
+static unsigned getselector_bandprops(unsigned * count, unsigned bi)
+{
+	const uint_fast8_t bandset_no_check = 0;
+	const uint_fast32_t freq = gdialfreqs [bi];
+	const uint_fast8_t b = getfreqband(freq, bandset_no_check);
+	* count = HBANDS_COUNT + XBANDS_COUNT;
+	return b;
+}
+
+static nvramaddress_t nvramoffs_bandprops(nvramaddress_t base, unsigned bp, unsigned bi)
+{
+	ASSERT(base != MENUNONVRAM);
+	ASSERT(bi < 2);
+
+	if (base == MENUNONVRAM)
+		return MENUNONVRAM;
+	ASSERT(bp < BANDPROPS_COUNT);
+	//
+	// для диапазонов - вычисляем шаг увеличения индекса по массиву хранения в диапазонах
+	#define RMT_BANDPOS(bp) (OFFSETOF(struct nvmap, bandprops [(bp)].otxants))	/* последний диапазон в группе, куда был переход по кнопке диапазона (индекс в bands). */
+	return base + RMT_BANDPOS(bp) - RMT_BANDPOS(0);
+}
+
+// зависит от выбранной антенны
+static nvramaddress_t nvramoffs_bandprops_rxants(nvramaddress_t base, unsigned bp, unsigned bi)
+{
+	ASSERT(bi < 2);
+	ASSERT(base != MENUNONVRAM);
+
+	if (base == MENUNONVRAM)
+		return MENUNONVRAM;
+	ASSERT(bp < BANDPROPS_COUNT);
+	const uint_fast32_t freq = gdialfreqs [bi];
+	const uint_fast8_t ant = geteffantenna(freq);
+	const uint_fast8_t rxant = geteffrxantenna(freq);
+	//
+	// для диапазонов - вычисляем шаг увеличения индекса по массиву хранения в диапазонах
+	return base + RMT_PAMPBG3_BASE(bp, ant, rxant) - RMT_PAMPBG3_BASE(0, ant, rxant);
+}
 
 #if WITHANTSELECT || WITHANTSELECTRX || WITHANTSELECT1RX
 
@@ -9082,7 +9081,9 @@ static const encfnitem_t enclabelsENC1FN [] =
 
 static const encfnitem_t enclabelsENC2FN [] =
 {
+#if WITHELKEY
 	{ & xgelkeywpm, getlabeldefault, defdelta, defholded, },
+#endif /* WITHELKEY */
 	{ & xgcwpitch10, getlabelCWPITCH, defdelta, defholded, },
 #if KEYB_VELOCI24_V0_UA1ATD
 	{ NULL, getlabelRXBW, bwadjdelta, bwadjholded, },
@@ -23117,7 +23118,11 @@ getmodestep(uint_fast8_t bi)
 	if (param_val(& xgusefast))
 		return 500;
 	const struct modetempl * const pmodet = getmodetempl(getsubmode(bi));
+#if WITHENCODER
 	return pmodet->step10 [!! param_val(& xgbigstep)] * 10;
+#else
+	return pmodet->step10 [0] * 10;
+#endif
 }
 
 static int_fast32_t

@@ -891,9 +891,11 @@
 #if WITHIF4DSP
 	& xgfsadcpower10,	// параметры frontend - для коррекции показаний S-meter
 	& xgfsadcpower10xv,	// параметры frontend - для коррекции показаний S-meter с трансвертором
+#if WITHTX
 	//& xgdacscale,
 	& xggainssbtx,	/* Увеличение усиления при передаче в SSB */
 	& xggaincwtx,		/* Увеличение усиления при передаче в цифровых режимах */
+#endif /* WITHTX */
 #if WITHTX && WITHUSBUAC
 	& xggaindigitx,	/* Увеличение усиления при передаче в цифровых режимах */
 #endif /* WITHTX && WITHUSBUAC */
