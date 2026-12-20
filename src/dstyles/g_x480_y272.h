@@ -1,3 +1,4 @@
+// File: g_x480_y272.h
 
 	// TFT панель SONY PSP-1000
 	// 272/5 = 54, 480/16=30
@@ -70,73 +71,74 @@
 	#endif
 	#define DISPLC_RJ		0	// количество скрытых справа цифр в отображении частоты
 
+	// File: g_x480_y272.h
 	static const dzone_t dzones [] =
 	{
 			{	0,	0,	0, 0, display2_preparebg,	& dzi_default, REDRSUBSET_SHOW, }, // Стирание фона
-			{	0,	0,	2,	3,	display2_txrxstate2, & dzi_txrx, PGALL, },
-			{	3,	0,	5,	3,	display2_ant5,		& dzi_antenna, PGALL, },
-			{	9,	0,	4,	3,	display2_att4,		& dzi_attenuator, PGALL, },
-			{	14,	0,	3,	3,	display2_preovf3,	& dzi_default, PGALL, },
-			{	18,	0,	1,	3,	display_lockstate1,	& dzi_default, PGALL, },	// LOCK (*)
+			{	0,	0,	32,	15,	display2_txrxstate2, & dzi_txrx, PGALL, },
+			{	48,	0,	80,	15,	display2_ant5,		& dzi_antenna, PGALL, },
+			{	144,	0,	64,	15,	display2_att4,		& dzi_attenuator, PGALL, },
+			{	224,	0,	48,	15,	display2_preovf3,	& dzi_default, PGALL, },
+			{	288,	0,	16,	15,	display_lockstate1,	& dzi_default, PGALL, },	// LOCK (*)
 
 		#if WITHENCODER2
-			{	21, 0,	9,	6,	display2_fnblock9,	& dzi_default, PGALL, },	// FUNC menu item label & value
-			{	25, 12,	5,	3,	display2_notch5,		& dzi_default, PGALL, },	// NOTCH on/off
+			{	336, 0,	144,	30,	display2_fnblock9,	& dzi_default, PGALL, },	// FUNC menu item label & value
+			{	400, 60,	80,	15,	display2_notch5,		& dzi_default, PGALL, },	// NOTCH on/off
 		#else /* WITHENCODER2 */
-			{	25, 0,	5,	3,	display2_notch5,		& dzi_default, PGALL, },	// FUNC item label
-			{	25,	4,	5,	3,	display2_notchfreq5,	& dzi_default, PGALL, },	// FUNC item value
+			{	400, 0,	80,	15,	display2_notch5,		& dzi_default, PGALL, },	// FUNC item label
+			{	400,	20,	80,	15,	display2_notchfreq5,	& dzi_default, PGALL, },	// FUNC item value
 		#endif /* WITHENCODER2 */
 
-			{	26, 16,	3,	3,	display2_nr3,		& dzi_default, PGALL, },	// NR
-	//		{	26,	16,	3,	3,	display2_agc3,		& dzi_default, PGALL, },	// AGC mode
-			{	26,	20,	3,	3,	display2_voxtune3,	& dzi_default, PGALL, },	// VOX
+			{	416, 80,	48,	15,	display2_nr3,		& dzi_default, PGALL, },	// NR
+	//		{	416,	80,	48,	15,	display2_agc3,		& dzi_default, PGALL, },	// AGC mode
+			{	416,	100,	48,	15,	display2_voxtune3,	& dzi_default, PGALL, },	// VOX
 
-			{	0,	4,	21,	11,	display2_freqX_init,	& dzi_default, PGINI, },	// MAIN FREQ Частота (большие цифры)
-			{	0,	4,	21,	11,	display2_freqX_a,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
-			{	21,	8,	3,	3,	display2_mode3_a,	& dzi_modea,	PGALL, },	// SSB/CW/AM/FM/...
-			{	21,	12,	3,	3,	display2_rxbw3,		& dzi_rxbw, PGALL, },	// 3.1 / 0,5 / WID / NAR
-			{	26,	8,	3,	3,	display2_datamode3,	& dzi_default, PGALL, },	// DATA mode indicator
+			{	0,	20,	336,	55,	display2_freqX_init,	& dzi_default, PGINI, },	// MAIN FREQ Частота (большие цифры)
+			{	0,	20,	336,	55,	display2_freqX_a,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+			{	336,	40,	48,	15,	display2_mode3_a,	& dzi_modea,	PGALL, },	// SSB/CW/AM/FM/...
+			{	336,	60,	48,	15,	display2_rxbw3,		& dzi_rxbw, PGALL, },	// 3.1 / 0,5 / WID / NAR
+			{	416,	40,	48,	15,	display2_datamode3,	& dzi_default, PGALL, },	// DATA mode indicator
 
-			{	0,	16,	3,	3,	display2_rec3,		& dzi_default, PGALL, },	// Отображение режима записи аудио фрагмента
-			{	0,	16,	3,	3,	display2_mainsub3,	& dzi_default, PGALL, },	// main/sub RX: A/A, A/B, B/A, etc
+			{	0,	80,	48,	15,	display2_rec3,		& dzi_default, PGALL, },	// Отображение режима записи аудио фрагмента
+			{	0,	80,	48,	15,	display2_mainsub3,	& dzi_default, PGALL, },	// main/sub RX: A/A, A/B, B/A, etc
 
-			{	5,	16,	3,	3,	display2_vfomode3,	& dzi_default, 	PGALL, },	// SPLIT - не очень нужно при наличии индикации на A/B (display2_mainsub3) яркостью.
-			{	9,	16,	0,	3,	display2_freqX_b,	& dzi_freqb, 	PGALL, },	// SUB FREQ
-			{	21,	16,	3,	3,	display2_mode3_b,	& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
+			{	80,	80,	48,	15,	display2_vfomode3,	& dzi_default, 	PGALL, },	// SPLIT - не очень нужно при наличии индикации на A/B (display2_mainsub3) яркостью.
+			{	144,	80,	0,	15,	display2_freqX_b,	& dzi_freqb, 	PGALL, },	// SUB FREQ
+			{	336,	80,	48,	15,	display2_mode3_b,	& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
 
 	#if 1
-	        {	0,  20,	0,	3,	display2_legend_rx, & dzi_default, PGSWR, },    // Отображение оцифровки шкалы S-метра
-	        {	0,  24,	0,	3,	display2_bars_rx,   & dzi_default, PGSWR, },    // S-METER, SWR-METER, POWER-METER
-			{	25, 24, 5,	3,	display2_smeors5, 	& dzi_default, PGSWR, },	 // уровень сигнала в баллах S или dBm
-	        {	0,  28,	5,	3,	display2_legend_tx, & dzi_default, PGSWR, },    // Отображение оцифровки шкалы PWR & SWR-метра
-	        {	0,  32,	0,	1,	display2_bars_tx,   & dzi_default, PGSWR, },    // S-METER, SWR-METER, POWER-METER
+			{	0,  100,	0,	15,	display2_legend_rx, & dzi_default, PGSWR, },    // Отображение оцифровки шкалы S-метра
+			{	0,  120,	0,	15,	display2_bars_rx,   & dzi_default, PGSWR, },    // S-METER, SWR-METER, POWER-METER
+			{	400, 120, 80,	15,	display2_smeors5, 	& dzi_default, PGSWR, },	 // уровень сигнала в баллах S или dBm
+			{	0,  140,	80,	15,	display2_legend_tx, & dzi_default, PGSWR, },    // Отображение оцифровки шкалы PWR & SWR-метра
+			{	0,  160,	0,	5,	display2_bars_tx,   & dzi_default, PGSWR, },    // S-METER, SWR-METER, POWER-METER
 
-//			{	0,	28,	0,	BDCV_ALLRX,	display2_wfl_init,	& dzi_default,	PGINI, },	// формирование палитры водопада
-//			{	0,	28,	0,	BDCV_ALLRX,	display2_latchcombo,	& dzi_default,	PGLATCH, },	// формирование данных спектра для последующего отображения спектра или водопада
-//			{	0,	28,	0,	BDCV_ALLRX,	display2_combo,	& dzi_default, PGSPE, },// подготовка изображения спектра
+//			{	0,	140,	0,	BDCV_ALLRX * 5,	display2_wfl_init,	& dzi_default,	PGINI, },	// формирование палитры водопада
+//			{	0,	140,	0,	BDCV_ALLRX * 5,	display2_latchcombo,	& dzi_default,	PGLATCH, },	// формирование данных спектра для последующего отображения спектра или водопада
+//			{	0,	140,	0,	BDCV_ALLRX * 5,	display2_combo,	& dzi_default, PGSPE, },// подготовка изображения спектра
 	#else
-			{	0,	20,	0,	0,	display2_adctest,	& dzi_default, PGSWR, },	// ADC raw data print
+			{	0,	100,	0,	0,	display2_adctest,	& dzi_default, PGSWR, },	// ADC raw data print
 	#endif
 
-			//{	0,	51,	8,	3,	display_samfreqdelta8, & dzi_default, PGALL, },	/* Получить информацию об ошибке настройки в режиме SAM */
-			{	0,	51,	5,	3,	display_time5,		& dzi_default, PGALL,	},	// TIME
-			{	6, 	51,	3,	3,	display2_atu3,		& dzi_tune, PGALL, },	// TUNER state (optional)
-			{	10, 51,	3,	3,	display2_byp3,		& dzi_bypass, PGALL, },	// TUNER BYPASS state (optional)
-			{	14, 51,	6,	3,	display2_thermoC,	& dzi_default, PGALL, },	// thermo sensor 20.7C
-			{	19, 51,	5,	3,	display2_currlevel, & dzi_default, PGALL, },	// PA drain current d.dd without "A"
-			{	25, 51,	5,	3,	display2_voltlevelV, & dzi_voltlevel, PGALL, },	// voltmeter with "V"
+			//{	0,	255,	128,	15,	display_samfreqdelta8, & dzi_default, PGALL, },	/* Получить информацию об ошибке настройки в режиме SAM */
+			{	0,	255,	80,	15,	display_time5,		& dzi_default, PGALL,	},	// TIME
+			{	96, 	255,	48,	15,	display2_atu3,		& dzi_tune, PGALL, },	// TUNER state (optional)
+			{	160, 255,	48,	15,	display2_byp3,		& dzi_bypass, PGALL, },	// TUNER BYPASS state (optional)
+			{	224, 255,	96,	15,	display2_thermoC,	& dzi_default, PGALL, },	// thermo sensor 20.7C
+			{	304, 255,	80,	15,	display2_currlevel, & dzi_default, PGALL, },	// PA drain current d.dd without "A"
+			{	400, 255,	80,	15,	display2_voltlevelV, & dzi_voltlevel, PGALL, },	// voltmeter with "V"
 		#if WITHAMHIGHKBDADJ
-			{	25, 51,	5,	0,	display_amfmhighcut5,& dzi_default, PGALL, },	// 13.70
+			{	400, 255,	80,	0,	display_amfmhighcut5,& dzi_default, PGALL, },	// 13.70
 		#endif /* WITHAMHIGHKBDADJ */
 
 			// sleep mode display
-			{	5,	24,	12,	3,	display2_datetime12,	& dzi_datetime12, PGSLP, },	// DATE & TIME // DATE&TIME Jan-01 13:40
-			{	20, 24,	5,	3,	display2_voltlevelV, 	& dzi_voltlevel, PGSLP, },	// voltmeter with "V"
+			{	80,	120,	192,	15,	display2_datetime12,	& dzi_datetime12, PGSLP, },	// DATE & TIME // DATE&TIME Jan-01 13:40
+			{	320, 120,	80,	15,	display2_voltlevelV, 	& dzi_voltlevel, PGSLP, },	// voltmeter with "V"
 
 		#if WITHMENU
-			{	0, MENU1ROW,	BDTH_ALLRX, (54 - MENU1ROW), display2_multilinemenu_block,	& dzi_compat, REDRSUBSET_MENU, }, //Блок с пунктами меню (группы)
+			{	0, MENU1ROW * 5,	BDTH_ALLRX * 16, (54 - MENU1ROW) * 5, display2_multilinemenu_block,	& dzi_compat, REDRSUBSET_MENU, }, //Блок с пунктами меню (группы)
 			#if WITHAUTOTUNER
-			{	0,  		51,	20,	3,	display2_swrsts20,	& dzi_default, REDRSUBSET_MENU, },	// SWR METER display
+			{	0,  		255,	320,	15,	display2_swrsts20,	& dzi_default, REDRSUBSET_MENU, },	// SWR METER display
 			#endif /* WITHAUTOTUNER */
 		#endif /* WITHMENU */
 

@@ -86,10 +86,10 @@ typedef struct dcbg_tag
 
 typedef struct dzone
 {
-	uint16_t x0cell; // левый верхний угол
-	uint16_t y0cell;
-	uint16_t xspancell;
-	uint16_t yspancell;
+	uint16_t x0pix; // левый верхний угол
+	uint16_t y0pix;
+	uint16_t xspanpix;
+	uint16_t yspanpix;
 	void (* redraw)(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);	// функция отображения элемента
 	const dzitem_t * dzip;
 	uint16_t subset;	// битовая маска страниц
@@ -427,7 +427,7 @@ void dzi_compat_draw_callback(lv_layer_t * layer, const void * dzpv, dctx_t * pc
 
 	gxdrawb_t dbv;
 	gxdrawb_initlvgl(& dbv, layer);
-	(* dzp->redraw)(& dbv, dzp->x, dzp->y, dzp->colspan, dzp->rowspan, compat_pctx);
+	(* dzp->redraw)(& dbv, dzp->x0pix, dzp->y0pix, dzp->xspanpix, dzp->yspanpix, compat_pctx, NULL);
 
 }
 // для быстрого перехода на систему ввода LVGL отрисовка этих widgets
@@ -9616,7 +9616,7 @@ display_walktrough(
 
 		if (validforredraw(dzp, subset) == 0)
 			continue;
-		(* dzp->redraw)(db, GRID2X(dzp->x0cell), GRID2Y(dzp->y0cell), GRID2X(dzp->xspancell), GRID2Y(dzp->yspancell), pctx, NULL);
+		(* dzp->redraw)(db, dzp->x0pix, dzp->y0pix, dzp->xspanpix, dzp->yspanpix, pctx, NULL);
 	}
 }
 // выполнение отрисовки всех элементов за раз.
@@ -9636,7 +9636,7 @@ display_walktrough_redraw(
 
 		if (validforredraw(dzp, subset) != 0)
 		{
-			(* dzp->redraw)(db, GRID2X(dzp->x0cell), GRID2Y(dzp->y0cell), GRID2X(dzp->xspancell), GRID2Y(dzp->yspancell), pctx, NULL);
+			(* dzp->redraw)(db, dzp->x0pix, dzp->y0pix, dzp->xspanpix, dzp->yspanpix, pctx, NULL);
 			iredraw = (iredraw + 1) % WALKCOUNT;
 			break;
 
@@ -9674,10 +9674,10 @@ uint_fast8_t display2_mouse(uint_fast16_t xe, uint_fast16_t ye, unsigned evcode,
 	for (i = 0; i < WALKCOUNT; ++ i)
 	{
 		const struct dzone * const dzp = & dzones [i];
-		const uint_fast16_t x = GRID2X(dzp->x0cell);
-		const uint_fast16_t y = GRID2Y(dzp->y0cell);
-		const uint_fast16_t w = GRID2X(dzp->xspancell);
-		const uint_fast16_t h = GRID2Y(dzp->yspancell);
+		const uint_fast16_t x = dzp->x0pix;
+		const uint_fast16_t y = dzp->y0pix;
+		const uint_fast16_t w = dzp->xspanpix;
+		const uint_fast16_t h = dzp->yspanpix;
 		if (validforredraw(dzp, subset) == 0)
 			continue;
 		if (x < xe || (x + w) < xe)

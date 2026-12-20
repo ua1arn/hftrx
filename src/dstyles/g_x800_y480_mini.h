@@ -1,3 +1,4 @@
+// File: g_x800_y480_mini.h
 	// вариант без сенсорного экрана и без offscreen composition
 	// Для тестирования на минимальном объеме памяти.
 	// TFT панель AT070TN90
@@ -77,87 +78,85 @@
 	// 480/5 = 96, 800/16=50
 	// 272/5 = 54, 480/16=30 (old)
 	
-	
-	
-	
+	// File: g_x800_y480_mini.h
 	static const dzone_t dzones [] =
 	{
 		{	0,	0,	0, 0, display2_preparebg,	& dzi_default, REDRSUBSET_SHOW, }, // Стирание фона
 
-		{	0,	0,	2,	0,	display2_txrxstate2, * dzi_txrx, PGALL, },
-		{	3,	0,	5,	0,	display2_ant5,		REDRM_MODE, PGALL, },
-		{	9,	0,	4,	0,	display2_att4,		REDRM_MODE, PGALL, },
-		{	14,	0,	3,	0,	display2_preovf3,	REDRM_BARS, PGALL, },
-		{	18,	0,	1,	0,	display2_genham1,	REDRM_BARS, PGALL, },	// Отображение режима General Coverage / HAM bands
-		{	21,	0,	4,	0,	display2_lockstate4_a, REDRM_MODE, PGALL, },	// LOCK
+		{	0,	0,	32,	0,	display2_txrxstate2, * dzi_txrx, PGALL, },
+		{	48,	0,	80,	0,	display2_ant5,		REDRM_MODE, PGALL, },
+		{	144,	0,	64,	0,	display2_att4,		REDRM_MODE, PGALL, },
+		{	224,	0,	48,	0,	display2_preovf3,	REDRM_BARS, PGALL, },
+		{	288,	0,	16,	0,	display2_genham1,	REDRM_BARS, PGALL, },	// Отображение режима General Coverage / HAM bands
+		{	336,	0,	64,	0,	display2_lockstate4_a, REDRM_MODE, PGALL, },	// LOCK
 
 	#if WITHENCODER2
-		{	41, 0,	9,	8,	display2_fnblock9,	REDRM_MODE, PGALL, },	// FUNC menu item label & value
-		{	45, 15,	5,	0,	display2_notch5,		REDRM_MODE, PGALL, },	// NOTCH on/off
+		{	656, 0,	144,	40,	display2_fnblock9,	REDRM_MODE, PGALL, },	// FUNC menu item label & value
+		{	720, 75,	80,	0,	display2_notch5,		REDRM_MODE, PGALL, },	// NOTCH on/off
 	#else /* WITHENCODER2 */
-		{	45, 0,	5,	0,	display2_notch5,		REDRM_MODE, PGALL, },	// FUNC item label
-		{	45,	4,	5,	0,	display2_notchfreq5,	REDRM_BARS, PGALL, },	// FUNC item value
+		{	720, 0,	80,	0,	display2_notch5,		REDRM_MODE, PGALL, },	// FUNC item label
+		{	720,	20,	80,	0,	display2_notchfreq5,	REDRM_BARS, PGALL, },	// FUNC item value
 	#endif /* WITHENCODER2 */
 
-		{	34, 20,	3,	0,	display2_atu3,		REDRM_MODE, PGALL, },	// TUNER state (optional)
-		{	38, 20,	3,	0,	display2_byp3,		REDRM_MODE, PGALL, },	// TUNER BYPASS state (optional)
-		{   42, 20, 3,	0,	display2_bkin3,		REDRM_MODE, PGALL, },
-		{	46, 20,	3,	0,	display2_voxtune3,	REDRM_MODE, PGALL, },	// VOX
+		{	544, 100,	48,	0,	display2_atu3,		REDRM_MODE, PGALL, },	// TUNER state (optional)
+		{	608, 100,	48,	0,	display2_byp3,		REDRM_MODE, PGALL, },	// TUNER BYPASS state (optional)
+		{   672, 100, 48,	0,	display2_bkin3,		REDRM_MODE, PGALL, },
+		{	736, 100,	48,	0,	display2_voxtune3,	REDRM_MODE, PGALL, },	// VOX
 
-		{	38, 25,	3,	0,	display2_rec3,		REDRM_BARS, PGALL, },	// Отображение режима записи аудио фрагмента
+		{	608, 125,	48,	0,	display2_rec3,		REDRM_BARS, PGALL, },	// Отображение режима записи аудио фрагмента
 
-		{	42, 25,	3,	0,	display2_datamode3,	REDRM_MODE, PGALL, },	// DATA mode indicator
-		{	46, 25,	3,	0,	display2_nr3,		REDRM_MODE, PGALL, },	// NR : was: AGC
+		{	672, 125,	48,	0,	display2_datamode3,	REDRM_MODE, PGALL, },	// DATA mode indicator
+		{	736, 125,	48,	0,	display2_nr3,		REDRM_MODE, PGALL, },	// NR : was: AGC
 
-		{	0,	7,	0,	0,	display2_freqX_init,	REDRM_INIS, PGINI, },	// MAIN FREQ Частота (большие цифры)
-		{	0,	7,	21,	11,	display2_freqX_a,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
-		{	21, 10,	3,	0,	display2_mode3_a,	& dzi_modea,	PGALL, },	// SSB/CW/AM/FM/...
-		{	26, 10,	3,	0,	display2_rxbw3,		REDRM_MODE, PGALL, },	// 3.1 / 0,5 / WID / NAR
-		{	21, 15,	3,	0,	display2_mainsub3,	REDRM_MODE, PGALL, },	// main/sub RX: A/A, A/B, B/A, etc
+		{	0,	35,	0,	0,	display2_freqX_init,	REDRM_INIS, PGINI, },	// MAIN FREQ Частота (большие цифры)
+		{	0,	35,	336,	55,	display2_freqX_a,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+		{	336, 50,	48,	0,	display2_mode3_a,	& dzi_modea,	PGALL, },	// SSB/CW/AM/FM/...
+		{	416, 50,	48,	0,	display2_rxbw3,		REDRM_MODE, PGALL, },	// 3.1 / 0,5 / WID / NAR
+		{	336, 75,	48,	0,	display2_mainsub3,	REDRM_MODE, PGALL, },	// main/sub RX: A/A, A/B, B/A, etc
 
-		{	26,	15,	3,	0,	display2_vfomode3,	REDRM_MODE, PGALL, },	// SPLIT
-		{	9,	20,	0,	0,	display2_freqX_b,	REDRM_FRQB, PGALL, },	// SUB FREQ
-		{	21, 20,	3,	0,	display2_mode3_b,	REDRM_MODE,	PGALL, },	// SSB/CW/AM/FM/...
+		{	416,	75,	48,	0,	display2_vfomode3,	REDRM_MODE, PGALL, },	// SPLIT
+		{	144,	100,	0,	0,	display2_freqX_b,	REDRM_FRQB, PGALL, },	// SUB FREQ
+		{	336, 100,	48,	0,	display2_mode3_b,	REDRM_MODE,	PGALL, },	// SSB/CW/AM/FM/...
 
 #if 1
-		{	0,	25,	0,	0,	display2_legend,	REDRM_MODE, PGSWR, },	// Отображение оцифровки шкалы S-метра
-		{	0,	30,	0,	0,	display2_bars,		REDRM_BARS, PGSWR, },	// S-METER, SWR-METER, POWER-METER
-		//{	0,	35,	0,	0,	display2_legend_tx,	REDRM_MODE, PGSWR, },	// Отображение оцифровки шкалы PWR & SWR-метра
-		//{	0,	40,	0,	0,	display2_bars_tx,	REDRM_BARS, PGSWR, },	// S-METER, SWR-METER, POWER-METER
-		{	31,	30, 4,	0,	display2_siglevel4, 	REDRM_BARS, PGSWR, },	// signal level dBm
-		{	36, 30,	8,	0,	display2_freqdelta8, REDRM_BARS, PGSWR, },	// выход ЧМ демодулятора
-		{	46, 30,	3,	0,	display2_agc3,		REDRM_MODE, PGALL, },	// AGC mode
+		{	0,	125,	0,	0,	display2_legend,	REDRM_MODE, PGSWR, },	// Отображение оцифровки шкалы S-метра
+		{	0,	150,	0,	0,	display2_bars,		REDRM_BARS, PGSWR, },	// S-METER, SWR-METER, POWER-METER
+		//{	0,	175,	0,	0,	display2_legend_tx,	REDRM_MODE, PGSWR, },	// Отображение оцифровки шкалы PWR & SWR-метра
+		//{	0,	200,	0,	0,	display2_bars_tx,	REDRM_BARS, PGSWR, },	// S-METER, SWR-METER, POWER-METER
+		{	496,	150, 64,	0,	display2_siglevel4, 	REDRM_BARS, PGSWR, },	// signal level dBm
+		{	576, 150,	128,	0,	display2_freqdelta8, REDRM_BARS, PGSWR, },	// выход ЧМ демодулятора
+		{	736, 150,	48,	0,	display2_agc3,		REDRM_MODE, PGALL, },	// AGC mode
 	#if WITHSPECTRUMWF
-		{	0,	DLES,	50,	BDCV_ALLRX,	display2_wfl_init,	REDRM_INIS,	PGINI, },	// формирование палитры водопада
-		{	0,	DLES,	50,	BDCV_ALLRX,	display2_latchcombo,	REDRM_BARS,	PGLATCH, },	// формирование данных спектра для последующего отображения спектра или водопада
-		{	0,	DLES,	50,	BDCV_ALLRX,	display2_combo,	REDRM_BARS, PGSPE, },// подготовка изображения спектра
+		{	0,	DLES * 5,	800,	BDCV_ALLRX * 5,	display2_wfl_init,	REDRM_INIS,	PGINI, },	// формирование палитры водопада
+		{	0,	DLES * 5,	800,	BDCV_ALLRX * 5,	display2_latchcombo,	REDRM_BARS,	PGLATCH, },	// формирование данных спектра для последующего отображения спектра или водопада
+		{	0,	DLES * 5,	800,	BDCV_ALLRX * 5,	display2_combo,	REDRM_BARS, PGSPE, },// подготовка изображения спектра
 	#endif /* WITHSPECTRUMWF */
 #else
-		{	0,	25,	0,	0,	display2_adctest,	REDRM_BARS, PGSWR, },	// ADC raw data print
+		{	0,	125,	0,	0,	display2_adctest,	REDRM_BARS, PGSWR, },	// ADC raw data print
 #endif
 
 
 
-		{	0,	DLE1,	12,	0,	display2_datetime12,	REDRM_BARS, PGALL,	},	// DATE&TIME Jan-01 13:40
-		{	13,	DLE1,	9,	0,	display2_span9,		REDRM_MODE, PGALL, },	/* Получить информацию об ошибке настройки в режиме SAM */
-		{	23, DLE1,	0,	0,	display2_thermo,	REDRM_VOLT, PGALL, },	// thermo sensor
-		{	28, DLE1,	3,	0,	display2_usbsts3,		REDRM_BARS, PGALL, },	// USB host status
-		//{	28, DLE1,	0,	0,	display2_freqmeter10, REDRM_BARS, PGALL, },	// измеренная частота опоры
+		{	0,	DLE1 * 5,	192,	0,	display2_datetime12,	REDRM_BARS, PGALL,	},	// DATE&TIME Jan-01 13:40
+		{	208,	DLE1 * 5,	144,	0,	display2_span9,		REDRM_MODE, PGALL, },	/* Получить информацию об ошибке настройки в режиме SAM */
+		{	368, DLE1 * 5,	0,	0,	display2_thermo,	REDRM_VOLT, PGALL, },	// thermo sensor
+		{	448, DLE1 * 5,	48,	0,	display2_usbsts3,		REDRM_BARS, PGALL, },	// USB host status
+		//{	448, DLE1 * 5,	0,	0,	display2_freqmeter10, REDRM_BARS, PGALL, },	// измеренная частота опоры
 
-		{	39, DLE1,	5,	0,	display2_currlevel, REDRM_VOLT, PGALL, },	// PA drain current d.dd without "A"
-		{	45, DLE1,	5,	0,	display2_voltlevelV, REDRM_VOLT, PGALL, },	// voltmeter with "V"
+		{	624, DLE1 * 5,	80,	0,	display2_currlevel, REDRM_VOLT, PGALL, },	// PA drain current d.dd without "A"
+		{	720, DLE1 * 5,	80,	0,	display2_voltlevelV, REDRM_VOLT, PGALL, },	// voltmeter with "V"
 	#if WITHAMHIGHKBDADJ
-		//{	XX, DLE1,	display_amfmhighcut4,REDRM_MODE, PGALL, },	// 3.70
+		//{	XX, DLE1 * 5,	display_amfmhighcut4,REDRM_MODE, PGALL, },	// 3.70
 	#endif /* WITHAMHIGHKBDADJ */
-		//{	XX,	DLE1,	display_samfreqdelta8, REDRM_BARS, PGALL, },	/* Получить информацию об ошибке настройки в режиме SAM */
+		//{	XX,	DLE1 * 5,	display_samfreqdelta8, REDRM_BARS, PGALL, },	/* Получить информацию об ошибке настройки в режиме SAM */
 
 	#if WITHMENU
-		{	0,				30,	BDTH_ALLRX, (DLE1 - DLES) - 1, display2_multilinemenu_block,	& dzi_compat, REDRSUBSET_MENU, }, //Блок с пунктами меню (группы)
+		{	0,				150,	BDTH_ALLRX * 16, (DLE1 - DLES - 1) * 5, display2_multilinemenu_block,	& dzi_compat, REDRSUBSET_MENU, }, //Блок с пунктами меню (группы)
 	#endif /* WITHMENU */
 
 		// sleep mode display
-		{	5,	25,	12,	0,	display2_datetime12,	REDRM_BARS, PGSLP, },	// DATE & TIME // DATE&TIME Jan-01 13:40
-		{	20, 25,	5,	0,	display2_voltlevelV, REDRM_VOLT, PGSLP, },	// voltmeter with "V"
+		{	80,	125,	192,	0,	display2_datetime12,	REDRM_BARS, PGSLP, },	// DATE & TIME // DATE&TIME Jan-01 13:40
+		{	320, 125,	80,	0,	display2_voltlevelV, REDRM_VOLT, PGSLP, },	// voltmeter with "V"
 
 
 		{	0, 0, 0, 0, display2_eventmain,	& dzi_default, EVENTSUBSET(DPAGE0) | REDRSUBSET_EVENT, }, /* вызов обработчиков, зависящих от режима отображения */
