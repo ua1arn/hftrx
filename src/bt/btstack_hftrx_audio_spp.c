@@ -28,6 +28,7 @@
 #include <string.h>
 
 #include "hardware.h"
+#if WITHUSEUSBBT
 #include "buffers.h"
 #include "serial.h"
 #include "btstack.h"
@@ -513,3 +514,4 @@ void btstack_baremetal_init(void) {
     btstack_hftrx_app_init();
     btstack_initialized = 1u;
 }
+#endif

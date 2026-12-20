@@ -3,6 +3,8 @@
  * @brief Non-volatile Classic Bluetooth Link Key database (btstack_link_key_db_t)
  *        for ua1arn/hftrx (branch develop).
  */
+#include "hardware.h"
+#if WITHUSEUSBBT
 
 #include <stdint.h>
 #include <stddef.h>
@@ -243,3 +245,4 @@ int hftrx_bt_get_last_paired_addr(bd_addr_t out_addr) {
 
 _Static_assert(sizeof(hftrx_bt_link_key_store_t) == HFTRX_BT_NVM_STORAGE_SIZE, "Size mismatch");
 
+#endif
