@@ -70,6 +70,7 @@ __attribute__((weak)) void usbh_hid_on_key_event(uint8_t modifier, uint8_t keyco
     (void) keycode;
     (void) pressed;
     (void) ascii;
+    PRINTF("USBH Keyboard: modifier=0x%02X, keycode=0x%02X, pressed=0x%02X, ascii=0x%02X\n", (unsigned) modifier, (unsigned) keycode, (unsigned) pressed, (unsigned) ascii);
 }
 
 __attribute__((weak)) void usbh_hid_on_mouse_event(uint8_t buttons, int8_t dx,
