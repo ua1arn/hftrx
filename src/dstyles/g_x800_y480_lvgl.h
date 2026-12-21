@@ -159,6 +159,16 @@
 
 	};
 
+	static const dzone_t * getwalkstart(unsigned i)
+	{
+		return & dzones [i];
+	}
+
+	static unsigned getwalkcount(void)
+	{
+		return ARRAY_SIZE(dzones);
+	}
+
 #if WITHMENU
 	void display2_getmultimenu(multimenuwnd_t * p)
 	{

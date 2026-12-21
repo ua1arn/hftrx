@@ -9597,8 +9597,6 @@ validforredraw(
 	return 1;
 }
 
-enum { WALKCOUNT = sizeof dzones / sizeof dzones [0] };
-
 static uint_fast8_t getpageix(
 	uint_fast8_t inmenu,		/* находимся в режиме отображения настроек */
 	uint_fast8_t menuset	/* индекс режима отображения (0..DISPLC_MODCOUNT - 1) */
@@ -9617,9 +9615,9 @@ display_walktrough(
 	)
 {
 	uint_fast8_t i;
-	for (i = 0; i < WALKCOUNT; ++ i)
+	for (i = 0; i < getwalkcount(); ++ i)
 	{
-		const struct dzone * const dzp = & dzones [i];
+		const struct dzone * const dzp = getwalkstart(i);
 
 		if (validforredraw(dzp, subset) == 0)
 			continue;
@@ -9639,16 +9637,16 @@ display_walktrough_redraw(
 	const uint_fast8_t istart = iredraw;
 	for (; ; )
 	{
-		const struct dzone * const dzp = & dzones [iredraw];
+		const struct dzone * const dzp = getwalkstart(iredraw);
 
 		if (validforredraw(dzp, subset) != 0)
 		{
 			(* dzp->redraw)(db, dzp->x0pix, dzp->y0pix, dzp->xspanpix, dzp->yspanpix, pctx, NULL);
-			iredraw = (iredraw + 1) % WALKCOUNT;
+			iredraw = (iredraw + 1) % getwalkcount();
 			break;
 
 		}
-		iredraw = (iredraw + 1) % WALKCOUNT;
+		iredraw = (iredraw + 1) % getwalkcount();
 		if (iredraw == istart)
 			break;
 	}
@@ -9678,9 +9676,9 @@ uint_fast8_t display2_mouse(uint_fast16_t xe, uint_fast16_t ye, unsigned evcode,
 	const uint_fast16_t subset = REDRSUBSET(getpageix(inmenu, menuset));
 	uint_fast8_t i;
 
-	for (i = 0; i < WALKCOUNT; ++ i)
+	for (i = 0; i < getwalkcount(); ++ i)
 	{
-		const struct dzone * const dzp = & dzones [i];
+		const struct dzone * const dzp = getwalkstart(i);
 		const uint_fast16_t x = dzp->x0pix;
 		const uint_fast16_t y = dzp->y0pix;
 		const uint_fast16_t w = dzp->xspanpix;
@@ -9960,9 +9958,9 @@ void display2_initialize(void)
 			lv_obj_set_style_rotary_sensitivity(wnd, 1, LV_PART_MAIN);	// не помогло. Объект должен быть editable
 
 			unsigned i;
-			for (i = 0; i < WALKCOUNT; ++ i)
+			for (i = 0; i < getwalkcount(); ++ i)
 			{
-				const struct dzone * const dzp = & dzones [i];
+				const struct dzone * const dzp = getwalkstart(i);
 
 				if (validforredraw(dzp, subset) == 0 || dzp->colspan == 0 || dzp->rowspan == 0)
 					continue;
@@ -10129,9 +10127,9 @@ void display2_initialize(void)
 			//		#smeter {position: fixed; top:25px; left:0px;}
 			//		#rxtx {position: fixed; top:5px;left:170px;width:48px;height:22px;}
 			PRINTF("<style>\n");
-			for (i = 0; i < WALKCOUNT; ++ i)
+			for (i = 0; i < getwalkcount(); ++ i)
 			{
-				const struct dzone * const dzp = & dzones [i];
+				const struct dzone * const dzp = getwalkstart(i);
 
 				if (validforredraw(dzp, subset) == 0)
 					continue;
@@ -10155,9 +10153,9 @@ void display2_initialize(void)
 			PRINTF("</head>\n");
 
 			PRINTF("<body style=\"background-color:orange;\">\n");
-			for (i = 0; i < WALKCOUNT; ++ i)
+			for (i = 0; i < getwalkcount(); ++ i)
 			{
-				const struct dzone * const dzp = & dzones [i];
+				const struct dzone * const dzp = getwalkstart(i);
 
 				if (validforredraw(dzp, subset) == 0)
 					continue;

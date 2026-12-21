@@ -201,6 +201,16 @@ static const dzone_t dzones [] =
 	{	0,	0,	0, 0, display2_showmain,	& dzi_default, REDRSUBSET_SHOW, }, // запись подготовленного изображения на главный дисплей
 };
 
+static const dzone_t * getwalkstart(unsigned i)
+{
+	return & dzones [i];
+}
+
+static unsigned getwalkcount(void)
+{
+	return ARRAY_SIZE(dzones);
+}
+
 #if WITHMENU
 void display2_getmultimenu(multimenuwnd_t * p)
 {
