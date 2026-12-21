@@ -655,6 +655,16 @@ static lv_obj_t * dzi_create_vfomode(lv_obj_t * parent, const struct dzone * dzp
 	return lbl;
 }
 
+static lv_obj_t * dzi_create_dwatch(lv_obj_t * parent, const struct dzone * dzp, const dzitem_t * dzip, unsigned i)
+{
+	lv_obj_t * const lbl = lv_info_create(parent, infocb_dwatch);
+
+	lv_obj_add_style(lbl, & xxdivstyle, 0);
+
+	uiupdates(lbl);
+	return lbl;
+}
+
 static lv_obj_t * dzi_create_nr(lv_obj_t * parent, const struct dzone * dzp, const dzitem_t * dzip, unsigned i)
 {
 	lv_obj_t * const lbl = lv_info_create(parent, infocb_nr);
@@ -1151,10 +1161,16 @@ static const dzitem_t dzi_rec =
 	.id = "rec"
 };
 
-static const dzitem_t dzi_lock =
+static const dzitem_t dzi_lock_a =
 {
 	.lvelementcreate = LVCREATE(dzi_create_lock),
-	.id = "lock"
+	.id = "lock-a"
+};
+
+static const dzitem_t dzi_lock_b =
+{
+	.lvelementcreate = LVCREATE(dzi_create_lock),
+	.id = "lock-b"
 };
 
 static const dzitem_t dzi_notch =
@@ -1203,6 +1219,12 @@ static const dzitem_t dzi_vfomode =
 {
 	.lvelementcreate = LVCREATE(dzi_create_vfomode),
 	.id = "vfomode"
+};
+
+static const dzitem_t dzi_dwatch =
+{
+	.lvelementcreate = LVCREATE(dzi_create_dwatch),
+	.id = "dwatch"
 };
 
 static const dzitem_t dzi_nr =
@@ -10113,20 +10135,20 @@ void display2_initialize(void)
 
 				if (validforredraw(dzp, subset) == 0)
 					continue;
-				if (dzp->colspan == 0 || dzp->rowspan == 0)
+				if (dzp->xspanpix == 0 || dzp->yspanpix == 0)
 					continue;
 				//
 				if (dzp->dzip != NULL && dzp->dzip->id != NULL)
 				{
 					PRINTF(" #%s { position:absolute; left:%dpx; top:%dpx; width:%dpx; height:%dpx; }\n",
 							dzp->dzip->id,
-							(int) GRID2X(dzp->x), (int) GRID2Y(dzp->y), (int) GRID2X(dzp->colspan), (int) GRID2Y(dzp->rowspan));
+							(int) dzp->x0pix, (int) dzp->y0pix, (int) dzp->xspanpix, (int) dzp->yspanpix);
 				}
 				else
 				{
 					PRINTF(" #id%d { position:absolute; left:%dpx; top:%dpx; width:%dpx; height:%dpx; }\n",
 							(int) i,
-							(int) GRID2X(dzp->x), (int) GRID2Y(dzp->y), (int) GRID2X(dzp->colspan), (int) GRID2Y(dzp->rowspan));
+							(int) dzp->x0pix, (int) dzp->y0pix, (int) dzp->xspanpix, (int) dzp->yspanpix);
 				}
 			}
 			PRINTF("</style>\n");
@@ -10139,7 +10161,7 @@ void display2_initialize(void)
 
 				if (validforredraw(dzp, subset) == 0)
 					continue;
-				if (dzp->colspan == 0 || dzp->rowspan == 0)
+				if (dzp->xspanpix == 0 || dzp->yspanpix == 0)
 					continue;
 				if (dzp->dzip != NULL && dzp->dzip->id != NULL)
 				{
@@ -10150,9 +10172,8 @@ void display2_initialize(void)
 				}
 				else
 				{
-					PRINTF(" <div id=\"id%d\" style=\"background-color:blue; color:black;\">%*.*s</div>\n",
-							(int) i,
-							dzp->colspan, dzp->colspan, "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW"
+					PRINTF(" <div id=\"id%d\" style=\"background-color:blue; color:black;\">%s</div>\n",
+							(int) i, "W"
 							);
 				}
 			}

@@ -117,42 +117,42 @@ static const dzone_t dzones [] =
 
 	{	0,	0,	0, 0, 	display2_freqX_init,	& dzi_default, PGINI, },	// MAIN FREQ Частота (большие цифры)
 
-	//{	240, 25, 	16, 	40,	display2_freqmode_a, & dzi_default, PGALL, },	// Отображение режима настройки VFO A
-	{	240, 25,	80,	25,	display2_mode3_a,	& dzi_modea,	PGALL, },	// SSB/CW/AM/FM/...
-	{	240,	50,	80,	25,	display2_lockstate4_a, & dzi_lock, PGALL, },	// LOCK
-	{	240, 75,	80,	25,	display2_mode3_b,	& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
-	{	240,	100,	80,	25,	display2_lockstate4_b, & dzi_lock, PGALL, },	// LOCK
-	{	240,	125, 80,	25,	display2_vfomode5,	& dzi_vfomode, PGALL, },	// SPLIT
-	{	320,	125,	80,	25,	display2_dwatch4,	& dzi_compat, PGALL, },	// DUAL
+	//{	240, 	25, 	16, 	40,	display2_freqmode_a, & dzi_default, PGALL, },	// Отображение режима настройки VFO A
+	{	240, 	25,		80,	25,	display2_mode3_a,	& dzi_modea,	PGALL, },	// SSB/CW/AM/FM/...
+	{	240,	50,		80,	25,	display2_lockstate4_a, & dzi_lock_a, PGALL, },	// LOCK
+	{	240, 	75,		80,	25,	display2_mode3_b,	& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
+	{	240,	100,	80,	25,	display2_lockstate4_b, & dzi_lock_b, PGALL, },	// LOCK
+	{	240,	125, 	80,	25,	display2_vfomode5,	& dzi_vfomode, PGALL, },	// SPLIT
+	{	320,	125,	80,	25,	display2_dwatch4,	& dzi_dwatch, PGALL, },	// DUAL
 
-	{	320,	25,	288, 55,	display2_freqX_a,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
-	//{	240,	40,	224, 40,	display2_freqX_a_x075,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+	{	320,	25,		288, 55,	display2_freqX_a,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+	//{	240,	40,		224, 40,	display2_freqX_a_x075,	& dzi_freqa, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
 
-	{	656, 25, 	128,	25, 	display_ritxitoffset, & dzi_default, PGALL, },	//
+	{	656, 	25, 	128,	25, 	display_ritxitoffset, & dzi_default, PGALL, },	//
 
 	// размещены под S-метром (15 ячеек)
 	//{	0, 	125,	96,	25,	display2_voltlevelV, & dzi_voltlevel, PGALL, },	// voltmeter with "V"
-	{	96, 	125,	96,	25,	display2_currlevelA, & dzi_currlevel, PGALL, },	// PA drain current d.dd with "A"
+	{	96, 	125,	96,		25,	display2_currlevelA, & dzi_currlevel, PGALL, },	// PA drain current d.dd with "A"
 
-	{	400,	125,	96,	25,	display2_ant5,	& dzi_antenna, PGALL, },
-	{	496, 125,	64,	25,	display2_byp3,	& dzi_bypass, PGALL, },	// TUNER BYPASS state (optional)
-	////{ 	448, 125, 64,	25,	display2_dummy, & dzi_default, PGALL, },	// Placeholder
-	//{	512, 125,	64,	25,	display2_rec3,	& dzi_rec, PGALL, },	// Отображение режима записи аудио фрагмента
-	{	640, 125,	64,	25,	display2_datamode3,	& dzi_datamode, PGALL, },	// DATA mode indicator
-	{	704, 125,	64,	25,	display2_spk3,	& dzi_spk, PGALL, },	// отображение признака включения динамика
+	{	400,	125,	96,		25,	display2_ant5,	& dzi_antenna, PGALL, },
+	{	496, 	125,	64,		25,	display2_byp3,	& dzi_bypass, PGALL, },	// TUNER BYPASS state (optional)
+	////{ 	448, 125, 64,		25,	display2_dummy, & dzi_default, PGALL, },	// Placeholder
+	//{	512, 	125,	64,		25,	display2_rec3,	& dzi_rec, PGALL, },	// Отображение режима записи аудио фрагмента
+	{	640, 	125,	64,		25,	display2_datamode3,	& dzi_datamode, PGALL, },	// DATA mode indicator
+	{	704, 	125,	64,		25,	display2_spk3,	& dzi_spk, PGALL, },	// отображение признака включения динамика
 
-	{	640, 50,	64,	25,	display2_rxbw3,	& dzi_rxbw, PGALL, },	// 3.1 / 0,5 / WID / NAR
-	//{	704, 50,	96,	25,	display2_agc3,	& dzi_agc, PGALL, },	// AGC mode
-	{	704,	50,	96,	25,	display2_rxbwval4,	& dzi_rxbwval, PGALL, },	// RX BW value
+	{	640, 	50,		64,		25,	display2_rxbw3,	& dzi_rxbw, PGALL, },	// 3.1 / 0,5 / WID / NAR
+	//{	704, 	50,		96,		25,	display2_agc3,	& dzi_agc, PGALL, },	// AGC mode
+	{	704,	50,		96,		25,	display2_rxbwval4,	& dzi_rxbwval, PGALL, },	// RX BW value
 
-	{	640, 75,	64,	25,	display2_nr3,	& dzi_nr, PGALL, },	// NR
-	{	704, 75,	96,	25,	display2_notch5,	& dzi_notch, PGALL, },	// NOTCH on/off
+	{	640, 	75,		64,		25,	display2_nr3,	& dzi_nr, PGALL, },	// NR
+	{	704, 	75,		96,		25,	display2_notch5,	& dzi_notch, PGALL, },	// NOTCH on/off
 
 	////{	384,	100,	192,	25,	display2_freqX_b,	& dzi_freqb, PGALL, },	// SUB FREQ 144.150.000
 	//{	240, 85, 16, 	40,	display2_freqmode_b, & dzi_default, PGALL, },	// Отображение режима настройки VFO B
-	{	320,	85,	224, 40,	display2_freqX_b_x075,	& dzi_freqb_x075, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
-	{	576, 100, 64,	25,	display2_bkin3,	& dzi_bkin, PGALL, },	// BREAK-IN
-	{	640, 100,	64,	25,	display2_voxtune3,	& dzi_voxtune, PGALL, },	// VOX
+	{	320,	85,		224, 	40,	display2_freqX_b_x075,	& dzi_freqb_x075, PGALL, },	// MAIN FREQ Частота Герцы маленьким шрифтом.
+	{	576, 100, 		64,		25,	display2_bkin3,	& dzi_bkin, PGALL, },	// BREAK-IN
+	{	640, 100,		64,		25,	display2_voxtune3,	& dzi_voxtune, PGALL, },	// VOX
 
 	//{	384, 150,	160,	25,	display2_freqmeter10, & dzi_default, PGALL, },	// измеренная частота опоры
 	//{	576, 150,	128,	25,	display2_freqdelta8, & dzi_default, PGALL, },	// выход ЧМ демодулятора
@@ -237,7 +237,7 @@ void display2_getpipparams(pipparams_t * p)
 
 #if WITHRENDERHTML
 
-static const char hftrx_layout_html [] =
+static const char hftrx_layout_html0 [] =
 R"##(
 <!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
 <html>
@@ -247,36 +247,37 @@ R"##(
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <!--link rel="stylesheet" type="text/css" href="hftrx.css"-->
 <style>
- .state-tx { background-color:black; color:red; }
- .state-rx { background-color:black; color:green; }
  #id1 { position:absolute; left:0px; top:0px; width:160px; height:25px; }
- #id2 { position:absolute; left:160px; top:0px; width:144px; height:25px; }
- #txrx { position:absolute; left:304px; top:0px; width:48px; height:25px; }
- #ant { position:absolute; left:352px; top:0px; width:80px; height:25px; }
- #ant { position:absolute; left:432px; top:0px; width:64px; height:25px; }
+ #id2 { position:absolute; left:160px; top:0px; width:160px; height:25px; }
+ #txrx { position:absolute; left:320px; top:0px; width:48px; height:25px; }
+ #ant { position:absolute; left:368px; top:0px; width:80px; height:25px; }
+ #ant { position:absolute; left:448px; top:0px; width:64px; height:25px; }
  #id6 { position:absolute; left:512px; top:0px; width:144px; height:25px; }
  #id7 { position:absolute; left:656px; top:0px; width:144px; height:25px; }
- #id9 { position:absolute; left:0px; top:25px; width:240px; height:100px; }
- #freq-a { position:absolute; left:272px; top:25px; width:288px; height:55px; }
- #default { position:absolute; left:576px; top:25px; width:128px; height:25px; }
+ #id9 { position:absolute; left:0px; top:25px; width:240px; height:98px; }
+ #mode-a { position:absolute; left:240px; top:25px; width:80px; height:25px; }
+ #lock { position:absolute; left:240px; top:50px; width:80px; height:25px; }
+ #mode-b { position:absolute; left:240px; top:75px; width:80px; height:25px; }
+ #lock { position:absolute; left:240px; top:100px; width:80px; height:25px; }
+ #vfomode { position:absolute; left:240px; top:125px; width:80px; height:25px; }
 
- #vfomode { position:absolute; left:704px; top:25px; width:96px; height:25px; }
- #mode-a { position:absolute; left:576px; top:50px; width:64px; height:25px; }
+ #id16 { position:absolute; left:320px; top:125px; width:80px; height:25px; }
+ #freq-a { position:absolute; left:320px; top:25px; width:288px; height:55px; }
+ #default { position:absolute; left:656px; top:25px; width:128px; height:25px; }
+
+ #currlevel { position:absolute; left:96px; top:125px; width:96px; height:25px; }
+ #ant { position:absolute; left:400px; top:125px; width:96px; height:25px; }
+ #byp { position:absolute; left:496px; top:125px; width:64px; height:25px; }
+ #datamode { position:absolute; left:640px; top:125px; width:64px; height:25px; }
+ #spk { position:absolute; left:704px; top:125px; width:64px; height:25px; }
  #rxbw { position:absolute; left:640px; top:50px; width:64px; height:25px; }
  #rxbwval { position:absolute; left:704px; top:50px; width:96px; height:25px; }
- #nr { position:absolute; left:576px; top:75px; width:64px; height:25px; }
+ #nr { position:absolute; left:640px; top:75px; width:64px; height:25px; }
  #notch { position:absolute; left:704px; top:75px; width:96px; height:25px; }
- #freq-b { position:absolute; left:272px; top:85px; width:224px; height:40px; }
- #mode-b { position:absolute; left:512px; top:100px; width:64px; height:25px; }
+ #freq-b { position:absolute; left:320px; top:85px; width:224px; height:40px; }
  #bkin { position:absolute; left:576px; top:100px; width:64px; height:25px; }
  #voxtune { position:absolute; left:640px; top:100px; width:64px; height:25px; }
 
- #currlevel { position:absolute; left:96px; top:125px; width:96px; height:25px; }
- #ant { position:absolute; left:288px; top:125px; width:96px; height:25px; }
- #byp { position:absolute; left:384px; top:125px; width:64px; height:25px; }
- #spk { position:absolute; left:576px; top:125px; width:64px; height:25px; }
- #datamode { position:absolute; left:640px; top:125px; width:64px; height:25px; }
- #lock { position:absolute; left:704px; top:125px; width:96px; height:25px; }
  #gcombo { position:absolute; left:0px; top:195px; width:800px; height:250px; }
  #datetime12 { position:absolute; left:0px; top:450px; width:208px; height:25px; }
  #thermo { position:absolute; left:368px; top:450px; width:96px; height:25px; }
@@ -285,53 +286,147 @@ R"##(
  #classa { position:absolute; left:576px; top:450px; width:128px; height:25px; }
 
  #voltlevel { position:absolute; left:704px; top:450px; width:96px; height:25px; }
- #id40 { position:absolute; left:0px; top:150px; width:800px; height:40px; }
+ #id42 { position:absolute; left:0px; top:150px; width:800px; height:40px; }
 </style>
 </head>
 <body style="background-color:orange;">
- <div id="id1" style="background-color:blue; color:black;">WWWWWWWWWW</div>
- <div id="id2" style="background-color:blue; color:black;">WWWWWWWWW</div>
- <div id="txrx" class="state-rx state-tx">RX</div>
+ <div id="id1" style="background-color:blue; color:black;">W</div>
+ <div id="id2" style="background-color:blue; color:black;">W</div>
+ <div id="txrx" style="background-color:blue; color:black;"><img src='txrx'/></div>
  <div id="ant" style="background-color:blue; color:black;"><img src='ant'/></div>
  <div id="ant" style="background-color:blue; color:black;"><img src='ant'/></div>
- <div id="id6" style="background-color:blue; color:black;">WWWWWWWWW</div>
- <div id="id7" style="background-color:blue; color:black;">WWWWWWWWW</div>
- <div id="id9" style="background-color:blue; color:black;">WWWWWWWWWWWWWWW</div>
-
+ <div id="id6" style="background-color:blue; color:black;">W</div>
+ <div id="id7" style="background-color:blue; color:black;">W</div>
+ <div id="id9" style="background-color:blue; color:black;">W</div>
+ <div id="mode-a" style="background-color:blue; color:black;"><img src='mode-a'/></div>
+ <div id="lock" style="background-color:blue; color:black;"><img src='lock'/></div>
+ <div id="mode-b" style="background-color:blue; color:black;"><img src='mode-b'/></div>
+ <div id="lock" style="background-color:blue; color:black;"><img src='lock'/></div>
+ <div id="vfomode" style="background-color:blue; color:black;"><img src='vfomode'/></div>
+ <div id="id16" style="background-color:blue; color:black;">W</div>
  <div id="freq-a" style="background-color:blue; color:black;"><img src='freq-a'/></div>
  <div id="default" style="background-color:blue; color:black;"><img src='default'/></div>
- <div id="vfomode" style="background-color:blue; color:black;"><img src='vfomode'/></div>
- <div id="mode-a" style="background-color:blue; color:black;"><img src='mode-a'/></div>
+ <div id="currlevel" style="background-color:blue; color:black;"><img src='currlevel'/></div>
+ <div id="ant" style="background-color:blue; color:black;"><img src='ant'/></div>
+ <div id="byp" style="background-color:blue; color:black;"><img src='byp'/></div>
+ <div id="datamode" style="background-color:blue; color:black;"><img src='datamode'/></div>
+ <div id="spk" style="background-color:blue; color:black;"><img src='spk'/></div>
  <div id="rxbw" style="background-color:blue; color:black;"><img src='rxbw'/></div>
  <div id="rxbwval" style="background-color:blue; color:black;"><img src='rxbwval'/></div>
  <div id="nr" style="background-color:blue; color:black;"><img src='nr'/></div>
  <div id="notch" style="background-color:blue; color:black;"><img src='notch'/></div>
  <div id="freq-b" style="background-color:blue; color:black;"><img src='freq-b'/></div>
- <div id="mode-b" style="background-color:blue; color:black;"><img src='mode-b'/></div>
  <div id="bkin" style="background-color:blue; color:black;"><img src='bkin'/></div>
  <div id="voxtune" style="background-color:blue; color:black;"><img src='voxtune'/></div>
- <div id="currlevel" style="background-color:blue; color:black;"><img src='currlevel'/></div>
- <div id="ant" style="background-color:blue; color:black;"><img src='ant'/></div>
- <div id="byp" style="background-color:blue; color:black;"><img src='byp'/></div>
- <div id="spk" style="background-color:blue; color:black;"><img src='spk'/></div>
- <div id="datamode" style="background-color:blue; color:black;"><img src='datamode'/></div>
- <div id="lock" style="background-color:blue; color:black;"><img src='lock'/></div>
  <div id="gcombo" style="background-color:blue; color:black;"><img src='gcombo'/></div>
  <div id="datetime12" style="background-color:blue; color:black;"><img src='datetime12'/></div>
- <div id="thermo" style="background-color:blue; color:black;">TEMPE</div>
+ <div id="thermo" style="background-color:blue; color:black;"><img src='thermo'/></div>
  <div id="usbact" style="background-color:blue; color:black;"><img src='usbact'/></div>
  <div id="bt" style="background-color:blue; color:black;"><img src='bt'/></div>
  <div id="classa" style="background-color:blue; color:black;"><img src='classa'/></div>
  <div id="voltlevel" style="background-color:blue; color:black;"><img src='voltlevel'/></div>
- <div id="id40" style="background-color:blue; color:black;">             WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW</div>
+ <div id="id42" style="background-color:blue; color:black;">W</div>
 </body>
 </html>
 )##";
 
-	const char * display2_gethtml(uint_fast8_t page)
-	{
-		return hftrx_layout_html;
-	}
+static const char hftrx_layout_html1 [] =
+R"##(
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
+<html>
+<head>
+<meta charset="utf-8">
+<title>HF TRX 800x480</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<!--link rel="stylesheet" type="text/css" href="hftrx.css"-->
+<style>
+ #id1 { position:absolute; left:0px; top:0px; width:160px; height:25px; }
+ #id2 { position:absolute; left:160px; top:0px; width:160px; height:25px; }
+ #txrx { position:absolute; left:320px; top:0px; width:48px; height:25px; }
+ #ant { position:absolute; left:368px; top:0px; width:80px; height:25px; }
+ #ant { position:absolute; left:448px; top:0px; width:64px; height:25px; }
+ #id6 { position:absolute; left:512px; top:0px; width:144px; height:25px; }
+ #id7 { position:absolute; left:656px; top:0px; width:144px; height:25px; }
+ #id9 { position:absolute; left:0px; top:25px; width:240px; height:98px; }
+ #mode-a { position:absolute; left:240px; top:25px; width:80px; height:25px; }
+ #lock { position:absolute; left:240px; top:50px; width:80px; height:25px; }
+ #mode-b { position:absolute; left:240px; top:75px; width:80px; height:25px; }
+ #lock { position:absolute; left:240px; top:100px; width:80px; height:25px; }
+ #vfomode { position:absolute; left:240px; top:125px; width:80px; height:25px; }
+
+ #id16 { position:absolute; left:320px; top:125px; width:80px; height:25px; }
+ #freq-a { position:absolute; left:320px; top:25px; width:288px; height:55px; }
+ #default { position:absolute; left:656px; top:25px; width:128px; height:25px; }
+
+ #currlevel { position:absolute; left:96px; top:125px; width:96px; height:25px; }
+ #ant { position:absolute; left:400px; top:125px; width:96px; height:25px; }
+ #byp { position:absolute; left:496px; top:125px; width:64px; height:25px; }
+ #datamode { position:absolute; left:640px; top:125px; width:64px; height:25px; }
+ #spk { position:absolute; left:704px; top:125px; width:64px; height:25px; }
+ #rxbw { position:absolute; left:640px; top:50px; width:64px; height:25px; }
+ #rxbwval { position:absolute; left:704px; top:50px; width:96px; height:25px; }
+ #nr { position:absolute; left:640px; top:75px; width:64px; height:25px; }
+ #notch { position:absolute; left:704px; top:75px; width:96px; height:25px; }
+ #freq-b { position:absolute; left:320px; top:85px; width:224px; height:40px; }
+ #bkin { position:absolute; left:576px; top:100px; width:64px; height:25px; }
+ #voxtune { position:absolute; left:640px; top:100px; width:64px; height:25px; }
+
+ #datetime12 { position:absolute; left:0px; top:450px; width:208px; height:25px; }
+ #thermo { position:absolute; left:368px; top:450px; width:96px; height:25px; }
+ #usbact { position:absolute; left:464px; top:450px; width:64px; height:25px; }
+ #bt { position:absolute; left:528px; top:450px; width:48px; height:25px; }
+ #classa { position:absolute; left:576px; top:450px; width:128px; height:25px; }
+
+ #voltlevel { position:absolute; left:704px; top:450px; width:96px; height:25px; }
+ #id43 { position:absolute; left:0px; top:150px; width:800px; height:100px; }
+ #id44 { position:absolute; left:0px; top:250px; width:800px; height:195px; }
+</style>
+</head>
+<body style="background-color:orange;">
+ <div id="id1" style="background-color:blue; color:black;">W</div>
+ <div id="id2" style="background-color:blue; color:black;">W</div>
+ <div id="txrx" style="background-color:blue; color:black;"><img src='txrx'/></div>
+ <div id="ant" style="background-color:blue; color:black;"><img src='ant'/></div>
+ <div id="ant" style="background-color:blue; color:black;"><img src='ant'/></div>
+ <div id="id6" style="background-color:blue; color:black;">W</div>
+ <div id="id7" style="background-color:blue; color:black;">W</div>
+ <div id="id9" style="background-color:blue; color:black;">W</div>
+ <div id="mode-a" style="background-color:blue; color:black;"><img src='mode-a'/></div>
+ <div id="lock" style="background-color:blue; color:black;"><img src='lock'/></div>
+ <div id="mode-b" style="background-color:blue; color:black;"><img src='mode-b'/></div>
+ <div id="lock" style="background-color:blue; color:black;"><img src='lock'/></div>
+ <div id="vfomode" style="background-color:blue; color:black;"><img src='vfomode'/></div>
+ <div id="id16" style="background-color:blue; color:black;">W</div>
+ <div id="freq-a" style="background-color:blue; color:black;"><img src='freq-a'/></div>
+ <div id="default" style="background-color:blue; color:black;"><img src='default'/></div>
+ <div id="currlevel" style="background-color:blue; color:black;"><img src='currlevel'/></div>
+ <div id="ant" style="background-color:blue; color:black;"><img src='ant'/></div>
+ <div id="byp" style="background-color:blue; color:black;"><img src='byp'/></div>
+ <div id="datamode" style="background-color:blue; color:black;"><img src='datamode'/></div>
+ <div id="spk" style="background-color:blue; color:black;"><img src='spk'/></div>
+ <div id="rxbw" style="background-color:blue; color:black;"><img src='rxbw'/></div>
+ <div id="rxbwval" style="background-color:blue; color:black;"><img src='rxbwval'/></div>
+ <div id="nr" style="background-color:blue; color:black;"><img src='nr'/></div>
+ <div id="notch" style="background-color:blue; color:black;"><img src='notch'/></div>
+ <div id="freq-b" style="background-color:blue; color:black;"><img src='freq-b'/></div>
+ <div id="bkin" style="background-color:blue; color:black;"><img src='bkin'/></div>
+ <div id="voxtune" style="background-color:blue; color:black;"><img src='voxtune'/></div>
+ <div id="datetime12" style="background-color:blue; color:black;"><img src='datetime12'/></div>
+ <div id="thermo" style="background-color:blue; color:black;"><img src='thermo'/></div>
+ <div id="usbact" style="background-color:blue; color:black;"><img src='usbact'/></div>
+ <div id="bt" style="background-color:blue; color:black;"><img src='bt'/></div>
+ <div id="classa" style="background-color:blue; color:black;"><img src='classa'/></div>
+ <div id="voltlevel" style="background-color:blue; color:black;"><img src='voltlevel'/></div>
+ <div id="id43" style="background-color:blue; color:black;">W</div>
+ <div id="id44" style="background-color:blue; color:black;">W</div>
+</body>
+</html>
+)##";
+
+const char * display2_gethtml(uint_fast8_t page)
+{
+	return page ? hftrx_layout_html1 : hftrx_layout_html0;
+}
 
 #endif /* WITHRENDERHTML */
 
