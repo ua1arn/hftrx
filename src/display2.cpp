@@ -9614,10 +9614,10 @@ display_walktrough(
 	dctx_t * pctx
 	)
 {
-	uint_fast8_t i;
+	unsigned i;
 	for (i = 0; i < getwalkcount(); ++ i)
 	{
-		const struct dzone * const dzp = getwalkstart(i);
+		const struct dzone * const dzp = getwalkitem(i);
 
 		if (validforredraw(dzp, subset) == 0)
 			continue;
@@ -9633,11 +9633,11 @@ display_walktrough_redraw(
 	dctx_t * pctx
 	)
 {
-	static uint_fast8_t iredraw = 0;
-	const uint_fast8_t istart = iredraw;
+	static unsigned iredraw = 0;
+	const unsigned istart = iredraw;
 	for (; ; )
 	{
-		const struct dzone * const dzp = getwalkstart(iredraw);
+		const struct dzone * const dzp = getwalkitem(iredraw);
 
 		if (validforredraw(dzp, subset) != 0)
 		{
@@ -9674,11 +9674,11 @@ uint_fast8_t display2_mouse(uint_fast16_t xe, uint_fast16_t ye, unsigned evcode,
 
 #else
 	const uint_fast16_t subset = REDRSUBSET(getpageix(inmenu, menuset));
-	uint_fast8_t i;
+	unsigned i;
 
 	for (i = 0; i < getwalkcount(); ++ i)
 	{
-		const struct dzone * const dzp = getwalkstart(i);
+		const struct dzone * const dzp = getwalkitem(i);
 		const uint_fast16_t x = dzp->x0pix;
 		const uint_fast16_t y = dzp->y0pix;
 		const uint_fast16_t w = dzp->xspanpix;
@@ -9960,7 +9960,7 @@ void display2_initialize(void)
 			unsigned i;
 			for (i = 0; i < getwalkcount(); ++ i)
 			{
-				const struct dzone * const dzp = getwalkstart(i);
+				const struct dzone * const dzp = getwalkitem(i);
 
 				if (validforredraw(dzp, subset) == 0 || dzp->colspan == 0 || dzp->rowspan == 0)
 					continue;
@@ -10119,7 +10119,7 @@ void display2_initialize(void)
 			PRINTF("<!--link rel=\"stylesheet\" type=\"text/css\" href=\"hftrx.css\"-->\n");
 			// Формирование шаблона с html элементами
 			const uint_fast16_t subset = REDRSUBSET(page);
-			uint_fast8_t i;
+			unsigned i;
 			// Styles section
 			//		/*----------0---------------*/
 			//		#dbm {position: fixed; top:5px;left:10px;width:80px;height:22px;}
@@ -10129,7 +10129,7 @@ void display2_initialize(void)
 			PRINTF("<style>\n");
 			for (i = 0; i < getwalkcount(); ++ i)
 			{
-				const struct dzone * const dzp = getwalkstart(i);
+				const struct dzone * const dzp = getwalkitem(i);
 
 				if (validforredraw(dzp, subset) == 0)
 					continue;
@@ -10155,7 +10155,7 @@ void display2_initialize(void)
 			PRINTF("<body style=\"background-color:orange;\">\n");
 			for (i = 0; i < getwalkcount(); ++ i)
 			{
-				const struct dzone * const dzp = getwalkstart(i);
+				const struct dzone * const dzp = getwalkitem(i);
 
 				if (validforredraw(dzp, subset) == 0)
 					continue;

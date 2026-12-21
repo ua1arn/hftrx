@@ -61,7 +61,7 @@ static const dzone_t dzones [] =
 	{	0,	0,	0, 0, display2_showmain,	& dzi_default, REDRSUBSET_SHOW, }, // запись подготовленного изображения на главный дисплей
 };
 
-static const dzone_t * getwalkstart(unsigned i)
+static const dzone_t * getwalkitem(unsigned i)
 {
 	return & dzones [i];
 }

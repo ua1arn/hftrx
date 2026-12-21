@@ -159,7 +159,7 @@
 
 	};
 
-	static const dzone_t * getwalkstart(unsigned i)
+	static const dzone_t * getwalkitem(unsigned i)
 	{
 		return & dzones [i];
 	}
