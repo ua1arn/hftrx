@@ -159,6 +159,21 @@
 
 	};
 
+	// последний номер варианта отображения (menuset)
+	uint_fast8_t display_getpagesmax(void)
+	{
+		return DISPLC_MODCOUNT - 1;
+	}
+
+	// получить параметры отображения частоты (для функции прямого ввода)
+	uint_fast8_t display_getfreqformat(
+		uint_fast8_t * prjv
+		)
+	{
+		* prjv = DISPLC_RJ;
+		return DISPLC_WIDTH;
+	}
+
 	static const dzone_t * getwalkitem(unsigned i)
 	{
 		return & dzones [i];

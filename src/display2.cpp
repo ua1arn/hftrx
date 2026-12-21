@@ -95,6 +95,12 @@ typedef struct dzone
 	uint16_t subset;	// битовая маска страниц
 } dzone_t;
 
+// номер варианта отображения для "сна"
+uint_fast8_t display_getpagesleep(void)
+{
+	return PAGESLEEP;
+}
+
 #if WITHLVGL
 
 static lv_style_t xxmainstyle;
@@ -10247,27 +10253,6 @@ void display2_fillbg(const gxdrawb_t * db)
 void display2_latch(void)
 {
 	display_walktrough(NULL, REDRSUBSET_LATCH, NULL);// обновление данных всех элементов за раз. draw buffer не требуется
-}
-
-// последний номер варианта отображения (menuset)
-uint_fast8_t display_getpagesmax(void)
-{
-	return DISPLC_MODCOUNT - 1;
-}
-
-// номер варианта отображения для "сна"
-uint_fast8_t display_getpagesleep(void)
-{
-	return PAGESLEEP;
-}
-
-// получить параметры отображения частоты (для функции прямого ввода)
-uint_fast8_t display_getfreqformat(
-	uint_fast8_t * prjv
-	)
-{
-	* prjv = DISPLC_RJ;
-	return DISPLC_WIDTH;
 }
 
 // S-METER
