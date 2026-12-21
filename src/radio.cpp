@@ -1003,7 +1003,7 @@ static void wakeup_on_mouse(mouseevent_t * me)
 
 static void wakeup_on_knobevent(knobevent_t * ke)
 {
-	if (ke->delta)
+	if (ke->delta / ke->derate)
 	{
 		board_wakeup();
 	}
