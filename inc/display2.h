@@ -41,20 +41,34 @@ typedef struct dctx_tag
 } dctx_t;
 typedef struct dcbg_tag dcbg_t;
 
-void display2_eventmain(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
-void display2_eventmenu(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_eventmain(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
+void display2_eventmenu(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 
 // копирование растра в видеобуфер отображения
-void display2_vtty(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
-void display2_vtty_init(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+void display2_vtty(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
+void display2_vtty_init(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 
 // FUNC menu item label & value
-void display2_fnblock9(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+void display2_fnblock9(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 
-void display2_swrsts20(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_swrsts20(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 
 // вызывается по dzones
-void display2_multilinemenu_block(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg);
+void display2_multilinemenu_block(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 
 uint_fast8_t display_getpagesmax(void);	// количество разных вариантов отображения (menuset)
 uint_fast8_t display_getpagesleep(void);	// номер варианта отображения для "сна"
@@ -74,7 +88,9 @@ uint_fast8_t display2_mouse(uint_fast16_t x, uint_fast16_t y, unsigned evcode, u
 void display2_needupdate(void);
 
 // Вызывается из display2.c
-void display2_bars(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_bars(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 // Вызывается из display2.c
 void display2_bars_rx(const gxdrawb_t * db,
 		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
@@ -84,16 +100,30 @@ void display2_bars_tx(const gxdrawb_t * db,
 		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
 		dctx_t * pctx, dcbg_t * pbg);
 // Вызывается из display2.c
-void display2_adctest(const gxdrawb_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t colspan, uint_fast8_t rowspan, dctx_t * pctx);
+void display2_adctest(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 
 void layout_init(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
-void gui_WM_walkthrough(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void gui_WM_walkthrough(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 
-void display2_sm_ft857_init(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
-void display2_sm_ft857_draw(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
-void display2_clock_draw(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
-void display2_voltmeter_draw(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
-void display2_garmin_ui_draw(const gxdrawb_t * db, uint_fast16_t x, uint_fast16_t y, uint_fast16_t xspan, uint_fast16_t yspan, dctx_t * pctx, dcbg_t * pbg);
+void display2_sm_ft857_init(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
+void display2_sm_ft857_draw(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
+void display2_clock_draw(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
+void display2_voltmeter_draw(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
+void display2_garmin_ui_draw(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg);
 
 // Параметры отображения многострочного меню для больших экранов
 typedef struct multimenuwnd_tag

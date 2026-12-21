@@ -3843,7 +3843,9 @@ void gui_sdl2_walkthrough(void)
 #else
 #include "gui_port.h"
 /* Запуск state mashine и отрисовка элементов GUI */
-void gui_WM_walkthrough(const gui_drawbuf_t * db, uint_fast8_t x, uint_fast8_t y, uint_fast8_t xpan, uint_fast8_t yspan, dctx_t * pctx)
+void gui_WM_walkthrough(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	__gui_set_drawbuf((gui_drawbuf_t *) db);
 	process_gui();
