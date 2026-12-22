@@ -737,7 +737,7 @@ static void on_usb_ep_out_ready(musb_dev_t *dev, uint8_t ep_num)
 	}
 
 	const uint8_t dma_ch = dev->ep_rx_dma_ch[ep_num];
-	if (dma_ch != MUSB_USB_DMA_NONE && (regs->USB_DMA[dma_ch].CHAN_CFG & (1U << 31)))
+	if (dma_ch != MUSB_USB_DMA_NONE && (regs->USB_DMA[dma_ch].CHAN_CFG & (UINT32_C(1) << 31)))
 	{
 		const uint16_t count = (uint16_t)(regs->USB_RXCOUNT & 0x1FFFU);
 		if (count >= rx->mps)
@@ -749,7 +749,7 @@ static void on_usb_ep_out_ready(musb_dev_t *dev, uint8_t ep_num)
 		const hwtimcountfast_t dt = timestamp_get_ms(1);
 		do
 		{
-			if (!(regs->USB_DMA[dma_ch].CHAN_CFG & (1U << 31)))
+			if (!(regs->USB_DMA[dma_ch].CHAN_CFG & (UINT32_C(1) << 31)))
 			{
 				break;
 			}
@@ -854,7 +854,7 @@ bool usb_bulk_transmit(uint8_t ep_num, const void *data, uint32_t len,
 		regs->USB_DMA[dma_ch].CHAN_CFG  = ((uint32_t)(burst & 0x07FFU) << 16)
 		                                | (0U << 4)
 		                                | ((uint32_t)(ep_num & 0x0FU) << 0);
-		regs->USB_DMA[dma_ch].CHAN_CFG |= (1U << 31);
+		regs->USB_DMA[dma_ch].CHAN_CFG |= (UINT32_C(1) << 31);
 
 		uint16_t csr = regs->USB_TXCSRHI;
 		csr &= ~(TXCSR_UNDERRUN | TXCSR_SENTSTALL | TXCSR_ISO);
@@ -938,7 +938,7 @@ bool usb_bulk_receive(uint8_t ep_num, void *buf, uint32_t max_len,
 		regs->USB_DMA[dma_ch].CHAN_CFG  = ((uint32_t)(burst & 0x07FFU) << 16)
 		                                | (1U << 4)
 		                                | ((uint32_t)(ep_num & 0x0FU) << 0);
-		regs->USB_DMA[dma_ch].CHAN_CFG |= (1U << 31);
+		regs->USB_DMA[dma_ch].CHAN_CFG |= (UINT32_C(1) << 31);
 
 		uint16_t csr = regs->USB_RXCSRHI;
 		csr &= ~(RXCSR_OVERRUN | RXCSR_DATAERROR | RXCSR_SENTSTALL | RXCSR_ISO | RXCSR_DMAREQMODE);
