@@ -67,7 +67,7 @@ static uint_fast8_t catkenwood_processcatmsg(char c1, char c2, uint_fast8_t hasp
 
 static void catmux_enable(uint_fast8_t enable);
 
-static void catmux_parsechar(uint_fast8_t c);
+//static void catmux_parsechar(uint_fast8_t c);
 static void catyaesu_parsechar(uint_fast8_t c);
 static void caticom_parsechar(uint_fast8_t c);
 static void catkenwood_parsechar(uint_fast8_t c);
@@ -12396,6 +12396,8 @@ void cat2_disconnect(void)
 
 void hftrx_bt_cat_rx_buffer(const uint8_t *data, uint16_t len) {
 	IRQL_t oldIrql;
+	if (board_get_catmux() != BOARD_CATMUX_BTSPP)
+		return;
 	IRQLSPIN_LOCK_YIELD(& catsyslock, & oldIrql, CATSYS_IRQL);
     for (uint16_t i = 0; i < len; ++i) {
     	cat2_parsechar(data[i]);
@@ -17117,7 +17119,7 @@ catyaesu_processcatmsg(
 	static char cat_ask_buffer [5];
 	const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
 	const unsigned powerv = 0;//2;	// мощность в ответе
-	//printhex_titled(0, catp, 5, "catmux_processcatmsg");
+	//printhex_titled(0, catp, 5, "catyaesu_processcatmsg");
 	switch (catp [4])
 	{
 	case 0xF9:
@@ -17482,7 +17484,7 @@ static void catyaesu_cattimeout_cb(void * ctx)
 }
 
 /* вызывается из обработчика прерываний */
-void catyaesu_parsechar(uint_fast8_t c)
+static void catyaesu_parsechar(uint_fast8_t c)
 {
 	static uint8_t yaesubuf [5];
 	//PRINTF("Y0x%02X ", c);
@@ -17520,14 +17522,14 @@ void catyaesu_parsechar(uint_fast8_t c)
 
 /* вызывается из обработчика прерываний */
 // произошла потеря символа (символов) при получении данных с CAT компорта
-void catyaesu_rxoverflow(void)
+static void catyaesu_rxoverflow(void)
 {
 
 }
 
 /* вызывается из обработчика прерываний */
 // произошёл разрыв связи при работе по USB CDC
-void catyaesu_disconnect(void)
+static void catyaesu_disconnect(void)
 {
 	catstatein = CATSTATE_WAITCOMMAND1;
 	catstateout = CATSTATEO_SENDREADY;
@@ -17535,6 +17537,53 @@ void catyaesu_disconnect(void)
 
 
 #endif /* WITHCAT && WITHCAT_YAESU */
+
+#if WITHCAT && WITHCAT_ICOM
+
+/* вызывается из обработчика прерываний */
+/* Получить следующий символ для передачи (только верхний регистр) */
+static char caticom_getnextcw(void)
+{
+	return '\0';
+}
+
+static void caticom_answer_forming(void)
+{
+
+}
+
+static void caticom_answer_request(uint_fast8_t code)
+{
+
+}
+static uint_fast8_t caticom_processcatmsg(
+		char c1, char c2, uint_fast8_t hasparam,
+		uint_fast8_t pcount, const uint8_t * catp)
+{
+	static char cat_ask_buffer [5];
+	const uint_fast8_t bi = getbankindex_ab(0);	/* VFO A bank index */
+	printhex_titled(0, catp, 5, "caticom_processcatmsg");
+	return 1;
+}
+
+static void caticom_parsechar(uint_fast8_t)
+{
+
+}
+
+void caticom_cattimeout_cb(void * ctx)
+{
+
+}
+
+/* вызывается из обработчика прерываний */
+// произошёл разрыв связи при работе по USB CDC
+static void caticom_disconnect(void)
+{
+	catstatein = CATSTATE_WAITCOMMAND1;
+	catstateout = CATSTATEO_SENDREADY;
+}
+#endif /* WITHCAT && WITHCAT_ICOM */
 
 #if WITHCAT && WITHCAT_KENWOOD
 
@@ -17653,7 +17702,7 @@ static uint_fast8_t local_isdigit(char c)
 }
 
 /* вызывается из обработчика прерываний */
-void catkenwood_parsechar(uint_fast8_t c)
+static void catkenwood_parsechar(uint_fast8_t c)
 {
 	static uint_fast8_t catcommand1;
 	static uint_fast8_t catcommand2;
@@ -18751,7 +18800,7 @@ catkenwood_processcatmsg(
 	const uint8_t * catp	// массив символов
 	)
 {
-	//PRINTF(PSTR("catmux_processcatmsg: c1=%02X, c2=%02X, chp=%d, cp=%lu\n"), catcommand1, catcommand2, cathasparam, catparam);
+	//PRINTF(PSTR("catkenwood_processcatmsg: c1=%02X, c2=%02X, chp=%d, cp=%lu\n"), catcommand1, catcommand2, cathasparam, catparam);
 	uint_fast8_t rc = 0;
 	const uint_fast32_t catparam = catscanint(catp, catpcount);
 	const uint_fast16_t pcmd = packcmd2(catcommand1, catcommand2);
