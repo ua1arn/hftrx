@@ -108,7 +108,7 @@
 		{	384,	100,	192, 25, display2_dummy,		& dzi_freqb, PGALL, },	// SUB FREQ
 		{	576, 100,	80, 25, display2_dummy,		& dzi_modeb,	PGALL, },	// SSB/CW/AM/FM/...
 		{	656, 100,	64, 25, display2_dummy,		& dzi_voxtune, PGALL, },	// VOX
-		{	720,	100,	80, 25, display2_dummy, 		& dzi_lock, PGALL, },	// LOCK
+		{	720,	100,	80, 25, display2_dummy, 		& dzi_lock_a, PGALL, },	// LOCK
 
 		// размещены под S-метром (15 ячеек)
 		{	16, 	125,	80, 25, display2_dummy, & dzi_voltlevel, PGALL, },	// voltmeter with "V"

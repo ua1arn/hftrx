@@ -151,7 +151,7 @@ static const dzone_t dzones [] =
 	//{	512, 125,	64,	25,	display2_rec3,	& dzi_rec, PGALL, },	// Отображение режима записи аудио фрагмента
 	{	576, 125,	64,	25,	display2_spk3,	& dzi_spk, PGALL, },	// отображение признака включения динамика
 	{	640, 125,	64,	25,	display2_datamode3,	& dzi_datamode, PGALL, },	// DATA mode indicator
-	{	704,	125,	96,	25,	display2_lockstate4_a, & dzi_lock, PGALL, },	// LOCK
+	{	704,	125,	96,	25,	display2_lockstate4_a, & dzi_lock_a, PGALL, },	// LOCK
 
 	//{	384, 150,	160,	25,	display2_freqmeter10, & dzi_default, PGALL, },	// измеренная частота опоры
 	//{	576, 150,	128,	25,	display2_freqdelta8, & dzi_default, PGALL, },	// выход ЧМ демодулятора
