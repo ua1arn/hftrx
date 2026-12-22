@@ -223,7 +223,8 @@
 //	#define WITHKEYBOARD 1	/* в данном устройстве есть клавиатура */
 //	#define KEYBOARD_USE_ADC	1	/* на одной линии установлено  четыре  клавиши. на vref - 6.8K, далее 2.2К, 4.7К и 13K. */
 
-	#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через eMMC
+	#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через SD CARD
+	//#define WITHUSEEMMC			1	// Включение поддержки SD CARD - загрузчик работает через eMMC
 	#define WITHISBOOTLOADERRAWDISK	1	// чтение application с предопределённого смещения на накопителе
 	
 
@@ -346,7 +347,8 @@
 		#define WITHUSEUSBBT		1	// Включение поддержки USB BT stick
 		
 	#endif
-	//#define WITHUSESDCARD		1	// Включение поддержки SD CARD
+	//#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через SD CARD
+	//#define WITHUSEEMMC			1	// Включение поддержки SD CARD - загрузчик работает через eMMC
 	#define WITHUSEUSBFLASH		1	// Включение поддержки USB memory stick
 	//#define WITHUSERAMDISK			1			// создание FATFS диска в озу
 	//#define WITHUSERAMDISKSIZEKB	(192uL * 1024)	// размр в килобайтах FATFS диска в озу
