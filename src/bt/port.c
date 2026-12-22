@@ -86,7 +86,7 @@ void hal_cpu_enable_irqs_and_sleep(void) {
 
 uint_fast8_t hamradio_get_usbbth_active(void)
 {
-	return hftrx_bt_spp_is_connected() || hftrx_bt_spp_is_connected();
+	return usbh_bt_is_ready();
 }
 
 uint_fast8_t buffers_get_btoutactive(void)
