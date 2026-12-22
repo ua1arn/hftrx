@@ -649,11 +649,11 @@ void InitializeIrql(IRQL_t newIRQL);
 #if 0
 #elif WIHSPIDFHW || WIHSPIDFSW
 	// T113-s versions
-	#define USBD_DFU_FLASH_XFER_SIZE 512	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "SDCARD"
-#else
 	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
 	#define USBD_DFU_FLASHNAME "W25Q128JV"
+#else
+	#define USBD_DFU_FLASH_XFER_SIZE 512	// match to (Q)SPI FLASH MEMORY page size
+	#define USBD_DFU_FLASHNAME "SDCARD"
 #endif
 
 // Зависит от порядка устройств в const struct drvfunc * const drvfuncs []
