@@ -130,6 +130,7 @@
 
 	#define LCDMODE_RGB565 1	/* Экран 16 бит */
 	//#define LCDMODE_ARGB8888	1	/* Экран 32 бит ARGB8888 */
+	//#define LCDMODE_BGRA8888	1	/* Экран 32 бит BGRA8888 */
 
 	//#define WITHLCDDEMODE	1	/* DE MODE: MODE="1", VS and HS must pull high. */
 	//#define WITHMIPIDSISHW 1	/* MIPI-DSI display support */
@@ -345,7 +346,6 @@
 	#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через eMMC
 	#define WITHISBOOTLOADERRAWDISK	1	// чтение application с предопределённого смещения на накопителе
 	
-
 	//#define WITHUSEUSBFLASH		1	// Включение поддержки USB memory stick
 	//#define WITHUSERAMDISK			1			// создание FATFS диска в озу
 	//#define WITHUSERAMDISKSIZEKB	(192uL * 1024)	// раземр в килобайтах FATFS диска в озу
