@@ -652,7 +652,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
 	#define USBD_DFU_FLASHNAME "W25Q128JV"
 #else
-	#define USBD_DFU_FLASH_XFER_SIZE 512	// match to (Q)SPI FLASH MEMORY page size
+	#define USBD_DFU_FLASH_XFER_SIZE 4096 //512	// match to (Q)SPI FLASH MEMORY page size
 	#define USBD_DFU_FLASHNAME "SDCARD"
 #endif
 

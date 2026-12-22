@@ -33,10 +33,10 @@
 #define DFUSE_CMD_ERASE             0x41U
 #define DFUSE_CMD_READ_UNPROTECT    0x92U
 
-#define FLASH_APP_BASE_ADDR         0x30040000UL
-#define FLASH_APP_SIZE              (960UL * 4096UL)
-#define FLASH_BOOT_BASE_ADDR        0x30000000UL
-#define FLASH_BOOT_SIZE             (64UL * 4096UL)
+//#define FLASH_APP_BASE_ADDR         0x30040000UL
+//#define FLASH_APP_SIZE              (960UL * 4096UL)
+//#define FLASH_BOOT_BASE_ADDR        0x30000000UL
+//#define FLASH_BOOT_SIZE             (64UL * 4096UL)
 
 
 #if WIHSPIDFHW || WIHSPIDFSW
@@ -94,7 +94,7 @@ uint32_t bootimage_flash_init(void)
 
 uint32_t bootimage_flash_sector_size(void)
 {
-	ASSERT(512 == USBD_DFU_FLASH_XFER_SIZE);
+	//ASSERT(512 == USBD_DFU_FLASH_XFER_SIZE);
 	return USBD_DFU_FLASH_XFER_SIZE;
 }
 
@@ -104,6 +104,7 @@ uint32_t bootimage_flash_erase(uint64_t addr)
 	return 0;
 }
 
+enum { ASCALE = (USBD_DFU_FLASH_XFER_SIZE / 512) };
 uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *buff)
 {
 	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
@@ -122,7 +123,7 @@ uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *b
 		if (offset == 0 && chunk == USBD_DFU_FLASH_XFER_SIZE)
 		{
 			/* Full 512-byte aligned sector: read directly into destination buffer */
-			if (RES_OK != disk_read(targetDEV, dst, sector, 1))
+			if (RES_OK != disk_read(targetDEV, dst, sector * ASCALE, 1 * ASCALE))
 			{
 				return 1;
 			}
@@ -130,7 +131,7 @@ uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *b
 		else
 		{
 			/* Partial sector (unaligned start or trailing bytes < 512) */
-			if (RES_OK != disk_read(targetDEV, sec_buf, sector, 1))
+			if (RES_OK != disk_read(targetDEV, sec_buf, sector * ASCALE, 1 * ASCALE))
 			{
 				return 1;
 			}
@@ -163,7 +164,7 @@ uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uin
 		if (offset == 0 && chunk == USBD_DFU_FLASH_XFER_SIZE)
 		{
 			/* Полный выровненный сектор 512 байт — пишем напрямую */
-			if (RES_OK != disk_write(targetDEV, src, sector, 1))
+			if (RES_OK != disk_write(targetDEV, src, sector * ASCALE, 1 * ASCALE))
 			{
 				return 1;
 			}
@@ -172,12 +173,12 @@ uint32_t bootimage_flash_write(uint_fast64_t addr, uint_fast64_t size, const uin
 		{
 			/* Частичный сектор (начало не кратно 512 или последний некратный хвост):
 			   читаем текущий сектор, накладываем наши байты и записываем обратно */
-			if (RES_OK != disk_read(targetDEV, sec_buf, sector, 1))
+			if (RES_OK != disk_read(targetDEV, sec_buf, sector * ASCALE, 1 * ASCALE))
 			{
 				memset(sec_buf, 0xFF, USBD_DFU_FLASH_XFER_SIZE);
 			}
 			memcpy(sec_buf + offset, src, chunk);
-			if (RES_OK != disk_write(targetDEV, sec_buf, sector, 1))
+			if (RES_OK != disk_write(targetDEV, sec_buf, sector * ASCALE, 1 * ASCALE))
 			{
 				return 1;
 			}
@@ -395,8 +396,10 @@ static uint16_t target_dfu_read_block(dfu_inst_t *dfu, uint8_t alt_setting,
 
 	if (block_num >= 2)
 	{
-		const uint32_t base = (alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
-		const uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
+		const uint32_t base = usbd_dfu_get_area_base(alt_setting);//(alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+		const uint32_t size = usbd_dfu_get_area_size(alt_setting);//(alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
+//		const uint32_t base = (alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+//		const uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
 		const uint32_t start_addr = dfuse_check_range(alt_setting, dfu->address_ptr, 0)
 				? dfu->address_ptr : base;
 		const uint32_t read_addr = start_addr
@@ -497,7 +500,7 @@ void dfu_set_interface(dfu_inst_t *dfu, uint8_t alt)
 	{
 		return;
 	}
-	dfu->address_ptr          = (alt == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+	dfu->address_ptr          = usbd_dfu_get_area_base(alt);//(alt == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
 	dfu->state                = STATE_DFU_IDLE;
 	dfu->status               = DFU_STATUS_OK;
 	dfu->write_pending        = false;
@@ -670,7 +673,7 @@ void dfu_reset_state(void *ctx)
 	{
 		return;
 	}
-	dfu->address_ptr          = FLASH_APP_BASE_ADDR;
+	dfu->address_ptr          = usbd_dfu_get_area_base(0);
 	dfu->state                = STATE_DFU_IDLE;
 	dfu->status               = DFU_STATUS_OK;
 	dfu->write_pending        = false;
@@ -702,7 +705,7 @@ void dfu_init_instance(dfu_inst_t *dfu, uint8_t iface_num)
 	dfu->iface_num   = iface_num;
 	dfu->state       = STATE_DFU_IDLE;
 	dfu->status      = DFU_STATUS_OK;
-	dfu->address_ptr = FLASH_APP_BASE_ADDR;
+	dfu->address_ptr = usbd_dfu_get_area_base(0);
 	dpcobj_initialize(&dfu->dpcobj, dfu_poll_task, dfu, "dfu_poll_task");
 	board_dpc_addentry(&dfu->dpcobj, board_dpc_coreid());
 
