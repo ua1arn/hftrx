@@ -4726,6 +4726,46 @@ static unsigned DFU_FunctionalDescWriteOnly(
 }
 
 
+uint_fast16_t
+usbd_dfu_get_xfer_size(uint_fast8_t alt)
+{
+	switch (alt)
+	{
+	default:
+	case 0: return USBD_DFU_FLASH_XFER_SIZE;
+	case 1: return USBD_DFU_FLASH_XFER_SIZE;
+#if WITHISBOOTLOADER && defined (USBD_DFU_RAM_XFER_SIZE)
+	case 2: return USBD_DFU_RAM_XFER_SIZE;
+#endif /* WITHISBOOTLOADER && defined (USBD_DFU_RAM_XFER_SIZE) */
+	}
+}
+
+uint_fast32_t usbd_dfu_get_area_base(uint_fast8_t alt)
+{
+	switch (alt)
+	{
+	default:
+	case 0: return BOOTLOADER_APPBASE;
+	case 1: return BOOTLOADER_SELFBASE;
+#if WITHISBOOTLOADER && defined (USBD_DFU_RAM_XFER_SIZE)
+	case 2: return BOOTLOADER_RAMAREA;
+#endif /* WITHISBOOTLOADER && defined (USBD_DFU_RAM_XFER_SIZE) */
+	}
+}
+
+uint_fast32_t usbd_dfu_get_area_size(uint_fast8_t alt)
+{
+	switch (alt)
+	{
+	default:
+	case 0: return BOOTLOADER_APPSIZE;
+	case 1: return BOOTLOADER_SELFSIZE;
+#if WITHISBOOTLOADER && defined (USBD_DFU_RAM_XFER_SIZE)
+	case 2: return BOOTLOADER_RAMSIZE;
+#endif /* WITHISBOOTLOADER && defined (USBD_DFU_RAM_XFER_SIZE) */
+	}
+}
+
 /* DFU USB Device Firmware Upgrade support */
 static unsigned fill_DFU_function(uint_fast8_t fill, uint8_t * p, unsigned maxsize, const desc_options_t * opts)
 {

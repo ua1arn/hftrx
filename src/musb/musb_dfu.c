@@ -286,8 +286,10 @@ static inline uint32_t read_u32_le(const uint8_t *p)
 
 static bool dfuse_check_range(uint8_t alt_setting, uint32_t addr, uint32_t len)
 {
-	const uint32_t base = (alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
-	const uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
+	const uint32_t base = usbd_dfu_get_area_base(alt_setting);//(alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+	const uint32_t size = usbd_dfu_get_area_size(alt_setting);//(alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
+//	const uint32_t base = (alt_setting == 1) ? FLASH_BOOT_BASE_ADDR : FLASH_APP_BASE_ADDR;
+//	const uint32_t size = (alt_setting == 1) ? FLASH_BOOT_SIZE : FLASH_APP_SIZE;
 
 	if (addr < base || (addr - base) + len > size)
 	{

@@ -410,20 +410,6 @@ static USBD_StatusTypeDef USBD_DFU_Setup(USBD_HandleTypeDef *pdev, const USBD_Se
   return ret;
 }
 
-uint_fast16_t
-usbd_dfu_get_xfer_size(uint_fast8_t alt)
-{
-	switch (alt)
-	{
-	default:
-	case 0: return USBD_DFU_FLASH_XFER_SIZE;
-	case 1: return USBD_DFU_FLASH_XFER_SIZE;
-#if WITHISBOOTLOADER && defined (USBD_DFU_RAM_XFER_SIZE)
-	case 2: return USBD_DFU_RAM_XFER_SIZE;
-#endif /* WITHISBOOTLOADER && defined (USBD_DFU_RAM_XFER_SIZE) */
-	}
-}
-
 /******************************************************************************
      DFU Class requests management
 ******************************************************************************/

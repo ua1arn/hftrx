@@ -670,6 +670,10 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком
 #endif
 
+uint_fast16_t usbd_dfu_get_xfer_size(uint_fast8_t alt);
+uint_fast32_t usbd_dfu_get_area_base(uint_fast8_t alt);
+uint_fast32_t usbd_dfu_get_area_size(uint_fast8_t alt);
+
 #if WITHUSESDCARD && WITHUSEEMMC
 #error Now eMMC and SDCARD not supported together
 #endif
