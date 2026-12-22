@@ -90,20 +90,20 @@ static uint8_t alloc_usb_address(usbh_host_t *host)
 }
 
 /* Weak default class driver stubs */
-__attribute__((weak)) bool usbh_hub_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
-__attribute__((weak)) void usbh_hub_disconnect(usbh_dev_t *dev) { (void)dev; }
+__WEAK bool usbh_hub_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
+__WEAK void usbh_hub_disconnect(usbh_dev_t *dev) { (void)dev; }
 
-__attribute__((weak)) bool usbh_uac_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
-__attribute__((weak)) void usbh_uac_disconnect(usbh_dev_t *dev) { (void)dev; }
+__WEAK bool usbh_uac_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
+__WEAK void usbh_uac_disconnect(usbh_dev_t *dev) { (void)dev; }
 
-__attribute__((weak)) bool usbh_bt_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
-__attribute__((weak)) void usbh_bt_disconnect(usbh_dev_t *dev) { (void)dev; }
+__WEAK bool usbh_bt_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
+__WEAK void usbh_bt_disconnect(usbh_dev_t *dev) { (void)dev; }
 
-__attribute__((weak)) bool usbh_hid_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
-__attribute__((weak)) void usbh_hid_disconnect(usbh_dev_t *dev) { (void)dev; }
+__WEAK bool usbh_hid_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
+__WEAK void usbh_hid_disconnect(usbh_dev_t *dev) { (void)dev; }
 
-__attribute__((weak)) bool usbh_msc_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
-__attribute__((weak)) void usbh_msc_disconnect(usbh_dev_t *dev) { (void)dev; }
+__WEAK bool usbh_msc_probe(usbh_dev_t *dev, const uint8_t *cfg_desc, uint16_t cfg_len) { (void)dev; (void)cfg_desc; (void)cfg_len; return false; }
+__WEAK void usbh_msc_disconnect(usbh_dev_t *dev) { (void)dev; }
 
 static void enum_step_cb(usbh_dev_t *dev, uint8_t ep_addr, usbh_xfer_status_t status, uint32_t actual_len, void *ctx);
 

@@ -40,13 +40,13 @@ typedef struct {
 static hftrx_bt_link_key_store_t link_key_store;
 static uint8_t                   link_key_db_initialized = 0;
 
-__attribute__((weak)) uint32_t hftrx_bt_nvm_read(void *dst, uint32_t max_len) {
+__WEAK uint32_t hftrx_bt_nvm_read(void *dst, uint32_t max_len) {
     (void)dst;
     (void)max_len;
     return 0u;
 }
 
-__attribute__((weak)) int hftrx_bt_nvm_write(const void *src, uint32_t len) {
+__WEAK int hftrx_bt_nvm_write(const void *src, uint32_t len) {
     (void)src;
     (void)len;
     return 0;

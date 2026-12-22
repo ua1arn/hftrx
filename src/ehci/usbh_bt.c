@@ -29,12 +29,12 @@ static uintptr_t g_sco_pcm_rx_cur   = 0;    // BT audio to radio out
 static uint32_t  g_sco_pcm_rx_off   = 0;
 
 /* Weak upper Bluetooth stack callbacks */
-__attribute__((weak)) void usbh_bt_on_attached(usbh_dev_t *dev) { (void)dev; }
-__attribute__((weak)) void usbh_bt_on_detached(void) {}
-__attribute__((weak)) void usbh_bt_on_cmd_sent(void) {}
-__attribute__((weak)) void usbh_bt_on_acl_sent(void) {}
-__attribute__((weak)) void usbh_bt_on_hci_event(const uint8_t *evt, uint32_t len) { (void)evt; (void)len; }
-__attribute__((weak)) void usbh_bt_on_acl_rx(const uint8_t *acl, uint32_t len) { (void)acl; (void)len; }
+__WEAK void usbh_bt_on_attached(usbh_dev_t *dev) { (void)dev; }
+__WEAK void usbh_bt_on_detached(void) {}
+__WEAK void usbh_bt_on_cmd_sent(void) {}
+__WEAK void usbh_bt_on_acl_sent(void) {}
+__WEAK void usbh_bt_on_hci_event(const uint8_t *evt, uint32_t len) { (void)evt; (void)len; }
+__WEAK void usbh_bt_on_acl_rx(const uint8_t *acl, uint32_t len) { (void)acl; (void)len; }
 
 static void bt_sco_reset_framing(void)
 {

@@ -97,11 +97,11 @@ static void spp_tx_reset(void) {
     spp_tx_tail = 0;
 }
 
-__attribute__((weak)) void hftrx_bt_cat_rx_char(uint8_t ch) {
+__WEAK void hftrx_bt_cat_rx_char(uint8_t ch) {
     (void)ch;
 }
 
-__attribute__((weak)) void hftrx_bt_cat_rx_buffer(const uint8_t *data, uint16_t len) {
+__WEAK void hftrx_bt_cat_rx_buffer(const uint8_t *data, uint16_t len) {
     for (uint16_t i = 0; i < len; ++i) {
         hftrx_bt_cat_rx_char(data[i]);
     }

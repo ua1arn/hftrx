@@ -976,7 +976,7 @@ typedef struct _Sv39_PTE_cfg {
 int RV_Sv39_Create_PageMapping(Sv39_PTE_cfg_t *cfg, uintptr_t *tlb_index, volatile uintptr_t *ttb0);
 
 /* allocate 4KB page table buffer */
-__attribute__((weak))
+__WEAK
 uint64_t *
 RV_Sv39_alloc_PageTable_buf(void)
 {

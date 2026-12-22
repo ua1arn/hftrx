@@ -55,7 +55,7 @@ typedef enum
 static usbh_uac_inst_t g_uac_pool[USBH_UAC_MAX_INSTANCES];
 
 /* Weak default audio bridge callbacks */
-__attribute__((weak)) void usbh_uac_on_rx_pcm(const uint8_t *pcm,
+__WEAK void usbh_uac_on_rx_pcm(const uint8_t *pcm,
         uint32_t bytes, uint8_t channels, uint8_t bit_res, uint32_t sample_rate)
 {
     (void) pcm;
@@ -65,7 +65,7 @@ __attribute__((weak)) void usbh_uac_on_rx_pcm(const uint8_t *pcm,
     (void) sample_rate;
 }
 
-__attribute__((weak)) uint32_t usbh_uac_on_tx_fill(uint8_t *pcm,
+__WEAK uint32_t usbh_uac_on_tx_fill(uint8_t *pcm,
         uint32_t req_bytes, uint8_t channels, uint8_t bit_res,
         uint32_t sample_rate)
 {

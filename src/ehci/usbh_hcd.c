@@ -12,12 +12,12 @@
 
 
 /* Weak hooks for usbh_core.c enumeration entry points */
-__attribute__((weak)) void usbh_core_on_device_attached(usbh_dev_t *dev)
+__WEAK void usbh_core_on_device_attached(usbh_dev_t *dev)
 {
     (void)dev;
 }
 
-__attribute__((weak)) void usbh_core_on_device_detached(usbh_dev_t *dev)
+__WEAK void usbh_core_on_device_detached(usbh_dev_t *dev)
 {
     (void)dev;
 }

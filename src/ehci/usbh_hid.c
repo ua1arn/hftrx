@@ -59,12 +59,12 @@ static const uint8_t hid_to_ascii[256][2] =
     [0x63] = { '.', '.' }
 };
 
-__attribute__((weak)) void usbh_hid_on_key_ascii(char ch)
+__WEAK void usbh_hid_on_key_ascii(char ch)
 {
     appsendchar(ch);
 }
 
-__attribute__((weak)) void usbh_hid_on_key_event(uint8_t modifier, uint8_t keycode, bool pressed, char ascii)
+__WEAK void usbh_hid_on_key_event(uint8_t modifier, uint8_t keycode, bool pressed, char ascii)
 {
     (void) modifier;
     (void) keycode;
@@ -73,7 +73,7 @@ __attribute__((weak)) void usbh_hid_on_key_event(uint8_t modifier, uint8_t keyco
     PRINTF("USBH Keyboard: modifier=0x%02X, keycode=0x%02X, pressed=0x%02X, ascii=0x%02X\n", (unsigned) modifier, (unsigned) keycode, (unsigned) pressed, (unsigned) ascii);
 }
 
-__attribute__((weak)) void usbh_hid_on_mouse_event(uint8_t buttons, int8_t dx,
+__WEAK void usbh_hid_on_mouse_event(uint8_t buttons, int8_t dx,
         int8_t dy, int8_t wheel)
 {
     const char l = (buttons & 0x01U) ? 'L' : '-';
@@ -83,7 +83,7 @@ __attribute__((weak)) void usbh_hid_on_mouse_event(uint8_t buttons, int8_t dx,
             (int) dy, (int) wheel);
 }
 
-__attribute__((weak)) void usbh_hid_on_consumer_report(const uint8_t *rep,
+__WEAK void usbh_hid_on_consumer_report(const uint8_t *rep,
         uint32_t len)
 {
     if (rep != NULL && len > 0)
