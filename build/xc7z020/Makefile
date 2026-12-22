@@ -121,17 +121,11 @@ include ../cmsis_dsp.mak
 
 ifeq (1, 0) 
 
-# rt-thread
-include ../rtthread.mak
-
 # lvgl
 include ../lvgl.mak
 
 # LuPng
 include ../lupng.mak
-
-# FreeRTOS
-include ../freertos.mak
 
 # btstack
 include ../btstack.mak

@@ -124,17 +124,11 @@ include ../cmsis.mak
 # cmsis-dsp
 include ../cmsis_dsp.mak
 
-# rt-thread
-include ../rtthread.mak
-
 # lvgl
 include ../lvgl.mak
 
 # LuPng
 include ../lupng.mak
-
-# FreeRTOS
-include ../freertos.mak
 
 # btstack
 include ../btstack.mak
