@@ -72,11 +72,11 @@ typedef struct {
 } emmc_idma_des_t;
 
 /* Cache-line aligned descriptor ring */
-static IDMA_RAM emmc_idma_des_t g_emmc_des[EMMC_IDMA_MAX_DES] __attribute__((aligned(64)));
+static IDMA_RAM emmc_idma_des_t g_emmc_des[EMMC_IDMA_MAX_DES] __ALIGNED(DCACHEROWSIZE);
 #endif
 
 /* Cache-line aligned 512-byte EXT_CSD buffer */
-static IDMA_RAM uint8_t g_emmc_ext_csd_buf[512] __attribute__((aligned(64)));
+static IDMA_RAM uint8_t g_emmc_ext_csd_buf[512] __ALIGNED(DCACHEROWSIZE);
 
 /* CSD TRAN_SPEED lookup tables per JEDEC eMMC Standard */
 static const uint32_t emmc_tran_speed_unit[8] = {

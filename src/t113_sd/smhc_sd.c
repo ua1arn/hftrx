@@ -67,11 +67,11 @@ typedef struct {
 } sd_idma_des_t;
 
 /* Cache-line aligned descriptor ring */
-static __NO_INIT sd_idma_des_t g_sd_des[SD_IDMA_MAX_DES] __attribute__((aligned(64)));
+static IDMA_RAM sd_idma_des_t g_sd_des[SD_IDMA_MAX_DES] __ALIGNED(DCACHEROWSIZE);
 #endif
 
 /* Cache-line aligned 64-byte CMD6 switch status buffer */
-static __NO_INIT uint8_t g_sd_switch_status[64] __attribute__((aligned(64)));
+static IDMA_RAM uint8_t g_sd_switch_status[64] __ALIGNED(DCACHEROWSIZE);
 
 /* CSD TRAN_SPEED lookup tables per SD Physical Layer Specification */
 static const uint32_t sd_tran_speed_unit[8] = {
