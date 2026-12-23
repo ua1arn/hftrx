@@ -22,6 +22,7 @@
 #define EMMC_IDMA_DES_LAST          (UINT32_C(1) << 2)
 #define EMMC_IDMA_DES_FIRST         (UINT32_C(1) << 3)
 #define EMMC_IDMA_DES_CHAIN         (UINT32_C(1) << 4)
+#define EMMC_IDMA_DES_CES           (UINT32_C(1) << 30)
 #define EMMC_IDMA_DES_OWN           (UINT32_C(1) << 31)
 
 /* SMHC_IDMAC register bits */
@@ -36,16 +37,21 @@
 #define EMMC_IDST_DU_INT            (UINT32_C(1) << 4)
 #define EMMC_IDST_CES_INT           (UINT32_C(1) << 5)
 #define EMMC_IDST_AIS_INT           (UINT32_C(1) << 9)
-#define EMMC_IDST_ERR_MASK          (EMMC_IDST_FBE_INT | EMMC_IDST_DU_INT | \
-                                     EMMC_IDST_CES_INT | EMMC_IDST_AIS_INT)
+/* Bit 5 (CES) mirrors card status flags from SMHC_RINTSTS; bus/descriptor errors are FBE | DU */
+#define EMMC_IDST_ERR_MASK          (EMMC_IDST_FBE_INT | EMMC_IDST_DU_INT)
 
 /* SMHC_CTYPE (Offset 0x000C) CARD_WID bits [1:0]: 00=1-bit, 01=4-bit, 1x=8-bit */
 #define EMMC_CTYPE_1BIT             UINT32_C(0)
 #define EMMC_CTYPE_4BIT             UINT32_C(1)
 #define EMMC_CTYPE_8BIT             UINT32_C(2)
 
-/* On T507-H SMHC2 RX, bit 15 (0x8000) fires alongside DATA_OVER even on valid CRC16 reads */
+/* In SMHC_RINTSTS on T507-H SMHC2, bit 15 (0x8000) fires on valid RX completion */
 #define EMMC_INT_RX_ERR_MASK        (EMMC_INT_ERR_MASK & ~EMMC_INT_END_BIT_ERR)
+/* On T507-H SMHC2 TX, bit 7 (0x0080) fires alongside TX_DATA_REQ / DATA_OVER even on valid write */
+#define EMMC_INT_TX_ERR_MASK        (EMMC_INT_ERR_MASK & ~EMMC_INT_DATA_CRC_ERR)
+/* Command phase errors only (data errors are checked after transfer completes) */
+#define EMMC_INT_CMD_ERR_MASK       (EMMC_INT_RESP_ERR | EMMC_INT_RESP_CRC_ERR | \
+                                     EMMC_INT_RESP_TIMEOUT | EMMC_INT_HARD_W_LOCK)
 
 typedef struct {
     uint32_t config;
@@ -157,6 +163,36 @@ static bool emmc_set_clock(emmc_t * const emmc, uint32_t target_hz)
     return true;
 }
 
+/* Abort an interrupted transfer and issue CMD12 so card returns to TRAN state */
+static void emmc_abort_transfer(const emmc_t * const emmc, const bool send_cmd12)
+{
+    SMHC_TypeDef * const regs = emmc->instance;
+
+    regs->SMHC_IDST = UINT32_C(0xFFFFFFFF);
+    regs->SMHC_IDIE = UINT32_C(0);
+    regs->SMHC_IDMAC = EMMC_DMAC_IDMAC_RST;
+    (void)local_wait32mask(&regs->SMHC_IDMAC, EMMC_DMAC_IDMAC_RST, UINT32_C(0), 50);
+    regs->SMHC_IDMAC = UINT32_C(0);
+
+    regs->SMHC_CTRL &= ~EMMC_DMA_EN;
+    regs->SMHC_CTRL |= (EMMC_FIFO_RST | EMMC_DMA_RST);
+    (void)local_wait32mask(&regs->SMHC_CTRL, EMMC_FIFO_RST | EMMC_DMA_RST, UINT32_C(0), 50);
+
+    if (send_cmd12)
+    {
+        regs->SMHC_RINTSTS = UINT32_C(0xFFFFFFFF);
+        regs->SMHC_CMDARG = UINT32_C(0);
+        regs->SMHC_CMD = (MMC_CMD12_STOP_TRANSMISSION & UINT32_C(0x3F)) |
+                         EMMC_RESP_EXPIRE | EMMC_CHK_RESP_CRC |
+                         EMMC_STOP_ABORT_CMD | EMMC_START;
+        (void)local_wait32mask(&regs->SMHC_CMD, EMMC_START, UINT32_C(0), 50);
+        (void)local_wait32mask(&regs->SMHC_RINTSTS, EMMC_INT_CMD_DONE, EMMC_INT_CMD_DONE, 50);
+    }
+
+    regs->SMHC_IDST = UINT32_C(0xFFFFFFFF);
+    regs->SMHC_RINTSTS = UINT32_C(0xFFFFFFFF);
+}
+
 /* Issue a standard command and optionally capture response registers */
 static bool emmc_send_cmd(const emmc_t * const emmc, const uint32_t cmd_idx,
         const uint32_t arg, const uint32_t flags, uint32_t * const resp)
@@ -182,9 +218,8 @@ static bool emmc_send_cmd(const emmc_t * const emmc, const uint32_t cmd_idx,
         return false;
     }
 
-    const uint32_t cmd_err_mask = (((flags & EMMC_DATA_EXPIRE) != UINT32_C(0)) &&
-                                   ((flags & EMMC_WRITE) == UINT32_C(0)))
-        ? EMMC_INT_RX_ERR_MASK
+    const uint32_t cmd_err_mask = ((flags & EMMC_DATA_EXPIRE) != UINT32_C(0))
+        ? EMMC_INT_CMD_ERR_MASK
         : EMMC_INT_ERR_MASK;
 
     uint32_t rint_raw = UINT32_C(0);
@@ -241,6 +276,7 @@ static bool emmc_idma_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
 {
     SMHC_TypeDef * const regs = emmc->instance;
     const uintptr_t base_addr = (uintptr_t)buf;
+    const bool has_auto_stop = (extra_flags & EMMC_AUTO_STOP) != UINT32_C(0);
 
     if ((total_bytes == UINT32_C(0)) || ((base_addr & UINT32_C(0x03)) != UINT32_C(0)))
     {
@@ -329,15 +365,15 @@ static bool emmc_idma_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
     uint32_t resp = UINT32_C(0);
     if (!emmc_send_cmd(emmc, cmd_idx, arg, flags, &resp))
     {
-        regs->SMHC_IDST = UINT32_C(0xFFFFFFFF);
-        regs->SMHC_IDIE = UINT32_C(0);
-        regs->SMHC_IDMAC = UINT32_C(0);
-        regs->SMHC_CTRL &= ~EMMC_DMA_EN;
+        emmc_abort_transfer(emmc, has_auto_stop);
         TP();
         return false;
     }
 
-    const uint32_t err_mask = is_write ? EMMC_INT_ERR_MASK : EMMC_INT_RX_ERR_MASK;
+    const uint32_t done_bits = has_auto_stop
+        ? (EMMC_INT_DATA_OVER | EMMC_INT_AUTO_CMD_DONE)
+        : EMMC_INT_DATA_OVER;
+    const uint32_t err_mask = is_write ? EMMC_INT_TX_ERR_MASK : EMMC_INT_RX_ERR_MASK;
     const uint32_t dma_done_bit = is_write ? EMMC_IDST_TX_INT : EMMC_IDST_RX_INT;
 
     uint32_t rint_raw = UINT32_C(0);
@@ -355,7 +391,7 @@ static bool emmc_idma_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
         {
             break;
         }
-        if ((rint_raw & EMMC_INT_DATA_OVER) != UINT32_C(0))
+        if ((rint_raw & done_bits) == done_bits)
         {
             data_ok = true;
         }
@@ -391,6 +427,7 @@ static bool emmc_idma_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
                (unsigned)stat_raw,
                (unsigned)dlba_raw,
                (unsigned)g_emmc_des[des_count - UINT32_C(1)].config);
+        emmc_abort_transfer(emmc, has_auto_stop);
         TP();
         return false;
     }
