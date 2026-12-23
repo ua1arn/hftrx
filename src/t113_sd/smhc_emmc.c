@@ -113,14 +113,9 @@ static void emmc_parse_csd(emmc_t * const emmc)
 }
 
 /* Update SMHC2 internal clock divider and apply new bus frequency */
-static bool emmc_set_clock(emmc_t * const emmc, uint32_t target_hz)
+static bool emmc_set_clock(emmc_t * const emmc, const uint32_t target_hz)
 {
     SMHC_TypeDef * const regs = emmc->instance;
-
-    if (target_hz > UINT32_C(4000000))
-    {
-        target_hz = UINT32_C(4000000);
-    }
 
     /* Account for New Timing Mode pre-divider if active in SMHC_NTSR */
     const uint32_t pre_div = ((regs->SMHC_NTSR & (UINT32_C(1) << 31)) != UINT32_C(0)) ? UINT32_C(4) : UINT32_C(2);
@@ -678,7 +673,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
         }
     }
 
-    /* Switch to operating clock frequency (clamped to 4 MHz inside emmc_set_clock) */
+    /* Switch to 25 MHz operating clock frequency */
     if (!emmc_set_clock(emmc, UINT32_C(25000000)))
     {
         emmc->instance = NULL;
