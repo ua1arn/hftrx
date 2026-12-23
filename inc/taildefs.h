@@ -333,6 +333,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA	//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_STM32MP1
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -347,6 +348,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_A64
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -361,6 +363,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_T507
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -375,6 +378,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_A733
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -389,6 +393,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_A133
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -403,6 +408,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_T113
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -417,6 +423,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_T153
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -431,6 +438,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_H3
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -445,6 +453,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_V3S
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -459,6 +468,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_VM14
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -473,6 +483,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_F133
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -487,6 +498,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_XC7Z
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -501,6 +513,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif (CPUSTYLE_STM32H7XX)
 	//	ITCMRAM (rwx) : ORIGIN = 0x00000000, LENGTH = 64K	/* ITCMRAM-RAM */
@@ -522,6 +535,8 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		__attribute__((section(".ram_d1"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".vram")))
+	#define IDMA_RAM __attribute__((section(".ram_d1")))
 
 #elif (CPUSTYLE_STM32F7XX) && WITHSDRAMHW
 //	#pragma name .data .sdramdata
@@ -539,6 +554,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			__attribute__((section(".sdramdata"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM __attribute__((section(".sdramdata")))
 
 #elif (CPUSTYLE_STM32F7XX)
 	#define VTRATTR	__attribute__ ((section("vtable"), used, aligned(256 * 4)))
@@ -554,6 +570,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".sdram"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM //__attribute__((section(".sdramdata")))
 
 #elif CPUSTYLE_STM32F4XX && (defined (STM32F429xx) || defined(STM32F407xx))
 	#define VTRATTR	__attribute__ ((section("vtable"), used, aligned(256 * 4)))
@@ -569,6 +586,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA	//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM //__attribute__((section(".sdramdata")))
 
 #elif CPUSTYLE_STM32F4XX
 	#define VTRATTR	__attribute__ ((section("vtable"), used, aligned(256 * 4)))
@@ -584,6 +602,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA	//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM //__attribute__((section(".sdramdata")))
 
 #elif CPUSTYLE_STM32L0XX
 	#define VTRATTR	__attribute__ ((section("vtable"), used, aligned(256 * 4)))
@@ -599,6 +618,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA	//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM //__attribute__((section(".sdramdata")))
 
 #elif CPUSTYLE_RK356X
 	#define RAMFUNC_NONILINE ////__attribute__((__section__(".itcm"), noinline))
@@ -613,7 +633,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA		//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC __attribute__((section(".ramnc")))
-
+	#define IDMA_RAM __attribute__((section(".vram")))
 
 #elif CPUSTYLE_ARM && 0
 
@@ -630,6 +650,7 @@ void InitializeIrql(IRQL_t newIRQL);
 	#define RAMBIGDTCM_MDMA	//__attribute__((section(".dtcm"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			//__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
+	#define IDMA_RAM //__attribute__((section(".vram")))
 
 #else
 

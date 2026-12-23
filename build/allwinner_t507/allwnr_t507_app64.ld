@@ -171,6 +171,8 @@ SECTIONS
 	{
 		__bss_start__ = .;
 		. = ALIGN(64);
+		*(.vram*)
+		*(.framebuff*)
 		*(.sbss*)
 		*(.gnu.linkonce.sb.*)
 		*(.bss .bss.*)
@@ -180,7 +182,7 @@ SECTIONS
 		__bss_end__ = .;
 		LONG(0xDEADBEEF)
 	} > RAM
-
+	
 	.noinit (NOLOAD):
 	{
 		. = ALIGN(64);
