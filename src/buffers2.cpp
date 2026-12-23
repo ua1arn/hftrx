@@ -40,7 +40,6 @@ static const unsigned SKIPSAMPLES_USB = 5000;	// раз в 5000 сэмплов �
 static const unsigned SKIPSAMPLES_ETH = 5000;	// раз в 5000 сэмплов добавление/удаление одного сэмпла
 
 static const unsigned SKIPSAMPLES_NOSLIPPING = 5;	//
-static uintptr_t getfilled_dmabuffer16tx(void);
 
 #if HARDWARE_NCORES > 2
 
@@ -1230,23 +1229,6 @@ static unsigned getcbf_dmabuffer16rx(aubufv_t * b, FLOAT_t * dest)
 #endif
 	return DMABUFFSTEP16RX;
 }
-
-// Возвращает количество элементов буфера, обработанных за вызов
-static unsigned putcbf_dmabuffer16tx(aubufv_t * b, FLOAT_t ch0, FLOAT_t ch1, int32_t v3)
-{
-	b [DMABUFF16TX_LEFT] = adpt_output(& afcodectx, ch0);
-	b [DMABUFF16TX_RIGHT] = adpt_output(& afcodectx, ch1);
-	return DMABUFFSTEP16TX;
-}
-
-// Возвращает количество элементов буфера, обработанных за вызов
-//static unsigned putcbf_dmabuffer16rx(aubufv_t * b, FLOAT_t ch0, FLOAT_t ch1)
-//{
-//	b [DMABUFF16RX_LEFT] = adpt_output(& afcodecrx, ch0);
-//	b [DMABUFF16RX_RIGHT] = adpt_output(& afcodecrx, ch1);
-//	return DMABUFFSTEP16RX;
-//}
-
 // Возвращает количество элементов буфера, обработанных за вызов
 static unsigned putcbf_dmabuffer16rx_raw(aubufv_t * b, aubufv_t ch0, aubufv_t ch1)
 {
@@ -1259,11 +1241,6 @@ static unsigned putcbf_dmabuffer16rx_raw(aubufv_t * b, aubufv_t ch0, aubufv_t ch
 uint_fast8_t elfetch_dmabuffer16rx(FLOAT_t * dest)
 {
 	return codec16rx.fetchdata(dest, getcbf_dmabuffer16rx);
-}
-
-void elfill_dmabuffer16tx(FLOAT_t ch0, FLOAT_t ch1)
-{
-	codec16tx.savedata(ch0, ch1, 0, putcbf_dmabuffer16tx);
 }
 
 /* Перенос из FPGA PIPE в формируемый буфер виртуального кодекв */
@@ -1301,52 +1278,12 @@ void release_dmabuffer16tx(uintptr_t addr)
 	codec16tx.release_buffer(p);
 }
 
-// open for EHCI
 static void save_dmabuffer16tx(uintptr_t addr)
 {
 	ASSERT(addr);
 	voice16tx_t * const p = CONTAINING_RECORD(addr, voice16tx_t, buff);
 	codec16tx.save_readybuffer(p);
 }
-
-const buf_vtable_t dmabuffer16tx_vtable =
-{
-	allocate_dmabuffer16tx,
-	getfilled_dmabuffer16tx,
-	release_dmabuffer16tx,
-	save_dmabuffer16tx,
-	cachesize_dmabuffer16tx,
-	datasize_dmabuffer16tx,
-	voice16tx_t::ss,
-	"dmabuffer16tx_vtable"
-};
-
-///////////////
-
-static void dsp_loopback(unsigned nsamples)
-{
-	enum { L = 0, R = 1 };
-
-	// Требуется обработать указанное количество сэмплов
-	while (nsamples --)
-	{
-		FLOAT_t v [2];
-
-#if WITHUSBHW && WITHUSBUACOUT && defined (WITHUSBHW_DEVICE)
-		// Канал от USB в наушники
-		if (elfetch_dmabufferuacout48(v))
-			elfill_dmabuffer16tx(v [L], v [R]);
-#endif
-
-#if WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE)
-		// Канал от микрофона в USB
-		if (elfetch_dmabuffer16rx(v))
-			recordsampleUAC(v [L], v [R]);
-#endif
-
-	}
-}
-
 
 // can not be zero
 static uintptr_t getfilled_dmabuffer16tx(void)
@@ -1372,6 +1309,59 @@ static uintptr_t getfilled_dmabuffer16tx(void)
 #endif
 
 	return (uintptr_t) dest->buff;
+}
+
+const buf_vtable_t dmabuffer16tx_vtable =
+{
+	allocate_dmabuffer16tx,
+	getfilled_dmabuffer16tx,
+	release_dmabuffer16tx,
+	save_dmabuffer16tx,
+	cachesize_dmabuffer16tx,
+	datasize_dmabuffer16tx,
+	voice16tx_t::ss,
+	"dmabuffer16tx_vtable"
+};
+
+// Возвращает количество элементов буфера, обработанных за вызов
+static unsigned putcbf_dmabuffer16tx(aubufv_t * b, FLOAT_t ch0, FLOAT_t ch1, int32_t v3)
+{
+	(void) v3;
+	b [DMABUFF16TX_LEFT] = adpt_output(& afcodectx, ch0);
+	b [DMABUFF16TX_RIGHT] = adpt_output(& afcodectx, ch1);
+	return DMABUFFSTEP16TX;
+}
+
+void elfill_dmabuffer16tx(FLOAT_t ch0, FLOAT_t ch1)
+{
+	codec16tx.savedata(ch0, ch1, 0, putcbf_dmabuffer16tx);
+}
+
+
+///////////////
+
+static void dsp_loopback(unsigned nsamples)
+{
+	enum { L = 0, R = 1 };
+
+	// Требуется обработать указанное количество сэмплов
+	while (nsamples --)
+	{
+		FLOAT_t v [2];
+
+#if WITHUSBHW && WITHUSBUACOUT && defined (WITHUSBHW_DEVICE)
+		// Канал от USB в наушники
+		if (elfetch_dmabufferuacout48(v))
+			elfill_dmabuffer16tx(v [L], v [R]);
+#endif
+
+#if WITHUSBHW && WITHUSBUACIN && defined (WITHUSBHW_DEVICE)
+		// Канал от микрофона в USB
+		if (elfetch_dmabuffer16rx(v))
+			recordsampleUAC(v [L], v [R]);
+#endif
+
+	}
 }
 #endif /* defined CODEC1_TYPE */
 
