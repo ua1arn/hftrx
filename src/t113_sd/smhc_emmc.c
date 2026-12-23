@@ -10,7 +10,7 @@
 
 /* Select data transfer mode: 1 = IDMA, 0 = CPU PIO */
 #ifndef EMMC_USE_IDMA
-#define EMMC_USE_IDMA               0//1
+#define EMMC_USE_IDMA              (! WITHISBOOTLOADER)// 1
 #endif
 
 #if EMMC_USE_IDMA
@@ -45,6 +45,9 @@
 #define EMMC_IDST_AIS_INT           (UINT32_C(1) << 9)
 /* Bit 5 (CES) mirrors card status flags from SMHC_RINTSTS; bus/descriptor errors are FBE | DU */
 #define EMMC_IDST_ERR_MASK          (EMMC_IDST_FBE_INT | EMMC_IDST_DU_INT)
+#else
+/* Tight spin limit for PIO FIFO status polling (avoids 1 ms sleep inside FIFO loop) */
+#define EMMC_PIO_FIFO_SPIN_MAX      UINT32_C(2000000)
 #endif
 
 /* SMHC_CTYPE (Offset 0x000C) CARD_WID bits [1:0]: 00=1-bit, 01=4-bit, 1x=8-bit */
@@ -453,7 +456,7 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
     return true;
 }
 #else
-/* Run a CPU PIO data transfer through SMHC_FIFO (32-bit aligned buffer) */
+/* Run a tight-polled CPU PIO data transfer through SMHC_FIFO (32-bit aligned buffer) */
 static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx,
         const uint32_t arg, const uint32_t extra_flags, void * const buf,
         const uint32_t total_bytes, const bool is_write, const uint32_t timeout_ms)
@@ -504,13 +507,15 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
     if (is_write)
     {
         const uint32_t * const src = (const uint32_t *)buf;
+        uint32_t spin = UINT32_C(0);
         while (words_done < total_words)
         {
-            if (local_wait32mask(&regs->SMHC_STATUS, EMMC_STATUS_FIFO_FULL, UINT32_C(0), timeout_ms) != 0)
+            const uint32_t status = regs->SMHC_STATUS;
+            if ((status & EMMC_STATUS_FIFO_FULL) == UINT32_C(0))
             {
-                emmc_abort_transfer(emmc, has_auto_stop);
-                TP();
-                return false;
+                regs->SMHC_FIFO = src[words_done++];
+                spin = UINT32_C(0);
+                continue;
             }
             if ((regs->SMHC_RINTSTS & err_mask) != UINT32_C(0))
             {
@@ -518,48 +523,55 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
                 TP();
                 return false;
             }
-            while (((regs->SMHC_STATUS & EMMC_STATUS_FIFO_FULL) == UINT32_C(0)) &&
-                   (words_done < total_words))
+            spin++;
+            if (spin >= EMMC_PIO_FIFO_SPIN_MAX)
             {
-                regs->SMHC_FIFO = src[words_done++];
+                emmc_abort_transfer(emmc, has_auto_stop);
+                TP();
+                return false;
             }
         }
     }
     else
     {
         uint32_t * const dst = (uint32_t *)buf;
+        uint32_t spin = UINT32_C(0);
         while (words_done < total_words)
         {
-            if (local_wait32mask(&regs->SMHC_STATUS, EMMC_STATUS_FIFO_EMPTY, UINT32_C(0), timeout_ms) != 0)
+            const uint32_t status = regs->SMHC_STATUS;
+            if ((status & EMMC_STATUS_FIFO_EMPTY) == UINT32_C(0))
             {
-                PRINTF("PIO RX empty timeout cmd=%u arg=0x%08X RINT=0x%08X STAT=0x%08X words=%u/%u\n",
-                       (unsigned)cmd_idx,
-                       (unsigned)arg,
-                       (unsigned)regs->SMHC_RINTSTS,
-                       (unsigned)regs->SMHC_STATUS,
-                       (unsigned)words_done,
-                       (unsigned)total_words);
-                emmc_abort_transfer(emmc, has_auto_stop);
-                TP();
-                return false;
+                dst[words_done++] = regs->SMHC_FIFO;
+                spin = UINT32_C(0);
+                continue;
             }
-            if ((regs->SMHC_RINTSTS & err_mask) != UINT32_C(0))
+            const uint32_t rint_cur = regs->SMHC_RINTSTS;
+            if ((rint_cur & err_mask) != UINT32_C(0))
             {
                 PRINTF("PIO RX err cmd=%u arg=0x%08X RINT=0x%08X STAT=0x%08X words=%u/%u\n",
                        (unsigned)cmd_idx,
                        (unsigned)arg,
-                       (unsigned)regs->SMHC_RINTSTS,
-                       (unsigned)regs->SMHC_STATUS,
+                       (unsigned)rint_cur,
+                       (unsigned)status,
                        (unsigned)words_done,
                        (unsigned)total_words);
                 emmc_abort_transfer(emmc, has_auto_stop);
                 TP();
                 return false;
             }
-            while (((regs->SMHC_STATUS & EMMC_STATUS_FIFO_EMPTY) == UINT32_C(0)) &&
-                   (words_done < total_words))
+            spin++;
+            if (spin >= EMMC_PIO_FIFO_SPIN_MAX)
             {
-                dst[words_done++] = regs->SMHC_FIFO;
+                PRINTF("PIO RX empty timeout cmd=%u arg=0x%08X RINT=0x%08X STAT=0x%08X words=%u/%u\n",
+                       (unsigned)cmd_idx,
+                       (unsigned)arg,
+                       (unsigned)rint_cur,
+                       (unsigned)status,
+                       (unsigned)words_done,
+                       (unsigned)total_words);
+                emmc_abort_transfer(emmc, has_auto_stop);
+                TP();
+                return false;
             }
         }
     }
@@ -706,7 +718,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
         return false;
     }
 
-    /* Configure IDMAC (EMMC_FIFO_AC_MOD=0) or CPU PIO (EMMC_FIFO_AC_MOD=1) and SMHC2 reset defaults */
+    /* Configure IDMAC (EMMC_FIFO_AC_MOD=0) or CPU PIO (EMMC_FIFO_AC_MOD=1) and SMHC2 thresholds */
 #if EMMC_USE_IDMA
     instance->SMHC_CTRL = UINT32_C(0);
 #else
@@ -719,6 +731,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     instance->SMHC_INTMASK = UINT32_C(0);
     instance->SMHC_IDST = UINT32_C(0xFFFFFFFF);
     instance->SMHC_IDIE = UINT32_C(0);
+#if EMMC_USE_IDMA
     instance->SMHC_FIFOTH = UINT32_C(0x300F00F0);
 #if defined SMHC2 && 1
     if (instance == SMHC2)
@@ -727,6 +740,18 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
         instance->SMHC_SFC = UINT32_C(0x00000006);
         instance->SMHC_CSDC = UINT32_C(0x00000003);
     }
+#endif
+#else
+    instance->SMHC_FIFOTH = (UINT32_C(2) << 28) | (UINT32_C(15) << 16) | UINT32_C(16);
+#if defined SMHC2 && 1
+    if (instance == SMHC2)
+    {
+        /* Enable 512-byte read threshold (CARD_RD_THLD_ENB) so card clock gates instead of overflowing FIFO */
+        instance->SMHC_THLD = (UINT32_C(512) << 16) | (UINT32_C(1) << 0);
+        instance->SMHC_SFC = UINT32_C(0x00000006);
+        instance->SMHC_CSDC = UINT32_C(0x00000003);
+    }
+#endif
 #endif
 
     /* Set identification clock frequency to 400 kHz */
@@ -889,8 +914,7 @@ bool emmc_read_blocks(const emmc_t * const emmc, const uint32_t sector,
 #if EMMC_USE_IDMA
     const uint32_t max_sectors = (EMMC_IDMA_MAX_DES * EMMC_IDMA_MAX_DES_BYTES) / UINT32_C(512);
 #else
-    /* Single-block CMD17 per sector avoids premature DATA_OVER with 512-byte SMHC_BLKSIZ in PIO mode */
-    const uint32_t max_sectors = UINT32_C(1);
+    const uint32_t max_sectors = 1;//UINT32_C(256);
 #endif
     uint8_t *dst = (uint8_t *)buf;
     uint32_t cur_sector = sector;
@@ -935,8 +959,7 @@ bool emmc_write_blocks(const emmc_t * const emmc, const uint32_t sector,
 #if EMMC_USE_IDMA
     const uint32_t max_sectors = (EMMC_IDMA_MAX_DES * EMMC_IDMA_MAX_DES_BYTES) / UINT32_C(512);
 #else
-    /* Single-block CMD24 per sector in PIO mode */
-    const uint32_t max_sectors = UINT32_C(1);
+    const uint32_t max_sectors = 1;//UINT32_C(256);
 #endif
     const uint8_t *src = (const uint8_t *)buf;
     uint32_t cur_sector = sector;
