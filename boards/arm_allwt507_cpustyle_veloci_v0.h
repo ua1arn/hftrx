@@ -760,19 +760,29 @@
 	#define WITHSDHCHW1P8V	1	/* 1.8 volt interface - ALDO1 powered VCC-PC */
 
 	#define HARDWARE_SDIO_INITIALIZE() do { \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 6, GPIO_CFG_AF3);	/* PC6 - SDC2_CMD	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 5, GPIO_CFG_AF3);	/* PC5 - SDC2_CLK	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 10, GPIO_CFG_AF3);	/* PC10 - SDC2_D0	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 13, GPIO_CFG_AF3);	/* PC13 - SDC2_D1	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 15, GPIO_CFG_AF3);	/* PC15 - SDC2_D2	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 8, GPIO_CFG_AF3);	/* PC8 - SDC2_D3	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 9, GPIO_CFG_AF3);	/* PC9 - SDC2_D4	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 11, GPIO_CFG_AF3);	/* PC11 - SDC2_D5	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 14, GPIO_CFG_AF3);	/* PC14 - SDC2_D6	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 16, GPIO_CFG_AF3);	/* PC16 - SDC2_D7	*/ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 0, GPIO_CFG_AF3); /* PC0 - SDC2_DS */ \
-		arm_hardware_pioc_altfn20(UINT32_C(1) << 1, GPIO_CFG_AF3); /* PC1 - SDC2_RST */ \
-		arm_hardware_piof_updown(UINT32_C(1) << 10, 1 * UINT32_C(1) << 6, 0 * UINT32_C(1) << 6);	/* PC10 - SDC2_D0	*/ \
+		/* Set PC domain (bit 2, matching PIO_POW_VAL = 0x44) withstand voltage mode to 1.8V */ \
+		GPIOBLOCK->PIO_POW_MOD_SEL |= (UINT32_C(1) << 2); \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 6, GPIO_CFG_AF3);	/* PC6 - SDC2_CMD	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 5, GPIO_CFG_AF3);	/* PC5 - SDC2_CLK	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 10, GPIO_CFG_AF3);	/* PC10 - SDC2_D0	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 13, GPIO_CFG_AF3);	/* PC13 - SDC2_D1	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 15, GPIO_CFG_AF3);	/* PC15 - SDC2_D2	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 8, GPIO_CFG_AF3);	/* PC8 - SDC2_D3	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 9, GPIO_CFG_AF3);	/* PC9 - SDC2_D4	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 11, GPIO_CFG_AF3);	/* PC11 - SDC2_D5	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 14, GPIO_CFG_AF3);	/* PC14 - SDC2_D6	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 16, GPIO_CFG_AF3);	/* PC16 - SDC2_D7	*/ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 0, GPIO_CFG_AF3); /* PC0 - SDC2_DS */ \
+		arm_hardware_pioc_altfn50(UINT32_C(1) << 1, GPIO_CFG_AF3); /* PC1 - SDC2_RST */ \
+		arm_hardware_piof_updown(UINT32_C(1) << 5, 1 * UINT32_C(1) << 5, 0); \
+		arm_hardware_piof_updown(UINT32_C(1) << 10, 1 * UINT32_C(1) << 10, 0);	/* PC10 - SDC2_D0	*/ \
+		arm_hardware_piof_updown(UINT32_C(1) << 13, 1 * UINT32_C(1) << 13, 0); \
+		arm_hardware_piof_updown(UINT32_C(1) << 15, 1 * UINT32_C(1) << 15, 0); \
+		arm_hardware_piof_updown(UINT32_C(1) << 8, 1 * UINT32_C(1) << 8, 0); \
+		arm_hardware_piof_updown(UINT32_C(1) << 9, 1 * UINT32_C(1) << 9, 0); \
+		arm_hardware_piof_updown(UINT32_C(1) << 11, 1 * UINT32_C(1) << 11, 0); \
+		arm_hardware_piof_updown(UINT32_C(1) << 14, 1 * UINT32_C(1) << 14, 0); \
+		arm_hardware_piof_updown(UINT32_C(1) << 16, 1 * UINT32_C(1) << 16, 0); \
 		arm_hardware_piof_updown(UINT32_C(1) << 6, 1 * UINT32_C(1) << 6, 0 * UINT32_C(1) << 6);	/* PC6 - SDC2_CMD	*/ \
 	} while (0)
 	/* отключить процессор от SD карты - чтобы при выполнении power cycle не возникало фантомное питание через сигналы управления. */
