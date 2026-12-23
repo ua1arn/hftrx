@@ -26,8 +26,8 @@
 	#define BUFOVERSIZE 1
 #endif /* BUFOVERSIZE */
 
-//#undef RAMNC
-//#define RAMNC
+#undef RAMNC
+#define RAMNC
 #define RAMNCRX RAMNC	// память буферов приёма откуда-либо
 #define RAMNCTX RAMNC	// память буферов передачи куда-либо
 
