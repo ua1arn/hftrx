@@ -542,14 +542,8 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     emmc->capacity_bytes = UINT64_C(0);
     emmc->sector_count = UINT64_C(0);
 
-#if defined SMHC2 && 1
-    if (instance == SMHC2)
-    {
-        /* Configure Port C power domain (bit 2) for 1.8V I/O withstand mode */
-        GPIOBLOCK->PIO_POW_MOD_SEL |= (UINT32_C(1) << 2);
-        GPIOBLOCK->PIO_POW_MS_CTL |= (UINT32_C(1) << 2);
-    }
-#endif
+    PRINTF("GPIOBLOCK->PIO_POW_MOD_SEL=0x%08X, GPIOBLOCK->PIO_POW_MS_CTL=0x%08X\n", GPIOBLOCK->PIO_POW_MOD_SEL, GPIOBLOCK->PIO_POW_MS_CTL);
+
 
     /* Hardware reset eMMC chip via SMHC_HWRST pin if routed */
     instance->SMHC_HWRST = UINT32_C(0);

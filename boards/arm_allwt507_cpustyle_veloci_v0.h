@@ -762,6 +762,7 @@
 	#define HARDWARE_SDIO_INITIALIZE() do { \
 		/* Set PC domain (bit 2, matching PIO_POW_VAL = 0x44) withstand voltage mode to 1.8V */ \
 		GPIOBLOCK->PIO_POW_MOD_SEL |= (UINT32_C(1) << 2); \
+        GPIOBLOCK->PIO_POW_MS_CTL |= (UINT32_C(1) << 2); \
 		arm_hardware_pioc_altfn50(UINT32_C(1) << 6, GPIO_CFG_AF3);	/* PC6 - SDC2_CMD	*/ \
 		arm_hardware_pioc_altfn50(UINT32_C(1) << 5, GPIO_CFG_AF3);	/* PC5 - SDC2_CLK	*/ \
 		arm_hardware_pioc_altfn50(UINT32_C(1) << 10, GPIO_CFG_AF3);	/* PC10 - SDC2_D0	*/ \
