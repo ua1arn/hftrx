@@ -1,8 +1,32 @@
 #include "hardware.h"
-#if WITHUSESDCARD && WITHSDHCHW
-#if CPUSTYLE_ALLWINNER
 #include "formats.h"
 #include "clocks.h"
+
+
+static int multisectorWriteProblems(unsigned count)
+{
+#if CPUSTYLE_STM32H7XX || CPUSTYLE_STM32MP1 || CPUSTYLE_XC7Z
+	if (count > 1)
+	{
+		return 1;
+	}
+#endif /* CPUSTYLE_XXX */
+	return 0;
+}
+
+static int multisectorReadProblems(unsigned count)
+{
+#if CPUSTYLE_STM32H7XX || CPUSTYLE_STM32MP1
+	if (count > 1)
+	{
+		return 1;
+	}
+#endif /* CPUSTYLE_XXX */
+	return 0;
+}
+
+#if WITHUSESDCARD && WITHSDHCHW
+#if CPUSTYLE_ALLWINNER
 #include "smhc_sd.h"
 #include "sdcard.h"
 #include <string.h>
@@ -102,28 +126,6 @@ DRESULT SD_disk_read(
 {
 	sector += USERFIRSTSBLOCK;
 	return sd_read_blocks(&sdhci0, sector, count, buff) ? RES_OK : RES_ERROR;
-}
-
-static int multisectorWriteProblems(UINT count)
-{
-#if CPUSTYLE_STM32H7XX || CPUSTYLE_STM32MP1 || CPUSTYLE_XC7Z
-	if (count > 1)
-	{
-		return 1;
-	}
-#endif /* CPUSTYLE_XXX */
-	return 0;
-}
-
-static int multisectorReadProblems(UINT count)
-{
-#if CPUSTYLE_STM32H7XX || CPUSTYLE_STM32MP1
-	if (count > 1)
-	{
-		return 1;
-	}
-#endif /* CPUSTYLE_XXX */
-	return 0;
 }
 
 /* Handle unaligned or cache-line-unsafe write buffers */
@@ -231,7 +233,22 @@ const struct drvfunc SD_drvfunc =
 	SD_Get_Block_Size,
 };
 
-#if 1
+
+void sdcardhw_initialize(void)
+{
+	HARDWARE_SDIOSENSE_INITIALIZE();
+	HARDWARE_SDIOPOWER_INITIALIZE();
+}
+
+#endif // CPUSTYLE_ALLWINNER
+#endif
+
+#if WITHUSEEMMC && WITHSDHCHW
+
+#if CPUSTYLE_ALLWINNER
+
+#include "sdcard.h"
+#include <string.h>
 
 
 #include "smhc_emmc.h"
@@ -412,13 +429,11 @@ const struct drvfunc EMMC_drvfunc =
 	EMMC_Get_Block_Size,
 };
 
-#endif
-
-
 void sdcardhw_initialize(void)
 {
 	HARDWARE_SDIOSENSE_INITIALIZE();
 	HARDWARE_SDIOPOWER_INITIALIZE();
 }
+
 #endif
-#endif /* WITHUSESDCARD && WITHSDHCHW */
+#endif
