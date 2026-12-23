@@ -1425,7 +1425,7 @@ extern "C" {
 #endif
 
 // Поддержка FatFS если запрошена поддержка однорго из носителей
-#define WITHUSEFATFS (WITHUSESDCARD || WITHUSEUSBFLASH || WITHUSERAMDISK)
+#define WITHUSEFATFS (WITHUSESDCARD || WITHUSEEMMC || WITHUSEUSBFLASH || WITHUSERAMDISK)
 
 #if (WIHSPIDFSW || WIHSPIDFHW) && WIHSPIDFOVERSPI
 	#error WIHSPIDFOVERSPI and ( WIHSPIDFSW or WIHSPIDFHW ) can not be used together

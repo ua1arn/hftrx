@@ -81,10 +81,12 @@ static void emmc_calibrate_delay(SMHC_TypeDef * const regs)
 }
 
 /* Update SMHC2 internal clock divider and apply new bus frequency */
-static bool emmc_set_clock(emmc_t * const emmc, const uint32_t target_hz)
+static bool emmc_set_clock(emmc_t * const emmc,  uint32_t target_hz)
 {
     SMHC_TypeDef * const regs = emmc->instance;
 
+     if (target_hz > 4000000)
+    	target_hz = 4000000;
     /* Account for New Timing Mode pre-divider if active in SMHC_NTSR */
     const uint32_t pre_div = (regs->SMHC_NTSR & (1U << 31)) ? 4U : 2U;
     uint32_t div = (emmc->mod_clk_hz + (pre_div * target_hz) - 1U) / (pre_div * target_hz);
