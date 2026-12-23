@@ -61,6 +61,7 @@ static void emmc_calibrate_delay(SMHC_TypeDef * const regs)
     }
 
     /* Data Strobe delay chain calibration sequence (SMHC2 specific) */
+#if defined SMHC2 && 1
     if (regs == SMHC2)
     {
         regs->SMHC_DS_DL = 0x000000A0;
@@ -78,6 +79,7 @@ static void emmc_calibrate_delay(SMHC_TypeDef * const regs)
             regs->SMHC_DS_DL = (1U << 7) | ds_val;
         }
     }
+#endif
 }
 
 /* Update SMHC2 internal clock divider and apply new bus frequency */
@@ -333,7 +335,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     instance->SMHC_RINTSTS = 0xFFFFFFFF;
     instance->SMHC_INTMASK = 0;
     instance->SMHC_FIFOTH = 0x300F00F0;
-#if defined SMHC2
+#if defined SMHC2 && 1
     if (instance == SMHC2)
     {
         instance->SMHC_THLD = 0x02000004;
