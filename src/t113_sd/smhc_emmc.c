@@ -500,7 +500,7 @@ static bool emmc_read_ext_csd(emmc_t * const emmc)
     return true;
 }
 
-/* Initialize SMHC2 host controller and execute JEDEC eMMC 8-bit 1.8V initialization */
+/* Initialize SMHC2 host controller and execute JEDEC eMMC 8-bit 1.8V High-Speed SDR init */
 bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_t mod_clk_hz)
 {
     if ((emmc == NULL) || (instance == NULL))
@@ -652,6 +652,19 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
         return false;
     }
 
+    /* CMD6: Switch EXT_CSD[185] (HS_TIMING) to High-Speed SDR (value = 1) when DEVICE_TYPE bit 1 is set */
+    uint32_t target_hz = UINT32_C(25000000);
+    if ((g_emmc_ext_csd_buf[196] & (UINT32_C(1) << 1)) != UINT32_C(0))
+    {
+        if (!emmc_switch(emmc, 185U, 1U))
+        {
+            emmc->instance = NULL;
+            TP();
+            return false;
+        }
+        target_hz = UINT32_C(52000000);
+    }
+
     /* CMD6: Switch eMMC EXT_CSD[183] (BUS_WIDTH) to 8-bit SDR mode (value = 2) */
     if (!emmc_switch(emmc, 183U, 2U))
     {
@@ -673,8 +686,8 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
         }
     }
 
-    /* Switch to 25 MHz operating clock frequency */
-    if (!emmc_set_clock(emmc, UINT32_C(25000000)))
+    /* Switch to 52 MHz High-Speed SDR (div rounds up to <= 52 MHz, e.g. 50 MHz at 200 MHz mod_clk) */
+    if (!emmc_set_clock(emmc, target_hz))
     {
         emmc->instance = NULL;
         TP();
