@@ -182,12 +182,17 @@ static bool emmc_send_cmd(const emmc_t * const emmc, const uint32_t cmd_idx,
         return false;
     }
 
+    const uint32_t cmd_err_mask = (((flags & EMMC_DATA_EXPIRE) != UINT32_C(0)) &&
+                                   ((flags & EMMC_WRITE) == UINT32_C(0)))
+        ? EMMC_INT_RX_ERR_MASK
+        : EMMC_INT_ERR_MASK;
+
     uint32_t rint_raw = UINT32_C(0);
     bool cmd_ok = false;
     for (uint32_t tries = UINT32_C(0); tries < UINT32_C(250); tries++)
     {
         rint_raw = regs->SMHC_RINTSTS;
-        if ((rint_raw & EMMC_INT_ERR_MASK) != UINT32_C(0))
+        if ((rint_raw & cmd_err_mask) != UINT32_C(0))
         {
             break;
         }
