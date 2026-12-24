@@ -22366,7 +22366,7 @@ static uint_fast8_t nvramdiags(void)
 #endif /* WITHLCDBACKLIGHT */
 #if ! LCDMODE_DUMMY
 		display2_fillbg(& dbv);
-		display_text_pix(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
+		display_text_pix(& dbv, 0, 0, msg, strlen(msg) * 16, MSGYCELLSPIX, & dbstylev);
 		colmain_nextfb();
 #endif /*  ! LCDMODE_DUMMY */
 		PRINTF(PSTR("%s\n"), msg);
@@ -22400,7 +22400,7 @@ static uint_fast8_t nvramdiags(void)
 		local_snprintf_P(msg, ARRAY_SIZE(msg), "TOO LARGE nvmap %d", (int) sizeof (struct nvmap));
 
 		display2_fillbg(& dbv);
-		display_text_pix(& dbv, 0, 1, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
+		display_text_pix(& dbv, 0, 1, msg, strlen(msg) * 16, MSGYCELLSPIX, & dbstylev);
 		colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -22418,7 +22418,7 @@ static uint_fast8_t nvramdiags(void)
 		static const char msg  [] = "nvmap size";
 
 		display_menu_digit(sizeof (struct nvmap), 9, 0, 0);
-		display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
+		display_text(& dbv, 0, 0, msg, strlen(msg) * 16, MSGYCELLSPIX, & dbstylev);
 		colmain_nextfb();
 		local_delay_ms(2000);
 		*/
@@ -22466,7 +22466,7 @@ static uint_fast8_t nvramdiags(void)
 #if ! LCDMODE_DUMMY
 			static const char msg [] = "ERASE: Press SPL";
 			display2_fillbg(& dbv);
-			display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
+			display_text(& dbv, 0, 0, msg, strlen(msg) * 16, MSGYCELLSPIX, & dbstylev);
 			colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -22514,8 +22514,8 @@ static uint_fast8_t nvramdiags(void)
 			char msg [32];
 			local_snprintf_P(msg, ARRAY_SIZE(msg), "NVRAM fault1 %d", (int) (NVRAM_END + 1));
 			display2_fillbg(& dbv);
-			display_text(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
-			display_text(& dbv, 10, 20, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
+			display_text(& dbv, 0, 0, msg, strlen(msg) * 16, MSGYCELLSPIX, & dbstylev);
+			display_text(& dbv, 10, 20, msg, strlen(msg) * 16, MSGYCELLSPIX, & dbstylev);
 			colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -22554,7 +22554,7 @@ static uint_fast8_t nvramdiags(void)
 #if ! LCDMODE_DUMMY
 			static const char msg [] = "ERASE: Press SPL";
 			display2_fillbg(& dbv);
-			display_text_pix(& dbv, 0, 0, msg, strlen(msg), MSGYCELLSPIX, & dbstylev);
+			display_text_pix(& dbv, 0, 0, msg, strlen(msg) * 16, MSGYCELLSPIX, & dbstylev);
 			colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
@@ -22600,8 +22600,8 @@ static uint_fast8_t nvramdiags(void)
 			const int n = local_snprintf_P(msg, ARRAY_SIZE(msg), "NVRAM fault %d", (int) (NVRAM_END + 1));
 			display2_fillbg(& dbv);
 			PRINTF("Error: '%s'\n", msg);
-			display_text_pix(& dbv, 0, 0, msg, n, MSGYCELLSPIX, & dbstylev);
-			display_text_pix(& dbv, 32, 32, msg, n, MSGYCELLSPIX, & dbstylev);
+			display_text_pix(& dbv, 0, 0, msg, n * 16, MSGYCELLSPIX, & dbstylev);
+			display_text_pix(& dbv, 32, 32, msg, n * 16, MSGYCELLSPIX, & dbstylev);
 			colmain_nextfb();
 #endif /* ! LCDMODE_DUMMY */
 
