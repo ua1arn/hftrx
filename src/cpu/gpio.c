@@ -879,6 +879,23 @@ static S_GPIO_TypeDef * s_gpioX_get_port(const gpio_ctx_t * ctx)
 	ASSERT(0);
 	return NULL;
 }
+// чтение выходов, запрограммированных на ВЫВОД. Те, что INPUT - дают бит "0"
+// Надо для обеспечение работы программного open drain
+static portholder_t awx_readoutputs_s(S_GPIO_TypeDef * gpio)
+{
+	unsigned pin8;
+	portholder_t v = 0;
+	for (pin8 = 0; pin8 < 8; ++ pin8)
+	{
+		portholder_t iopins = (portholder_t) 1 << pin8;
+		const portholder_t cfg = power4(iopins);	/* CFG0 bits */
+		v |= (iopins << 0) * (((gpio->CFG [0] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
+		v |= (iopins << 8) * (((gpio->CFG [1] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
+		v |= (iopins << 16) * (((gpio->CFG [2] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
+		v |= (iopins << 24) * (((gpio->CFG [3] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
+	}
+	return v;
+}
 
 #endif /* CPUSTYLE_A733 */
 
@@ -914,6 +931,16 @@ void sysinit_gpio_initialize(void)
 		IRQLSPINLOCK_INITIALIZE(& lck->lock);
 		lck->data = awx_readoutputs(gpioX_get_port(lck));
 	}
+
+#if defined (S_GPIOL)
+	IRQLSPINLOCK_INITIALIZE(& GPIODATA_BY_NAME('L')->lock);
+	GPIODATA_BY_NAME('L')->data = awx_readoutputs_s(S_GPIOL);
+#endif /* defined (S_GPIOL) */
+
+#if defined (S_GPIOM)
+	IRQLSPINLOCK_INITIALIZE(& GPIODATA_BY_NAME('M')->lock);
+	GPIODATA_BY_NAME('L')->data = awx_readoutputs_s(S_GPIOL);
+#endif /* defined (S_GPIOM) */
 
 #if defined (GPIOL)
 	IRQLSPINLOCK_INITIALIZE(& GPIODATA_BY_NAME('L')->lock);

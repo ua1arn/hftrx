@@ -978,10 +978,7 @@
 
 	/* инициализация линий выбора периферийных микросхем */
 	#define SPI_ALLCS_INITIALIZE() do { \
-		PRINTF("SPI_ALLCS_INITIALIZE:\n"); \
-		gpioX_setstate(GPIOK, targetxad2, 1 * targetxad2); /*  */ \
 		if (gpioX_checkcfg(GPIOE, OE_CTL1_BIT, GPIO_CFG_OUT)) break; /* preventing power hang-off */ \
-		PRINTF("SPI_ALLCS_INITIALIZE 2:\n"); \
 		\
 		gpioX_setstate(GPIOE, OE_CTL1_BIT, 1 * OE_CTL1_BIT); /*  */ \
 		gpioX_prog(GPIOE, OE_CTL1_BIT, GPIO_CFG_OUT, GPIO_DRV_1, GPIO_PULL_NONE); /*  */ \
