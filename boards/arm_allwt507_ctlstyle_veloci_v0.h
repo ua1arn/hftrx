@@ -77,14 +77,8 @@
 	#define CTLREGMODE_VELOCI_V0	1	/* T507-H portable trx */
 	//#define CTLREGMODE_NOCTLREG 1
 
-	
-	
-
 	// +++ Особые варианты расположения кнопок на клавиатуре
 	#define KEYB_VELOCI24_V0	1	/* 24 кнопки на 6 линий */
-
-	
-	
 
 	/* коды входов коммутатора источников сигнала для УНЧ приёмника */
 	#define BOARD_DETECTOR_SSB 	0		// Заглушка
@@ -137,7 +131,7 @@
 	//#define WITHMIPIDSISHW_LANES 2	/* mipi-dsi port lanes number */
 	//#define BOARD_DSTYLE "g_x800_y480.h"
 	//#define BOARD_DSTYLE "g_x480_y272_spectrum_notouch.h"
-	#define BOARD_DSTYLE "g_x800_y480_veloci_v0.h"
+	#define BOARD_DSTYLE "g_x800_y480_veloci_v1.h"
 	//#define BOARD_DSTYLE "g_x800_y480_linux.h"
 	//#define BOARD_DSTYLE_LVGL "g_x800_y480_lvgl.h"
 
@@ -219,8 +213,8 @@
 //	#define WITHKEYBOARD 1	/* в данном устройстве есть клавиатура */
 //	#define KEYBOARD_USE_ADC	1	/* на одной линии установлено  четыре  клавиши. на vref - 6.8K, далее 2.2К, 4.7К и 13K. */
 
-	//#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через SD CARD
-	#define WITHUSEEMMC			1	// Включение поддержки SD CARD - загрузчик работает через eMMC
+	#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через SD CARD
+	//#define WITHUSEEMMC			1	// Включение поддержки SD CARD - загрузчик работает через eMMC
 	#define WITHISBOOTLOADERRAWDISK	1	// чтение application с предопределённого смещения на накопителе
 	
 
@@ -243,8 +237,8 @@
 	//#define WITHFUSBDFS 1	/* USB DEVICE FS */
 
 	// Выбор используемой цветовой палитры
-	//#define COLORSTYLE_GREEN	1
-	#define COLORSTYLE_BLUE	1
+	#define COLORSTYLE_GREEN	1
+	//#define COLORSTYLE_BLUE	1
 	//#define COLORSTYLE_BLUE2 1
 	//#define COLORSTYLE_WHITE	1
 	//#define COLORSTYLE_RED	1	// Цвета а-ля FT-1000
@@ -337,8 +331,8 @@
 	#if 1
 		#define WITHUSEUSBBT		1	// Включение поддержки USB BT stick
 	#endif
-	//#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через SD CARD
-	#define WITHUSEEMMC			1	// Включение поддержки SD CARD - загрузчик работает через eMMC
+	#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через SD CARD
+	//#define WITHUSEEMMC			1	// Включение поддержки SD CARD - загрузчик работает через eMMC
 	#define WITHUSEUSBFLASH		1	// Включение поддержки USB memory stick
 	#define WITHISBOOTLOADERRAWDISK	1	// чтение application с предопределённого смещения на накопителе
 	
