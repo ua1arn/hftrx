@@ -339,7 +339,7 @@ static void widget_draw_vfo_sub(const gxdrawb_t * db, const ui_widget_t * self)
 	const uint_fast32_t freq_a = hamradio_get_freq_a();
 	const uint_fast32_t freq_b = hamradio_get_freq_b();
 	const int_fast32_t delta = (int_fast32_t)freq_b - (int_fast32_t)freq_a;
-	char buf[32];
+	char buf[64];
 
 	snprintf(buf, sizeof(buf), "SUB VFO B (TX)  •  %+ld", (long)delta);
 	unifont_text(db, (int_fast16_t)(self->rc.x0 + 8), (int_fast16_t)(self->rc.y0 + 3),
