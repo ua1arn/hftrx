@@ -151,7 +151,7 @@ typedef enum IRQn
 #define DE_DNS4_BASE ((uintptr_t) 0x011D4000)         /*!< DE_DNS Denoise (DNS) Base */
 #define DE_DNS5_BASE ((uintptr_t) 0x011F4000)         /*!< DE_DNS Denoise (DNS) Base */
 #define DE_DNS6_BASE ((uintptr_t) 0x01214000)         /*!< DE_DNS Denoise (DNS) Base */
-#define GPIOBLOCK_BASE ((uintptr_t) 0x02000080)       /*!< GPIOBLOCK Port Controller Base */
+#define GPIOBLOCK_BASE ((uintptr_t) 0x02000000)       /*!< GPIOBLOCK Port Controller Base */
 #define GPIOB_BASE ((uintptr_t) 0x02000100)           /*!< GPIO Port Controller Base */
 #define GPIOINTB_BASE ((uintptr_t) 0x02000140)        /*!< GPIOINT  Base */
 #define GPIOC_BASE ((uintptr_t) 0x02000180)           /*!< GPIO Port Controller Base */
@@ -1768,25 +1768,32 @@ typedef struct GPIO_Type
 /*!< GPIOBLOCK Port Controller */
 typedef struct GPIOBLOCK_Type
 {
+         RESERVED(0x000[0x0040 - 0x0000], uint8_t)
+    __IOM uint32_t GPIO_POW_MOD_SEL;                  /*!< Offset 0x040 PIO Group Withstand Voltage Mode Select Register */
+         RESERVED(0x044[0x0048 - 0x0044], uint8_t)
+    __IOM uint32_t GPIO_POW_MS_CTL;                   /*!< Offset 0x048 PIO Group Withstand Voltage Mode Select Control Register */
+         RESERVED(0x04C[0x0070 - 0x004C], uint8_t)
+    __IOM uint32_t GPIO_POW_VAL;                      /*!< Offset 0x070 PIO Group Power Value Register */
+         RESERVED(0x074[0x0080 - 0x0074], uint8_t)
     struct
     {
-        __IOM uint32_t CFG [0x004];                   /*!< Offset 0x000 Configure Register */
-        __IOM uint32_t DATA;                          /*!< Offset 0x010 Data Register */
-        __IOM uint32_t DATA_SET;                      /*!< Offset 0x014 Data Set Register */
-        __IOM uint32_t DATA_CLR;                      /*!< Offset 0x018 Data Clear Register */
+        __IOM uint32_t CFG [0x004];                   /*!< Offset 0x080 Configure Register */
+        __IOM uint32_t DATA;                          /*!< Offset 0x090 Data Register */
+        __IOM uint32_t DATA_SET;                      /*!< Offset 0x094 Data Set Register */
+        __IOM uint32_t DATA_CLR;                      /*!< Offset 0x098 Data Clear Register */
              RESERVED(0x01C[0x0020 - 0x001C], uint8_t)
-        __IOM uint32_t DRV [0x004];                   /*!< Offset 0x020 Multi_Driving Register */
-        __IOM uint32_t PULL [0x002];                  /*!< Offset 0x030 Pull Register */
+        __IOM uint32_t DRV [0x004];                   /*!< Offset 0x0A0 Multi_Driving Register */
+        __IOM uint32_t PULL [0x002];                  /*!< Offset 0x0B0 Pull Register */
              RESERVED(0x038[0x0040 - 0x0038], uint8_t)
-        __IOM uint32_t INT_CFG [0x004];               /*!< Offset 0x040 External Interrupt Configure Register */
-        __IOM uint32_t INT_CTL;                       /*!< Offset 0x050 External Interrupt Control Register */
-        __IOM uint32_t INT_STA;                       /*!< Offset 0x054 External Interrupt Status Register */
-        __IOM uint32_t INT_DEB;                       /*!< Offset 0x058 External Debounce Configure Register */
+        __IOM uint32_t INT_CFG [0x004];               /*!< Offset 0x0C0 External Interrupt Configure Register */
+        __IOM uint32_t INT_CTL;                       /*!< Offset 0x0D0 External Interrupt Control Register */
+        __IOM uint32_t INT_STA;                       /*!< Offset 0x0D4 External Interrupt Status Register */
+        __IOM uint32_t INT_DEB;                       /*!< Offset 0x0D8 External Debounce Configure Register */
              RESERVED(0x05C[0x0070 - 0x005C], uint8_t)
-        __IOM uint32_t SECURE;                        /*!< Offset 0x070 SECURE Configure Register */
+        __IOM uint32_t SECURE;                        /*!< Offset 0x0F0 SECURE Configure Register */
              RESERVED(0x074[0x0080 - 0x0074], uint8_t)
-    } GPIO_PINS [0x009];                              /*!< Offset 0x000 GPIO pin control B, C, D. E, F, G, H, I, J, K */
-} GPIOBLOCK_TypeDef; /* size of structure = 0x480 */
+    } GPIO_PINS [0x00B];                              /*!< Offset 0x080 GPIO pin control A (unused), B, C, D. E, F, G, H, I, J, K */
+} GPIOBLOCK_TypeDef; /* size of structure = 0x600 */
 /*
  * @brief GPIOINT
  */

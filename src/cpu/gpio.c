@@ -837,7 +837,7 @@ static gpio_ctx_t * gpioX_get_ctx(const GPIO_TypeDef * gpio)
 		return GPIODATA_BY_NAME('L');
 #endif /* defined (GPIOL) */
 
-	return & gpiodatas_ctx [gpio - (GPIO_TypeDef *) GPIOBLOCK_BASE];
+	return & gpiodatas_ctx [gpio - (GPIO_TypeDef *) & GPIOBLOCK->GPIO_PINS];
 }
 
 static GPIO_TypeDef * gpioX_get_port(const gpio_ctx_t * ctx)
@@ -847,7 +847,7 @@ static GPIO_TypeDef * gpioX_get_port(const gpio_ctx_t * ctx)
 		return GPIOL;
 #endif /* defined (GPIOL) */
 
-	return (GPIO_TypeDef *) GPIOBLOCK_BASE + (ctx - gpiodatas_ctx);
+	return (GPIO_TypeDef *) & GPIOBLOCK->GPIO_PINS + (ctx - gpiodatas_ctx);
 }
 
 #if CPUSTYLE_A733

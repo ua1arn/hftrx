@@ -8157,11 +8157,38 @@
   <peripheral>
   <name>GPIOBLOCK</name>
   <description>Port Controller</description>
-  <baseAddress>0x02000080</baseAddress>
+  <baseAddress>0x02000000</baseAddress>
   <registers>
+   <register>
+    <name>GPIO_POW_MOD_SEL</name>
+    <displayName>GPIO_POW_MOD_SEL</displayName>
+    <description>PIO Group Withstand Voltage Mode Select Register</description>
+    <addressOffset>0x040</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>GPIO_POW_MS_CTL</name>
+    <displayName>GPIO_POW_MS_CTL</displayName>
+    <description>PIO Group Withstand Voltage Mode Select Control Register</description>
+    <addressOffset>0x048</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>GPIO_POW_VAL</name>
+    <displayName>GPIO_POW_VAL</displayName>
+    <description>PIO Group Power Value Register</description>
+    <addressOffset>0x070</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
    <cluster>
-    <dim>9</dim>
-    <addressOffset>0x00000000</addressOffset>
+    <dim>11</dim>
+    <addressOffset>0x00000080</addressOffset>
     <registers>
      <cluster>
       <dim>4</dim>
@@ -8283,7 +8310,7 @@
       <resetValue>0x00000000</resetValue>
      </register>
     </registers>
-    <dimIncrement>0x480</dimIncrement>
+    <dimIncrement>0x580</dimIncrement>
    </cluster>
   </registers>
   </peripheral>
