@@ -10433,7 +10433,8 @@ loadvfy32freq(
 static vindex_t
 getnext_ham_band(
 	vindex_t b,		// текущий диапазон
-	const uint_fast32_t freq
+	const uint_fast32_t freq,
+	uint_fast8_t bi
 	)
 {
 	const uint_fast8_t bandset_no_check = 0;
@@ -10550,7 +10551,8 @@ getnext_ham_band(
 static vindex_t
 getprev_ham_band(
 	vindex_t b,		// текущий диапазон
-	const uint_fast32_t freq
+	const uint_fast32_t freq,
+	uint_fast8_t bi
 	)
 {
 	const uint_fast8_t bandset_no_check = 0;
@@ -15572,7 +15574,7 @@ uif_key_click_bandup(void)
 	verifyband(b);
 	storebandstate(b, bi); // записать все параметры настройки (кроме частоты) в область данных диапазона */
 	storebandfreq(b, bi);
-	const vindex_t bn = getnext_ham_band(b, gdialfreqs [bi]);
+	const vindex_t bn = getnext_ham_band(b, gdialfreqs [bi], bi);
 	loadnewband(bn, bi);	/* загрузка всех параметров (и частоты) нового режима */
 	storebandfreq(vi, bi);	/* сохранение частоты в текущем VFO */
 	storebandstate(vi, bi); // записать все параметры настройки (кроме частоты)  в текущем VFO */
@@ -15595,7 +15597,7 @@ uif_key_click_banddown(void)
 	verifyband(b);
 	storebandstate(b, bi); // записать все параметры настройки (кроме частоты) в область данных диапазона */
 	storebandfreq(b, bi);
-	const uint_fast8_t bn = getprev_ham_band(b, gdialfreqs [bi]);
+	const uint_fast8_t bn = getprev_ham_band(b, gdialfreqs [bi], bi);
 
 	loadnewband(bn, bi);	/* загрузка всех параметров (и частоты) нового режима */
 	storebandfreq(vi, bi);	/* сохранение частоты в текущем VFO */
