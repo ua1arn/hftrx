@@ -1268,7 +1268,7 @@ void gpioX_setopendrain(
 	gpioX_unlock(gpio, oldIrql);
 }
 
-static void gpioX_opendrain_iniialize(
+static void gpioX_opendrain_initialize(
 	GPIO_TypeDef * gpio,
 	portholder_t mask,
 	portholder_t state,
@@ -1287,7 +1287,7 @@ static void gpioX_opendrain_iniialize(
 	portholder_t * const data = & gpioX_get_ctx(gpio)->data;
 	* data &= ~ mask;
 
-	gpio->DATA = * data;	/* если не в режиме вывода или disabled, записи игнорируются */
+	gpio->DATA = * data;	/* если не в режиме вывода или disabled, соответствующие биты игнорируются */
 	(void) gpio->DATA;
 
 	gpioX_progUnsafeNoPull(gpio, mask & state, GPIO_CFG_IN, drv);
@@ -5162,7 +5162,7 @@ arm_hardware_pioa_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 //	//gpioX_poweron(GPIOA);
-	gpioX_opendrain_iniialize(GPIOA, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOA, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #elif CPUSTYLE_VM14
 
@@ -5231,7 +5231,7 @@ arm_hardware_piob_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 	//gpioX_poweron(GPIOB);
-	gpioX_opendrain_iniialize(GPIOB, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOB, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #elif CPUSTYLE_VM14
 
@@ -5300,7 +5300,7 @@ arm_hardware_pioc_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 	//gpioX_poweron(GPIOC);
-	gpioX_opendrain_iniialize(GPIOC, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOC, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #elif CPUSTYLE_VM14
 
@@ -5369,7 +5369,7 @@ arm_hardware_piod_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 	//gpioX_poweron(GPIOD);
-	gpioX_opendrain_iniialize(GPIOD, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOD, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #elif CPUSTYLE_VM14
 
@@ -5438,7 +5438,7 @@ arm_hardware_pioe_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 	//gpioX_poweron(GPIOE);
-	gpioX_opendrain_iniialize(GPIOE, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOE, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #else
 	#error Undefined CPUSTYLE_XXX
@@ -5494,7 +5494,7 @@ arm_hardware_piof_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 	//gpioX_poweron(GPIOF);
-	gpioX_opendrain_iniialize(GPIOF, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOF, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #else
 	#error Undefined CPUSTYLE_XXX
@@ -5547,7 +5547,7 @@ arm_hardware_piog_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 	//gpioX_poweron(GPIOG);
-	gpioX_opendrain_iniialize(GPIOG, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOG, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #else
 	#error Undefined CPUSTYLE_XXX
@@ -5601,7 +5601,7 @@ arm_hardware_pioh_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 	//gpioX_poweron(GPIOG);
-	gpioX_opendrain_iniialize(GPIOH, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOH, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #else
 	#error Undefined CPUSTYLE_XXX
@@ -8126,7 +8126,7 @@ arm_hardware_piol_opendrain(portholder_t opins, portholder_t initialstate)
 #elif CPUSTYLE_ALLWINNER
 
 	//gpioX_poweron(GPIOG);
-	gpioX_opendrain_iniialize(GPIOL, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
+	gpioX_opendrain_initialize(GPIOL, opins, initialstate, ALWNR_GPIO_DRV_OPENDRAIN);
 
 #else
 	#error Undefined CPUSTYLE_XXX
