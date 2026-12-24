@@ -45,9 +45,6 @@
 #define EMMC_IDST_AIS_INT           (UINT32_C(1) << 9)
 /* Bit 5 (CES) mirrors card status flags from SMHC_RINTSTS; bus/descriptor errors are FBE | DU */
 #define EMMC_IDST_ERR_MASK          (EMMC_IDST_FBE_INT | EMMC_IDST_DU_INT)
-#else
-/* Tight spin limit for PIO FIFO status polling (avoids 1 ms sleep inside FIFO loop) */
-#define EMMC_PIO_FIFO_SPIN_MAX      2000000U
 #endif
 
 /* SMHC_CTYPE (Offset 0x000C) CARD_WID bits [1:0]: 00=1-bit, 01=4-bit, 1x=8-bit */
@@ -234,11 +231,12 @@ static bool emmc_send_cmd(const emmc_t * const emmc, const uint32_t cmd_idx,
         ? EMMC_INT_CMD_ERR_MASK
         : EMMC_INT_ERR_MASK;
 
-    uint32_t rint_raw = 0;
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(250);
     bool cmd_ok = false;
-    for (uint32_t tries = 0; tries < 250U; tries++)
+    do
     {
-        rint_raw = regs->SMHC_RINTSTS;
+        const uint32_t rint_raw = regs->SMHC_RINTSTS;
         if ((rint_raw & cmd_err_mask) != 0)
         {
             break;
@@ -248,8 +246,7 @@ static bool emmc_send_cmd(const emmc_t * const emmc, const uint32_t cmd_idx,
             cmd_ok = true;
             break;
         }
-        local_delay_ms(1);
-    }
+    } while (timestamp_get_delta(t0) < dt);
 
     if (!cmd_ok)
     {
@@ -384,15 +381,15 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
     const uint32_t err_mask = is_write ? EMMC_INT_TX_ERR_MASK : EMMC_INT_RX_ERR_MASK;
     const uint32_t dma_done_bit = is_write ? EMMC_IDST_TX_INT : EMMC_IDST_RX_INT;
 
-    uint32_t rint_raw = 0;
-    uint32_t idst_raw = 0;
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(timeout_ms);
     bool data_ok = false;
     bool dma_ok = false;
 
-    for (uint32_t tries = 0; tries < timeout_ms; tries++)
+    do
     {
-        rint_raw = regs->SMHC_RINTSTS;
-        idst_raw = regs->SMHC_IDST;
+        const uint32_t rint_raw = regs->SMHC_RINTSTS;
+        const uint32_t idst_raw = regs->SMHC_IDST;
 
         if (((rint_raw & err_mask) != 0) ||
             ((idst_raw & EMMC_IDST_ERR_MASK) != 0))
@@ -411,8 +408,7 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
         {
             break;
         }
-        local_delay_ms(1);
-    }
+    } while (timestamp_get_delta(t0) < dt);
 
     regs->SMHC_IDST = 0xFFFFFFFFU;
     regs->SMHC_IDIE = 0;
@@ -438,7 +434,7 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
     return true;
 }
 #else
-/* Run a single-block tight-polled CPU PIO data transfer through SMHC_FIFO */
+/* Run a single-block timestamp-bounded CPU PIO data transfer through SMHC_FIFO */
 static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx,
         const uint32_t arg, const uint32_t extra_flags, void * const buf,
         const uint32_t total_bytes, const bool is_write, const uint32_t timeout_ms)
@@ -485,28 +481,23 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
     const uint32_t err_mask = is_write ? EMMC_INT_TX_ERR_MASK : EMMC_INT_RX_ERR_MASK;
     const uint32_t total_words = total_bytes / 4U;
     uint32_t words_done = 0;
+    hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(timeout_ms);
 
     if (is_write)
     {
         const uint32_t * const src = (const uint32_t *)buf;
-        uint32_t spin = 0;
         while (words_done < total_words)
         {
             const uint32_t status = regs->SMHC_STATUS;
             if ((status & EMMC_STATUS_FIFO_FULL) == 0)
             {
                 regs->SMHC_FIFO = src[words_done++];
-                spin = 0;
+                t0 = timestamp_get_delta(0);
                 continue;
             }
-            if ((regs->SMHC_RINTSTS & err_mask) != 0)
-            {
-                emmc_abort_transfer(emmc, has_auto_stop);
-                TP();
-                return false;
-            }
-            spin++;
-            if (spin >= EMMC_PIO_FIFO_SPIN_MAX)
+            if (((regs->SMHC_RINTSTS & err_mask) != 0) ||
+                (timestamp_get_delta(t0) >= dt))
             {
                 emmc_abort_transfer(emmc, has_auto_stop);
                 TP();
@@ -517,24 +508,17 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
     else
     {
         uint32_t * const dst = (uint32_t *)buf;
-        uint32_t spin = 0;
         while (words_done < total_words)
         {
             const uint32_t status = regs->SMHC_STATUS;
             if ((status & EMMC_STATUS_FIFO_EMPTY) == 0)
             {
                 dst[words_done++] = regs->SMHC_FIFO;
-                spin = 0;
+                t0 = timestamp_get_delta(0);
                 continue;
             }
-            if ((regs->SMHC_RINTSTS & err_mask) != 0)
-            {
-                emmc_abort_transfer(emmc, has_auto_stop);
-                TP();
-                return false;
-            }
-            spin++;
-            if (spin >= EMMC_PIO_FIFO_SPIN_MAX)
+            if (((regs->SMHC_RINTSTS & err_mask) != 0) ||
+                (timestamp_get_delta(t0) >= dt))
             {
                 emmc_abort_transfer(emmc, has_auto_stop);
                 TP();
@@ -546,12 +530,12 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
     const uint32_t done_bits = has_auto_stop
         ? (EMMC_INT_DATA_OVER | EMMC_INT_AUTO_CMD_DONE)
         : EMMC_INT_DATA_OVER;
-    uint32_t rint_raw = 0;
     bool data_ok = false;
+    t0 = timestamp_get_delta(0);
 
-    for (uint32_t tries = 0; tries < timeout_ms; tries++)
+    do
     {
-        rint_raw = regs->SMHC_RINTSTS;
+        const uint32_t rint_raw = regs->SMHC_RINTSTS;
         if ((rint_raw & err_mask) != 0)
         {
             break;
@@ -561,8 +545,7 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
             data_ok = true;
             break;
         }
-        local_delay_ms(1);
-    }
+    } while (timestamp_get_delta(t0) < dt);
 
     regs->SMHC_RINTSTS = 0xFFFFFFFFU;
 
@@ -580,7 +563,9 @@ static bool emmc_data_transfer(const emmc_t * const emmc, const uint32_t cmd_idx
 /* Poll eMMC status register via CMD13 until device transitions to TRAN state */
 static bool emmc_wait_tran(const emmc_t * const emmc, const uint32_t timeout_ms)
 {
-    for (uint32_t i = 0; i < timeout_ms; i++)
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(timeout_ms);
+    do
     {
         uint32_t r1 = 0;
         if (emmc_send_cmd(emmc, MMC_CMD13_SEND_STATUS, emmc->rca << 16,
@@ -593,8 +578,7 @@ static bool emmc_wait_tran(const emmc_t * const emmc, const uint32_t timeout_ms)
                 return true;
             }
         }
-        local_delay_ms(1);
-    }
+    } while (timestamp_get_delta(t0) < dt);
     TP();
     return false;
 }
@@ -735,7 +719,9 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
     const uint32_t ocr_arg = 0x40FF8080U;
     uint32_t ocr = 0;
     bool card_ready = false;
-    for (uint32_t i = 0; i < 100U; i++)
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(1000);
+    do
     {
         if (!emmc_send_cmd(emmc, MMC_CMD1_SEND_OP_COND, ocr_arg, EMMC_RESP_EXPIRE, &ocr))
         {
@@ -749,8 +735,7 @@ bool emmc_init(emmc_t * const emmc, SMHC_TypeDef * const instance, const uint32_
             card_ready = true;
             break;
         }
-        local_delay_ms(10);
-    }
+    } while (timestamp_get_delta(t0) < dt);
     if (!card_ready)
     {
         emmc->instance = NULL;

@@ -45,9 +45,6 @@
 #define SD_IDST_AIS_INT             (UINT32_C(1) << 9)
 /* Bit 5 (CES) mirrors card status flags from SMHC_RINTSTS; bus/descriptor errors are FBE | DU */
 #define SD_IDST_ERR_MASK            (SD_IDST_FBE_INT | SD_IDST_DU_INT)
-#else
-/* Tight spin limit for PIO FIFO status polling (avoids 1 ms sleep inside FIFO loop) */
-#define SD_PIO_FIFO_SPIN_MAX        2000000U
 #endif
 
 /* In SMHC_RINTSTS on T507-H SMHC, bit 15 (0x8000) fires on valid RX completion */
@@ -284,11 +281,12 @@ static bool smhc_send_cmd(const sdhci_t * const sdhci, const uint32_t cmd_idx,
         ? SDXC_INT_CMD_ERR_MASK
         : SDXC_INT_ERR_MASK;
 
-    uint32_t rint_raw = 0;
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(250);
     bool cmd_ok = false;
-    for (uint32_t tries = 0; tries < 250U; tries++)
+    do
     {
-        rint_raw = regs->SMHC_RINTSTS;
+        const uint32_t rint_raw = regs->SMHC_RINTSTS;
         if ((rint_raw & cmd_err_mask) != 0)
         {
             break;
@@ -298,8 +296,7 @@ static bool smhc_send_cmd(const sdhci_t * const sdhci, const uint32_t cmd_idx,
             cmd_ok = true;
             break;
         }
-        local_delay_ms(1);
-    }
+    } while (timestamp_get_delta(t0) < dt);
 
     if (!cmd_ok)
     {
@@ -435,15 +432,15 @@ static bool sd_data_transfer(const sdhci_t * const sdhci, const uint32_t cmd_idx
     const uint32_t err_mask = is_write ? SDXC_INT_TX_ERR_MASK : SDXC_INT_RX_ERR_MASK;
     const uint32_t dma_done_bit = is_write ? SD_IDST_TX_INT : SD_IDST_RX_INT;
 
-    uint32_t rint_raw = 0;
-    uint32_t idst_raw = 0;
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(timeout_ms);
     bool data_ok = false;
     bool dma_ok = false;
 
-    for (uint32_t tries = 0; tries < timeout_ms; tries++)
+    do
     {
-        rint_raw = regs->SMHC_RINTSTS;
-        idst_raw = regs->SMHC_IDST;
+        const uint32_t rint_raw = regs->SMHC_RINTSTS;
+        const uint32_t idst_raw = regs->SMHC_IDST;
 
         if (((rint_raw & err_mask) != 0) ||
             ((idst_raw & SD_IDST_ERR_MASK) != 0))
@@ -462,8 +459,7 @@ static bool sd_data_transfer(const sdhci_t * const sdhci, const uint32_t cmd_idx
         {
             break;
         }
-        local_delay_ms(1);
-    }
+    } while (timestamp_get_delta(t0) < dt);
 
     regs->SMHC_IDST = 0xFFFFFFFFU;
     regs->SMHC_IDIE = 0;
@@ -489,7 +485,7 @@ static bool sd_data_transfer(const sdhci_t * const sdhci, const uint32_t cmd_idx
     return true;
 }
 #else
-/* Run a single-block tight-polled CPU PIO data transfer through SMHC_FIFO */
+/* Run a single-block timestamp-bounded CPU PIO data transfer through SMHC_FIFO */
 static bool sd_data_transfer(const sdhci_t * const sdhci, const uint32_t cmd_idx,
         const uint64_t arg, const uint32_t extra_flags, void * const buf,
         const uint32_t block_size, const uint32_t total_bytes,
@@ -537,28 +533,23 @@ static bool sd_data_transfer(const sdhci_t * const sdhci, const uint32_t cmd_idx
     const uint32_t err_mask = is_write ? SDXC_INT_TX_ERR_MASK : SDXC_INT_RX_ERR_MASK;
     const uint32_t total_words = total_bytes / 4U;
     uint32_t words_done = 0;
+    hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(timeout_ms);
 
     if (is_write)
     {
         const uint32_t * const src = (const uint32_t *)buf;
-        uint32_t spin = 0;
         while (words_done < total_words)
         {
             const uint32_t status = regs->SMHC_STATUS;
             if ((status & SDXC_STATUS_FIFO_FULL) == 0)
             {
                 regs->SMHC_FIFO = src[words_done++];
-                spin = 0;
+                t0 = timestamp_get_delta(0);
                 continue;
             }
-            if ((regs->SMHC_RINTSTS & err_mask) != 0)
-            {
-                sd_abort_transfer(sdhci, has_auto_stop);
-                TP();
-                return false;
-            }
-            spin++;
-            if (spin >= SD_PIO_FIFO_SPIN_MAX)
+            if (((regs->SMHC_RINTSTS & err_mask) != 0) ||
+                (timestamp_get_delta(t0) >= dt))
             {
                 sd_abort_transfer(sdhci, has_auto_stop);
                 TP();
@@ -569,24 +560,17 @@ static bool sd_data_transfer(const sdhci_t * const sdhci, const uint32_t cmd_idx
     else
     {
         uint32_t * const dst = (uint32_t *)buf;
-        uint32_t spin = 0;
         while (words_done < total_words)
         {
             const uint32_t status = regs->SMHC_STATUS;
             if ((status & SDXC_STATUS_FIFO_EMPTY) == 0)
             {
                 dst[words_done++] = regs->SMHC_FIFO;
-                spin = 0;
+                t0 = timestamp_get_delta(0);
                 continue;
             }
-            if ((regs->SMHC_RINTSTS & err_mask) != 0)
-            {
-                sd_abort_transfer(sdhci, has_auto_stop);
-                TP();
-                return false;
-            }
-            spin++;
-            if (spin >= SD_PIO_FIFO_SPIN_MAX)
+            if (((regs->SMHC_RINTSTS & err_mask) != 0) ||
+                (timestamp_get_delta(t0) >= dt))
             {
                 sd_abort_transfer(sdhci, has_auto_stop);
                 TP();
@@ -598,12 +582,12 @@ static bool sd_data_transfer(const sdhci_t * const sdhci, const uint32_t cmd_idx
     const uint32_t done_bits = has_auto_stop
         ? (SDXC_INT_DATA_OVER | SDXC_INT_AUTO_CMD_DONE)
         : SDXC_INT_DATA_OVER;
-    uint32_t rint_raw = 0;
     bool data_ok = false;
+    t0 = timestamp_get_delta(0);
 
-    for (uint32_t tries = 0; tries < timeout_ms; tries++)
+    do
     {
-        rint_raw = regs->SMHC_RINTSTS;
+        const uint32_t rint_raw = regs->SMHC_RINTSTS;
         if ((rint_raw & err_mask) != 0)
         {
             break;
@@ -613,8 +597,7 @@ static bool sd_data_transfer(const sdhci_t * const sdhci, const uint32_t cmd_idx
             data_ok = true;
             break;
         }
-        local_delay_ms(1);
-    }
+    } while (timestamp_get_delta(t0) < dt);
 
     regs->SMHC_RINTSTS = 0xFFFFFFFFU;
 
@@ -646,7 +629,9 @@ static bool smhc_send_acmd(const sdhci_t * const sdhci, const uint32_t acmd_idx,
 /* Poll card status register via CMD13 until card transitions to TRAN state */
 static bool sd_wait_card_tran(const sdhci_t * const sdhci, const uint32_t timeout_ms)
 {
-    for (uint32_t i = 0; i < timeout_ms; i++)
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(timeout_ms);
+    do
     {
         uint32_t r1 = 0;
         if (smhc_send_cmd(sdhci, SD_CMD13_SEND_STATUS, sdhci->rca << 16,
@@ -659,8 +644,7 @@ static bool sd_wait_card_tran(const sdhci_t * const sdhci, const uint32_t timeou
                 return true;
             }
         }
-        local_delay_ms(1);
-    }
+    } while (timestamp_get_delta(t0) < dt);
     TP();
     return false;
 }
@@ -795,7 +779,9 @@ bool sd_init(sdhci_t * const sdhci, SMHC_TypeDef * const instance, const uint32_
     /* ACMD41: Poll OCR until card power-up sequence completes */
     const uint32_t ocr_arg = 0x00FF8000U | (is_v2 ? (UINT32_C(1) << 30) : 0U);
     bool card_ready = false;
-    for (uint32_t i = 0; i < 100U; i++)
+    const hwtimcountfast_t t0 = timestamp_get_delta(0);
+    const hwtimcountfast_t dt = timestamp_get_ms(1000);
+    do
     {
         if (!smhc_send_acmd(sdhci, SD_ACMD41_SD_SEND_OP_COND, ocr_arg, SDXC_RESP_EXPIRE, resp))
         {
@@ -809,8 +795,7 @@ bool sd_init(sdhci_t * const sdhci, SMHC_TypeDef * const instance, const uint32_
             card_ready = true;
             break;
         }
-        local_delay_ms(10);
-    }
+    } while (timestamp_get_delta(t0) < dt);
     if (!card_ready)
     {
         sdhci->instance = NULL;
