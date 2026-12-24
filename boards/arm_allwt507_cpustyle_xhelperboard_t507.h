@@ -493,27 +493,25 @@ void user_uart5_ontxchar(void * ctx);
 	#define	SMHCHARD_PTR SMHC2	/* 0 - SMHC0, 1: SMHC1... */
 	#define	SMHCHARD_BASE SMHC2_BASE	/* 0 - SMHC0, 1: SMHC1... */
 	#define	SMHCHARD_CCU_CLK_REG (CCU->SMHC2_CLK_REG)	/* 0 - SMHC0, 1: SMHC1... */
-	#define SMHCHARD_FREQ (allwnr_t507_get_smhc2_freq())
-	#define WITHSDHCHW8BIT	1	/* Hardware SD HOST CONTROLLER в 8-bit bus width */
-	#define WITHSDHCHW1P8V	1	/* 1.8 volt interface */
+	#define EMMCHARD_FREQ (allwnr_t507_get_smhc2_freq())
 
-#define HARDWARE_SDIO_INITIALIZE() do { \
-	/* Set PC domain (bit 2, matching PIO_POW_VAL = 0x44) withstand voltage mode to 1.8V */ \
-	GPIOBLOCK->PIO_POW_MOD_SEL |= (UINT32_C(1) << 2); \
-    GPIOBLOCK->PIO_POW_MS_CTL |= (UINT32_C(1) << 2); \
-	gpioX_prog(GPIOC, UINT32_C(1) << 6, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC6 - SDC2_CMD	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 5, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_NONE);	/* PC5 - SDC2_CLK	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 10, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC10 - SDC2_D0	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 13, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC13 - SDC2_D1	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 15, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC15 - SDC2_D2	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 8, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC8 - SDC2_D3	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 9, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC9 - SDC2_D4	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 11, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC11 - SDC2_D5	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 14, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC14 - SDC2_D6	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 16, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC16 - SDC2_D7	*/ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 0, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP); /* PC0 - SDC2_DS */ \
-	gpioX_prog(GPIOC, UINT32_C(1) << 1, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_NONE); /* PC1 - SDC2_RST */ \
-} while (0)
+	#define HARDWARE_SDIO_INITIALIZE() do { \
+		/* Set PC domain (bit 2, matching PIO_POW_VAL = 0x44) withstand voltage mode to 1.8V */ \
+		GPIOBLOCK->PIO_POW_MOD_SEL |= (UINT32_C(1) << 2); \
+		GPIOBLOCK->PIO_POW_MS_CTL |= (UINT32_C(1) << 2); \
+		gpioX_prog(GPIOC, UINT32_C(1) << 6, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC6 - SDC2_CMD	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 5, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_NONE);	/* PC5 - SDC2_CLK	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 10, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC10 - SDC2_D0	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 13, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC13 - SDC2_D1	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 15, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC15 - SDC2_D2	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 8, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC8 - SDC2_D3	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 9, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC9 - SDC2_D4	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 11, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC11 - SDC2_D5	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 14, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC14 - SDC2_D6	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 16, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP);	/* PC16 - SDC2_D7	*/ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 0, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_UP); /* PC0 - SDC2_DS */ \
+		gpioX_prog(GPIOC, UINT32_C(1) << 1, GPIO_CFG_AF3, GPIO_DRV_3, GPIO_PULL_NONE); /* PC1 - SDC2_RST */ \
+	} while (0)
 	/* отключить процессор от SD карты - чтобы при выполнении power cycle не возникало фантомное питание через сигналы управления. */
 	#define HARDWARE_SDIO_HANGOFF()	do { \
 	} while (0)
