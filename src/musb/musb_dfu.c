@@ -75,11 +75,29 @@ uint32_t bootimage_flash_read(uint_fast64_t addr, uint_fast64_t size, uint8_t *b
 	return 0;
 }
 
+static bool target_dfu_manifest(dfu_inst_t *dfu, uint8_t alt_setting)
+{
+	return false;
+}
+
 #define sBOOTLOADER_APPSIZE BOOTLOADER_APPSIZE
 
-#else
+#elif defined WITHISUF2RAWDISK_DEV
 // sd card/emmc
 
+static bool target_dfu_manifest(dfu_inst_t *dfu, uint8_t alt_setting)
+{
+	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
+	(void)dfu;
+	(void)alt_setting;
+#if WITHSDHCHW
+	if (RES_OK != disk_ioctl(targetDEV, CTRL_SYNC, NULL))
+	{
+		return false;
+	}
+#endif
+	return true;
+}
 
 
 uint32_t bootimage_flash_init(void)
@@ -196,7 +214,16 @@ uint64_t bootimage_flash_size(void)
 {
 	return 8 * 1024 * 1024;	//8 MB
 }
+
 #define sBOOTLOADER_APPSIZE (bootimage_flash_size() - BOOTLOADER_SELFSIZE)	// 2048 - 128
+
+#else
+
+static bool target_dfu_manifest(dfu_inst_t *dfu, uint8_t alt_setting)
+{
+	return false;
+}
+
 
 #endif
 
@@ -420,20 +447,6 @@ static uint16_t target_dfu_read_block(dfu_inst_t *dfu, uint8_t alt_setting,
 	}
 
 	return 0;
-}
-
-static bool target_dfu_manifest(dfu_inst_t *dfu, uint8_t alt_setting)
-{
-	const BYTE targetDEV = WITHISUF2RAWDISK_DEV;
-	(void)dfu;
-	(void)alt_setting;
-#if WITHSDHCHW
-	if (RES_OK != disk_ioctl(targetDEV, CTRL_SYNC, NULL))
-	{
-		return false;
-	}
-#endif
-	return true;
 }
 
 static void on_dfu_dnload_rx_done(uint8_t *buf, uint16_t len, void *ctx)
