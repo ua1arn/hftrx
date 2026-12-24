@@ -5334,6 +5334,27 @@ void hardware_sdhost_initialize(void)
 
 #elif CPUSTYLE_A733
 	#warning CPUSTYLE_A733 to be implemented
+	unsigned ix = SMHCHARD_IX;
+	{
+		// SMHC0_CLK_REG
+		// Automatic divisors calculation
+		unsigned clksrc = 1;	// 01: PERI0_400M
+		uint_fast32_t needfreq = UINT32_C(200) * 1000 * 1000;
+		unsigned dvalue;
+		unsigned prei = calcdivider(calcdivround2(allwnr_a733_get_pll_peri0_400M_freq(), needfreq), 5, (16 | 8 | 4 | 1 | 2), & dvalue, 1);
+		SMHCHARD_CCU_CLK_REG =
+			//(UINT32_C(1) << 31) |
+			clksrc * (UINT32_C(1) << 24) |
+			prei * (UINT32_C(1) << 8) |
+			dvalue * (UINT32_C(1) << 0) |
+			0;
+		SMHCHARD_CCU_CLK_REG |= UINT32_C(1) << 31;	// SCLK_GATING
+
+		SMHCHARD_CCU_BGR_REG |= UINT32_C(1) << 0;	// GATING
+		SMHCHARD_CCU_BGR_REG |= UINT32_C(1) << 16;	// RESET
+	}
+	HARDWARE_SDIOSENSE_INITIALIZE();
+	HARDWARE_SDIO_INITIALIZE();
 
 #else
 	#error Wrong CPUSTYLE_xxx

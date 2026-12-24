@@ -646,23 +646,23 @@
 	// SMHC1: SDC1 - SDIO
 	// SMHC2: SDC2 - eMMC
 	// SMHC3: SDC3 - eMMC
-	#define EMMCHARD_FREQ (allwnr_a733_get_smhc3_freq())
+	#define EMMCHARD_FREQ (allwnr_a733_get_smhc0_freq())
 
 	#define	SMHCHARD_IX 0	/* 0 - SMHC0, 1: SMHC1... */
 	#define	SMHCHARD_PTR SMHC0	/* 0 - SMHC0, 1: SMHC1... */
 	#define	SMHCHARD_BASE SMHC0_BASE	/* 0 - SMHC0, 1: SMHC1... */
 	#define	SMHCHARD_CCU_CLK_REG (CCU->SMHC0_CLK_REG)	/* 0 - SMHC0, 1: SMHC1... */
+	#define	SMHCHARD_CCU_BGR_REG (CCU->SMHC0_BGR_REG)	/* 0 - SMHC0, 1: SMHC1... */
 	#define SMHCHARD_FREQ (allwnr_a733_get_smhc0_freq())
 	#define WITHSDHCHW4BIT	1	/* Hardware SD HOST CONTROLLER в 4-bit bus width */
 
 	#define HARDWARE_SDIO_INITIALIZE() do { \
-		arm_hardware_piof_altfn50(UINT32_C(1) << 3, GPIO_CFG_AF2);	/* PF3 - SDC0_CMD	*/ \
-		arm_hardware_piof_altfn50(UINT32_C(1) << 2, GPIO_CFG_AF2);	/* PF2 - SDC0_CK	*/ \
-		arm_hardware_piof_altfn50(UINT32_C(1) << 1, GPIO_CFG_AF2);	/* PF1 - SDC0_D0	*/ \
-		arm_hardware_piof_altfn50(UINT32_C(1) << 0, GPIO_CFG_AF2);	/* PF0 - SDC0_D1	*/ \
-		arm_hardware_piof_altfn50(UINT32_C(1) << 5, GPIO_CFG_AF2);	/* PF5 - SDC0_D2	*/ \
-		arm_hardware_piof_altfn50(UINT32_C(1) << 4, GPIO_CFG_AF2);	/* PF4 - SDC0_D3	*/ \
-		arm_hardware_piof_updown(UINT32_C(1) << 3, UINT32_C(1) << 3, 0);	/* PF3 - SDC0_CMD	*/ \
+		gpioX_prog(GPIOF, UINT32_C(1) << 3, GPIO_CFG_AF2, GPIO_DRV_3, GPIO_PULL_UP);	/* PF3 - SDC0_CMD	*/ \
+		gpioX_prog(GPIOF, UINT32_C(1) << 2, GPIO_CFG_AF2, GPIO_DRV_3, GPIO_PULL_UP);	/* PF2 - SDC0_CK	*/ \
+		gpioX_prog(GPIOF, UINT32_C(1) << 1, GPIO_CFG_AF2, GPIO_DRV_3, GPIO_PULL_UP);	/* PF1 - SDC0_D0	*/ \
+		gpioX_prog(GPIOF, UINT32_C(1) << 0, GPIO_CFG_AF2, GPIO_DRV_3, GPIO_PULL_UP);	/* PF0 - SDC0_D1	*/ \
+		gpioX_prog(GPIOF, UINT32_C(1) << 5, GPIO_CFG_AF2, GPIO_DRV_3, GPIO_PULL_UP);	/* PF5 - SDC0_D2	*/ \
+		gpioX_prog(GPIOF, UINT32_C(1) << 4, GPIO_CFG_AF2, GPIO_DRV_3, GPIO_PULL_UP);	/* PF4 - SDC0_D3	*/ \
 	} while (0)
 	/* отключить процессор от SD карты - чтобы при выполнении power cycle не возникало фантомное питание через сигналы управления. */
 	#define HARDWARE_SDIO_HANGOFF()	do { \
@@ -777,7 +777,7 @@
 		arm_hardware_pioc_altfn20(UINT32_C(1) << 16, GPIO_CFG_AF3);	/* PC16 - SDC2_D7	*/ \
 		arm_hardware_pioc_altfn20(UINT32_C(1) << 0, GPIO_CFG_AF3); /* PC0 - SDC2_DS */ \
 		arm_hardware_pioc_altfn20(UINT32_C(1) << 1, GPIO_CFG_AF3); /* PC1 - SDC2_RST */ \
-		arm_hardware_piof_updown(UINT32_C(1) << 10, 1 * UINT32_C(1) << 6, 0 * UINT32_C(1) << 6);	/* PC10 - SDC2_D0	*/ \
+		arm_hardware_piof_updown(UINT32_C(1) << 10, 1 * UINT32_C(1) << 10, 0 * UINT32_C(1) << 6);	/* PC10 - SDC2_D0	*/ \
 		arm_hardware_piof_updown(UINT32_C(1) << 6, 1 * UINT32_C(1) << 6, 0 * UINT32_C(1) << 6);	/* PC6 - SDC2_CMD	*/ \
 	} while (0)
 	/* отключить процессор от SD карты - чтобы при выполнении power cycle не возникало фантомное питание через сигналы управления. */

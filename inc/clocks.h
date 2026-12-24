@@ -376,6 +376,8 @@ uint_fast32_t allwnr_a733_get_pll_video2_4x_freq(void);
 uint_fast32_t allwnr_a733_get_pll_ref_freq(void);
 
 uint_fast32_t allwnr_a733_get_pll_peri0_200M_freq(void);
+uint_fast32_t allwnr_a733_get_pll_peri0_400M_freq(void);
+uint_fast32_t allwnr_a733_get_pll_peri0_600M_freq(void);
 uint_fast32_t allwnr_a733_get_audio0pll4x_freq(void);
 uint_fast32_t allwnr_a733_get_audio1pll_div2_freq(void);
 uint_fast32_t allwnr_a733_get_audio1pll_div5_freq(void);
