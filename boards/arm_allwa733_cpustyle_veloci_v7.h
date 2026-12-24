@@ -978,15 +978,18 @@
 
 	/* инициализация линий выбора периферийных микросхем */
 	#define SPI_ALLCS_INITIALIZE() do { \
+		PRINTF("SPI_ALLCS_INITIALIZE:\n"); \
 		if (gpioX_checkcfg(GPIOE, OE_CTL1_BIT, GPIO_CFG_OUT)) break; /* preventing power hang-off */ \
-		/*arm_hardware_pioc_outputs20m(SPDIF_NCS_BIT, 1 * SPDIF_NCS_BIT); */	/* PC3 SPI0_CS */ \
+		PRINTF("SPI_ALLCS_INITIALIZE 2:\n"); \
+		\
 		gpioX_setstate(GPIOE, OE_CTL1_BIT, 1 * OE_CTL1_BIT); /*  */ \
 		gpioX_prog(GPIOE, OE_CTL1_BIT, GPIO_CFG_OUT, GPIO_DRV_1, GPIO_PULL_NONE); /*  */ \
 		\
 		gpioX_setstate(GPIOK, targetnvram, 1 * targetnvram); /*  */ \
 		gpioX_prog(GPIOK, targetnvram, GPIO_CFG_OUT, GPIO_DRV_1, GPIO_PULL_NONE); /*  */ \
 		\
-		arm_hardware_pioe_outputs20m(targetctl1, 1 * targetctl1); /*  */ \
+		gpioX_setstate(GPIOE, targetctl1, 1 * targetctl1); /*  */ \
+		gpioX_prog(GPIOE, targetctl1, GPIO_CFG_OUT, GPIO_DRV_1, GPIO_PULL_NONE); /*  */ \
 		\
 		gpioX_setstate(GPIOK, targetadck, 1 * targetadck); /*  */ \
 		gpioX_prog(GPIOK, targetadck, GPIO_CFG_OUT, GPIO_DRV_1, GPIO_PULL_NONE); /*  */ \
@@ -1188,7 +1191,7 @@
 
 	/* Инициадизация выводов GPIO процессора для получения состояния и управлением загрузкой FPGA */
 	#define HARDWARE_FPGA_LOADER_INITIALIZE() do { \
-			arm_hardware_pioe_outputs20m(targetfpga1gate, 1 * targetfpga1gate); /* PE13 */ \
+			arm_hardware_pioe_outputs20m(targetfpga1gate, 1 * targetfpga1gate); /* PE14 */ \
 			arm_hardware_piob_outputs(FPGA_NCONFIG_BIT, FPGA_NCONFIG_BIT); \
 			arm_hardware_piob_inputs(FPGA_NSTATUS_BIT); \
 			arm_hardware_piob_inputs(FPGA_CONF_DONE_BIT); \
