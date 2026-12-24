@@ -127,7 +127,7 @@
 	//#define WITHMIPIDSISHW_LANES 2	/* mipi-dsi port lanes number */
 	//#define BOARD_DSTYLE "g_x800_y480.h"
 	//#define BOARD_DSTYLE "g_x480_y272_spectrum_notouch.h"
-	#define BOARD_DSTYLE "g_x800_y480_veloci_v0.h"
+	#define BOARD_DSTYLE "g_x800_y480_veloci_v1.h"
 	//#define BOARD_DSTYLE "g_x800_y480_linux.h"
 	//#define BOARD_DSTYLE_LVGL "g_x800_y480_lvgl.h"
 
@@ -229,8 +229,8 @@
 	//#define WITHFUSBDFS 1	/* USB DEVICE FS */
 
 	// Выбор используемой цветовой палитры
-	//#define COLORSTYLE_GREEN	1
-	#define COLORSTYLE_BLUE	1
+	#define COLORSTYLE_GREEN	1
+	//#define COLORSTYLE_BLUE	1
 	//#define COLORSTYLE_BLUE2 1
 	//#define COLORSTYLE_WHITE	1
 	//#define COLORSTYLE_RED	1	// Цвета а-ля FT-1000
