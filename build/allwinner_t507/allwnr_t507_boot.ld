@@ -183,6 +183,7 @@ SECTIONS
 	.vram (NOLOAD):
 	{
 		. = ALIGN(64);
+		*(.vram*)
 		*(.framebuff*)
 
 	} > DDR3

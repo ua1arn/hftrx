@@ -141,7 +141,7 @@ DRESULT SD_disk_writeMisalign(
 	{
 		while (count --)
 		{
-			static __NO_INIT FATFSALIGN_BEGIN BYTE tmpbuf[FF_MAX_SS] FATFSALIGN_END;
+			static IDMA_RAM FATFSALIGN_BEGIN BYTE tmpbuf[FF_MAX_SS] FATFSALIGN_END;
 			const BYTE *abuff = buff;
 			if (((uintptr_t) buff % DCACHEROWSIZE) != 0)
 			{
@@ -173,7 +173,7 @@ DRESULT SD_disk_readMisalign(
 	{
 		while (count --)
 		{
-			static FATFSALIGN_BEGIN BYTE __NO_INIT tmpbuf[FF_MAX_SS] FATFSALIGN_END;
+			static FATFSALIGN_BEGIN BYTE IDMA_RAM tmpbuf[FF_MAX_SS] FATFSALIGN_END;
 			BYTE *abuff = buff;
 			if (((uintptr_t) buff % DCACHEROWSIZE) != 0)
 			{
@@ -331,7 +331,7 @@ DRESULT EMMC_disk_writeMisalign(
 	{
 		while (count--)
 		{
-			static __NO_INIT FATFSALIGN_BEGIN BYTE tmpbuf[FF_MAX_SS] FATFSALIGN_END;
+			static IDMA_RAM FATFSALIGN_BEGIN BYTE tmpbuf[FF_MAX_SS] FATFSALIGN_END;
 			const BYTE *abuff = buff;
 			if (((uintptr_t) buff % DCACHEROWSIZE) != 0)
 			{
@@ -365,7 +365,7 @@ DRESULT EMMC_disk_readMisalign(
 	{
 		while (count--)
 		{
-			static FATFSALIGN_BEGIN BYTE __NO_INIT tmpbuf[FF_MAX_SS] FATFSALIGN_END;
+			static FATFSALIGN_BEGIN BYTE IDMA_RAM tmpbuf[FF_MAX_SS] FATFSALIGN_END;
 			BYTE *abuff = buff;
 			if (((uintptr_t) buff % DCACHEROWSIZE) != 0)
 			{

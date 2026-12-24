@@ -9753,7 +9753,6 @@ static void fillrelaxedsign(uint8_t * tsign)
 	 не-0 - отличается
 	 */
 static uint_fast8_t
-
 verifynvramsignature(void)
 {
 #if WITHKEEPNVRAM
@@ -9790,7 +9789,6 @@ verifynvramsignature(void)
 }
 
 static void
-
 initnvramsignature(void)
 {
 #if WITHKEEPNVRAM
@@ -9819,7 +9817,6 @@ initnvramsignature(void)
 	 не-0 - отличается
 	 */
 static uint_fast8_t
-
 verifynvrampattern(void)
 {
 	//const uint_fast32_t c32a = restore_i32(RMT_SIGNATURE_BASE(0));
@@ -9839,7 +9836,6 @@ verifynvrampattern(void)
 }
 
 static void
-
 initnvrampattern(void)
 {
 	uint_fast8_t i;
@@ -10437,7 +10433,8 @@ loadvfy32freq(
 static vindex_t
 getnext_ham_band(
 	vindex_t b,		// текущий диапазон
-	const uint_fast32_t freq
+	const uint_fast32_t freq,
+	uint_fast8_t bi
 	)
 {
 	const uint_fast8_t bandset_no_check = 0;
@@ -10554,7 +10551,8 @@ getnext_ham_band(
 static vindex_t
 getprev_ham_band(
 	vindex_t b,		// текущий диапазон
-	const uint_fast32_t freq
+	const uint_fast32_t freq,
+	uint_fast8_t bi
 	)
 {
 	const uint_fast8_t bandset_no_check = 0;
@@ -12070,9 +12068,8 @@ loadnewband(
 {
 	const uint_fast8_t bandset_no_check = 0;
 	ASSERT(bi < 2);
-	//PRINTF(PSTR("loadnewband: bn=%d, bi=%d, freq=%ld\n"), bn, bi, (unsigned long) gdialfreqs [bi]);
-
 	gdialfreqs [bi] = loadvfy32freq(bn);		/* восстанавливаем частоту */
+	//PRINTF(PSTR("loadnewband: bn=%d, bi=%d, freq=%ld\n"), bn, bi, (unsigned long) gdialfreqs [bi]);
 	const uint_fast32_t freq = gdialfreqs [bi];
 	const uint_fast8_t ba = getfreqband(freq, bandset_no_check);
 	const uint_fast8_t ant = geteffantenna(freq);
@@ -15577,7 +15574,7 @@ uif_key_click_bandup(void)
 	verifyband(b);
 	storebandstate(b, bi); // записать все параметры настройки (кроме частоты) в область данных диапазона */
 	storebandfreq(b, bi);
-	const vindex_t bn = getnext_ham_band(b, gdialfreqs [bi]);
+	const vindex_t bn = getnext_ham_band(b, gdialfreqs [bi], bi);
 	loadnewband(bn, bi);	/* загрузка всех параметров (и частоты) нового режима */
 	storebandfreq(vi, bi);	/* сохранение частоты в текущем VFO */
 	storebandstate(vi, bi); // записать все параметры настройки (кроме частоты)  в текущем VFO */
@@ -15600,7 +15597,7 @@ uif_key_click_banddown(void)
 	verifyband(b);
 	storebandstate(b, bi); // записать все параметры настройки (кроме частоты) в область данных диапазона */
 	storebandfreq(b, bi);
-	const uint_fast8_t bn = getprev_ham_band(b, gdialfreqs [bi]);
+	const uint_fast8_t bn = getprev_ham_band(b, gdialfreqs [bi], bi);
 
 	loadnewband(bn, bi);	/* загрузка всех параметров (и частоты) нового режима */
 	storebandfreq(vi, bi);	/* сохранение частоты в текущем VFO */
@@ -23299,7 +23296,11 @@ void display2_eventmain(const gxdrawb_t * db,
 	}
 	else if (changedfq)
 	{
+
 		updateboard_freq();	/* частичная перенастройка - без смены режима работы. может вызвать полную перенастройку */
+	}
+	if (changedfq)
+	{
 		// Ограничение по скорости обновления дисплея уже заложено в него
 		sthrl = STHRL_RXTX_FQCHANGED;
 	}
@@ -23591,22 +23592,22 @@ hamradio_main_step(void)
 #endif /* ! WITHRTOS */
 
 	case STHRL_RXTX_FQCHANGED:
-			/* валкодер перестал вращаться - если было изменение частоты - сохраняем конфигурацию */
-			if (refreshenabled_freqs())
-			{
-				/* в случае внутренней памяти микроконтроллера - частоту не запоминать (очень мал ресурс). */
+		/* валкодер перестал вращаться - если было изменение частоты - сохраняем конфигурацию */
+		if (refreshenabled_freqs())
+		{
+			/* в случае внутренней памяти микроконтроллера - частоту не запоминать (очень мал ресурс). */
 
-				storebandfreq(getvfoindex(bi_main), bi_main);		/* сохранение частоты в текущем VFO */
-				storebandfreq(getvfoindex(bi_sub), bi_sub);		/* сохранение частоты в текущем VFO */
-				sthrl = STHRL_RXTX;
-			}
-			else
-			{
-				// проваливаемся дальше, когда наступит время - refreshenabled_freqs -
-				// сохраним частоту и пеерйдём к состоянию STHRL_RXTX
+			storebandfreq(getvfoindex(bi_main), bi_main);		/* сохранение частоты в текущем VFO */
+			storebandfreq(getvfoindex(bi_sub), bi_sub);		/* сохранение частоты в текущем VFO */
+			sthrl = STHRL_RXTX;
+		}
+		else
+		{
+			// проваливаемся дальше, когда наступит время - refreshenabled_freqs -
+			// сохраним частоту и пеерйдём к состоянию STHRL_RXTX
 
-			}
-			// @suppress("No break at end of case")
+		}
+		// @suppress("No break at end of case")
 
 	case STHRL_RXTX:
 		// работа с пользователем
