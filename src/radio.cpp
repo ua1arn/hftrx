@@ -22794,10 +22794,10 @@ static void keyspoolprocess(void * ctx)
 			PRINTF("key=%02X\n", (unsigned char) c);
 			break;
 		case 'v':
-#ifdef TCONLCD_PTR
+#if defined TCONLCD_PTR && 0
 	    	PRINTF("LCD_DEBUG_REG=%08X ", (unsigned) TCONLCD_PTR->LCD_DEBUG_REG);
 #endif /* TCONLCD_PTR */
-#ifdef TCONTV_PTR
+#if defined TCONTV_PTR && 0
 	    	PRINTF("TV_DEBUG_REG=%08X ", (unsigned) TCONTV_PTR->TV_DEBUG_REG);
 #endif /* TCONTV_PTR */
 	    	PRINTF("\n");

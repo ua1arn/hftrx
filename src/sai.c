@@ -4831,6 +4831,8 @@ static void hardware_i2s_initialize(unsigned ix, I2S_PCM_TypeDef * i2s, int mast
 
 	ASSERT(din < 4);
 	ASSERT(dout < 1);
+	const unsigned dinmask = 1U << din;
+	const unsigned doutmask = 1U << dout;
 	// I2S/PCM Control Register
 	i2s->I2S_PCM_CTL = 0;
 	i2s->I2S_PCM_CTL =
@@ -7222,13 +7224,13 @@ static void DMAC_AudioCodec_RX_initialize_codec1(const buf_vtable_t * vtbl)
 
 #elif (CPUSTYLE_T507)
 
-static void DMAC_AudioCodec_RX_initialize_codec1(void)
+static void DMAC_AudioCodec_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 }
 
 #elif (CPUSTYLE_A64)
 
-static void DMAC_AudioCodec_RX_initialize_codec1(void)
+static void DMAC_AudioCodec_RX_initialize_codec1(const buf_vtable_t * vtbl)
 {
 }
 
