@@ -941,7 +941,7 @@ void sysinit_gpio_initialize(void)
 
 #if defined (S_GPIOM)
 	IRQLSPINLOCK_INITIALIZE(& GPIODATA_BY_NAME('M')->lock);
-	GPIODATA_BY_NAME('L')->data = awx_readoutputs_s(S_GPIOM);
+	GPIODATA_BY_NAME('M')->data = awx_readoutputs_s(S_GPIOM);
 #endif /* defined (S_GPIOM) */
 
 #if defined (GPIOL)
