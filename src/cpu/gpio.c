@@ -850,7 +850,45 @@ static GPIO_TypeDef * gpioX_get_port(const gpio_ctx_t * ctx)
 	return (GPIO_TypeDef *) & GPIOBLOCK->GPIO_PINS + (ctx - gpiodatas_ctx);
 }
 
-#if CPUSTYLE_A733
+static portholder_t awx_readoutputs_cfg4(const volatile uint32_t * cfg)
+{
+	const uint32_t cfg0 = cfg[0];
+	const uint32_t cfg1 = cfg[1];
+	const uint32_t cfg2 = cfg[2];
+	const uint32_t cfg3 = cfg[3];
+	portholder_t v = 0;
+	unsigned pin8;
+
+	for (pin8 = 0; pin8 < 8U; ++ pin8)
+	{
+		const unsigned shift = pin8 * 4U;
+		const portholder_t bit = (portholder_t) 1U << pin8;
+
+		if (((cfg0 >> shift) & UINT32_C(0x0F)) == (uint32_t) GPIO_CFG_OUT)
+			v |= bit << 0;
+		if (((cfg1 >> shift) & UINT32_C(0x0F)) == (uint32_t) GPIO_CFG_OUT)
+			v |= bit << 8;
+		if (((cfg2 >> shift) & UINT32_C(0x0F)) == (uint32_t) GPIO_CFG_OUT)
+			v |= bit << 16;
+		if (((cfg3 >> shift) & UINT32_C(0x0F)) == (uint32_t) GPIO_CFG_OUT)
+			v |= bit << 24;
+	}
+
+	return v;
+}
+
+/* чтение маски выводов, запрограммированных на ВЫВОД (GPIO_CFG_OUT). */
+static portholder_t awx_readoutputs(const GPIO_TypeDef * gpio)
+{
+	return awx_readoutputs_cfg4(& gpio->CFG[0]) & gpio->DATA;
+}
+
+#if defined (S_GPIOL) || defined (S_GPIOM)
+
+static portholder_t awx_readoutputs_s(const S_GPIO_TypeDef * gpio)
+{
+	return awx_readoutputs_cfg4(& gpio->CFG[0]) & gpio->DATA;
+}
 
 static gpio_ctx_t * s_gpioX_get_ctx(const S_GPIO_TypeDef * gpio)
 {
@@ -879,43 +917,7 @@ static S_GPIO_TypeDef * s_gpioX_get_port(const gpio_ctx_t * ctx)
 	ASSERT(0);
 	return NULL;
 }
-// чтение выходов, запрограммированных на ВЫВОД. Те, что INPUT - дают бит "0"
-// Надо для обеспечение работы программного open drain
-static portholder_t awx_readoutputs_s(S_GPIO_TypeDef * gpio)
-{
-	unsigned pin8;
-	portholder_t v = 0;
-	for (pin8 = 0; pin8 < 8; ++ pin8)
-	{
-		portholder_t iopins = (portholder_t) 1 << pin8;
-		const portholder_t cfg = power4(iopins);	/* CFG0 bits */
-		v |= (iopins << 0) * (((gpio->CFG [0] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
-		v |= (iopins << 8) * (((gpio->CFG [1] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
-		v |= (iopins << 16) * (((gpio->CFG [2] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
-		v |= (iopins << 24) * (((gpio->CFG [3] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
-	}
-	return v;
-}
-
-#endif /* CPUSTYLE_A733 */
-
-// чтение выходов, запрограммированных на ВЫВОД. Те, что INPUT - дают бит "0"
-// Надо для обеспечение работы программного open drain
-static portholder_t awx_readoutputs(GPIO_TypeDef * gpio)
-{
-	unsigned pin8;
-	portholder_t v = 0;
-	for (pin8 = 0; pin8 < 8; ++ pin8)
-	{
-		portholder_t iopins = (portholder_t) 1 << pin8;
-		const portholder_t cfg = power4(iopins);	/* CFG0 bits */
-		v |= (iopins << 0) * (((gpio->CFG [0] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
-		v |= (iopins << 8) * (((gpio->CFG [1] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
-		v |= (iopins << 16) * (((gpio->CFG [2] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
-		v |= (iopins << 24) * (((gpio->CFG [3] & cfg) >> (pin8 * 4)) == GPIO_CFG_OUT);
-	}
-	return v;
-}
+#endif /* defined (S_GPIOL) || defined (S_GPIOM) */
 
 //#define	R_PRCM_BASE	 ((uintptr_t) 0x01F01400)
 
@@ -939,7 +941,7 @@ void sysinit_gpio_initialize(void)
 
 #if defined (S_GPIOM)
 	IRQLSPINLOCK_INITIALIZE(& GPIODATA_BY_NAME('M')->lock);
-	GPIODATA_BY_NAME('L')->data = awx_readoutputs_s(S_GPIOL);
+	GPIODATA_BY_NAME('L')->data = awx_readoutputs_s(S_GPIOM);
 #endif /* defined (S_GPIOM) */
 
 #if defined (GPIOL)
