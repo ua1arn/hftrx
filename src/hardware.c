@@ -3063,6 +3063,26 @@ ttb_mempage_accessbits(const mmulayout_t * layout, const getmmudesc_t * arch, ui
 
 	return arch->mdevice(b, phyaddr);
 
+#elif CPUSTYLE_T153
+
+	// Все сравнения должны быть не точнее 16 MB
+
+#if ! WITHISBOOTLOADER && 1
+	if (phyaddr < 0x01000000)
+		return arch->mnoaccess(b, phyaddr);
+//	if (phyaddr < 0x40000000 && phyaddr >= 0x3F000000)
+//		return arch->mnoaccess(b, phyaddr);
+#endif /* ! WITHISBOOTLOADER */
+	if (phyaddr < 0x00400000)
+		return arch->mcached(b, phyaddr, ro, xn);
+
+	if (phyaddr >= 0x40000000)			//  DDR3 - 2 GB
+		return arch->mcached(b, phyaddr, ro, xn);
+//	if (phyaddr >= 0x000020000 && phyaddr < 0x000038000)			//  SYSRAM - 64 kB
+//		return arch->mcached(b, phyaddr, ro, xn);
+
+	return arch->mdevice(b, phyaddr);
+
 #elif CPUSTYLE_VM14
 
 	// 1892ВМ14Я ELVEES multicore.ru

@@ -449,6 +449,13 @@ void allwnr_t507_module_pll_enable(volatile uint32_t * reg, unsigned N);
 
 #endif /* CPUSTYLE_T507 */
 
+#if CPUSTYLE_T153
+uint_fast32_t allwnr_t153_get_arm_freq(void);
+uint_fast32_t allwnr_t153_get_uart_freq(void);
+uint_fast32_t allwnr_t153_get_twi_freq(void);
+
+#endif /* CPUSTYLE_T153 */
+
 uint_fast32_t allwnr_sid_read(unsigned offs);
 
 

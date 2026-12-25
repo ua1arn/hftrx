@@ -196,8 +196,8 @@ void user_uart5_onoverflow(void);
 #else /* WITHISBOOTLOADER */
 
 
-	#define WITHSDHCHW	1	/* Hardware SD HOST CONTROLLER */
-	#define WITHSDHC2HW	1		/* SDIO/eMMC */
+//	#define WITHSDHCHW	1	/* Hardware SD HOST CONTROLLER */
+//	#define WITHSDHC2HW	1		/* SDIO/eMMC */
 
 
 	#if WITHINTEGRATEDDSP
@@ -224,7 +224,7 @@ void user_uart5_onoverflow(void);
 	#endif
 	//#define WITHUSBHW	1	/* Используется встроенная в процессор поддержка USB */
 
-	#define WITHUSBHW_DEVICE	USBOTG0	/* на этом устройстве поддерживается функциональность DEVICE	*/
+	//#define WITHUSBHW_DEVICE	USBOTG0	/* на этом устройстве поддерживается функциональность DEVICE	*/
 	#define WITHUSBDEV_VBUSSENSE	1		/* используется предопределенный вывод OTG_VBUS */
 	#if WITHFUSBDFS
 		//#define WITHUSBDEV_HSDESC	1			/* Требуется формировать дескрипторы как для HIGH SPEED */
@@ -260,6 +260,7 @@ void user_uart5_onoverflow(void);
 	#define WITHCAT_CDC		1	/* использовать виртуальный последовательный порт на USB соединении */
 	#define WITHMODEM_CDC	1
 
+#if 0
 	#if WITHUSBHEADSET
 		#define WITHUAC2		WITHUSBDEV_HSDESC //1	/* UAC2 support */
 		#define WITHUSBUACINOUT		1	/* совмещённое усройство ввода/вывода (без спектра) */
@@ -308,6 +309,7 @@ void user_uart5_onoverflow(void);
 
 	//#define WITHUSBDMTP	1	/* MTP USB Device */
 	//#define WITHUSBDMSC	1	/* MSC USB device */
+#endif
 
 #endif /* WITHISBOOTLOADER */
 

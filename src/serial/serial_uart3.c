@@ -380,26 +380,41 @@ void hardware_uart3_initialize(uint_fast8_t debug, uint_fast32_t defbaudrate, ui
 
 	const unsigned ix = thisPORT;
 
-	/* Open the clock gate for uart0 */
+	/* Open the clock gate for uart3 */
 	CCU->UART_BGR_REG |= (UINT32_C(1) << (ix + 0));
 
-	/* De-assert uart0 reset */
+	/* De-assert uart3 reset */
 	CCU->UART_BGR_REG |= (UINT32_C(1) << (ix + 16));
 
 	hardware_uartx_initialize(UARTBASENAME(thisPORT), HARDWARE_UART_FREQ, defbaudrate, bits, parity, odd, fifo, stopext);
 	HARDWARE_UART3_INITIALIZE();
 	if (debug == 0)
 	{
-	   serial_set_handler(UART0_IRQn, UART0_IRQHandler);
+	   serial_set_handler(uart3_IRQn, uart3_IRQHandler);
 	}
 
 #elif (CPUSTYLE_A733)
 
-	/* Open the clock gate for uart0 */
+	/* Open the clock gate for uart3 */
 	CCU->UART3_BGR_REG |= (UINT32_C(1) << 0);
 
-	/* De-assert uart0 reset */
+	/* De-assert uart3 reset */
 	CCU->UART3_BGR_REG |= (UINT32_C(1) << 16);
+
+	hardware_uartx_initialize(UARTBASENAME(thisPORT), HARDWARE_UART_FREQ, defbaudrate, bits, parity, odd, fifo, stopext);
+	HARDWARE_UART3_INITIALIZE();
+	if (debug == 0)
+	{
+	   serial_set_handler(UART3_IRQn, UART3_IRQHandler);
+	}
+
+#elif (CPUSTYLE_T153)
+
+	/* Open the clock gate for uart3 */
+	CCU->UART3_GAR_REG |= (UINT32_C(1) << 0);
+
+	/* De-assert uart3 reset */
+	CCU->UART3_GAR_REG |= (UINT32_C(1) << 16);
 
 	hardware_uartx_initialize(UARTBASENAME(thisPORT), HARDWARE_UART_FREQ, defbaudrate, bits, parity, odd, fifo, stopext);
 	HARDWARE_UART3_INITIALIZE();

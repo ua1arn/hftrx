@@ -111,7 +111,7 @@
 	
 
 	// +++ Одна из этих строк определяет тип дисплея, для которого компилируется прошивка
-#if WITHISBOOTLOADER
+#if WITHISBOOTLOADER || 1
 
 	#define LCDMODE_DUMMY	1
 	#define BOARD_DSTYLE "g_dummy.h"

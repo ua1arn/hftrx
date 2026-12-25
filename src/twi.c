@@ -1519,6 +1519,15 @@ void i2chwx_initialize(TWI_t * twi, unsigned TWIx, uint_fast32_t busfreq, uint_f
 		CCU->BUS_SOFT_RST_REG4 &= ~ (UINT32_C(1) << (0 + TWIx));	// Assert reset
 		CCU->BUS_SOFT_RST_REG4 |= UINT32_C(1) << (0 + TWIx);	// De-assert reset
 	}
+#elif CPUSTYLE_T153
+	else
+	{
+		ASSERT(TWIx < 6);
+		volatile uint32_t * const bgr = & CCU->TWI0_GAR_REG + TWIx;
+		* bgr |= UINT32_C(1) << (0);	// Open the clock gate
+		* bgr &= ~ (UINT32_C(1) << (16));	// Assert reset
+		* bgr |= UINT32_C(1) << (16);	// De-assert reset
+	}
 #else
 	else
 	{

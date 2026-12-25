@@ -5,6 +5,8 @@
  */
 
 #include "hardware.h"
+
+#if WITHUSBUAC && WITHUAC2
 #include "audio.h"
 #include "formats.h"
 #include "usbd_def.h"
@@ -13,8 +15,6 @@
 
 #include "musb_uac2_topo.h"
 #include <string.h>
-
-#if WITHUSBUAC && WITHUAC2
 
 #define VOLMAX      100
 #define VOLMIN      0
