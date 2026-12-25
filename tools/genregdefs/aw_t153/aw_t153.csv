@@ -197,4 +197,11 @@
 #irq; GMAC2_PERCH_RX 		132
 #typeend;
 
+#type; TIMESTAMP_STA;
+#base; TIMESTAMP_STA 0x08110000; Timestamp Status Register
+#typeend;
+
+#type; TIMESTAMP_CTRL;
+#base; TIMESTAMP_CTRL 0x08120000; Timestamp Control Register
+#typeend;
 

@@ -191,6 +191,8 @@ typedef enum IRQn
 #define GAMC2_IP_BASE ((uintptr_t) 0x04520000)        /*!< GMAC_IP  Base */
 #define GAMC2_TOP_BASE ((uintptr_t) 0x04528000)       /*!< GMAC_TOP  Base */
 #define PRCM_BASE ((uintptr_t) 0x07010000)            /*!< PRCM  Base */
+#define TIMESTAMP_STA_BASE ((uintptr_t) 0x08110000)   /*!< TIMESTAMP_STA  Base */
+#define TIMESTAMP_CTRL_BASE ((uintptr_t) 0x08120000)  /*!< TIMESTAMP_CTRL  Base */
 
 #include <core_ca.h>
 
@@ -532,8 +534,7 @@ typedef struct GPIO_Type
     __IOM uint32_t DATA_SET;                          /*!< Offset 0x014 Data Set Register */
     __IOM uint32_t DATA_CLR;                          /*!< Offset 0x018 Data Clear Register */
          RESERVED(0x01C[0x0020 - 0x001C], uint8_t)
-    __IOM uint32_t DRV [0x002];                       /*!< Offset 0x020 Multi_Driving Register */
-         RESERVED(0x028[0x0030 - 0x0028], uint8_t)
+    __IOM uint32_t DRV [0x004];                       /*!< Offset 0x020 Multi_Driving Register */
     __IOM uint32_t PULL [0x002];                      /*!< Offset 0x030 Pull Register */
          RESERVED(0x038[0x0040 - 0x0038], uint8_t)
     __IOM uint32_t INT_CFG [0x004];                   /*!< Offset 0x040 External Interrupt Configure Register */
@@ -564,8 +565,7 @@ typedef struct GPIOBLOCK_Type
         __IOM uint32_t DATA_SET;                      /*!< Offset 0x094 Data Set Register */
         __IOM uint32_t DATA_CLR;                      /*!< Offset 0x098 Data Clear Register */
              RESERVED(0x01C[0x0020 - 0x001C], uint8_t)
-        __IOM uint32_t DRV [0x002];                   /*!< Offset 0x0A0 Multi_Driving Register */
-             RESERVED(0x028[0x0030 - 0x0028], uint8_t)
+        __IOM uint32_t DRV [0x004];                   /*!< Offset 0x0A0 Multi_Driving Register */
         __IOM uint32_t PULL [0x002];                  /*!< Offset 0x0B0 Pull Register */
              RESERVED(0x038[0x0040 - 0x0038], uint8_t)
         __IOM uint32_t INT_CFG [0x004];               /*!< Offset 0x0C0 External Interrupt Configure Register */
@@ -724,6 +724,28 @@ typedef struct S_GPIOBLOCK_Type
     __IOM uint32_t GPIO_POW_MS_CTL;                   /*!< Offset 0x344 PIO Group Withstand Voltage Mode Select Control Register */
     __IOM uint32_t GPIO_POW_VAL;                      /*!< Offset 0x348 PIO Group Power Value Register */
 } S_GPIOBLOCK_TypeDef; /* size of structure = 0x34C */
+/*
+ * @brief TIMESTAMP_CTRL
+ */
+/*!< TIMESTAMP_CTRL  */
+typedef struct TIMESTAMP_CTRL_Type
+{
+    __IOM uint32_t TSTAMP_CTRL_REG;                   /*!< Offset 0x000 Timestamp Control Register */
+         RESERVED(0x004[0x0008 - 0x0004], uint8_t)
+    __IOM uint32_t CNT_CTRL_LOW_REG;                  /*!< Offset 0x008 Counter Low Register */
+    __IOM uint32_t CNT_CTRL_HI_REG;                   /*!< Offset 0x00C Counter High Register */
+         RESERVED(0x010[0x0020 - 0x0010], uint8_t)
+    __IOM uint32_t CNT_FREQID_REG;                    /*!< Offset 0x020 Counter Base Frequency ID Register */
+} TIMESTAMP_CTRL_TypeDef; /* size of structure = 0x024 */
+/*
+ * @brief TIMESTAMP_STA
+ */
+/*!< TIMESTAMP_STA  */
+typedef struct TIMESTAMP_STA_Type
+{
+    __IM  uint32_t CNT_LOW_REG;                       /*!< Offset 0x000 Counter Low Register */
+    __IM  uint32_t CNT_HI_REG;                        /*!< Offset 0x004 Counter High Register */
+} TIMESTAMP_STA_TypeDef; /* size of structure = 0x008 */
 /*
  * @brief TWI
  */
@@ -998,6 +1020,8 @@ typedef struct USB_OHCI_Capability_Type
 #define GAMC1_TOP ((GMAC_TOP_TypeDef *) GAMC1_TOP_BASE)/*!< GAMC1_TOP  register set access pointer */
 #define GAMC2_TOP ((GMAC_TOP_TypeDef *) GAMC2_TOP_BASE)/*!< GAMC2_TOP  register set access pointer */
 #define PRCM ((PRCM_TypeDef *) PRCM_BASE)             /*!< PRCM  register set access pointer */
+#define TIMESTAMP_STA ((TIMESTAMP_STA_TypeDef *) TIMESTAMP_STA_BASE)/*!< TIMESTAMP_STA  register set access pointer */
+#define TIMESTAMP_CTRL ((TIMESTAMP_CTRL_TypeDef *) TIMESTAMP_CTRL_BASE)/*!< TIMESTAMP_CTRL  register set access pointer */
 
 #ifdef __cplusplus
  }

@@ -6,6 +6,8 @@
 //
 
 #include "hardware.h"
+
+#if 1
 #include "buffers.h"
 #include "synthcalcs.h"
 #include "board.h"
@@ -26193,4 +26195,17 @@ void hamradio_main_start(void)
 	}
 #endif /* WITHRTOS */
 }
-
+#else
+void applowinitialize(void)
+{
+	TP();
+}
+void application_initialize(void)
+{
+	TP();
+}
+void hamradio_main_start(void)
+{
+	TP();
+}
+#endif
