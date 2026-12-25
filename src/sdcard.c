@@ -5333,8 +5333,8 @@ void hardware_sdhost_initialize(void)
 	HARDWARE_SDIO_INITIALIZE();
 
 #elif CPUSTYLE_A733
-	#warning CPUSTYLE_A733 to be implemented
 	unsigned ix = SMHCHARD_IX;
+	ASSERT(ix == 0);	// у разных CCU_CLK_REG отличаются наборы входных частот
 	{
 		// SMHC0_CLK_REG
 		// Automatic divisors calculation
