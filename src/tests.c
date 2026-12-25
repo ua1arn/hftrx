@@ -7963,7 +7963,7 @@ void ufshci_ccu_init(const uint32_t axi_src, const uint32_t axi_div_m)
     CCU->UFS_BGR_REG = 0;
     CCU->UFS_CFG_CLK_REG = 0x80000018U;
     CCU->UFS_AXI_CLK_REG = (UINT32_C(1) << 31) | ((axi_src & 0x07U) << 24) | (axi_div_m & 0x1FU);
-    CCU->UFS_REF_CLK_EN_REG = (UINT32_C(1) << 0);
+    CCU->UFS_REF_CLK_EN_REG = 0;//(UINT32_C(1) << 0);
     __asm__ volatile ("dsb sy" : : : "memory");
     local_delay_ms(1);
 
@@ -7985,6 +7985,24 @@ void ufshci_ccu_init(const uint32_t axi_src, const uint32_t axi_div_m)
     __asm__ volatile ("dsb sy" : : : "memory");
     local_delay_ms(2);
 }
+void ufshci_phy_diag(void)
+{
+    PRINTF("RTC XO_WP=0x%08X XO0=0x%08X XO1=0x%08X\n",
+           (unsigned)RTC->XO_CTRL_WP_REG,
+           (unsigned)RTC->XO_CTRL0_REG,
+           (unsigned)RTC->XO_CTRL1_REG);
+
+    const volatile uint32_t * const ext = (const volatile uint32_t *)(UFSHCI_BASE + 0xA0U);
+    for (uint32_t i = 0; i < 32U; i += 4U)
+    {
+        PRINTF("%08X: %08X %08X %08X %08X\n",
+               (unsigned)(UFSHCI_BASE + 0xA0U + i * 4U),
+               (unsigned)ext[i + 0U],
+               (unsigned)ext[i + 1U],
+               (unsigned)ext[i + 2U],
+               (unsigned)ext[i + 3U]);
+    }
+}
 
 /* Пример: axi_div_m = 2 -> деление на 3 (например, 600 МГц / 3 = 200 МГц),
  *         cfg_div_m = 0 -> деление на 1 (например, 24 МГц / 1 = 24 МГц).
@@ -8000,11 +8018,8 @@ bool board_ufs_start(void)
 //    const uint32_t cfg_src   = 0U; /* индекс HOSC/24M в UFS_CFG_CLK_REG[26:24] */
 //    const uint32_t cfg_div_m = 0U; /* FACTOR_M: деление на (cfg_div_m + 1) = 1 */
 
-    TP();
-   PRINTHEX32(* UFSHCI);
     ufshci_ccu_init(axi_src, axi_div_m);
-     PRINTHEX32(* UFSHCI);
-    TP();
+    ufshci_phy_diag();
     return ufshci_init(&g_ufs, UFSHCI);
 }
 
