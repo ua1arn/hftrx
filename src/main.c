@@ -48,6 +48,19 @@ lowinitialize(void)
 	cpu_initdone();			/* секция init (в которой лежит образ для загрузки в FPGA) больше не нужна */
 }
 
+__WEAK void applowinitialize(void)
+{
+	TP();
+}
+__WEAK void application_initialize(void)
+{
+	TP();
+}
+__WEAK void hamradio_main_start(void)
+{
+	TP();
+}
+
 /* Главная функция программы */
 int 
 //__attribute__ ((used))
