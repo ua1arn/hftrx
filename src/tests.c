@@ -7938,6 +7938,77 @@ static void sgitesthandler(void)
 	//PRINTF("Handler: core = %u\n", core);
 	dbg_putchar('a' + core);
 }
+#if CPUSTYLE_A733
+#include "src/ufshci/ufshci.h"
+
+/* Биты регистров CCU для UFS (сверьте номера бит сброса и гейтов с A733 User Manual) */
+#define CCU_UFS_CLK_GATING          (UINT32_C(1) << 31)
+#define CCU_UFS_CLK_SRC_SHIFT       24U
+#define CCU_UFS_CLK_FACTOR_M_SHIFT  0U
+
+#define CCU_UFS_BGR_AXI_RST         (UINT32_C(1) << 17)
+#define CCU_UFS_BGR_RST             (UINT32_C(1) << 16)
+#define CCU_UFS_BGR_GATING          (UINT32_C(1) << 0)
+
+#define CCU_UFS_REF_CLK_EN          (UINT32_C(1) << 0)
+#define CCU_UFS_BGR_GATING          (UINT32_C(1) << 0)
+#define CCU_UFS_BGR_RST             (UINT32_C(1) << 16)
+#define CCU_UFS_BGR_AXI_RST         (UINT32_C(1) << 17)
+#define CCU_UFS_BGR_PHY_RST         (UINT32_C(1) << 18)
+#define CCU_UFS_BGR_CORE_RST        (UINT32_C(1) << 19)
+
+void ufshci_ccu_init(const uint32_t axi_src, const uint32_t axi_div_m)
+{
+    /* 1. Удерживаем все сбросы и гейт закрытыми */
+    CCU->UFS_BGR_REG = 0;
+    CCU->UFS_CFG_CLK_REG = 0x80000018U;
+    CCU->UFS_AXI_CLK_REG = (UINT32_C(1) << 31) | ((axi_src & 0x07U) << 24) | (axi_div_m & 0x1FU);
+    CCU->UFS_REF_CLK_EN_REG = (UINT32_C(1) << 0);
+    __asm__ volatile ("dsb sy" : : : "memory");
+    local_delay_ms(1);
+
+    /* 2. Открываем шинный гейт (UFS_GATING = 1) */
+    CCU->UFS_BGR_REG = CCU_UFS_BGR_GATING;
+    __asm__ volatile ("dsb sy" : : : "memory");
+
+    /* 3. Снимаем шинные сбросы (UFS_RST, UFS_AXI_RST) */
+    CCU->UFS_BGR_REG |= (CCU_UFS_BGR_RST | CCU_UFS_BGR_AXI_RST);
+    __asm__ volatile ("dsb sy" : : : "memory");
+    local_delay_ms(1);
+
+    /* 4. Снимаем сброс PHY (UFS_PHY_RST), затем ядра (UFS_CORE_RST) */
+    CCU->UFS_BGR_REG |= CCU_UFS_BGR_PHY_RST;
+    __asm__ volatile ("dsb sy" : : : "memory");
+    local_delay_ms(1);
+
+    CCU->UFS_BGR_REG |= CCU_UFS_BGR_CORE_RST;
+    __asm__ volatile ("dsb sy" : : : "memory");
+    local_delay_ms(2);
+}
+
+/* Пример: axi_div_m = 2 -> деление на 3 (например, 600 МГц / 3 = 200 МГц),
+ *         cfg_div_m = 0 -> деление на 1 (например, 24 МГц / 1 = 24 МГц).
+ * Точные номера источников axi_src и cfg_src сверьте с A733 User Manual
+ * для регистров UFS_AXI_CLK_REG (0x0D80) и UFS_CFG_CLK_REG (0x0D84).
+ */
+static ufshci_t g_ufs;
+
+bool board_ufs_start(void)
+{
+    const uint32_t axi_src   = 1U; /* индекс PLL в UFS_AXI_CLK_REG[26:24] */
+    const uint32_t axi_div_m = 2U; /* FACTOR_M: деление на (axi_div_m + 1) = 3 */
+//    const uint32_t cfg_src   = 0U; /* индекс HOSC/24M в UFS_CFG_CLK_REG[26:24] */
+//    const uint32_t cfg_div_m = 0U; /* FACTOR_M: деление на (cfg_div_m + 1) = 1 */
+
+    TP();
+   PRINTHEX32(* UFSHCI);
+    ufshci_ccu_init(axi_src, axi_div_m);
+     PRINTHEX32(* UFSHCI);
+    TP();
+    return ufshci_init(&g_ufs, UFSHCI);
+}
+
+#endif
 
 void hightests(void)
 {
@@ -7957,6 +8028,14 @@ void hightests(void)
 	{
 		modem_test();
 
+	}
+#endif
+#if 1 && defined UFSHCI
+	{
+		if (board_ufs_start())
+			TP();
+		else
+			TP();
 	}
 #endif
 #if 0

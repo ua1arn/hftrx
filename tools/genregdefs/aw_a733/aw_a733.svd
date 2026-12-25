@@ -19784,6 +19784,293 @@
   </interrupt>
   </peripheral>
   <peripheral>
+  <name>UFSHCI</name>
+  <description>Universal Flash Storage Host Controller (UFSHC)</description>
+  <baseAddress>0x04520000</baseAddress>
+  <interrupt>
+   <name>UFS</name>
+   <value>197</value>
+   <description></description>
+  </interrupt>
+  <interrupt>
+   <name>UFS_FATAL</name>
+   <value>199</value>
+   <description></description>
+  </interrupt>
+  <registers>
+   <register>
+    <name>UFSHCI_REG_CAP</name>
+    <displayName>UFSHCI_REG_CAP</displayName>
+    <description>capability</description>
+    <addressOffset>0x000</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_VER</name>
+    <displayName>UFSHCI_REG_VER</displayName>
+    <description>version</description>
+    <addressOffset>0x008</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_HCPID</name>
+    <displayName>UFSHCI_REG_HCPID</displayName>
+    <description>host controller product ID</description>
+    <addressOffset>0x010</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_HCMID</name>
+    <displayName>UFSHCI_REG_HCMID</displayName>
+    <description>host controller manufacturer ID</description>
+    <addressOffset>0x014</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_AHIT</name>
+    <displayName>UFSHCI_REG_AHIT</displayName>
+    <description>auto-hibernate idle timer</description>
+    <addressOffset>0x018</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_IS</name>
+    <displayName>UFSHCI_REG_IS</displayName>
+    <description>interrupt status</description>
+    <addressOffset>0x020</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_IE</name>
+    <displayName>UFSHCI_REG_IE</displayName>
+    <description>interrupt enable</description>
+    <addressOffset>0x024</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_HCS</name>
+    <displayName>UFSHCI_REG_HCS</displayName>
+    <description>host controller status</description>
+    <addressOffset>0x030</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_HCE</name>
+    <displayName>UFSHCI_REG_HCE</displayName>
+    <description>host controller enable</description>
+    <addressOffset>0x034</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UECPA</name>
+    <displayName>UFSHCI_REG_UECPA</displayName>
+    <description>host UIC error code PHY adapter layer</description>
+    <addressOffset>0x038</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UECDL</name>
+    <displayName>UFSHCI_REG_UECDL</displayName>
+    <description>host UIC error code data link layer</description>
+    <addressOffset>0x03C</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UECN</name>
+    <displayName>UFSHCI_REG_UECN</displayName>
+    <description>host UIC error code network layer</description>
+    <addressOffset>0x040</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UECT</name>
+    <displayName>UFSHCI_REG_UECT</displayName>
+    <description>host UIC error code transport layer</description>
+    <addressOffset>0x044</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UECDME</name>
+    <displayName>UFSHCI_REG_UECDME</displayName>
+    <description>host UIC error code DME</description>
+    <addressOffset>0x048</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTRIACR</name>
+    <displayName>UFSHCI_REG_UTRIACR</displayName>
+    <description>UTP transfer request interrupt aggregation control</description>
+    <addressOffset>0x04C</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTRLBA</name>
+    <displayName>UFSHCI_REG_UTRLBA</displayName>
+    <description>UTP transfer request list base address lower</description>
+    <addressOffset>0x050</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTRLBAU</name>
+    <displayName>UFSHCI_REG_UTRLBAU</displayName>
+    <description>UTP transfer request list base address upper</description>
+    <addressOffset>0x054</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTRLDBR</name>
+    <displayName>UFSHCI_REG_UTRLDBR</displayName>
+    <description>UTP transfer request list door bell</description>
+    <addressOffset>0x058</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTRLCLR</name>
+    <displayName>UFSHCI_REG_UTRLCLR</displayName>
+    <description>UTP transfer request list clear</description>
+    <addressOffset>0x05C</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTRLRSR</name>
+    <displayName>UFSHCI_REG_UTRLRSR</displayName>
+    <description>UTP transfer request list run stop</description>
+    <addressOffset>0x060</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTRLCNR</name>
+    <displayName>UFSHCI_REG_UTRLCNR</displayName>
+    <description>UTP transfer request list completion notification</description>
+    <addressOffset>0x064</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTMRLBA</name>
+    <displayName>UFSHCI_REG_UTMRLBA</displayName>
+    <description>UTP task management request list base address lower</description>
+    <addressOffset>0x070</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTMRLBAU</name>
+    <displayName>UFSHCI_REG_UTMRLBAU</displayName>
+    <description>UTP task management request list base address upper</description>
+    <addressOffset>0x074</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTMRLDBR</name>
+    <displayName>UFSHCI_REG_UTMRLDBR</displayName>
+    <description>UTP task management request list door bell</description>
+    <addressOffset>0x078</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTMRLCLR</name>
+    <displayName>UFSHCI_REG_UTMRLCLR</displayName>
+    <description>UTP task management request list clear</description>
+    <addressOffset>0x07C</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UTMRLRSR</name>
+    <displayName>UFSHCI_REG_UTMRLRSR</displayName>
+    <description>UTP task management request list run stop</description>
+    <addressOffset>0x080</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UICCMD</name>
+    <displayName>UFSHCI_REG_UICCMD</displayName>
+    <description>UIC command</description>
+    <addressOffset>0x090</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UICCMDARG1</name>
+    <displayName>UFSHCI_REG_UICCMDARG1</displayName>
+    <description>UIC command argument 1</description>
+    <addressOffset>0x094</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UICCMDARG2</name>
+    <displayName>UFSHCI_REG_UICCMDARG2</displayName>
+    <description>UIC command argument 2</description>
+    <addressOffset>0x098</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+   <register>
+    <name>UFSHCI_REG_UICCMDARG3</name>
+    <displayName>UFSHCI_REG_UICCMDARG3</displayName>
+    <description>UIC command argument 3</description>
+    <addressOffset>0x09C</addressOffset>
+    <size>0x20</size>
+    <access>read-write</access>
+    <resetValue>0x00000000</resetValue>
+   </register>
+  </registers>
+  </peripheral>
+  <peripheral>
   <name>USB0_DEVICE</name>
   <description>USB OTG Dual-Role Device controller</description>
   <baseAddress>0x04100000</baseAddress>

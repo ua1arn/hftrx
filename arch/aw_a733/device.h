@@ -123,6 +123,8 @@ typedef enum IRQn
     SMHC1_IRQn = 194,                                 /*!< SMHC SD-MMC Host Controller */
     SMHC2_IRQn = 195,                                 /*!< SMHC SD-MMC Host Controller */
     SMHC3_IRQn = 196,                                 /*!< SMHC SD-MMC Host Controller */
+    UFS_IRQn = 197,                                   /*!< UFSHCI Universal Flash Storage Host Controller (UFSHC) */
+    UFS_FATAL_IRQn = 199,                             /*!< UFSHCI Universal Flash Storage Host Controller (UFSHC) */
     PCK600_QCHANNEL_IRQn = 221,                       /*!< PPU STBY PCK600 Q-CHANNEL interrupt. */
     S_WDT_IRQn = 223,                                 /*!< WDT  */
     RTC_ALARM_IRQn = 228,                             /*!< RTC Real Time Clock (RTC) */
@@ -229,6 +231,7 @@ typedef enum IRQn
 #define USB1_EHCI_BASE ((uintptr_t) 0x04200000)       /*!< USB_EHCI_Capability  Base */
 #define USB1_OHCI_BASE ((uintptr_t) 0x04200400)       /*!< USB_OHCI_Capability  Base */
 #define USBPHYC1_BASE ((uintptr_t) 0x04200800)        /*!< USBPHYC HCI Contgroller and PHY Interface Description Base */
+#define UFSHCI_BASE ((uintptr_t) 0x04520000)          /*!< UFSHCI Universal Flash Storage Host Controller (UFSHC) Base */
 #define DMA0_BASE ((uintptr_t) 0x04601000)            /*!< DMAC  Base */
 #define DE_BASE ((uintptr_t) 0x05000000)              /*!< DE Display Engine (DE) Base */
 #define DE_TOP_BASE ((uintptr_t) 0x05008000)          /*!< DE_TOP Display Engine (DE) TOP (APB) Base */
@@ -3055,6 +3058,49 @@ typedef struct UART_Type
     __IOM uint32_t UART_FCC;                          /*!< Offset 0x0F0 UART FIFO Clock Control Register */
 } UART_TypeDef; /* size of structure = 0x0F4 */
 /*
+ * @brief UFSHCI
+ */
+/*!< UFSHCI Universal Flash Storage Host Controller (UFSHC) */
+typedef struct UFSHCI_Type
+{
+    __IOM uint32_t UFSHCI_REG_CAP;                    /*!< Offset 0x000 capability */
+         RESERVED(0x004[0x0008 - 0x0004], uint8_t)
+    __IOM uint32_t UFSHCI_REG_VER;                    /*!< Offset 0x008 version */
+         RESERVED(0x00C[0x0010 - 0x000C], uint8_t)
+    __IOM uint32_t UFSHCI_REG_HCPID;                  /*!< Offset 0x010 host controller product ID */
+    __IOM uint32_t UFSHCI_REG_HCMID;                  /*!< Offset 0x014 host controller manufacturer ID */
+    __IOM uint32_t UFSHCI_REG_AHIT;                   /*!< Offset 0x018 auto-hibernate idle timer */
+         RESERVED(0x01C[0x0020 - 0x001C], uint8_t)
+    __IOM uint32_t UFSHCI_REG_IS;                     /*!< Offset 0x020 interrupt status */
+    __IOM uint32_t UFSHCI_REG_IE;                     /*!< Offset 0x024 interrupt enable */
+         RESERVED(0x028[0x0030 - 0x0028], uint8_t)
+    __IOM uint32_t UFSHCI_REG_HCS;                    /*!< Offset 0x030 host controller status */
+    __IOM uint32_t UFSHCI_REG_HCE;                    /*!< Offset 0x034 host controller enable */
+    __IOM uint32_t UFSHCI_REG_UECPA;                  /*!< Offset 0x038 host UIC error code PHY adapter layer */
+    __IOM uint32_t UFSHCI_REG_UECDL;                  /*!< Offset 0x03C host UIC error code data link layer */
+    __IOM uint32_t UFSHCI_REG_UECN;                   /*!< Offset 0x040 host UIC error code network layer */
+    __IOM uint32_t UFSHCI_REG_UECT;                   /*!< Offset 0x044 host UIC error code transport layer */
+    __IOM uint32_t UFSHCI_REG_UECDME;                 /*!< Offset 0x048 host UIC error code DME */
+    __IOM uint32_t UFSHCI_REG_UTRIACR;                /*!< Offset 0x04C UTP transfer request interrupt aggregation control */
+    __IOM uint32_t UFSHCI_REG_UTRLBA;                 /*!< Offset 0x050 UTP transfer request list base address lower */
+    __IOM uint32_t UFSHCI_REG_UTRLBAU;                /*!< Offset 0x054 UTP transfer request list base address upper */
+    __IOM uint32_t UFSHCI_REG_UTRLDBR;                /*!< Offset 0x058 UTP transfer request list door bell */
+    __IOM uint32_t UFSHCI_REG_UTRLCLR;                /*!< Offset 0x05C UTP transfer request list clear */
+    __IOM uint32_t UFSHCI_REG_UTRLRSR;                /*!< Offset 0x060 UTP transfer request list run stop */
+    __IOM uint32_t UFSHCI_REG_UTRLCNR;                /*!< Offset 0x064 UTP transfer request list completion notification */
+         RESERVED(0x068[0x0070 - 0x0068], uint8_t)
+    __IOM uint32_t UFSHCI_REG_UTMRLBA;                /*!< Offset 0x070 UTP task management request list base address lower */
+    __IOM uint32_t UFSHCI_REG_UTMRLBAU;               /*!< Offset 0x074 UTP task management request list base address upper */
+    __IOM uint32_t UFSHCI_REG_UTMRLDBR;               /*!< Offset 0x078 UTP task management request list door bell */
+    __IOM uint32_t UFSHCI_REG_UTMRLCLR;               /*!< Offset 0x07C UTP task management request list clear */
+    __IOM uint32_t UFSHCI_REG_UTMRLRSR;               /*!< Offset 0x080 UTP task management request list run stop */
+         RESERVED(0x084[0x0090 - 0x0084], uint8_t)
+    __IOM uint32_t UFSHCI_REG_UICCMD;                 /*!< Offset 0x090 UIC command */
+    __IOM uint32_t UFSHCI_REG_UICCMDARG1;             /*!< Offset 0x094 UIC command argument 1 */
+    __IOM uint32_t UFSHCI_REG_UICCMDARG2;             /*!< Offset 0x098 UIC command argument 2 */
+    __IOM uint32_t UFSHCI_REG_UICCMDARG3;             /*!< Offset 0x09C UIC command argument 3 */
+} UFSHCI_TypeDef; /* size of structure = 0x0A0 */
+/*
  * @brief USBEHCI
  */
 /*!< USBEHCI  */
@@ -3316,6 +3362,7 @@ typedef struct WDT_Type
 #define USB1_EHCI ((USB_EHCI_Capability_TypeDef *) USB1_EHCI_BASE)/*!< USB1_EHCI  register set access pointer */
 #define USB1_OHCI ((USB_OHCI_Capability_TypeDef *) USB1_OHCI_BASE)/*!< USB1_OHCI  register set access pointer */
 #define USBPHYC1 ((USBPHYC_TypeDef *) USBPHYC1_BASE)  /*!< USBPHYC1 HCI Contgroller and PHY Interface Description register set access pointer */
+#define UFSHCI ((UFSHCI_TypeDef *) UFSHCI_BASE)       /*!< UFSHCI Universal Flash Storage Host Controller (UFSHC) register set access pointer */
 #define DMA0 ((DMAC_TypeDef *) DMA0_BASE)             /*!< DMA0  register set access pointer */
 #define DE_TOP ((DE_TOP_TypeDef *) DE_TOP_BASE)       /*!< DE_TOP Display Engine (DE) TOP (APB) register set access pointer */
 #define DE_MIXER0_GLB ((DE_GLB_TypeDef *) DE_MIXER0_GLB_BASE)/*!< DE_MIXER0_GLB Display Engine (DE) - Global Control register set access pointer */

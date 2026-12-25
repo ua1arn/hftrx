@@ -11,6 +11,7 @@ SET FILELIST= ^
 	g2d.csv de35.csv tcon_tv.csv tconlcd.csv hdmi.csv ^
 	display0_top.csv display1_top.csv ^
 	pcie30.csv ^
+	ufshc.csv ^
 	aw_a733.csv
 
 %CONVERTER% %FILELIST% > %OUTFILE%

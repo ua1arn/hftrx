@@ -547,6 +547,12 @@
 
 #typeend;
 
+#type; UFSHCI; Universal Flash Storage Host Controller (UFSHC)
+#base; UFSHCI 0x04520000
+#irq; UFS 197
+#irq; UFS_FATAL 199
+#typeend;
+
 #type; PPU; PCK-600 S_PPU (PCK600).
 #base; PPU 0x07051000; 
 ##base; PPU 0x07060000; 
@@ -566,4 +572,3 @@
 #irqv; PCK600_CPU 40; CPUIDLE interrupt
 
 #typeend;
-

@@ -1,0 +1,32 @@
+#type; UFSHCI; Universal Flash Storage Host Controller (UFSHC)
+#regdef;	UFSHCI_REG_CAP; 0x00U; capability
+#regdef;	UFSHCI_REG_VER; 0x08U; version
+#regdef;	UFSHCI_REG_HCPID; 0x10U; host controller product ID
+#regdef;	UFSHCI_REG_HCMID; 0x14U; host controller manufacturer ID
+#regdef;	UFSHCI_REG_AHIT; 0x18U; auto-hibernate idle timer
+#regdef;	UFSHCI_REG_IS; 0x20U; interrupt status
+#regdef;	UFSHCI_REG_IE; 0x24U; interrupt enable
+#regdef;	UFSHCI_REG_HCS; 0x30U; host controller status
+#regdef;	UFSHCI_REG_HCE; 0x34U; host controller enable
+#regdef;	UFSHCI_REG_UECPA; 0x38U; host UIC error code PHY adapter layer
+#regdef;	UFSHCI_REG_UECDL; 0x3CU; host UIC error code data link layer
+#regdef;	UFSHCI_REG_UECN; 0x40U; host UIC error code network layer
+#regdef;	UFSHCI_REG_UECT; 0x44U; host UIC error code transport layer
+#regdef;	UFSHCI_REG_UECDME; 0x48U; host UIC error code DME
+#regdef;	UFSHCI_REG_UTRIACR; 0x4CU; UTP transfer request interrupt aggregation control
+#regdef;	UFSHCI_REG_UTRLBA; 0x50U; UTP transfer request list base address lower
+#regdef;	UFSHCI_REG_UTRLBAU; 0x54U; UTP transfer request list base address upper
+#regdef;	UFSHCI_REG_UTRLDBR; 0x58U; UTP transfer request list door bell
+#regdef;	UFSHCI_REG_UTRLCLR; 0x5CU; UTP transfer request list clear
+#regdef;	UFSHCI_REG_UTRLRSR; 0x60U; UTP transfer request list run stop
+#regdef;	UFSHCI_REG_UTRLCNR; 0x64U; UTP transfer request list completion notification
+#regdef;	UFSHCI_REG_UTMRLBA; 0x70U; UTP task management request list base address lower
+#regdef;	UFSHCI_REG_UTMRLBAU; 0x74U; UTP task management request list base address upper
+#regdef;	UFSHCI_REG_UTMRLDBR; 0x78U; UTP task management request list door bell
+#regdef;	UFSHCI_REG_UTMRLCLR; 0x7CU; UTP task management request list clear
+#regdef;	UFSHCI_REG_UTMRLRSR; 0x80U; UTP task management request list run stop
+#regdef;	UFSHCI_REG_UICCMD; 0x90U; UIC command
+#regdef;	UFSHCI_REG_UICCMDARG1; 0x94U; UIC command argument 1
+#regdef;	UFSHCI_REG_UICCMDARG2; 0x98U; UIC command argument 2
+#regdef;	UFSHCI_REG_UICCMDARG3; 0x9CU; UIC command argument 3
+#typeend;
