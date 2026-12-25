@@ -158,6 +158,10 @@ uint_fast32_t stm32mp1_get_timg2_freq(void);
 uint_fast32_t stm32mp1_get_spi1_freq(void);
 uint_fast32_t stm32mp1_get_adc_freq(void);
 uint_fast32_t stm32mp1_get_qspi_freq(void);
+/* частоты, подающиеся на периферию */
+#define BOARD_TIM3_FREQ 	(stm32mp1_get_timg1_freq())
+#define BOARD_TIM5_FREQ 	(stm32mp1_get_timg1_freq())
+#define BOARD_ADC_FREQ 		(stm32mp1_get_adc_freq())
 #endif /* CPUSTYLE_STM32MP1 */
 
 #if CPUSTYLE_XC7Z

@@ -266,23 +266,33 @@ uint_fast32_t allwnr_a733_get_twi_freq(void) { return allwnr_a733_get_apb1_freq(
 uint_fast32_t allwnr_a733_get_s_twi_freq(void) { return allwnr_a733_get_apbs1_freq(); }
 uint_fast32_t allwnr_a733_get_s_spi_freq(void) { return allwnr_a733_get_dcxo_freq(); }
 
+uint_fast32_t allwnr_a733_get_spi0_src(unsigned sel)
+{
+	switch (sel)
+	{
+	default:
+	case 0x00: return allwnr_a733_get_sysclk24M_freq();
+	case 0x01: return allwnr_a733_get_pll_peri0_300M_freq();
+	case 0x02: return allwnr_a733_get_pll_peri0_200M_freq();
+	case 0x03: return allwnr_a733_get_pll_peri1_300M_freq();
+	case 0x04: return allwnr_a733_get_pll_peri1_200M_freq();
+	case 0x05: return allwnr_a733_get_pll_peri0_480M_freq();
+	case 0x06: return allwnr_a733_get_pll_peri1_480M_freq();
+	case 0x07: return allwnr_a733_get_dcxo_freq();
+	}
+}
+
+void allwnr_a733_set_spi0_src(uint_fast32_t sel)
+{
+	CCU->SPI0_CLK_REG = (CCU->SPI0_CLK_REG & ~ (UINT32_C(0x07) << 24)) | (sel << 24);
+}
+
 uint_fast32_t allwnr_a733_get_spi0_freq(void)
 {
 	const uint_fast32_t clkreg = CCU->SPI0_CLK_REG;
 	const uint_fast32_t N = UINT32_C(1) + ((clkreg >> 8) & 0x1F);
 	const uint_fast32_t M = UINT32_C(1) + ((clkreg >> 0) & 0x1F);
-	switch ((clkreg >> 24) & 0x07)
-	{
-	default:
-	case 0x00: return allwnr_a733_get_sysclk24M_freq() / (N * M);
-	case 0x01: return allwnr_a733_get_pll_peri0_300M_freq() / (N * M);
-	case 0x02: return allwnr_a733_get_pll_peri0_200M_freq() / (N * M);
-	case 0x03: return allwnr_a733_get_pll_peri1_300M_freq() / (N * M);
-	case 0x04: return allwnr_a733_get_pll_peri1_200M_freq() / (N * M);
-	case 0x05: return allwnr_a733_get_pll_peri0_480M_freq() / (N * M);
-	case 0x06: return allwnr_a733_get_pll_peri1_480M_freq() / (N * M);
-	case 0x07: return allwnr_a733_get_dcxo_freq() / (N * M);
-	}
+	return allwnr_a733_get_spi0_src((clkreg >> 24) & 0x07) / (N * M);
 }
 
 uint_fast32_t allwnr_a733_get_spi1_freq(void)
