@@ -1035,28 +1035,25 @@ void s_gpioX_setstateUnsafe(
 	portholder_t state
 	)
 {
-//	IRQL_t oldIrql;
-//	s_gpioX_lock(gpio, & oldIrql);
-	static portholder_t datav;
-	//portholder_t * const data = & gpioX_get_ctx(gpio)->data;
-	portholder_t * const data = & datav;
+	portholder_t * const data = & s_gpioX_get_ctx(gpio)->data;
 	* data = (* data & ~ iopins) | (state & iopins);
 
 	gpio->DATA = * data;
 	(void) gpio->DATA;
-
-	//s_gpioX_unlock(gpio, oldIrql);
 }
+
 void s_gpioX_setstate(
 	S_GPIO_TypeDef * gpio,
 	portholder_t iopins,
 	portholder_t state
 	)
 {
-	//	IRQL_t oldIrql;
-	//	s_gpioX_lock(gpio, & oldIrql);
+	IRQL_t oldIrql;
+	s_gpioX_lock(gpio, & oldIrql);
+
 	s_gpioX_setstateUnsafe(gpio, iopins, state);
-	//s_gpioX_unlock(gpio, oldIrql);
+
+	s_gpioX_unlock(gpio, oldIrql);
 }
 
 void s_gpioX_progUnsafe(
