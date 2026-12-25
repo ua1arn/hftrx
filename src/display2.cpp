@@ -4446,6 +4446,8 @@ display_bars_x_pwr(
 #endif
 }
 
+#if WITHBARS
+#if defined SWRMAX && defined SWRMIN
 // координаьы для общего блока PWR & SWR
 void display_swrmeter(const gxdrawb_t * db,
 	uint_fast16_t x0pix,
@@ -4490,6 +4492,8 @@ void display_swrmeter(const gxdrawb_t * db,
 
 #endif /* WITHBARS && WITHTX */
 }
+#endif
+#endif
 
 // координаьы для общего блока PWR & SWR
 static void display_pwrmeter(const gxdrawb_t * db,
@@ -9576,12 +9580,16 @@ img { display: inline-block; }
 #endif /* WITHRENDERHTML */
 
 
+#if WITHBARS
+#if defined SWRMAX && defined SWRMIN
 #if WITHSHOWSWRPWR
 uint_fast8_t display2_getswrmax(void)
 {
 	return SWRMAX;
 }
 #endif /* WITHSHOWSWRPWR */
+#endif
+#endif
 
 unsigned display2_gettileradius(void)
 {

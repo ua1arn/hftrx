@@ -457,6 +457,12 @@ sysinit_perfmeter_initialize(void)
 }
 
 #if WITHCPUADCHW
+
+
+/* макрооределение для расчёта количества "тиков" для выдержки величин задержек. */
+// STM32 specific
+#define NTICKSADC01(t_uS01) ((uint_fast16_t) (((uint_fast32_t) (t_uS01) * ADC_FREQ + 5) / 10000000))
+
 // Получение битов используемых каналов АЦП (до шестнадцати штук).
 portholder_t
 build_adc_mask(void)
@@ -470,4 +476,704 @@ build_adc_mask(void)
 	}
 	return mask;
 }
+
+#if CPUSTYLE_STM32MP1
+	#define ADC_ISR_LDORDY_Pos                (12U)
+	#define ADC_ISR_LDORDY_Msk                (0x1UL << ADC_ISR_LDORDY_Pos)        /*!< 0x00001000 */
+	#define ADC_ISR_LDORDY                    ADC_ISR_LDORDY_Msk                   /*!< ADC LDO output voltage ready bit */
+#endif /* CPUSTYLE_STM32MP1 */
+
+void hardware_adc_initialize(void)
+{
+	PRINTF(PSTR("hardware_adc_initialize\n"));
+
+#if CPUSTYLE_ATSAM3S || CPUSTYLE_ATSAM4S
+
+    PMC->PMC_PCER0 = (UINT32_C(1) << ID_ADC);		// разрешить тактовую для ADC
+	ADC->ADC_CR = ADC_CR_SWRST;	// reset ADC
+	/* программирование канала PDC, связанного с ADC */
+
+	//ADC->ADC_PTCR = PERIPH_PTCR_RXTDIS | PERIPH_PTCR_TXTDIS;
+
+	// ADC characteristics:
+	// ADC clock frequency: 1..20 MHz
+	// Sampling Frequency - 1 MHz
+	// ADC Startup time:
+	//   From Standby Mode to Normal Mode: 4/8/12 uS
+	//   From OFF Mode to Normal Mode: 20/30/40 uS
+	// Track and Hold Time Time - >= 160 nS (12 bit mode - 205 nS)
+
+
+	unsigned prescal;
+	calcdivider(calcdivround2(CPU_FREQ, ADC_FREQ), ATSAM3S_ADC_PRESCAL_WIDTH, ATSAM3S_ADC_PRESCAL_TAPS, & prescal, 1);
+	// Settling time to change offset and gain
+	const uint_fast32_t tADCnS = (1000000000UL + (ADC_FREQ / 2)) / ADC_FREQ;	// Количество наносекунд в периоде частоты ADC_FREQ
+    const unsigned int tracktime = ulmin(16, ulmax(1, (205 + (tADCnS / 2)) / (tADCnS == 0 ? 1 : tADCnS)));
+
+	ADC->ADC_MR =
+		ADC_MR_SETTLING_AST17 |		// Settling time to change offset and gain
+		(ADC_MR_TRACKTIM(tracktime - 1)) |		// SampleAndHoldTime
+		(ADC_MR_PRESCAL(prescal)) |
+		//ADC_MR_TRANSFER(0) |
+	#if HARDWARE_ADCBITS == 10
+		ADC_MR_LOWRES_BITS_10 |	// Канал PDC при этом передаёт по два байта
+	#elif HARDWARE_ADCBITS == 12
+		ADC_MR_LOWRES_BITS_12 |	// Канал PDC при этом передаёт по два байта
+	#else
+		#error Wrong HARDWARE_ADCBITS value
+	#endif
+		ADC_MR_TRGEN_DIS	| // запуск переобразования от команд
+		0;
+
+	/* какие из каналов включать.. */
+	ADC->ADC_IER = ADC_IER_DRDY;	/* прерывание после завершения очередного преобразования. */
+
+	////ADC->ADC_CR = ADC_CR_START;	// start ADC
+	////while ((ADC->ADC_ISR & ADC_ISR_DRDY) == 0)
+	////	;
+
+	NVIC_SetVector(ADC_IRQn, (uintptr_t) & ADC_Handler);
+	NVIC_SetPriority(ADC_IRQn, ARM_SYSTEM_PRIORITY);
+	NVIC_EnableIRQ(ADC_IRQn);		// enable ADC_Handler();
+
+#elif CPUSTYLE_AT91SAM7S
+
+	AT91C_BASE_PMC->PMC_PCER = (UINT32_C(1) << AT91C_ID_ADC);		// разрешить тактовую для ADC
+	AT91C_BASE_ADC->ADC_CR = AT91C_ADC_SWRST;	// reset ADC
+
+	// adc characteristics: in 10 bit mode ADC clock max is 5 MHz, in 8 bit mode - 8 MHz
+	// Track and Hold Acquisition Time - 600 nS
+
+	unsigned prescal;
+	calcdivider(calcdivround2(CPU_FREQ, ADC_FREQ), AT91SAM7_ADC_PRESCAL_WIDTH, AT91SAM7_ADC_PRESCAL_TAPS, & prescal, 1);
+	const uint_fast32_t tADCnS = (1000000000UL + (ADC_FREQ / 2)) / ADC_FREQ;	// Количество наносекунд в периоде частоты ADC_FREQ
+    const unsigned int shtm = ulmin(15, ulmax(0, (600 + (tADCnS / 2)) / (tADCnS == 0 ? 1 : tADCnS)));
+
+	AT91C_BASE_ADC->ADC_MR =
+		(AT91C_ADC_SHTIM & (shtm << 24)) |		// SampleAndHoldTime - up to 15
+		(AT91C_ADC_PRESCAL & ((prescal) << 8)) |	// up to 1023	- mck
+	#if HARDWARE_ADCBITS == 10
+		AT91C_ADC_LOWRES_10_BIT |	// Канал PDC при этом передаёт по два байта
+	#elif HARDWARE_ADCBITS == 8
+		AT91C_ADC_LOWRES_8_BIT |	// Канал PDC при этом передаёт по байту
+	#else
+		#error Wrong HARDWARE_ADCBITS value
+	#endif
+		0;
+
+	AT91C_BASE_ADC->ADC_IER = AT91C_ADC_DRDY;	/* прерывание после завершения очередного преобразования. */
+
+	// programming interrupts from ADC
+	AT91C_BASE_AIC->AIC_IDCR = (UINT32_C(1) << AT91C_ID_ADC);
+	AT91C_BASE_AIC->AIC_SVR [AT91C_ID_ADC] = (AT91_REG) AT91F_ADC_IRQHandler;
+	AT91C_BASE_AIC->AIC_SMR [AT91C_ID_ADC] =
+		(AT91C_AIC_SRCTYPE & AT91C_AIC_SRCTYPE_INT_HIGH_LEVEL) |
+		(AT91C_AIC_PRIOR & AT91C_AIC_PRIOR_LOWEST);
+	AT91C_BASE_AIC->AIC_ICCR = (UINT32_C(1) << AT91C_ID_ADC);		// clear pending interrupt
+	AT91C_BASE_AIC->AIC_IECR = (UINT32_C(1) << AT91C_ID_ADC);	// enable inerrupt
+
+#elif CPUSTYLE_STM32F1XX
+
+	const uint_fast32_t ainmask = build_adc_mask();
+	HARDWARE_ADC_INITIALIZE(ainmask);
+
+	//Initialization ADC. PortC.0 ADC 10
+	RCC->CFGR = (RCC->CFGR & ~ (RCC_CFGR_ADCPRE)) | RCC_CFGR_ADCPRE_DIV4; // RCC_CFGR_ADCPRE_DIV2;    //
+
+	#if defined (ADC2)
+
+		RCC->APB2ENR |= (RCC_APB2ENR_ADC1EN | RCC_APB2ENR_ADC2EN);    // Затактировали АЦП
+		(void) RCC->APB2ENR;
+		arm_hardware_set_handler_system(ADC1_2_IRQn, ADC1_2_IRQHandler);
+
+	#else /* defined (ADC2) */
+
+		RCC->APB2ENR |= (RCC_APB2ENR_ADC1EN);    // Затактировали АЦП
+		(void) RCC->APB2ENR;
+		arm_hardware_set_handler_system(ADC1_IRQn, ADC1_IRQHandler);
+
+	#endif /* defined (ADC2) */
+
+
+	ADC1->CR2 &= ~ ADC_CR2_CONT;     //Сбрасываем бит. Включение одиночных преобразований.
+	ADC1->SQR1 &= ~ ADC_SQR1_L;     //Выбираем преобразование с одного канала. Сканирования нет.
+
+	#if WITHREFSENSOR || WITHTEMPSENSOR
+		ADC1->CR2 |= ADC_CR2_TSVREFE;
+	#endif /* WITHREFSENSOR || WITHTEMPSENSOR */
+
+
+
+	// установка врмени выборки для данного канала
+	//const uint_fast32_t cycles = NTICKSADC01(adcmap->thold_uS01);	// в десятых долях микросекунды
+	const uint_fast8_t t = 4;	// 0..7
+	/* Устанавливаем sample time одинаковое на всех каналах
+		Значения и время выборки
+		0: 1.5 cycles
+		1: 7.5 cycles
+		2: 13.5 cycles
+		3: 28.5 cycles
+		4: 41.5 cycles
+		5: 55.5 cycles
+		6: 71.5 cycles
+		7: 239.5 cycles
+	*/
+	// 9..0 ch
+	ADC1->SMPR2 =
+		(ADC1->SMPR2 & ~ (ADC_SMPR2_SMP9 | ADC_SMPR2_SMP8 | ADC_SMPR2_SMP7 | ADC_SMPR2_SMP6 |
+						ADC_SMPR2_SMP5 | ADC_SMPR2_SMP4 | ADC_SMPR2_SMP3 |
+						ADC_SMPR2_SMP2 | ADC_SMPR2_SMP1 | ADC_SMPR2_SMP0)
+				) |
+		t * (
+			ADC_SMPR2_SMP9_0 | ADC_SMPR2_SMP8_0 | ADC_SMPR2_SMP7_0 | ADC_SMPR2_SMP6_0 |
+			ADC_SMPR2_SMP5_0 | ADC_SMPR2_SMP4_0 | ADC_SMPR2_SMP3_0 |
+			ADC_SMPR2_SMP2_0 | ADC_SMPR2_SMP1_0 | ADC_SMPR2_SMP0_0) |
+		0;
+
+	// 17..10 ch
+	ADC1->SMPR1 =
+		(ADC1->SMPR1 & ~ (ADC_SMPR1_SMP17 | ADC_SMPR1_SMP16 | ADC_SMPR1_SMP15 |
+						ADC_SMPR1_SMP14 | ADC_SMPR1_SMP13 | ADC_SMPR1_SMP12 |
+						ADC_SMPR1_SMP11 | ADC_SMPR1_SMP10)
+				) |
+		t * (
+			ADC_SMPR1_SMP17_0 | ADC_SMPR1_SMP16_0 | ADC_SMPR1_SMP15_0 |
+			ADC_SMPR1_SMP14_0 | ADC_SMPR1_SMP13_0 | ADC_SMPR1_SMP12_0 |
+			ADC_SMPR1_SMP11_0 | ADC_SMPR1_SMP10_0) |
+		0;
+
+	ADC1->CR1 |= ADC_CR1_EOCIE;    //Включили прерываия при окончании преобразования.
+
+	//	ADC1->CR2 |= ADC_CR2_TSVREFE;	// для тестов
+
+	ADC1->CR2 |= ADC_CR2_CAL; //Запуск калибровки АЦП
+	while ((ADC1->CR2 & ADC_CR2_CAL) == 0)
+		; //Ожидаем окончания калибровки
+
+	#if defined (ADC2)
+		ADC2->CR2 |= ADC_CR2_CAL; //Запуск калибровки АЦП
+		while ((ADC2->CR2 & ADC_CR2_CAL) == 0)
+			; //Ожидаем окончания калибровки
+	#endif /* defined (ADC2) */
+
+#elif CPUSTYLE_STM32H7XX || CPUSTYLE_STM32MP1
+
+	const uint_fast32_t ainmask = build_adc_mask();
+	HARDWARE_ADC_INITIALIZE(ainmask);
+
+	#if CPUSTYLE_STM32MP1
+		RCC->MP_AHB2ENSETR = RCC_MP_AHB2ENSETR_ADC12EN;	// Затактировали АЦП
+		(void) RCC->MP_AHB2ENSETR;
+		RCC->MP_AHB2LPENSETR = RCC_MP_AHB2LPENSETR_ADC12LPEN;	// Затактировали АЦП
+		(void) RCC->MP_AHB2LPENSETR;
+
+	#elif CPUSTYLE_STM32H7XX
+		RCC->AHB1ENR |= RCC_AHB1ENR_ADC12EN;	// Затактировали АЦП
+		(void) RCC->AHB1ENR;
+		RCC->AHB4ENR |= RCC_AHB4ENR_ADC3EN;		// Затактировали АЦП
+		(void) RCC->AHB4ENR;
+		#if WITHREFSENSOR
+			RCC->APB4ENR |= RCC_APB4ENR_VREFEN;		// Затактировали источник опорного напрядения (для нормирования значений с АЦП)
+			(void) RCC->AHB4ENR;
+		#endif /* WITHREFSENSOR */
+
+	#endif
+
+	// расчет делителя для тактирования АЦП
+	unsigned value;
+	const uint_fast8_t prei = calcdivider(calcdivround2(BOARD_ADC_FREQ, ADC_FREQ), 0, (512 | 256 | 128 | 64 | 32 | 16 | 8 | 4 | 2), & value, 0);
+	static const uint_fast8_t presc [] =
+	{
+		0x00,	// 0000: input ADC clock not divided
+		0x01,	// 0001: input ADC clock divided by 2
+		0x02,	// 0010: input ADC clock divided by 4
+		0x04,	// 0100: input ADC clock divided by 8
+		0x07,	// 0111: input ADC clock divided by 16
+		0x08,	// 1000: input ADC clock divided by 32
+		0x09,	// 1001: input ADC clock divided by 64
+		0x0A,	// 1010: input ADC clock divided by 128
+		0x0B,	// 1011: input ADC clock divided by 256
+	};
+	uint_fast8_t i;
+	//PRINTF(PSTR("hardware_adc_initialize: prei=%u, presc=0x%02X\n"), prei, presc [prei]);
+
+	// Power-on ADCs
+	for (i = 0; i < board_get_adcinputs(); ++ i)
+	{
+		const uint_fast8_t adci = board_get_adcch(i);
+		if (! isadchw(adci))
+			continue;
+		const adcinmap_t * const adcmap = getadcmap(adci);
+		ADC_TypeDef * const adc = adcmap->adc;
+
+		if ((adc->CR & ADC_CR_ADVREGEN) != 0)
+			continue;
+
+		adc->CR &= ~ ADC_CR_DEEPPWD;	// Disable deep sleep ADC mode
+		adc->CR |= ADC_CR_ADVREGEN;		// Enable ADC regulator
+	    while ((adc->ISR & ADC_ISR_LDORDY) == 0)              // Wait ADC regulator
+	    	;
+	}
+	local_delay_us(5 * 1000); // Wait for regulator is on
+
+	// Initialize ADCs
+	for (i = 0; i < board_get_adcinputs(); ++ i)
+	{
+		const uint_fast8_t adci = board_get_adcch(i);
+		if (! isadchw(adci))
+			continue;
+		const adcinmap_t * const adcmap = getadcmap(adci);
+		ADC_TypeDef * const adc = adcmap->adc;
+
+
+		adcmap->adccommon->CCR =
+			(adcmap->adccommon->CCR & ~ (ADC_CCR_PRESC | ADC_CCR_CKMODE |
+#if WITHREFSENSOR
+					ADC_CCR_VREFEN |
+#endif /* WITHREFSENSOR */
+#if WITHTEMPSENSOR
+					ADC_CCR_TSEN |
+#endif /* WITHTEMPSENSOR */
+					0)) |
+			(presc [prei] << ADC_CCR_PRESC_Pos) |
+			(0 << ADC_CCR_CKMODE_Pos) |
+		#if WITHREFSENSOR
+			(1 << ADC_CCR_VREFEN_Pos) |
+		#endif /* WITHREFSENSOR */
+		#if WITHTEMPSENSOR
+			(1 << ADC_CCR_TSEN_Pos) |
+		#endif /* WITHTEMPSENSOR */
+			0;
+
+		adc->PCSEL |= ((UINT32_C(1) << adcmap->ch) << ADC_PCSEL_PCSEL_Pos) & ADC_PCSEL_PCSEL_Msk;
+
+		// установка врмени выборки для данного канала
+		const uint_fast32_t cycles = NTICKSADC01(adcmap->thold_uS01);	// в десятых долях микросекунды
+		uint_fast8_t tcode;
+		if (cycles >= 8105)	// 810.5 clocks
+			tcode = 7;
+		else if (cycles >= 3875)	// 387.5 clocks
+			tcode = 6;
+		else if (cycles >= 645)
+			tcode = 5;
+		else if (cycles >= 325)
+			tcode = 4;
+		else if (cycles >= 165)
+			tcode = 3;
+		else if (cycles >= 85)
+			tcode = 2;
+		else if (cycles >= 25)	// 2.5 clocks
+			tcode = 1;
+		else
+			tcode = 0;
+
+		++ tcode;
+
+		//PRINTF(PSTR("ch=%u, time=%u, cycles=%u, tcode=%u\n"), adcmap->ch, adcmap->thold_uS01, cycles, tcode);
+		if (adcmap->ch < 10)
+		{
+			uint_fast8_t shift = adcmap->ch * 3;
+			adc->SMPR1 = (adc->SMPR1 & ~ (ADC_SMPR1_SMP0 << shift)) |
+				((tcode * ADC_SMPR1_SMP0_0) << shift) |
+				0;
+		}
+		else
+		{
+			uint_fast8_t shift = (adcmap->ch - 10) * 3;
+			adc->SMPR2 = (adc->SMPR2 & ~ (ADC_SMPR2_SMP10 << shift)) |
+				((tcode * ADC_SMPR2_SMP10_0) << shift) |
+				0;
+		}
+
+		adc->CFGR = (adc->CFGR & ~ (ADC_CFGR_RES)) |
+		#if HARDWARE_ADCBITS == 8
+			(4 << ADC_CFGR_RES_Pos) |	// ADC 8-bit resolution
+		#elif HARDWARE_ADCBITS == 10
+			(3 << ADC_CFGR_RES_Pos) |	// ADC 10-bit resolution
+		#elif HARDWARE_ADCBITS == 12
+			(2 << ADC_CFGR_RES_Pos) |	// ADC 12-bit resolution
+		#elif HARDWARE_ADCBITS == 14
+			(1 << ADC_CFGR_RES_Pos) |	// ADC 16-bit resolution
+		#elif HARDWARE_ADCBITS == 16
+			(0 << ADC_CFGR_RES_Pos) |	// ADC 16-bit resolution
+		#else
+			#error Wrong HARDWARE_ADCBITS parameter
+		#endif
+			0;
+
+		adc->IER = ADC_IER_EOSIE;		// EOS (end of regular sequence) flag
+	}
+
+	// Set ADC_CR_ADEN
+	for (i = 0; i < board_get_adcinputs(); ++ i)
+	{
+		const uint_fast8_t adci = board_get_adcch(i);
+		if (! isadchw(adci))
+			continue;
+		const adcinmap_t * const adcmap = getadcmap(adci);
+		ADC_TypeDef * const adc = adcmap->adc;
+
+		if ((adc->CR & ADC_CR_ADEN) != 0)
+			continue;	// already enabled
+
+		// Калибровка.
+		adc->CR |= ADC_CR_ADCAL; // Запуск калибровки АЦП
+		while ((adc->CR & ADC_CR_ADCAL) != 0)
+			; // Ожидаем окончания калибровки
+
+		// Enable
+		adc->CR |= ADC_CR_ADEN;
+
+		// Wait for  ADC_ISR_ADRDY
+		while ((adc->ISR & ADC_ISR_ADRDY) == 0)
+			;
+	}
+
+	// connect to interrupt
+#if CPUSTYLE_STM32MP1
+	arm_hardware_set_handler_system(ADC1_IRQn, ADC1_IRQHandler);
+	arm_hardware_set_handler_system(ADC2_IRQn, ADC2_IRQHandler);
+#elif CPUSTYLE_STM32H7XX
+	arm_hardware_set_handler_system(ADC_IRQn, ADC_IRQHandler);
+	arm_hardware_set_handler_system(ADC3_IRQn, ADC3_IRQHandler);
+#endif /* CPUSTYLE_STM32H7XX */
+
+	// первый запуск производится в hardware_adc_startonescan().
+	// А здесь всё...
+
+#elif CPUSTYLE_STM32F4XX || CPUSTYLE_STM32F7XX
+
+	const uint_fast32_t ainmask = build_adc_mask();
+	HARDWARE_ADC_INITIALIZE(ainmask);
+	// Initialization ADC
+
+#if defined (RCC_APB2ENR_ADC2EN)
+	RCC->APB2ENR |= (RCC_APB2ENR_ADC1EN | RCC_APB2ENR_ADC2EN /* | RCC_APB2ENR_ADC3EN */);    //Затактировали АЦП
+#else
+	RCC->APB2ENR |= (RCC_APB2ENR_ADC1EN /* | RCC_APB2ENR_ADC2EN | RCC_APB2ENR_ADC3EN */);    //Затактировали АЦП
+#endif
+	__DSB();
+
+	unsigned value;
+	const uint_fast8_t prei = calcdivider(calcdivround2(BOARD_ADC_FREQ, ADC_FREQ), 0, (8 | 4 | 2), & value, 0);
+	// STM32F767
+	// STM32F429
+	static const uint_fast8_t presc [] =
+	{
+		0x00,	// 00: PCLK2 divided by 2
+		0x01,	// 01: PCLK2 divided by 4
+		0x03,	// 11: PCLK2 divided by 8
+	};
+	const uint_fast32_t cycles = NTICKSADC01(10);	// в десятых долях микросекунды
+	PRINTF(PSTR("hardware_adc_initialize: prei=%u, presc=0x%02X, cycles=%u\n"), prei, presc [prei], cycles);
+
+	ADC->CCR = (ADC->CCR & ~ (ADC_CCR_ADCPRE | ADC_CCR_TSVREFE)) |
+		presc [prei] * ADC_CCR_ADCPRE_0 |
+	#if WITHREFSENSOR || WITHTEMPSENSOR
+		ADC_CCR_TSVREFE |
+	#endif /* WITHREFSENSOR || WITHTEMPSENSOR */
+		0;
+
+	NVIC_SetVector(ADC_IRQn, (uintptr_t) & ADC_IRQHandler);
+	NVIC_SetPriority(ADC_IRQn, ARM_SYSTEM_PRIORITY);
+	NVIC_EnableIRQ(ADC_IRQn);    //Включаем прерывания с АЦП. Обрабатывает ADC_IRQHandler()
+
+	ADC1->CR2 &= ~ ADC_CR2_CONT;     //Сбрасываем бит. Включение одиночных преобразований.
+	ADC1->SQR1 &= ~ ADC_SQR1_L;     //Выбираем преобразование с одного канала. Сканирования нет.
+
+
+	/* Устанавливаем sample time одинаковое на всех каналах
+		Значения и время выборки
+		0: 1.5 cycles
+		1: 7.5 cycles
+		2: 13.5 cycles
+		3: 28.5 cycles
+		4: 41.5 cycles
+		5: 55.5 cycles
+		6: 71.5 cycles
+		7: 239.5 cycles
+	*/
+
+	/* F7
+			Note:
+			000: 3 cycles
+			001: 15 cycles
+			010: 28 cycles
+			011: 56 cycles
+			100: 84 cycles
+			101: 112 cycles
+			110: 144 cycles
+			111: 480 cycles
+	*/
+	// установка врмени выборки для данного канала
+	//const uint_fast32_t cycles = NTICKSADC01(adcmap->thold_uS01);	// в десятых долях микросекунды
+	// The temperature sensor is internally connected to the same input channel as VBAT, ADC1_IN18,
+#if defined(STM32F767xx)
+	// sampling time = 100nS .. 16uS
+	const uint_fast8_t tts = 3;	// 000: 3 cycles, 001: 15 cycles 010: 28 cycles
+	const uint_fast8_t ts = 3;	// 000: 3 cycles, 001: 15 cycles 010: 28 cycles
+#else
+	const uint_fast8_t tts = 3;	// 0..7
+	const uint_fast8_t ts = 3;	// 0..7
+#endif
+
+	// 9..0 ch
+	ADC1->SMPR2 =
+		(ADC1->SMPR2 & ~ (ADC_SMPR2_SMP9 | ADC_SMPR2_SMP8 | ADC_SMPR2_SMP7 | ADC_SMPR2_SMP6 |
+						ADC_SMPR2_SMP5 | ADC_SMPR2_SMP4 | ADC_SMPR2_SMP3 |
+						ADC_SMPR2_SMP2 | ADC_SMPR2_SMP1 | ADC_SMPR2_SMP0)
+				) |
+		ts * (
+			ADC_SMPR2_SMP9_0 | ADC_SMPR2_SMP8_0 | ADC_SMPR2_SMP7_0 | ADC_SMPR2_SMP6_0 |
+			ADC_SMPR2_SMP5_0 | ADC_SMPR2_SMP4_0 | ADC_SMPR2_SMP3_0 | ADC_SMPR2_SMP2_0 |
+			ADC_SMPR2_SMP1_0 | ADC_SMPR2_SMP0_0
+			) |
+		0;
+
+	// 18..10 ch
+	ADC1->SMPR1 =
+		(ADC1->SMPR1 & ~ (ADC_SMPR1_SMP18 | ADC_SMPR1_SMP17 | ADC_SMPR1_SMP16 | ADC_SMPR1_SMP15 |
+						ADC_SMPR1_SMP14 | ADC_SMPR1_SMP13 | ADC_SMPR1_SMP12 |
+						ADC_SMPR1_SMP11 | ADC_SMPR1_SMP10)
+				) |
+		ts * (
+			ADC_SMPR1_SMP18_0 | ADC_SMPR1_SMP17_0 | ADC_SMPR1_SMP16_0 | ADC_SMPR1_SMP15_0 | ADC_SMPR1_SMP14_0 |
+			ADC_SMPR1_SMP13_0 | ADC_SMPR1_SMP12_0 | ADC_SMPR1_SMP11_0 | ADC_SMPR1_SMP10_0
+			) |
+		0;
+
+	ADC1->SMPR1 = (ADC1->SMPR1 & ~ (ADC_SMPR1_SMP18 | ADC_SMPR1_SMP17)) |
+		tts * ADC_SMPR1_SMP17_0 |		// VREF
+		tts * ADC_SMPR1_SMP18_0 |		// TEMPERATURE SENSOR
+		0;
+
+	ADC1->CR1 = (ADC1->CR1 & ~ (ADC_CR1_RES | ADC_CR1_EOCIE)) |
+		ADC_CR1_EOCIE |   //Включили прерываия при окончании преобразования.
+	#if HARDWARE_ADCBITS == 6
+		(3 << ADC_CR1_RES_Pos) |	// ADC 6-bit resolution
+	#elif HARDWARE_ADCBITS == 8
+		(2 << ADC_CR1_RES_Pos) |	// ADC 8-bit resolution
+	#elif HARDWARE_ADCBITS == 10
+		(1 << ADC_CR1_RES_Pos) |	// ADC 10-bit resolution
+	#elif HARDWARE_ADCBITS == 12
+		(0 << ADC_CR1_RES_Pos) |	// ADC 12-bit resolution
+	#else
+		#error Wrong HARDWARE_ADCBITS parameter
+	#endif
+		0;
+
+	ADC1->CR2 |= ADC_CR2_ADON;	// Запуск преобразования
+	local_delay_us(10);		// tSTAB
+
+	// первый запуск производится в hardware_adc_startonescan().
+	// А здесь всё...
+
+#elif CPUSTYLE_STM32F30X
+
+	#warning TODO: Verify code for STM32F30X support
+
+	const uint_fast32_t ainmask = build_adc_mask();
+	HARDWARE_ADC_INITIALIZE(ainmask);
+
+	// Initialization ADC.
+	RCC->CFGR2 = (RCC->CFGR2 & ~ (RCC_CFGR2_ADCPRE12)) | RCC_CFGR2_ADCPRE12_DIV4; // RCC_CFGR_ADCPRE12_DIV2;    //
+	//RCC->APB2ENR |= (RCC_APB2ENR_ADC1EN | RCC_APB2ENR_ADC2EN);    //Затактировали АЦП
+
+	NVIC_SetVector(ADC1_2_IRQn, (uintptr_t) & ADC1_2_IRQHandler);
+	NVIC_SetPriority(ADC1_2_IRQn, ARM_SYSTEM_PRIORITY);
+	NVIC_EnableIRQ(ADC1_2_IRQn);    //Включаем прерывания с АЦП. Обрабатывает ADC1_2_IRQHandler()
+
+	ADC1->CFGR &= ~ ADC_CFGR_CONT;     //Сбрасываем бит. Включение одиночных преобразований.
+	ADC1->SQR1 &= ~ ADC_SQR1_L;     //Выбираем преобразование с одного канала. Сканирования нет.
+
+
+	/* Устанавливаем sample time одинаковое на всех каналах
+		Значения и время выборки
+		0: 1.5 cycles
+		1: 7.5 cycles
+		2: 13.5 cycles
+		3: 28.5 cycles
+		4: 41.5 cycles
+		5: 55.5 cycles
+		6: 71.5 cycles
+		7: 239.5 cycles
+	*/
+
+	const uint_fast8_t t = 4;	// 0..7
+	// The temperature sensor is internally connected to the same input channel as VBAT, ADC1_IN18,
+	// 18..10 ch
+	ADC1->SMPR2 =
+		(ADC1->SMPR2 & ~ (ADC_SMPR2_SMP18 | ADC_SMPR2_SMP17 | ADC_SMPR2_SMP16 | ADC_SMPR2_SMP15 |
+						ADC_SMPR2_SMP14 | ADC_SMPR2_SMP13 | ADC_SMPR2_SMP12 |
+						ADC_SMPR2_SMP11 | ADC_SMPR2_SMP10)
+				) |
+		t * (
+			ADC_SMPR2_SMP18_0 |
+			ADC_SMPR2_SMP17_0 | ADC_SMPR2_SMP16_0 | ADC_SMPR2_SMP15_0 | ADC_SMPR2_SMP14_0 |
+			ADC_SMPR2_SMP13_0 | ADC_SMPR2_SMP12_0 | ADC_SMPR2_SMP11_0 | ADC_SMPR2_SMP10_0) |
+		0;
+	// 9..0 ch
+	ADC1->SMPR1 =
+		(ADC1->SMPR1 & ~ (ADC_SMPR1_SMP9 | ADC_SMPR1_SMP8 | ADC_SMPR1_SMP7 | ADC_SMPR1_SMP6 |
+						ADC_SMPR1_SMP5 | ADC_SMPR1_SMP4 | ADC_SMPR1_SMP3 |
+						ADC_SMPR1_SMP2 | ADC_SMPR1_SMP1 | ADC_SMPR1_SMP0)
+				) |
+		t * (
+			ADC_SMPR1_SMP9_0 | ADC_SMPR1_SMP8_0 | ADC_SMPR1_SMP7_0 | ADC_SMPR1_SMP6_0 |
+			ADC_SMPR1_SMP5_0 | ADC_SMPR1_SMP4_0 | ADC_SMPR1_SMP3_0 | ADC_SMPR1_SMP2_0 |
+			ADC_SMPR1_SMP1_0 | ADC_SMPR1_SMP0_0) |
+		0;
+
+	ADC1->IER |= ADC_IER_EOS;    //Включили прерываия при окончании преобразования.
+
+	//	ADC1->CR2 |= ADC_CR2_TSVREFE;	// для тестов
+
+	//ADC1->CR |= ADC_CR_ADCAL; //Запуск калибровки АЦП
+	//while ((ADC1->CR & ADC_CR_ADCAL) != 0)
+	//	; // Ожидаем окончания калибровки
+
+	//ADC2->CR |= ADC_CR_ADCAL; //Запуск калибровки АЦП
+	//while ((ADC2->CR & ADC_CR_ADCAL) != 0)
+	//	; // Ожидаем окончания калибровки
+
+	// первый запуск производится в hardware_adc_startonescan().
+	// А здесь всё...
+
+#elif CPUSTYLE_STM32F0XX
+
+	const uint_fast32_t ainmask = build_adc_mask();
+	HARDWARE_ADC_INITIALIZE(ainmask);
+
+	#if WITHREFSENSOR
+		RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;
+		__DSB();
+		SYSCFG->CFGR3 |= SYSCFG_CFGR3_ENBUF_VREFINT_ADC;
+		while ((SYSCFG->SYSCFG_VREFINT_ADC_RDYF) == 0)
+			;
+	#endif /* WITHREFSENSOR */
+
+	#if WITHTEMPSENSOR
+		RCC->APB2ENR |= RCC_APB2ENR_SYSCFGEN;
+		__DSB();
+		SYSCFG->CFGR3 |= SYSCFG_CFGR3_ENBUF_SENSOR_ADC;
+		while ((SYSCFG->SYSCFG_CFGR3_SENSOR_ADC_RDYF) == 0)
+	#endif /* WITHTEMPSENSOR */
+
+	//Initialization ADC. PortC.0 ADC 10
+	RCC->CFGR = (RCC->CFGR & ~ (RCC_CFGR_ADCPRE)) | RCC_CFGR_ADCPRE_DIV4; // RCC_CFGR_ADCPRE12_DIV2;    //
+	RCC->APB2ENR |= RCC_APB2ENR_ADC1EN;    //Затактировали АЦП
+	__DSB();
+
+	ADC1->CFGR1 =
+		1 * ADC_CFGR1_DISCEN |
+		2 * ADC_CFGR1_RES_0 |	// 2: 8 bit
+		0;
+
+	ADC1->CFGR2 =
+		0;
+
+	ADC1->IER = ADC_IER_EOCIE;
+
+	// Калибровка.
+	ADC1->CR = ADC_CR_ADCAL;
+	while ((ADC1->CR & ADC_CR_ADCAL) != 0)
+		;
+	(void) (ADC1->DR & 0x7f); // 0..127 values - calibration factor;
+
+	ADC1->CR = ADC_CR_ADEN;
+
+	#if STM32F0XX_MD
+		arm_hardware_set_handler_system(ADC1_COMP_IRQn, & ADC1_COMP_IRQHandler);
+	#else /* STM32F0XX_MD */
+		arm_hardware_set_handler_system(ADC1_IRQn, & ADC1_IRQHandler);
+	#endif /* STM32F0XX_MD */
+
+	// первый запуск производится в hardware_adc_startonescan().
+	// А здесь всё...
+
+#elif CPUSTYLE_R7S721
+
+	//#warning TODO: Add code for R7S721 ADC support
+
+	CPG.STBCR6 &= ~ (UINT32_C(1) << CPG_STBCR6_MSTP67_SHIFT);	// Module Stop 67 0: The A/D converter runs.
+	(void) CPG.STBCR6;			/* Dummy read */
+
+	const uint_fast32_t ainmask = build_adc_mask();
+
+	ADC.ADCSR =
+		1 * (UINT32_C(1) << ADC_SR_ADIE_SHIFT) |	// ADIE - 1: A/D conversion end interrupt (ADI) request is enabled
+		3 * (UINT32_C(1) << ADC_SR_CKS_SHIFT) |	// CKS[2..0] - Clock Select - 011: Conversion time = 382 tcyc (maximum)
+		0;
+
+	HARDWARE_ADC_INITIALIZE(ainmask);
+
+	// connect to interrupt
+	arm_hardware_set_handler_system(ADI_IRQn, r7s721_adi_irq_handler);
+
+	// первый запуск производится в hardware_adc_startonescan().
+	// А здесь всё...
+
+#elif CPUSTYLE_STM32L0XX
+
+	#warning TODO: Add code for CPUSTYLE_STM32L0XX ADC support
+	#if 0
+		const uint_fast32_t ainmask = build_adc_mask();
+		HARDWARE_ADC_INITIALIZE(ainmask);
+
+		//Initialization ADC. PortC.0 ADC 10
+		RCC->CFGR = (RCC->CFGR & ~ (RCC_CFGR_ADCPRE)) | RCC_CFGR_ADCPRE_DIV4; // RCC_CFGR_ADCPRE12_DIV2;    //
+		RCC->APB2ENR |= RCC_APB2ENR_ADC1EN;    //Затактировали АЦП
+		__DSB();
+
+		ADC1->CFGR1 =
+			1 * ADC_CFGR1_DISCEN |
+			2 * ADC_CFGR1_RES_0 |	// 2: 8 bit
+			0;
+
+		ADC1->CFGR2 =
+			0;
+
+		ADC1->IER = ADC_IER_EOCIE;
+
+		// Калибровка.
+		ADC1->CR = ADC_CR_ADCAL;
+		while ((ADC1->CR & ADC_CR_ADCAL) != 0)
+			;
+		(void) (ADC1->DR & 0x7f); // 0..127 values - calibration factor;
+
+		ADC1->CR = ADC_CR_ADEN;
+
+		arm_hardware_set_handler_system(ADC1_COMP_IRQn, & ADC1_COMP_IRQHandler);
+	#endif
+
+	// первый запуск производится в hardware_adc_startonescan().
+	// А здесь всё...
+
+#elif CPUSTYLE_T113 || CPUSTYLE_F133
+
+	//#warning GPADC need to implement at CPUSTYLE_T113
+
+
+	(void) GPADC;
+
+#elif CPUSTYLE_A64
+	//#warning Undefined CPUSTYLE_A64
+
+#elif CPUSTYLE_T507
+	//#warning Undefined CPUSTYLE_T507
+
+
+#elif CPUSTYLE_V3S
+	//#warning Undefined CPUSTYLE_V3S
+
+#elif CPUSTYLE_H3
+	//#warning Undefined CPUSTYLE_H3
+
+#else
+	#warning Undefined CPUSTYLE_XXX
+#endif
+
+	//PRINTF(PSTR("hardware_adc_initialize done\n"));
+}
+
 #endif /* WITHCPUADCHW */
