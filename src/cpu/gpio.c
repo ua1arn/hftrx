@@ -9025,6 +9025,10 @@ arm_hardware_pioa_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 #elif CPUSTYLE_A733
 	#warning CPUSTYLE_A733 to be implemented
 
+#elif CPUSTYLE_T153
+
+	gpioX_onchangeinterrupt(GPIOA, GPIOINTA, GPIOA_OS0_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOA, & einthead ['A' - 'A'], h);	// PORT A
+
 #else
 	#error Undefined CPUSTYLE_XXX
 
@@ -9084,6 +9088,10 @@ arm_hardware_piob_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 #elif (CPUSTYLE_A733)
 
 	gpioX_onchangeinterrupt(GPIOB, GPIOINTB, GPIOB_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOB, & einthead ['B' - 'A'], h);	// PORT B
+
+#elif CPUSTYLE_T153
+
+	gpioX_onchangeinterrupt(GPIOB, GPIOINTB, GPIOB_OS0_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOB, & einthead ['B' - 'A'], h);	// PORT B
 
 #elif CPUSTYLE_VM14
 	//#warning Undefined CPUSTYLE_VM14
@@ -9154,6 +9162,10 @@ arm_hardware_pioc_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 
 	gpioX_onchangeinterrupt(GPIOC, GPIOINTC, GPIOC_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOC, & einthead ['C' - 'A'], h);	// PORT C
 
+#elif CPUSTYLE_T153
+
+	gpioX_onchangeinterrupt(GPIOC, GPIOINTC, GPIOC_OS0_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOC, & einthead ['C' - 'A'], h);	// PORT C
+
 #elif CPUSTYLE_VM14
 	//#warning Undefined CPUSTYLE_VM14
 
@@ -9214,6 +9226,10 @@ arm_hardware_piod_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 #elif CPUSTYLE_A733
 
 	gpioX_onchangeinterrupt(GPIOD, GPIOINTD, GPIOD_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOD, & einthead ['D' - 'A'], h);	// PORT D
+
+#elif CPUSTYLE_T153
+
+	gpioX_onchangeinterrupt(GPIOD, GPIOINTD, GPIOD_OS0_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOD, & einthead ['D' - 'A'], h);	// PORT D
 
 #elif CPUSTYLE_VM14
 	//#warning Undefined CPUSTYLE_VM14
@@ -9280,6 +9296,10 @@ arm_hardware_pioe_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 
 	gpioX_onchangeinterrupt(GPIOE, GPIOINTE, GPIOE_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOE, & einthead ['E' - 'A'], h);	// PORT E
 
+#elif CPUSTYLE_T153
+
+	gpioX_onchangeinterrupt(GPIOE, GPIOINTE, GPIOE_OS0_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOA, & einthead ['E' - 'A'], h);	// PORT E
+
 #else
 	#error Undefined CPUSTYLE_XXX
 
@@ -9339,6 +9359,10 @@ arm_hardware_piof_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 
 	gpioX_onchangeinterrupt(GPIOF, GPIOINTF, GPIOF_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOF, & einthead ['F' - 'A'], h);	// PORT F
 
+#elif CPUSTYLE_T153
+
+	gpioX_onchangeinterrupt(GPIOF, GPIOINTF, GPIOF_OS0_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOF, & einthead ['F' - 'A'], h);	// PORT F
+
 #else
 	#error Undefined CPUSTYLE_XXX
 
@@ -9397,6 +9421,10 @@ arm_hardware_piog_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 #elif CPUSTYLE_A733
 
 	gpioX_onchangeinterrupt(GPIOG, GPIOINTG, GPIOG_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOG, & einthead ['G' - 'A'], h);	// PORT G
+
+#elif CPUSTYLE_T153
+
+	gpioX_onchangeinterrupt(GPIOG, GPIOINTG, GPIOG_OS0_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOG, & einthead ['G' - 'A'], h);	// PORT G
 
 #else
 	#error Undefined CPUSTYLE_XXX
@@ -9518,23 +9546,27 @@ arm_hardware_piok_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 
 #elif (CPUSTYLE_T113 || CPUSTYLE_F133)
 
-	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT H
+	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT K
 
 #elif (CPUSTYLE_A64)
 
-	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, PH_EINT_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT H
+	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, PH_EINT_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT K
 
 #elif (CPUSTYLE_T507)
 
-	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT H
+	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT K
 
 #elif (CPUSTYLE_A133)
 
-	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT H
+	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT K
 
 #elif CPUSTYLE_A733
 
-	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT H
+	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT K
+
+#elif CPUSTYLE_T153
+
+	gpioX_onchangeinterrupt(GPIOK, GPIOINTK, GPIOK_OS0_NS_IRQn, ipins, raise, fall, priority, tgcpu, ALLW_GPIO_IRQ_Handler_GPIOK, & einthead ['K' - 'A'], h);	// PORT K
 
 #else
 	#error Undefined CPUSTYLE_XXX

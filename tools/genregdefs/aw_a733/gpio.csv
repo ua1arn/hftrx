@@ -27,7 +27,7 @@
 #regdef; GPIO_POW_MS_CTL; 0x048; PIO Group Withstand Voltage Mode Select Control Register
 #regdef; GPIO_POW_VAL; 0x070; PIO Group Power Value Register
 
-#aggreg; GPIO_PINS; 0x0080 11; GPIO pin control A (unused), B, C, D. E, F, G, H, I, J, K
+#aggreg; GPIO_PINS; 0x0080 11; GPIO pin control A (unused), B, C, D, E, F, G, H, I, J, K
 #regdef; CFG; 0x000 4; Configure Register
 #regdef; DATA; 0x0010; Data Register
 #regdef; DATA_SET; 0x0014; Data Set Register

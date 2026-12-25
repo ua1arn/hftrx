@@ -55,6 +55,22 @@ typedef enum IRQn
     SPI3_IRQn = 53,                                   /*!< SPI Serial Peripheral Interface */
     GMAC0_TOP_IRQn = 78,                              /*!< GMAC_TOP  */
     GMAC1_TOP_IRQn = 79,                              /*!< GMAC_TOP  */
+    GPIOA_OS1_NS_IRQn = 97,                           /*!< GPIOINT  */
+    GPIOA_OS1_S_IRQn = 98,                            /*!< GPIOINT  */
+    GPIOB_OS1_NS_IRQn = 99,                           /*!< GPIOINT  */
+    GPIOB_OS1_S_IRQn = 100,                           /*!< GPIOINT  */
+    GPIOC_OS1_NS_IRQn = 101,                          /*!< GPIOINT  */
+    GPIOC_OS1_S_IRQn = 102,                           /*!< GPIOINT  */
+    GPIOD_OS1_NS_IRQn = 103,                          /*!< GPIOINT  */
+    GPIOD_OS1_S_IRQn = 104,                           /*!< GPIOINT  */
+    GPIOE_OS1_NS_IRQn = 105,                          /*!< GPIOINT  */
+    GPIOE_OS1_S_IRQn = 106,                           /*!< GPIOINT  */
+    GPIOF_OS1_NS_IRQn = 107,                          /*!< GPIOINT  */
+    GPIOF_OS1_S_IRQn = 108,                           /*!< GPIOINT  */
+    GPIOG_OS1_NS_IRQn = 109,                          /*!< GPIOINT  */
+    GPIOG_OS1_S_IRQn = 110,                           /*!< GPIOINT  */
+    GPIOJ_OS1_NS_IRQn = 115,                          /*!< GPIOINT  */
+    GPIOJ_OS1_S_IRQn = 116,                           /*!< GPIOINT  */
     GMAC0_PWR_CLK_CTRL_IRQn = 124,                    /*!< GMAC_IP  */
     GMAC0_PERCH_TX_IRQn = 125,                        /*!< GMAC_IP  */
     GMAC0_PERCH_RX_IRQn = 126,                        /*!< GMAC_IP  */
@@ -65,8 +81,56 @@ typedef enum IRQn
     GMAC2_PERCH_TX_IRQn = 131,                        /*!< GMAC_IP  */
     GMAC2_PERCH_RX_IRQn = 132,                        /*!< GMAC_IP  */
     GMAC2_TOP_IRQn = 133,                             /*!< GMAC_TOP  */
+    GPIOK_OS1_NS_IRQn = 172,                          /*!< GPIOINT  */
+    GPIOK_OS1_S_IRQn = 173,                           /*!< GPIOINT  */
     UART8_IRQn = 180,                                 /*!< UART  */
     UART9_IRQn = 181,                                 /*!< UART  */
+    GPIO_NMI_S_IRQn = 248,                            /*!< GPIOINT  */
+    GPIO_NMI_NS_IRQn = 249,                           /*!< GPIOINT  */
+    GPIOA_OS0_NS_IRQn = 256,                          /*!< GPIOINT  */
+    GPIOA_OS0_S_IRQn = 257,                           /*!< GPIOINT  */
+    GPIOB_OS0_NS_IRQn = 258,                          /*!< GPIOINT  */
+    GPIOB_OS0_S_IRQn = 259,                           /*!< GPIOINT  */
+    GPIOC_OS0_NS_IRQn = 260,                          /*!< GPIOINT  */
+    GPIOC_OS0_S_IRQn = 261,                           /*!< GPIOINT  */
+    GPIOD_OS0_NS_IRQn = 262,                          /*!< GPIOINT  */
+    GPIOD_OS0_S_IRQn = 263,                           /*!< GPIOINT  */
+    GPIOE_OS0_NS_IRQn = 264,                          /*!< GPIOINT  */
+    GPIOE_OS0_S_IRQn = 265,                           /*!< GPIOINT  */
+    GPIOF_OS0_NS_IRQn = 266,                          /*!< GPIOINT  */
+    GPIOF_OS0_S_IRQn = 267,                           /*!< GPIOINT  */
+    GPIOG_OS0_NS_IRQn = 268,                          /*!< GPIOINT  */
+    GPIOG_OS0_S_IRQn = 269,                           /*!< GPIOINT  */
+    GPIOJ_OS0_NS_IRQn = 270,                          /*!< GPIOINT  */
+    GPIOJ_OS0_S_IRQn = 271,                           /*!< GPIOINT  */
+    GPIOK_OS0_NS_IRQn = 272,                          /*!< GPIOINT  */
+    GPIOK_OS0_S_IRQn = 273,                           /*!< GPIOINT  */
+    GPIOA_OS2_NS_IRQn = 274,                          /*!< GPIOINT  */
+    GPIOA_OS2_S_IRQn = 275,                           /*!< GPIOINT  */
+    GPIOB_OS2_NS_IRQn = 276,                          /*!< GPIOINT  */
+    GPIOB_OS2_S_IRQn = 277,                           /*!< GPIOINT  */
+    GPIOC_OS2_NS_IRQn = 278,                          /*!< GPIOINT  */
+    GPIOC_OS2_S_IRQn = 279,                           /*!< GPIOINT  */
+    GPIOD_OS2_NS_IRQn = 280,                          /*!< GPIOINT  */
+    GPIOD_OS2_S_IRQn = 281,                           /*!< GPIOINT  */
+    GPIOE_OS2_NS_IRQn = 282,                          /*!< GPIOINT  */
+    GPIOE_OS2_S_IRQn = 283,                           /*!< GPIOINT  */
+    GPIOF_OS2_NS_IRQn = 284,                          /*!< GPIOINT  */
+    GPIOF_OS2_S_IRQn = 285,                           /*!< GPIOINT  */
+    GPIOG_OS2_NS_IRQn = 286,                          /*!< GPIOINT  */
+    GPIOG_OS2_S_IRQn = 287,                           /*!< GPIOINT  */
+    GPIOJ_OS2_NS_IRQn = 288,                          /*!< GPIOINT  */
+    GPIOJ_OS2_S_IRQn = 289,                           /*!< GPIOINT  */
+    GPIOK_OS2_NS_IRQn = 290,                          /*!< GPIOINT  */
+    GPIOK_OS2_S_IRQn = 291,                           /*!< GPIOINT  */
+    GPIOA_OS3_NS_IRQn = 292,                          /*!< GPIOINT  */
+    GPIOA_OS3_S_IRQn = 293,                           /*!< GPIOINT  */
+    GPIOB_OS3_NS_IRQn = 294,                          /*!< GPIOINT  */
+    GPIOB_OS3_S_IRQn = 295,                           /*!< GPIOINT  */
+    GPIOC_OS3_NS_IRQn = 296,                          /*!< GPIOINT  */
+    GPIOC_OS3_S_IRQn = 297,                           /*!< GPIOINT  */
+    GPIOD_OS3_NS_IRQn = 298,                          /*!< GPIOINT  */
+    GPIOD_OS3_S_IRQn = 299,                           /*!< GPIOINT  */
 
     MAX_IRQ_n,
     Force_IRQn_enum_size = 1048 /* Dummy entry to ensure IRQn_Type is more than 8 bits. Otherwise GIC init loop would fail */
@@ -97,15 +161,25 @@ typedef enum IRQn
 #define GIC_BASE ((uintptr_t) 0x03400000)             /*!< GIC  Base */
 #define GIC_DISTRIBUTOR_BASE ((uintptr_t) 0x03400000) /*!< GIC_DISTRIBUTOR GIC DISTRIBUTOR; GICD Base */
 #define GIC_INTERFACE_BASE ((uintptr_t) 0x03401000)   /*!< GIC_INTERFACE GICC GIC CPU Interface Base */
+#define GPIOBLOCK_BASE ((uintptr_t) 0x03604000)       /*!< GPIOBLOCK Port Controller Base */
 #define GPIOA_BASE ((uintptr_t) 0x03604080)           /*!< GPIO Port Controller Base */
+#define GPIOINTA_BASE ((uintptr_t) 0x036040C0)        /*!< GPIOINT  Base */
 #define GPIOB_BASE ((uintptr_t) 0x03604100)           /*!< GPIO Port Controller Base */
+#define GPIOINTB_BASE ((uintptr_t) 0x03604140)        /*!< GPIOINT  Base */
 #define GPIOC_BASE ((uintptr_t) 0x03604180)           /*!< GPIO Port Controller Base */
+#define GPIOINTC_BASE ((uintptr_t) 0x036041C0)        /*!< GPIOINT  Base */
 #define GPIOD_BASE ((uintptr_t) 0x03604200)           /*!< GPIO Port Controller Base */
+#define GPIOINTD_BASE ((uintptr_t) 0x03604240)        /*!< GPIOINT  Base */
 #define GPIOE_BASE ((uintptr_t) 0x03604280)           /*!< GPIO Port Controller Base */
+#define GPIOINTE_BASE ((uintptr_t) 0x036042C0)        /*!< GPIOINT  Base */
 #define GPIOF_BASE ((uintptr_t) 0x03604300)           /*!< GPIO Port Controller Base */
+#define GPIOINTF_BASE ((uintptr_t) 0x03604340)        /*!< GPIOINT  Base */
 #define GPIOG_BASE ((uintptr_t) 0x03604380)           /*!< GPIO Port Controller Base */
+#define GPIOINTG_BASE ((uintptr_t) 0x036043C0)        /*!< GPIOINT  Base */
 #define GPIOJ_BASE ((uintptr_t) 0x03604500)           /*!< GPIO Port Controller Base */
+#define GPIOINTJ_BASE ((uintptr_t) 0x03604540)        /*!< GPIOINT  Base */
 #define GPIOK_BASE ((uintptr_t) 0x03604580)           /*!< GPIO Port Controller Base */
+#define GPIOINTK_BASE ((uintptr_t) 0x036045C0)        /*!< GPIOINT  Base */
 #define SPI0_BASE ((uintptr_t) 0x04025000)            /*!< SPI Serial Peripheral Interface Base */
 #define SPI1_BASE ((uintptr_t) 0x04026000)            /*!< SPI Serial Peripheral Interface Base */
 #define SPI2_BASE ((uintptr_t) 0x04027000)            /*!< SPI Serial Peripheral Interface Base */
@@ -476,26 +550,33 @@ typedef struct GPIO_Type
 /*!< GPIOBLOCK Port Controller */
 typedef struct GPIOBLOCK_Type
 {
+         RESERVED(0x000[0x0040 - 0x0000], uint8_t)
+    __IOM uint32_t GPIO_POW_MOD_STATE;                /*!< Offset 0x040 GPIO Group Withstand Voltage Mode State Register */
+         RESERVED(0x044[0x0048 - 0x0044], uint8_t)
+    __IOM uint32_t GPIO_POW_VAL;                      /*!< Offset 0x048 GPIO Group Withstand Voltage Mode Select Control Register */
+         RESERVED(0x04C[0x0070 - 0x004C], uint8_t)
+    __IOM uint32_t GPIO_POW_VALL_SET_CTL;             /*!< Offset 0x070 GPIO Group Power Voltage Select control Register */
+         RESERVED(0x074[0x0080 - 0x0074], uint8_t)
     struct
     {
-        __IOM uint32_t CFG [0x004];                   /*!< Offset 0x000 Configure Register */
-        __IOM uint32_t DATA;                          /*!< Offset 0x010 Data Register */
-        __IOM uint32_t DATA_SET;                      /*!< Offset 0x014 Data Set Register */
-        __IOM uint32_t DATA_CLR;                      /*!< Offset 0x018 Data Clear Register */
+        __IOM uint32_t CFG [0x004];                   /*!< Offset 0x080 Configure Register */
+        __IOM uint32_t DATA;                          /*!< Offset 0x090 Data Register */
+        __IOM uint32_t DATA_SET;                      /*!< Offset 0x094 Data Set Register */
+        __IOM uint32_t DATA_CLR;                      /*!< Offset 0x098 Data Clear Register */
              RESERVED(0x01C[0x0020 - 0x001C], uint8_t)
-        __IOM uint32_t DRV [0x002];                   /*!< Offset 0x020 Multi_Driving Register */
+        __IOM uint32_t DRV [0x002];                   /*!< Offset 0x0A0 Multi_Driving Register */
              RESERVED(0x028[0x0030 - 0x0028], uint8_t)
-        __IOM uint32_t PULL [0x002];                  /*!< Offset 0x030 Pull Register */
+        __IOM uint32_t PULL [0x002];                  /*!< Offset 0x0B0 Pull Register */
              RESERVED(0x038[0x0040 - 0x0038], uint8_t)
-        __IOM uint32_t INT_CFG [0x004];               /*!< Offset 0x040 External Interrupt Configure Register */
-        __IOM uint32_t INT_CTL;                       /*!< Offset 0x050 External Interrupt Control Register */
-        __IOM uint32_t INT_STA;                       /*!< Offset 0x054 External Interrupt Status Register */
-        __IOM uint32_t INT_DEB;                       /*!< Offset 0x058 External Debounce Configure Register */
+        __IOM uint32_t INT_CFG [0x004];               /*!< Offset 0x0C0 External Interrupt Configure Register */
+        __IOM uint32_t INT_CTL;                       /*!< Offset 0x0D0 External Interrupt Control Register */
+        __IOM uint32_t INT_STA;                       /*!< Offset 0x0D4 External Interrupt Status Register */
+        __IOM uint32_t INT_DEB;                       /*!< Offset 0x0D8 External Debounce Configure Register */
              RESERVED(0x05C[0x0070 - 0x005C], uint8_t)
-        __IOM uint32_t SECURE;                        /*!< Offset 0x070 SECURE Configure Register */
+        __IOM uint32_t SECURE;                        /*!< Offset 0x0F0 SECURE Configure Register */
              RESERVED(0x074[0x0080 - 0x0074], uint8_t)
-    } GPIO_PINS [0x009];                              /*!< Offset 0x000 GPIO pin control B, C, D. E, F, G, H, I, J, K */
-} GPIOBLOCK_TypeDef; /* size of structure = 0x480 */
+    } GPIO_PINS [0x00B];                              /*!< Offset 0x080 GPIO pin control A (unised), B, C, D, E, F, G, H, I, J, K */
+} GPIOBLOCK_TypeDef; /* size of structure = 0x600 */
 /*
  * @brief GPIOINT
  */
@@ -890,15 +971,25 @@ typedef struct USB_OHCI_Capability_Type
 #define UART8 ((UART_TypeDef *) UART8_BASE)           /*!< UART8  register set access pointer */
 #define UART9 ((UART_TypeDef *) UART9_BASE)           /*!< UART9  register set access pointer */
 #define SID ((SID_TypeDef *) SID_BASE)                /*!< SID Security ID register set access pointer */
+#define GPIOBLOCK ((GPIOBLOCK_TypeDef *) GPIOBLOCK_BASE)/*!< GPIOBLOCK Port Controller register set access pointer */
 #define GPIOA ((GPIO_TypeDef *) GPIOA_BASE)           /*!< GPIOA Port Controller register set access pointer */
+#define GPIOINTA ((GPIOINT_TypeDef *) GPIOINTA_BASE)  /*!< GPIOINTA  register set access pointer */
 #define GPIOB ((GPIO_TypeDef *) GPIOB_BASE)           /*!< GPIOB Port Controller register set access pointer */
+#define GPIOINTB ((GPIOINT_TypeDef *) GPIOINTB_BASE)  /*!< GPIOINTB  register set access pointer */
 #define GPIOC ((GPIO_TypeDef *) GPIOC_BASE)           /*!< GPIOC Port Controller register set access pointer */
+#define GPIOINTC ((GPIOINT_TypeDef *) GPIOINTC_BASE)  /*!< GPIOINTC  register set access pointer */
 #define GPIOD ((GPIO_TypeDef *) GPIOD_BASE)           /*!< GPIOD Port Controller register set access pointer */
+#define GPIOINTD ((GPIOINT_TypeDef *) GPIOINTD_BASE)  /*!< GPIOINTD  register set access pointer */
 #define GPIOE ((GPIO_TypeDef *) GPIOE_BASE)           /*!< GPIOE Port Controller register set access pointer */
+#define GPIOINTE ((GPIOINT_TypeDef *) GPIOINTE_BASE)  /*!< GPIOINTE  register set access pointer */
 #define GPIOF ((GPIO_TypeDef *) GPIOF_BASE)           /*!< GPIOF Port Controller register set access pointer */
+#define GPIOINTF ((GPIOINT_TypeDef *) GPIOINTF_BASE)  /*!< GPIOINTF  register set access pointer */
 #define GPIOG ((GPIO_TypeDef *) GPIOG_BASE)           /*!< GPIOG Port Controller register set access pointer */
+#define GPIOINTG ((GPIOINT_TypeDef *) GPIOINTG_BASE)  /*!< GPIOINTG  register set access pointer */
 #define GPIOJ ((GPIO_TypeDef *) GPIOJ_BASE)           /*!< GPIOJ Port Controller register set access pointer */
+#define GPIOINTJ ((GPIOINT_TypeDef *) GPIOINTJ_BASE)  /*!< GPIOINTJ  register set access pointer */
 #define GPIOK ((GPIO_TypeDef *) GPIOK_BASE)           /*!< GPIOK Port Controller register set access pointer */
+#define GPIOINTK ((GPIOINT_TypeDef *) GPIOINTK_BASE)  /*!< GPIOINTK  register set access pointer */
 #define SPI0 ((SPI_TypeDef *) SPI0_BASE)              /*!< SPI0 Serial Peripheral Interface register set access pointer */
 #define SPI1 ((SPI_TypeDef *) SPI1_BASE)              /*!< SPI1 Serial Peripheral Interface register set access pointer */
 #define SPI2 ((SPI_TypeDef *) SPI2_BASE)              /*!< SPI2 Serial Peripheral Interface register set access pointer */

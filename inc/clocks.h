@@ -671,7 +671,7 @@ dbgcountfast_t cpu_getdebugticksmask(void);	// получение маски н�
 int thread_userwait(int (checkready)(void * ctx, hwtimcountfast_t tn));
 
 #include "mslist.h"
-
+#include <limits.h>
 #define TASK_AFFINITY_ALL (UINT_MAX)
 
 #if CPUSTYLE_A733 && (HARDWARE_NCORES >= 7)

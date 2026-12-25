@@ -65,8 +65,108 @@
 #base; GPIOG 0x03604380
 #base; GPIOJ 0x03604500
 #base; GPIOK 0x03604580
+#typeend;
+
+#type; GPIOINT
+
+#base; GPIOINTA 0x036040C0; GPIOA interrupt
+#base; GPIOINTB 0x03604140; GPIOB interrupt
+#base; GPIOINTC 0x036041C0; GPIOC interrupt
+#base; GPIOINTD 0x03604240; GPIOD interrupt
+#base; GPIOINTE 0x036042C0; GPIOE interrupt
+#base; GPIOINTF 0x03604340; GPIOF interrupt
+#base; GPIOINTG 0x036043C0; GPIOG interrupt
+##base; GPIOINTH 0x03604440; GPIOH interrupt
+##base; GPIOINTI 0x036044C0; GPIOI interrupt
+#base; GPIOINTJ 0x03604540; GPIOJ interrupt
+#base; GPIOINTK 0x036045C0; GPIOK interrupt
+
+#irq; GPIOA_OS1_NS 	97
+#irq; GPIOA_OS1_S 	98
+#irq; GPIOB_OS1_NS 	99
+#irq; GPIOB_OS1_S 	100
+#irq; GPIOC_OS1_NS 	101
+#irq; GPIOC_OS1_S 	102
+#irq; GPIOD_OS1_NS 	103
+#irq; GPIOD_OS1_S 	104
+#irq; GPIOE_OS1_NS 	105
+#irq; GPIOE_OS1_S 	106
+#irq; GPIOF_OS1_NS 	107
+#irq; GPIOF_OS1_S 	108
+#irq; GPIOG_OS1_NS 	109
+#irq; GPIOG_OS1_S 	110
+#irq; GPIOJ_OS1_NS 	115
+#irq; GPIOJ_OS1_S 	116
+#irq; GPIOK_OS1_NS 	172
+#irq; GPIOK_OS1_S 	173
+
+#irq; GPIO_NMI_S 	248
+#irq; GPIO_NMI_NS 	249
+
+#irq; GPIOA_OS0_NS 	256
+#irq; GPIOA_OS0_S 	257
+#irq; GPIOB_OS0_NS 	258
+#irq; GPIOB_OS0_S 	259
+#irq; GPIOC_OS0_NS 	260
+#irq; GPIOC_OS0_S 	261
+#irq; GPIOD_OS0_NS 	262
+#irq; GPIOD_OS0_S 	263
+#irq; GPIOE_OS0_NS 	264
+#irq; GPIOE_OS0_S 	265
+#irq; GPIOF_OS0_NS 	266
+#irq; GPIOF_OS0_S 	267
+#irq; GPIOG_OS0_NS 	268
+#irq; GPIOG_OS0_S 	269
+#irq; GPIOJ_OS0_NS 	270
+#irq; GPIOJ_OS0_S 	271
+#irq; GPIOK_OS0_NS 	272
+#irq; GPIOK_OS0_S 	273
+
+#irq; GPIOA_OS2_NS 	274
+#irq; GPIOA_OS2_S 	275
+#irq; GPIOB_OS2_NS 	276
+#irq; GPIOB_OS2_S 	277
+#irq; GPIOC_OS2_NS 	278
+#irq; GPIOC_OS2_S 	279
+#irq; GPIOD_OS2_NS 	280
+#irq; GPIOD_OS2_S 	281
+#irq; GPIOE_OS2_NS 	282
+#irq; GPIOE_OS2_S 	283
+#irq; GPIOF_OS2_NS 	284
+#irq; GPIOF_OS2_S 	285
+#irq; GPIOG_OS2_NS 	286
+#irq; GPIOG_OS2_S 	287
+#irq; GPIOJ_OS2_NS 	288
+#irq; GPIOJ_OS2_S 	289
+#irq; GPIOK_OS2_NS 	290
+#irq; GPIOK_OS2_S 	291
+
+
+#irq; GPIOA_OS3_NS 	292
+#irq; GPIOA_OS3_S 	293
+#irq; GPIOB_OS3_NS 	294
+#irq; GPIOB_OS3_S 	295
+#irq; GPIOC_OS3_NS 	296
+#irq; GPIOC_OS3_S 	297
+#irq; GPIOD_OS3_NS 	298
+#irq; GPIOD_OS3_S 	299
+#irq; GPIOE_OS3_NS 	300
+#irq; GPIOE_OS3_S 	301
+#irq; GPIOF_OS3_NS 	302
+#irq; GPIOF_OS3_S 	303
+#irq; GPIOG_OS3_NS 	304
+#irq; GPIOG_OS3_S 	305
+#irq; GPIOJ_OS3_NS 	306
+#irq; GPIOJ_OS3_S 	307
+#irq; GPIOK_OS3_NS 	308
+#irq; GPIOK_OS3_S 	309
 
 #typeend;
+
+#type; GPIOBLOCK; Port Controller
+#base; GPIOBLOCK 0x03604000
+#typeend;
+
 
 #type; GMAC_TOP;
 #base; GAMC0_TOP 0x04508000

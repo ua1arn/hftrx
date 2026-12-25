@@ -1795,7 +1795,7 @@ typedef struct GPIOBLOCK_Type
              RESERVED(0x05C[0x0070 - 0x005C], uint8_t)
         __IOM uint32_t SECURE;                        /*!< Offset 0x0F0 SECURE Configure Register */
              RESERVED(0x074[0x0080 - 0x0074], uint8_t)
-    } GPIO_PINS [0x00B];                              /*!< Offset 0x080 GPIO pin control A (unused), B, C, D. E, F, G, H, I, J, K */
+    } GPIO_PINS [0x00B];                              /*!< Offset 0x080 GPIO pin control A (unused), B, C, D, E, F, G, H, I, J, K */
 } GPIOBLOCK_TypeDef; /* size of structure = 0x600 */
 /*
  * @brief GPIOINT
