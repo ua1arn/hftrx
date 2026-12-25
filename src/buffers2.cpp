@@ -97,6 +97,7 @@ static const unsigned SKIPSAMPLES_NOSLIPPING = 5;	//
 	#include "usb/usb200.h"
 	#include "usb/usbch9.h"
 #endif /* WITHUSBHW */
+static void dsp_loopback(unsigned nsamples);
 
 #include <string.h>		// for memset
 
@@ -1337,6 +1338,7 @@ void elfill_dmabuffer16tx(FLOAT_t ch0, FLOAT_t ch1)
 	codec16tx.savedata(ch0, ch1, 0, putcbf_dmabuffer16tx);
 }
 
+#endif /* defined CODEC1_TYPE */
 
 ///////////////
 
@@ -1363,7 +1365,6 @@ static void dsp_loopback(unsigned nsamples)
 
 	}
 }
-#endif /* defined CODEC1_TYPE */
 
 ////////////////////////////////////////////////////
 ///
