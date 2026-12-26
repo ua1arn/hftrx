@@ -410,10 +410,12 @@ typedef struct
 	int32_t rit_offset_hz;
 	bool xit_enable;
 	int32_t xit_offset_hz;
+	int32_t if_offset_hz;
 	bool split_enable;
 	uint32_t drive_pct;
 	bool tune_on;
 	bool tx_on;
+	bool rx_enabled;
 } tci_rx_state_t;
 typedef struct
 {
@@ -833,6 +835,54 @@ static void tci_handle_command(tci_client_t *c, char *cmd)
 			tci_send_text(c, out);
 			handled = true;
 		}
+    } else if (strcasecmp(cmd, "DDS") == 0 && args != NULL) {
+        unsigned rx = 0U;
+        unsigned long long hz = 0ULL;
+        int n = sscanf(args, "%u,%llu", &rx, &hz);
+        if (n == 2 && rx < TCI_MAX_RX) {
+            g_radio.rx[rx].vfo_hz[0] = (uint64_t)hz;
+            trx_hw_set_vfo(rx, 0U, (uint64_t)hz);
+            snprintf(out, sizeof(out), "DDS:%u,%llu;", rx, hz);
+            tci_broadcast_text(out);
+            handled = true;
+        } else if (n == 1 && rx < TCI_MAX_RX) {
+            snprintf(out, sizeof(out), "DDS:%u,%llu;", rx,
+                     (unsigned long long)g_radio.rx[rx].vfo_hz[0]);
+            tci_send_text(c, out);
+            handled = true;
+        }
+    } else if (strcasecmp(cmd, "IF") == 0 && args != NULL) {
+        unsigned rx = 0U;
+        unsigned vfo = 0U;
+        long offset_hz = 0L;
+        int n = sscanf(args, "%u,%u,%ld", &rx, &vfo, &offset_hz);
+        if (n == 3 && rx < TCI_MAX_RX && vfo < 2U) {
+            g_radio.rx[rx].if_offset_hz = (int32_t)offset_hz;
+            snprintf(out, sizeof(out), "IF:%u,%u,%ld;", rx, vfo, offset_hz);
+            tci_broadcast_text(out);
+            handled = true;
+        } else if (n == 2 && rx < TCI_MAX_RX && vfo < 2U) {
+            snprintf(out, sizeof(out), "IF:%u,%u,%ld;", rx, vfo,
+                     (long)g_radio.rx[rx].if_offset_hz);
+            tci_send_text(c, out);
+            handled = true;
+        }
+    } else if (strcasecmp(cmd, "RX_ENABLE") == 0 && args != NULL) {
+        unsigned rx = 0U;
+        char flag[8] = { 0 };
+        bool enable = false;
+        int n = sscanf(args, "%u,%7s", &rx, flag);
+        if (n == 2 && rx < TCI_MAX_RX && parse_bool_token(flag, &enable)) {
+            g_radio.rx[rx].rx_enabled = enable;
+            snprintf(out, sizeof(out), "RX_ENABLE:%u,%s;", rx, enable ? "true" : "false");
+            tci_broadcast_text(out);
+            handled = true;
+        } else if (n == 1 && rx < TCI_MAX_RX) {
+            snprintf(out, sizeof(out), "RX_ENABLE:%u,%s;", rx,
+                     g_radio.rx[rx].rx_enabled ? "true" : "false");
+            tci_send_text(c, out);
+            handled = true;
+        }
 	}
 	else if (strcasecmp(cmd, "AUDIO_STOP") == 0 && args != NULL)
 	{
@@ -1140,30 +1190,22 @@ static void tci_handle_command(tci_client_t *c, char *cmd)
 			tci_send_text(c, out);
 			handled = true;
 		}
-	}
-	else if (strcasecmp(cmd, "IQ_SAMPLERATE") == 0)
-	{
-		if (args != NULL)
-		{
-			unsigned rate = 0U;
-			if (sscanf(args, "%u", &rate) == 1
-					&& (rate == 48000U || rate == 96000U || rate == 192000U
-							|| rate == 384000U))
-			{
-				g_iq_samplerate = rate;
-				trx_hw_set_iq_samplerate(rate);
-				snprintf(out, sizeof(out), "IQ_SAMPLERATE:%u;", rate);
-				tci_broadcast_text(out);
-				handled = true;
-			}
-		}
-		else
-		{
-			snprintf(out, sizeof(out), "IQ_SAMPLERATE:%u;",
-					(unsigned) g_iq_samplerate);
-			tci_send_text(c, out);
-			handled = true;
-		}
+    } else if (strcasecmp(cmd, "IQ_SAMPLERATE") == 0) {
+        if (args != NULL) {
+            unsigned rate = 0U;
+            if (sscanf(args, "%u", &rate) == 1 &&
+                (rate == 48000U || rate == 96000U || rate == 192000U || rate == 384000U)) {
+                g_iq_samplerate = rate;
+                trx_hw_set_iq_samplerate(rate);
+            }
+            snprintf(out, sizeof(out), "IQ_SAMPLERATE:%u;", (unsigned)g_iq_samplerate);
+            tci_broadcast_text(out);
+            handled = true;
+        } else {
+            snprintf(out, sizeof(out), "IQ_SAMPLERATE:%u;", (unsigned)g_iq_samplerate);
+            tci_send_text(c, out);
+            handled = true;
+        }
 	}
 	if (handled)
 	{
@@ -1368,6 +1410,30 @@ static void ws_feed_stream(tci_client_t *c, const uint8_t *data, size_t len)
 		}
 	}
 }
+static const char *http_find_header_ci(const char *buf, const char *end, const char *name)
+{
+    const size_t name_len = strlen(name);
+    const char *line = buf;
+
+    while (line < end) {
+        const char *eol = strstr(line, "\r\n");
+        if (eol == NULL || eol > end) {
+            eol = end;
+        }
+        if ((size_t)(eol - line) > name_len &&
+            strncasecmp(line, name, name_len) == 0 &&
+            line[name_len] == ':') {
+            const char *val = line + name_len + 1U;
+            while (val < eol && (*val == ' ' || *val == '\t')) {
+                ++val;
+            }
+            return val;
+        }
+        line = (eol < end) ? (eol + 2) : end;
+    }
+    return NULL;
+}
+
 static bool ws_try_http_upgrade(tci_client_t *c, const uint8_t **leftover,
 		size_t *leftover_len)
 {
@@ -1377,17 +1443,19 @@ static bool ws_try_http_upgrade(tci_client_t *c, const uint8_t **leftover,
 	{
 		return false;
 	}
-	char *key_hdr = strstr((char*) c->http_buf, "Sec-WebSocket-Key:");
-	if (key_hdr == NULL)
-	{
-		key_hdr = strstr((char*) c->http_buf, "sec-websocket-key:");
-	}
+    const char *key_hdr = http_find_header_ci((const char *)c->http_buf,
+                                              hdr_end,
+                                              "Sec-WebSocket-Key");
+    if (key_hdr == NULL) {
+        tci_client_close(c);
+        return false;
+    }
 	if (key_hdr == NULL)
 	{
 		tci_client_close(c);
 		return false;
 	}
-	key_hdr += strlen("Sec-WebSocket-Key:");
+
 	while (*key_hdr == ' ' || *key_hdr == '\t')
 	{
 		++key_hdr;
