@@ -65,8 +65,7 @@ CORE += -mfpu=neon-vfpv4
 OPT = -Ofast -flto
 
 USBXDIR = $(PRJROOT)/src/hal
-MDLWUSBDIR = $(PRJROOT)/lib/Middlewares/ST/STM32_USB_Device_Library
-MDLWHOSTDIR = $(PRJROOT)/lib/Middlewares/ST/STM32_USB_Host_Library
+
 HALDIR = $(PRJROOT)/lib/Drivers/STM32MP1xx_HAL_Driver
 
 # List all default C defines here, like -D_DEBUG=1

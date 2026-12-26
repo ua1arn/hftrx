@@ -1135,7 +1135,7 @@
 #endif
 
 	/* запрос на вход в режим загрузчика */
-	#define BOARD_IS_USERBOOT() (board_getadc_unfiltered_u8(KI5, 0, 15) == 0)	/* проверка нажатия кнопки дополнительного валкодера */
+	#define BOARD_IS_USERBOOT() (mcp3208_read(targetadck, 0, KI5 & 0x07, NULL) < (4096 / 16))	/* проверка нажатия кнопки дополнительного валкодера */
 
 	/* макроопределение, которое должно включить в себя все инициализации */
 	#define	HARDWARE_INITIALIZE() do { \

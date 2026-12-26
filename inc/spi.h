@@ -232,6 +232,14 @@ void bootloader_chiperase(void);
 void nand_initialize(void);
 void nand_tests(void);
 
+uint_fast16_t
+mcp3208_read(
+	spitarget_t target,
+	uint_fast8_t diff,
+	uint_fast8_t adci,
+	uint_fast8_t * valid
+	);
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */

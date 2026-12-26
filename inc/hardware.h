@@ -842,8 +842,13 @@ void appsendchar(char c);
 void modemsendchar(char c);
 void hamradio_main_start(void);
 
+void musb_clk_init(void);	// devices
+void musb_clk_deinit(void);
 void ohciehci_clk_init(void);
-void usbdevice_clk_init(void);
+bool musb_pcd_init(USBOTG_TypeDef *USBx);
+bool musb_pcd_start(void);
+bool musb_pcd_stop(void);
+
 void OTG_HS_IRQHandler(void);
 void device_USBI0_IRQHandler(void);
 void device_USBI1_IRQHandler(void);
@@ -855,7 +860,6 @@ void device_OTG_FS_IRQHandler(void);
 void softdelay(void);
 void mpu6500_test(void);
 void usbh_hid_tick(uint32_t elapsed_ms);
-
 
 void board_rtc_getdate(
 	uint_fast16_t * year,
@@ -980,7 +984,7 @@ typedef size_t nvramaddress_t;				/* можно сделать 8 бит. сме�
 
 #elif CPUSTYLE_ALLWINNER
 
-	#include "t113s3_hal.h"
+	//#include "t113s3_hal.h"
 
 #endif
 
@@ -1014,7 +1018,7 @@ typedef size_t nvramaddress_t;				/* можно сделать 8 бит. сме�
 
 #elif CPUSTYLE_ALLWINNER
 
-	#include "t113s3_hal.h"
+	//#include "t113s3_hal.h"
 
 #endif
 

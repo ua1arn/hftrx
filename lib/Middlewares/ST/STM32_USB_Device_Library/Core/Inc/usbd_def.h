@@ -111,7 +111,6 @@ extern "C" {
 #define  USB_REQ_GET_INTERFACE                          0x0AU
 #define  USB_REQ_SET_INTERFACE                          0x0BU
 #define  USB_REQ_SYNCH_FRAME                            0x0CU
-#define	 USBD_WCID_VENDOR_CODE 							0x44U	// WCID devices support
 
 #define  USB_DESC_TYPE_DEVICE                           0x01U
 #define  USB_DESC_TYPE_CONFIGURATION                    0x02U
@@ -407,29 +406,6 @@ __STATIC_INLINE uint16_t SWAPBYTE(uint8_t *addr)
 /** @defgroup USBD_DEF_Exported_FunctionsPrototype
   * @{
   */
-
-void usbd_descriptors_initialize(uint_fast8_t HSdesc, uint_fast8_t ft8cnv);
-
-struct descholder
-{
-	const uint8_t * data;
-	unsigned size;
-};
-
-#define USBD_CONFIGCOUNT 4
-
-extern struct descholder MsftStringDescr [1];	// Microsoft OS String Descriptor
-extern struct descholder MsftCompFeatureDescr [1];	// Microsoft Compatible ID Feature Descriptor
-extern struct descholder StringDescrTbl [];
-extern struct descholder DeviceDescrTbl [1];	// Только одно
-extern struct descholder ConfigDescrTbl [USBD_CONFIGCOUNT];
-extern struct descholder DeviceQualifierTbl [USBD_CONFIGCOUNT];
-extern struct descholder OtherSpeedConfigurationTbl [USBD_CONFIGCOUNT];
-extern struct descholder BinaryDeviceObjectStoreTbl [1];
-extern struct descholder HIDReportDescrTbl [1];
-uint_fast8_t usbd_get_stringsdesc_count(void);
-extern struct descholder ExtOsPropDescTbl [32];
-extern struct descholder OtgDescTbl [1];
 
 /**
   * @}

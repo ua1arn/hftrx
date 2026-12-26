@@ -9,7 +9,6 @@
 #if WITHUSBUAC && !WITHUAC2
 #include "audio.h"
 #include "formats.h"
-#include "usbd_def.h"
 #include "src/usb/usb200.h"
 #include "src/usb/usbch9.h"
 

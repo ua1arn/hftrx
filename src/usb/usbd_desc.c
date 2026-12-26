@@ -16,17 +16,50 @@
 #include "radio.h"
 
 #include "usb_device.h"
-#include "usbd_def.h"
 #include "usb200.h"
 #include "usbch9.h"
-#include "usbd_ctlreq.h"
-#include "usbd_ioreq.h"
 
 #include "spi.h"
 #include "bootloader.h"
 
 #include <string.h>
 #include <wchar.h>
+
+
+// for descriptors fill
+uint_fast16_t usbd_getuacinmaxpacket(void)
+{
+	uint_fast16_t maxpacket = UACIN_AUDIO48_DATASIZE;
+
+#if ! WITHUSBUACIN2 || WITHUSBUACINOUTRENESAS
+	#if WITHRTS96
+		maxpacket = ulmax16(maxpacket, UACIN_RTS96_DATASIZE);
+	#endif /* WITHRTS96 */
+	#if WITHRTS192
+		maxpacket = ulmax16(maxpacket, UACIN_RTS192_DATASIZE);
+	#endif /* WITHRTS192 */
+#endif /* ! WITHUSBUACIN2 || WITHUSBUACINOUTRENESAS */
+	return maxpacket;
+}
+
+// for descriptors fill
+uint_fast16_t usbd_getuacinrtsmaxpacket(void)
+{
+	uint_fast16_t maxpacket = 64;
+#if WITHRTS96
+	maxpacket = ulmax16(maxpacket, UACIN_RTS96_DATASIZE);
+#endif /* WITHRTS96 */
+#if WITHRTS192
+	maxpacket = ulmax16(maxpacket, UACIN_RTS192_DATASIZE);
+#endif /* WITHRTS192 */
+	return maxpacket;
+}
+
+// for descriptors fill
+uint_fast16_t usbd_getuacoutmaxpacket(void)
+{
+	return UACOUT_AUDIO48_DATASIZE;	// NOT UACOUT_AUDIO48_DATASIZE_DMAC
+}
 
 
 static uint_fast8_t glob_usb_ft8cn = 0;
@@ -5553,7 +5586,7 @@ static unsigned fill_wstring_descriptor(uint8_t * buff, unsigned maxsize, const 
 	return length;
 }
 
-static __ALIGN_BEGIN uint8_t alldescbuffer [256 * 13] __ALIGN_END;
+static __ALIGNED(DCACHEROWSIZE) uint8_t alldescbuffer [256 * 13];
 
 struct descholder MsftStringDescr [1];
 struct descholder MsftCompFeatureDescr [1];	// Microsoft Compatible ID Feature Descriptor

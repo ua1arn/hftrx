@@ -47,6 +47,7 @@ typedef void (*usb_ep_unstall_cb_t)(uint8_t ep_num, void *ctx);
 
 /* Forward declaration of MUSB controller context */
 typedef struct musb_dev musb_dev_t;
+void musb_irq_handler(musb_dev_t * const dev);
 
 /* Initialization and context management */
 musb_dev_t *musb_get_default_dev(void);

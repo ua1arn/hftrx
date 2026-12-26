@@ -28,9 +28,8 @@
 
 #if WITHUSBHW
 
-#if WITHTINYUSB
-#include "tusb.h"
-#endif
+#if WITHUSBHW && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
+
 #include "usb_device.h"
 
 /* USER CODE BEGIN PV */
@@ -75,50 +74,15 @@ void Error_Handler(void);
 /* USER CODE BEGIN 0 */
 
 /* USER CODE END 0 */
-
+#endif
 /*
  * -- Insert your external function declaration here --
  */
 /* USER CODE BEGIN 1 */
 
-#if defined (WITHUSBHW_DEVICE)
-// BOOTLOADER support
-static uint_fast8_t device_vbusbefore;
-
-uint_fast8_t hardware_usbd_get_vbusbefore(void)
-{
-	return device_vbusbefore;
-}
-
-static uint_fast8_t hardware_usbd_get_vbusnow0(void)
-{
-#if CPUSTYLE_R7S721
-	return (WITHUSBHW_DEVICE->INTSTS0 & USB_INTSTS0_VBSTS) != 0;
-
-#elif (CPUSTYLE_STM32F || CPUSTYLE_STM32MP1) && defined (USB_OTG_GOTGCTL_BSESVLD_Msk) && WITHUSBDEV_VBUSSENSE
-	return (WITHUSBHW_DEVICE->GOTGCTL & USB_OTG_GOTGCTL_BSESVLD_Msk) != 0;
-
-#else /* CPUSTYLE_R7S721 */
-	return 0;
-
-#endif /* CPUSTYLE_R7S721 */
-}
-
-
-uint_fast8_t hardware_usbd_get_vbusnow(void)
-{
-	uint_fast8_t st0;
-	uint_fast8_t st = hardware_usbd_get_vbusnow0();
-
-	do
-	{
-		st0 = st;
-		st = hardware_usbd_get_vbusnow0();
-	} while (st0 != st);
-	return st;
-}
 
 /* USER CODE END 1 */
+#if defined (WITHUSBHW_DEVICE)
 
 /**
   * Init USB device Library, add supported class and start the library
@@ -126,7 +90,9 @@ uint_fast8_t hardware_usbd_get_vbusnow(void)
   */
 void MX_USB_DEVICE_Init(void)
 {
-#if ! defined CPUSTYLE_ALLWINNER
+#if defined CPUSTYLE_ALLWINNER
+	musb_pcd_init(WITHUSBHW_DEVICE);
+#else
   /* USER CODE BEGIN USB_DEVICE_Init_PreTreatment */
   /* USER CODE END USB_DEVICE_Init_PreTreatment */
 
@@ -184,15 +150,14 @@ void MX_USB_DEVICE_Init(void)
 #if WITHUSBDMSC
 	USBD_AddClass(& hUsbDeviceHS, & USBD_CLASS_MSC);
 #endif /* WITHUSBDMSC */
-#else
-	USBD_Init2(& hUsbDeviceHS);
 
 #endif /* WITHTINYUSB && CFG_TUD_ENABLED */
 }
 
 void MX_USB_DEVICE_DeInit(void)
 {
-#if WITHTINYUSB && CFG_TUD_ENABLED
+#if defined CPUSTYLE_ALLWINNER
+	musb_clk_deinit();
 
 #else /* WITHTINYUSB && CFG_TUD_ENABLED */
 	if (USBD_Stop(&hUsbDeviceHS) != USBD_OK)
@@ -550,7 +515,9 @@ void board_usb_activate(void)
 #endif /* WITHUSBDEV_HSDESC */
 	//PRINTF("board_usb_activate\n");
 
-#if WITHTINYUSB && CFG_TUD_ENABLED
+#if CPUSTYLE_ALLWINNER
+	musb_pcd_start();
+
 #else /* WITHTINYUSB && CFG_TUD_ENABLED */
 
 	if (USBD_Start(& hUsbDeviceHS) != USBD_OK)
@@ -561,8 +528,7 @@ void board_usb_activate(void)
 
 #endif /* defined (WITHUSBHW_DEVICE) */
 #if (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI))
-#if WITHTINYUSB
-#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
+#if CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
 #else
 	// ST
 	if (USBH_Start(& hUsbHostHS) != USBH_OK)
@@ -577,21 +543,26 @@ void board_usb_activate(void)
 
 void board_usb_deactivate(void)
 {
-#if WITHTINYUSB
-#elif CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
+	// host
+#if WITHUSBHW
+#if  CPUSTYLE_ALLWINNER || CPUSTYLE_STM32MP1
+
 #else /* WITHTINYUSB */
 	// ST
-#if WITHUSBHW
 	//PRINTF(PSTR("board_usb_deactivate start.\n"));
 #if defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI)
 	USBH_Stop(& hUsbHostHS);
 #endif /* defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) */
-#if defined (WITHUSBHW_DEVICE)
+#endif
+
+	// device
+#if CPUSTYLE_ALLWINNER
+	musb_pcd_stop();
+#elif defined (WITHUSBHW_DEVICE)
 	USBD_Stop(& hUsbDeviceHS);
 #endif /* defined (WITHUSBHW_DEVICE) */
 	//PRINTF(PSTR("board_usb_deactivate done.\n"));
 #endif /* WITHUSBHW */
-#endif /* WITHTINYUSB */
 }
 
 /* так как инициализация USB может происходить при запрещённых

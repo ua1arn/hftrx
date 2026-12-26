@@ -373,9 +373,6 @@ uint_fast8_t restore_i8(nvramaddress_t addr); /* выборка по указа�
 void nvram_write(nvramaddress_t addr, const uint8_t * data, unsigned len);
 void nvram_read(nvramaddress_t addr, uint8_t * data, unsigned len);
 
-uint_fast8_t hardware_usbd_get_vbusnow(void);
-uint_fast8_t hardware_usbd_get_vbusbefore(void);
-
 uint_fast8_t board_get_adcinputs(void);	/* получить количество каналов АЦП, задействованных в устройстве - без MRR (mirror, cache) */
 uint_fast8_t board_get_adcch(uint_fast8_t index);	/* получить канал АЦП но индексу в таблице */
 
@@ -387,6 +384,86 @@ void board_usb_deinitialize(void);
 
 
 void board_adc_store_data(uint_fast8_t i, adcvalholder_t v);
+
+void usbd_descriptors_initialize(uint_fast8_t HSdesc, uint_fast8_t ft8cnv);
+
+struct descholder
+{
+	const uint8_t * data;
+	unsigned size;
+};
+
+#define USBD_CONFIGCOUNT 4
+
+extern struct descholder MsftStringDescr [1];	// Microsoft OS String Descriptor
+extern struct descholder MsftCompFeatureDescr [1];	// Microsoft Compatible ID Feature Descriptor
+extern struct descholder StringDescrTbl [];
+extern struct descholder DeviceDescrTbl [1];	// Только одно
+extern struct descholder ConfigDescrTbl [USBD_CONFIGCOUNT];
+extern struct descholder DeviceQualifierTbl [USBD_CONFIGCOUNT];
+extern struct descholder OtherSpeedConfigurationTbl [USBD_CONFIGCOUNT];
+extern struct descholder BinaryDeviceObjectStoreTbl [1];
+extern struct descholder HIDReportDescrTbl [1];
+uint_fast8_t usbd_get_stringsdesc_count(void);
+extern struct descholder ExtOsPropDescTbl [32];
+extern struct descholder OtgDescTbl [1];
+
+uint_fast16_t usbd_getuacinrtsmaxpacket(void);
+uint_fast16_t usbd_getuacinmaxpacket(void);
+uint_fast16_t usbd_getuacoutmaxpacket(void);
+
+#define	 USBD_WCID_VENDOR_CODE 							0x44U	// WCID devices support
+
+/* bmRequestType D6..5 Type */
+#define  USB_REQ_TYPE_STANDARD                             0x00U
+#define  USB_REQ_TYPE_CLASS                                0x20U
+#define  USB_REQ_TYPE_VENDOR                               0x40U
+#define  USB_REQ_TYPE_RESERVED                             0x60U
+
+/* bmRequestType D4..0 Recipient */
+#define  USB_REQ_RECIPIENT_DEVICE                          0x00U
+#define  USB_REQ_RECIPIENT_INTERFACE                       0x01U
+#define  USB_REQ_RECIPIENT_ENDPOINT                        0x02U
+#define  USB_REQ_RECIPIENT_OTHER                           0x03U
+
+/* Table 9-4. Standard Request Codes  */
+/* bRequest , Value */
+#define  USB_REQ_GET_STATUS                                0x00U
+#define  USB_REQ_CLEAR_FEATURE                             0x01U
+#define  USB_REQ_SET_FEATURE                               0x03U
+#define  USB_REQ_SET_ADDRESS                               0x05U
+#define  USB_REQ_GET_DESCRIPTOR                            0x06U
+#define  USB_REQ_SET_DESCRIPTOR                            0x07U
+#define  USB_REQ_GET_CONFIGURATION                         0x08U
+#define  USB_REQ_SET_CONFIGURATION                         0x09U
+#define  USB_REQ_GET_INTERFACE                             0x0AU
+#define  USB_REQ_SET_INTERFACE                             0x0BU
+#define  USB_REQ_SYNCH_FRAME                               0x0CU
+
+/* Table 9-5. Descriptor Types of USB Specifications */
+#define  USB_DESC_TYPE_DEVICE                              0x01U
+#define  USB_DESC_TYPE_CONFIGURATION                       0x02U
+#define  USB_DESC_TYPE_STRING                              0x03U
+#define  USB_DESC_TYPE_INTERFACE                           0x04U
+#define  USB_DESC_TYPE_ENDPOINT                            0x05U
+#define  USB_DESC_TYPE_DEVICE_QUALIFIER                    0x06U
+#define  USB_DESC_TYPE_OTHER_SPEED_CONFIGURATION           0x07U
+#define  USB_DESC_TYPE_INTERFACE_POWER                     0x08U
+#define  USB_DESC_TYPE_HID                                 0x21U
+#define  USB_DESC_TYPE_HID_REPORT                          0x22U
+#define  USB_DESC_TYPE_IAD                              0x0BU
+#define  USB_DESC_TYPE_OTG                              0x09U
+#define  USB_DESC_TYPE_BOS                              0x0FU
+
+#define  USB_REQ_TYPE_STANDARD                          0x00U
+#define  USB_REQ_TYPE_CLASS                             0x20U
+#define  USB_REQ_TYPE_VENDOR                            0x40U
+#define  USB_REQ_TYPE_MASK                              0x60U
+#define  USB_REQ_TYPE_DIR                               0x80U	// IN for non-zero
+
+#define USB_OTG_HS_MAX_PACKET_SIZE           512U
+#define USB_OTG_FS_MAX_PACKET_SIZE            64U
+#define USB_OTG_MAX_EP0_SIZE                  64U
 
 #ifdef __cplusplus
 }

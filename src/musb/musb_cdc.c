@@ -9,7 +9,6 @@
 #if WITHUSBCDCACM
 #include "board.h"
 #include "formats.h"
-#include "usbd_def.h"
 #include "buffers.h"
 #include "src/usb/usbch9.h"
 #include "musb_cdc.h"

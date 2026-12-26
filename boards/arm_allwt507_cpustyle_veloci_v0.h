@@ -1521,7 +1521,7 @@
 } while (0)
 
 /* запрос на вход в режим загрузчика */
-#define BOARD_IS_USERBOOT() (board_getadc_unfiltered_u8(KI0, 0, 15) == 0)	/* проверка нажатия кнопки ATT/PRE */
+#define BOARD_IS_USERBOOT() (mcp3208_read(targetadck, 0, KI0 & 0x07, NULL) < (4096 / 16))	/* проверка нажатия кнопки ATT/PRE */
 
 #if WITHETHHW
 	#define RTL8211F_PHY_ADDR           5  // Зависит от аппаратной схемы (обычно 1)

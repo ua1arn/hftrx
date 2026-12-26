@@ -17,9 +17,8 @@
 
 #include "src/fatfs/ff.h"
 #include "src/fatfs/diskio.h"		/* FatFs lower layer API */
-#if WITHTINYUSB
-#include "tusb.h"
-#else
+#if 1 && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
+
 //#include "../../Class/MSC/Inc/usbh_msc.h"
 #include "usbd_def.h"
 //#include "usb_device.h"

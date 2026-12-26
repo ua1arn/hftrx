@@ -21,27 +21,17 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "hardware.h"
+
+#if WITHUSBHW && defined (WITHUSBHW_DEVICE) && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
 #include "clocks.h"
 #include "formats.h"
 //#include "buffers.h"	// STM32 FIFO init support
-
-#if WITHUSBHW
-
-void Error_Handler(void)
-{
-	ASSERT(0);
-	for (;;)
-		;
-}
-
-#endif /* WITHUSBHW */
-
-#if WITHUSBHW && defined (WITHUSBHW_DEVICE)
 
 #include "gpio.h"
 #include "src/usb/usbch9.h"
 
 #include "usbd_def.h"
+
 #include "hftrx_usbd_core.h"
 #include "usb_device.h"
 
@@ -60,11 +50,17 @@ void Error_Handler(void)
 
 /* USER CODE BEGIN PV */
 /* Private variables ---------------------------------------------------------*/
-USBD_StatusTypeDef USBD_Get_USB_Status(HAL_StatusTypeDef hal_status);
 
 
 /* USER CODE END PV */
 
+
+void Error_Handler(void)
+{
+	ASSERT(0);
+	for (;;)
+		;
+}
 
 /* PCD Handle Structure */
 __ALIGN_BEGIN PCD_HandleTypeDef hpcd_USB_OTG __ALIGN_END;
@@ -414,299 +410,6 @@ void HAL_PCD_MspInit(PCD_HandleTypeDef* pcdHandle)
 		NVIC_EnableIRQ(OTG_FS_IRQn);	// OTG_FS_IRQHandler() enable
 
 	}
-
-#elif CPUSTYLE_T507
-
-	//printhex32_titled(USB20_OTG_PHYC_BASE, USB20_OTG_PHYC, 64, "USB20_OTG_PHYC");
-	//	USBPHYC0 @ 0000000005101800: (xfel)
-	//	05101800: 00000000 00000001 00000000 00000000 00000008 00000000 023438E4 00000053
-	//	05101820: 00240000 00000000 00000003 00000000 00010001 00000000 00000000 00000000
-	//	USBPHYC0 @ 05101800: (sd boot)
-	//	05101800: 00000000 00000001 00000000 00000000 00000008 00000000 023438E4 00000053
-	//	05101820: 00240000 00000000 00000003 00000000 00010001 00000000 00000000 00000000
-//
-//	// Отличия в CCU
-////	CCU->SMHC2_CLK_REG = 0;
-////	CCU->SMHC_BGR_REG = 0;
-//
-//	CCU->USB0_CLK_REG |= 0x20000000;	// @0x0A70 was: 0x40000000
-//
-//	CCU->USB2_CLK_REG |= 0x60000000;	// WAS: 0 - USBPHY2RST, SCLK_GATING _USBPHY2
-//	CCU->USB_BGR_REG |= 0x00400040; // WAS 01000100 - USBEHCI2_RST USBEHCI2_GATING
-
-	{
-		CCU->USB0_CLK_REG |= (UINT32_C(1) << 29);	// SCLK_GATING_USBPHY0 @0x0A70 was: 0x40000000
-
-		CCU->USB2_CLK_REG |= 0x60000000;	// WAS: 0 - USBPHY2RST, SCLK_GATING _USBPHY2
-		CCU->USB_BGR_REG |= 0x00400040; // WAS 01000100 - USBEHCI2_RST USBEHCI2_GATING
-
-		const unsigned OHCIx_12M_SRC_SEL = 1;	// OHCI3_12M_SRC_SEL 01: 12M divided from 24 MHz
-		{
-			// PHY2 enable - обязательно требуется для работы USBOTG
-			CCU->USB2_CLK_REG = (CCU->USB2_CLK_REG & ~ (UINT32_C(0x03) << 24)) | (OHCIx_12M_SRC_SEL << 24);
-			CCU->USB2_CLK_REG |= (UINT32_C(1) << 30);	// USBPHY2_RST
-			CCU->USB2_CLK_REG |= (UINT32_C(1) << 29);	// SCLK_GATING_USBPHY2
-			SetupHostUsbPhyc(USBPHYC2); // обязательно требуется для работы USBOTG
-		}
-		//printhex32_titled(USBPHYC0_BASE, USBPHYC0, 64, "USBPHYC0");
-		//	USBPHYC0 @ 0000000005101800: (XFEL)
-		//	05101800: 00000000 00000001 00000000 00000000 00000008 00000000 023438E4 00000053
-		//	05101820: 00240000 00000000 00000003 00000000 00010001 00000000 00000000 00000000
-		//	USBPHYC0 @ 05101800: (SD BOOT)
-		//	05101800: 00000000 00000001 00000000 00000000 00000008 00000000 023438E4 00000053
-		//	05101820: 00240000 00000000 00000003 00000000 00010001 00000000 00000000 00000000
-		if (1)
-		{
-			// PHY0 enable
-			//CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY0_RST
-			CCU->USB0_CLK_REG = (CCU->USB0_CLK_REG & ~ (UINT32_C(0x03) << 24)) | (OHCIx_12M_SRC_SEL << 24);
-			CCU->USB0_CLK_REG |= (UINT32_C(1) << 30);	// USBPHY0_RST
-			CCU->USB0_CLK_REG |= (UINT32_C(1) << 29);	// SCLK_GATING_USBPHY0
-
-			//SetupHostUsbPhyc(USBPHYC0);
-		}
-
-	}
-	arm_hardware_disable_handler(USB20_HOST0_OHCI_IRQn);
-	arm_hardware_disable_handler(USB20_HOST0_EHCI_IRQn);
-	arm_hardware_disable_handler(USB20_OTG_DEVICE_IRQn);
-
-	CCU->USB_BGR_REG |= (UINT32_C(1) << 8);	// USBOTG_GATING
-	CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 24);	// USBOTG_RST
-	CCU->USB_BGR_REG |= (UINT32_C(1) << 24);	// USBOTG_RST
-
-	CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 31);	// SCLK_GATING_OHCI0
-	//CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY0_RST
-	CCU->USB0_CLK_REG |= (UINT32_C(1) << 30);	// USBPHY0_RST
-
-	//USB20_OTG_PHYC->USB_CTRL = UINT32_C(0x4300CC01);	// младший бит не влияет... вообще ничего не влияет
-	//USBPHYC0->USB_CTRL =  UINT32_C(0x4300CC00);	// влияет!
-
-	arm_hardware_set_handler_system(USB20_OTG_DEVICE_IRQn, device_OTG_HS_IRQHandler);
-
-
-	// Work
-	//	USB20_OTG_PHYC_BASE:
-	//	05100400  4300CC00 00000000 00000000 00000000 00000022 00000000 023438E4 00000000
-	//	05100420  00000001 00000008 00000000 00000000 00000000 00000000 00000000 00000000
-	//	05100440  00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
-	//	05100460  00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
-	// bad
-	//	USB20_OTG_PHYC_BASE:
-	//	05100400  40000000 00000000 00000000 00000000 00000002 00000000 023438E4 00000000
-	//	05100420  00000001 00000004 00000000 00000000 00000000 00000000 00000000 00000000
-	//	05100440  00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
-	//	05100460  00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
-	USB20_OTG_PHYC->USB_CTRL = 0x4300CC00;
-	USB20_OTG_PHYC->PHY_CTRL = 0x00000022;
-	USB20_OTG_PHYC->HSIC_PHY_tune3 = 0x00000008;
-
-//	PRINTF("USB20_OTG_PHYC_BASE:\n");
-//	printhex32(USB20_OTG_PHYC_BASE, USB20_OTG_PHYC, 128);
-//	PRINTF("USBPHYC0:\n");
-//	printhex32(USBPHYC0_BASE, USBPHYC0, 128);
-
-//	PRINTF("CCU:\n");
-//	printhex32(CCU_BASE, CCU, sizeof * CCU);
-
-#elif CPUSTYLE_A64
-
-	//	Allwinner USB DRD support (musb_otg)
-	//
-	//	Allwinner USB DRD is based on the Mentor USB OTG controller, with a
-	//	different register layout and a few missing registers.
-	// Turn off EHCI0
-//	PRINTF("1 HAL_PCD_MspInit: USBx->PHY_CTRL=%08lX\n", USBx->PHY_CTRL);
-//	PRINTF("1 HAL_PCD_MspInit: USBx->USB_CTRL=%08lX\n", USBx->USB_CTRL);
-//	PRINTF("1 HAL_PCD_MspInit: CCU->USB0_CLK_REG=%08lX\n", CCU->USB0_CLK_REG);
-
-    arm_hardware_disable_handler(USBOTG0_IRQn);
-    arm_hardware_disable_handler(USBEHCI0_IRQn);
-    arm_hardware_disable_handler(USBOHCI0_IRQn);
-
-//    PRINTF("USBPHY_CFG_REG = %08X\n", CCU->USBPHY_CFG_REG);
-
-    CCU->USBPHY_CFG_REG &= ~ (1u << 8);	// SCLK_GATING_USBPHY0
-    CCU->USBPHY_CFG_REG &= ~ (1u << 0);	// USBPHY0_RST
-	// Turn on USBOTG0
-    CCU->USBPHY_CFG_REG |= (1u << 8);	// SCLK_GATING_USBPHY0
-    CCU->USBPHY_CFG_REG |= (1u << 0);	// USBPHY0_RST
-
-    //CCU->USBPHY_CFG_REG |= (1u << 2);	// USBHSIC_RST ???
-
-	CCU->BUS_SOFT_RST_REG0 &= ~ (1u << 29);	// USB-OHCI0_RST.
-	CCU->BUS_SOFT_RST_REG0 &= ~ (1u << 25);	// USB-EHCI0_RST.
-
-	CCU->BUS_CLK_GATING_REG0 &= ~ (1u << 29);	// USBOHCI0_GATING.
-	CCU->BUS_CLK_GATING_REG0 &= ~ (1u << 25);	// USBEHCI0_GATING.
-
-	CCU->BUS_CLK_GATING_REG0 |= (1u << 23);	// USB-OTG-Device_GATING.
-	CCU->BUS_SOFT_RST_REG0 |= (1u << 23);	// USB-OTG-Device_RST.
-
-
-	arm_hardware_set_handler_system(USBOTG0_IRQn, device_OTG_HS_IRQHandler);
-
-	// https://github.com/abmwine/FreeBSD-src/blob/86cb59de6f4c60abd0ea3695ebe8fac26ff0af44/sys/dev/usb/controller/musb_otg_allwinner.c
-	// https://github.com/abmwine/FreeBSD-src/blob/86cb59de6f4c60abd0ea3695ebe8fac26ff0af44/sys/dev/usb/controller/musb_otg.c
-
-	// https://github.com/guanglun/r329-linux/blob/d6dced5dc9353fad5319ef5fb84e677e2b9a96b4/arch/arm64/boot/dts/allwinner/sun50i-r329.dtsi#L462
-	//	/* A83T specific control bits for PHY0 */
-	//	#define PHY_CTL_VBUSVLDEXT		BIT(5)
-	//	#define PHY_CTL_SIDDQ			BIT(3)
-	//	#define PHY_CTL_H3_SIDDQ		BIT(1)
-
-//	USBOTG0->PHY_OTGCTL |= (1uL << 0); 	// Device mode. Route phy0 to OTG0
-//
-//	USBOTG0->USB_ISCR = 0;//0x4300FC00;	// после запуска из QSPI было 0x40000000
-//	// Looks like 9.6.6.24 0x0810 PHY Control Register (Default Value: 0x0000_0008)
-//	//USB0_PHY->PHY_CTRL = 0x20;		// после запуска из QSPI было 0x00000008 а из загрузчика 0x00020
-//	USBOTG0->PHY_CTRL &= ~ (1uL << 3);	// PHY_CTL_SIDDQ
-//	USBOTG0->PHY_CTRL |= (1uL << 5);	// PHY_CTL_VBUSVLDEXT
-//    PRINTF("USBPHY_CFG_REG = %08X\n", CCU->USBPHY_CFG_REG);
-
-#elif CPUSTYLE_T113 || CPUSTYLE_F133
-	//	Allwinner USB DRD support (musb_otg)
-	//
-	//	Allwinner USB DRD is based on the Mentor USB OTG controller, with a
-	//	different register layout and a few missing registers.
-	// Turn off EHCI0
-//	PRINTF("1 HAL_PCD_MspInit: USBx->PHY_CTRL=%08lX\n", USBx->PHY_CTRL);
-//	PRINTF("1 HAL_PCD_MspInit: USBx->USB_CTRL=%08lX\n", USBx->USB_CTRL);
-//	PRINTF("1 HAL_PCD_MspInit: CCU->USB0_CLK_REG=%08lX\n", CCU->USB0_CLK_REG);
-
-    arm_hardware_disable_handler(USB0_DEVICE_IRQn);
-    arm_hardware_disable_handler(USB0_EHCI_IRQn);
-    arm_hardware_disable_handler(USB0_OHCI_IRQn);
-
-	CCU->USB_BGR_REG &= ~ (1uL << 16);	// USBOHCI0_RST
-	CCU->USB_BGR_REG &= ~ (1uL << 20);	// USBEHCI0_RST
-	CCU->USB_BGR_REG &= ~ (1uL << 24);	// USBOTG0_RST
-
-	CCU->USB_BGR_REG &= ~ (1uL << 0);	// USBOHCI0_GATING
-	CCU->USB_BGR_REG &= ~ (1uL << 4);	// USBEHCI0_GATING
-
-	// Turn on USBOTG0
-	CCU->USB_BGR_REG |= (1uL << 8);	// USBOTG0_GATING
-	CCU->USB_BGR_REG &= ~ (1uL << 24);	// USBOTG0_RST Assert
-	CCU->USB_BGR_REG |= (1uL << 24);	// USBOTG0_RST De-assert
-
-	// Enable
-	CCU->USB0_CLK_REG &= ~ (1uL << 31);	// USB0_CLKEN - Gating Special Clock For OHCI0 0: Clock is OFF
-
-	CCU->USB0_CLK_REG &= ~ (1uL << 30);	// USBPHY0_RSTN Assert
-	CCU->USB0_CLK_REG |= (1uL << 30);	// USBPHY0_RSTN De-assert
-
-	// https://github.com/abmwine/FreeBSD-src/blob/86cb59de6f4c60abd0ea3695ebe8fac26ff0af44/sys/dev/usb/controller/musb_otg_allwinner.c
-	// https://github.com/abmwine/FreeBSD-src/blob/86cb59de6f4c60abd0ea3695ebe8fac26ff0af44/sys/dev/usb/controller/musb_otg.c
-	// work system (boot via XFEL):
-	//	04100400: 4300FC00 00000000 00000000 00000000 00000020 00000000 023438E4 00000000
-	//	04100420: 00000001 00000000 00000000 00000000 00000000 00000000 00000000 00000000
-	//	04100440: 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000
-	// https://github.com/guanglun/r329-linux/blob/d6dced5dc9353fad5319ef5fb84e677e2b9a96b4/arch/arm64/boot/dts/allwinner/sun50i-r329.dtsi#L462
-	//	/* A83T specific control bits for PHY0 */
-	//	#define PHY_CTL_VBUSVLDEXT		BIT(5)
-	//	#define PHY_CTL_SIDDQ			BIT(3)
-	//	#define PHY_CTL_H3_SIDDQ		BIT(1)
-
-	USBOTG0->PHY_OTGCTL |= (1uL << 0); 	// Device mode. Route phy0 to OTG0
-
-	USBOTG0->USB_ISCR = 0x4300FC00;	// после запуска из QSPI было 0x40000000
-	// Looks like 9.6.6.24 0x0810 PHY Control Register (Default Value: 0x0000_0008)
-	//USB0_PHY->PHY_CTRL = 0x20;		// после запуска из QSPI было 0x00000008 а из загрузчика 0x00020
-	USBOTG0->PHY_CTRL &= ~ (1uL << 3);	// PHY_CTL_SIDDQ
-	USBOTG0->PHY_CTRL |= (1uL << 5);	// PHY_CTL_VBUSVLDEXT
-
-	arm_hardware_set_handler_system(USB0_DEVICE_IRQn, device_OTG_HS_IRQHandler);
-
-#elif CPUSTYLE_V3S
-	//	Allwinner USB DRD support (musb_otg)
-	#warning HAL_PCD_MspInit should be implemented
-
-	arm_hardware_disable_handler(USB_DEVICE_IRQn);
-	arm_hardware_disable_handler(USB_EHCI_IRQn);
-	arm_hardware_disable_handler(USB_OHCI_IRQn);
-
-//	CCU->BUS_CLK_GATING_REG0 |= (UINT32_C(1) << 29);	// USBOHCI_GATING
-//	CCU->BUS_CLK_GATING_REG0 |= (UINT32_C(1) << 26);	// USBEHCI_GATING
-	CCU->BUS_CLK_GATING_REG0 |= (UINT32_C(1) << 24);	// USB OTG_Device_GATING.
-
-//	CCU->USBPHY_CFG_REG |= (UINT32_C(1) << 16);	// SCLK_GATING_OHCI0
-//	CCU->USBPHY_CFG_REG |= (UINT32_C(1) << 8);	// SCLK_GATING_USBPHY0
-	CCU->USBPHY_CFG_REG |= (UINT32_C(1) << 0);	// USBPHY0_RST
-
-//	CCU->DRAM_CLK_GATING_REG |= (UINT32_C(1) << 18);	// USB_OHCI_DCLK_GATING
-//	CCU->DRAM_CLK_GATING_REG |= (UINT32_C(1) << 17);	// USB_EHCI_DCLK_GATING
-
-//	CCU->BUS_SOFT_RST_REG0 |= (UINT32_C(1) << 29);	// USBOHCI_RST
-//	CCU->BUS_SOFT_RST_REG0 |= (UINT32_C(1) << 26);	// USBEHCI_RST
-	CCU->BUS_SOFT_RST_REG0 |= (UINT32_C(1) << 24);	// USB_OTG_Device_RST
-
-	// By Ozerot:
-	// Исправлено:
-	CCU->USBPHY_CFG = 0x101;
-	// И добавлено:
-	USB->PHY_OTGCTL = 1;
-
-	//	HCI:
-	//	01C1A800: 00000000 00000001 00000000 00000000 00000002 00000000 023438E4 00000053
-	//	01C1A820: 00240000 00000000
-
-	PRINTF("HCI:\n");
-	printhex32(USBPHY_BASE, USBPHY, sizeof * USBPHY);
-
-	arm_hardware_set_handler_system(USB_DEVICE_IRQn, device_OTG_HS_IRQHandler);
-
-#elif CPUSTYLE_A133
-	#warning CPUSTYLE_A133 should be handled
-
-    arm_hardware_disable_handler(USB20_OTG_DEVICE_IRQn);
-    arm_hardware_disable_handler(USB20_HOST0_EHCI_IRQn);
-    arm_hardware_disable_handler(USB20_HOST0_OHCI_IRQn);
-
-	CCU->USB_BGR_REG |= (UINT32_C(1) << 24);	// USBOTG0_RST
-	CCU->USB_BGR_REG |= (UINT32_C(1) << 8);	// USBOTG0_GATING
-
-	CCU->USB0_CLK_REG |= (UINT32_C(1) << 30);	// USBPHY0_RST
-	CCU->USB0_CLK_REG |= (UINT32_C(1) << 29);	// SCLK_GATING_USBPHY0
-
-	arm_hardware_set_handler_system(USB20_OTG_DEVICE_IRQn, device_OTG_HS_IRQHandler);
-
-#elif CPUSTYLE_A733
-	//#warning CPUSTYLE_A733 To be done
-
-    arm_hardware_disable_handler(USB0_DEVICE_IRQn);
-    arm_hardware_disable_handler(USB0_EHCI_IRQn);
-    arm_hardware_disable_handler(USB0_OHCI_IRQn);
-
-	CCU->USB0_USB1_REF_CLK_REG |= (UINT32_C(1) << 31);
-
-	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 20);	// USB0_EHCI_RST
-	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 16);	// USB0_OHCI_RST
-
-	CCU->USB0_BGR_REG |= (UINT32_C(1) << 24);	// USB0_DEVICE_RST
-	CCU->USB0_BGR_REG |= (UINT32_C(1) << 8);	// USB0_DEVICE_GATING
-
-	CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 31);	// USB0_CLKEN Gating Clock for USB0 HOST OHCI
-	CCU->USB0_CLK_REG |= (UINT32_C(1) << 30);	// USBPHY0_RST
-	CCU->USB0_CLK_REG |= (UINT32_C(1) << 29);	// SCLK_GATING_USBPHY0
-
-	arm_hardware_set_handler_system(USB0_DEVICE_IRQn, device_OTG_HS_IRQHandler);
-
-	//PRINTHEX32(* USBPHYC0);
-	USBPHYC0->HCI_ICR = 		0x4300CC00;	// offset=0x000
-	USBPHYC0->HCI_PHY_CTRL = 	0x00034830;	// pffset=0x010
-//  work
-//	04100C00: 4300CC00 00000000 00000000 00000000 00034830 00000000 063333D4 00000000
-//	04100C20: 00000001 00000008 00000000 00000000 00000000 00000000 00000000 00000000
-
-// cold sd boot:
-//	04100C00: 40000000 00000000 00000000 00000000 00034818 00000000 063333D4 00000000
-//	04100C20: 00000001 00000004 00000000 00000000 00000000 00000000 00000000 00000000
-	//printhex32(0x04100800, (void *) 0x04100800, 4096);
-	if (local_wait32mask(& USBPHYC0->HCI_PHY_STATUS, 0x08, 0x08, 100))
-		TP();
-	//printhex32(USBPHYC0_BASE, USBPHYC0, 64);
-
 #else
 	#error HAL_PCD_MspInit should be implemented
 
@@ -791,69 +494,6 @@ void HAL_PCD_MspDeInit(PCD_HandleTypeDef* pcdHandle)
 			arm_hardware_disable_handler(OTG_FS_IRQn);
 		  }
 	#endif /* defined (USB_OTG_FS) */
-
-#elif CPUSTYLE_T507
-
-	arm_hardware_disable_handler(USB20_OTG_DEVICE_IRQn);
-
-	CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 24);	// USBOTG_RST
-	CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 8);	// USBOTG_GATING
-
-	CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY0_RST
-
-#elif CPUSTYLE_A64
-
-	arm_hardware_disable_handler(USBOTG0_IRQn);
-
-	CCU->BUS_SOFT_RST_REG0 &= ~ (1u << 23);	// USB-OTG-Device_RST.
-	CCU->BUS_CLK_GATING_REG0 &= ~ (1u << 23);	// USB-OTG-Device_GATING.
-    CCU->USBPHY_CFG_REG &= ~ (1u << 0);	// USBPHY0_RST
-    CCU->USBPHY_CFG_REG &= ~ (1u << 8);	// SCLK_GATING_USBPHY0
-
-#elif CPUSTYLE_T113 || CPUSTYLE_F133
-
-	arm_hardware_disable_handler(USB0_DEVICE_IRQn);
-
-	// Turn on USBOTG0
-	CCU->USB_BGR_REG &= ~ (1uL << 24);	// USBOTG0_RST Assert
-	CCU->USB_BGR_REG &= ~ (1uL << 8);	// USBOTG0_GATING
-	CCU->USB0_CLK_REG &= ~ (1uL << 30);	// USBPHY0_RSTN
-
-#elif CPUSTYLE_V3S
-	//	Allwinner USB DRD support (musb_otg)
-
-	CCU->USBPHY_CFG_REG &= ~ (UINT32_C(1) << 0);	// USBPHY0_RST
-	CCU->BUS_SOFT_RST_REG0 &= ~ (UINT32_C(1) << 24);	// USB_OTG_Device_RST
-	CCU->BUS_CLK_GATING_REG0 &= ~ (UINT32_C(1) << 24);	// USB OTG_Device_GATING.
-
-	arm_hardware_disable_handler(USB_DEVICE_IRQn);
-
-#elif CPUSTYLE_A133
-	#warning CPUSTYLE_A133 should be handled
-	CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 8);	// USBOTG0_GATING
-
-	CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY0_RST
-	CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 29);	// SCLK_GATING_USBPHY0
-	CCU->USB_BGR_REG &= ~ (UINT32_C(1) << 24);	// USBOTG0_RST
-
-	arm_hardware_disable_handler(USB20_OTG_DEVICE_IRQn);
-
-#elif CPUSTYLE_A733
-	//#warning CPUSTYLE_A733 To be done
-
-    arm_hardware_disable_handler(USB0_DEVICE_IRQn);
-    arm_hardware_disable_handler(USB0_EHCI_IRQn);
-    arm_hardware_disable_handler(USB0_OHCI_IRQn);
-
-	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 20);	// USB0_EHCI_RST
-	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 16);	// USB0_OHCI_RST
-
-	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 24);	// USB0_DEVICE_RST
-	CCU->USB0_BGR_REG &= ~ (UINT32_C(1) << 8);	// USB0_DEVICE_GATING
-
-	CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 31);	// USB0_CLKEN Gating Clock for USB0 HOST OHCI
-	CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 30);	// USBPHY0_RST
-	CCU->USB0_CLK_REG &= ~ (UINT32_C(1) << 29);	// SCLK_GATING_USBPHY0
 
 #else
 
@@ -1481,6 +1121,7 @@ usbd_pipes_initialize(USBD_HandleTypeDef * pdev)
 
 
 #endif /* (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F) */
+#endif
 
 #if defined (WITHUSBHW_DEVICE)
 
@@ -1498,6 +1139,7 @@ static uint_fast8_t hardware_usbd_get_vbusnow0(void)
 #endif /* CPUSTYLE_R7S721 */
 }
 
+#if (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
 /*******************************************************************************
                        LL Driver Interface (USB Device Library --> PCD)
 *******************************************************************************/
@@ -1608,9 +1250,6 @@ USBD_StatusTypeDef USBD_LL_DeInit(USBD_HandleTypeDef *pdev)
   return usb_status;
 }
 
-#endif /* defined (WITHUSBHW_DEVICE) */
-
-#if 1
 /**
   * @brief  Starts the low level portion of the device driver.
   * @param  pdev: Device handle
@@ -1872,7 +1511,7 @@ void HAL_PCDEx_LPM_Callback(PCD_HandleTypeDef *hpcd, PCD_LPM_MsgTypeDef msg)
   }
 #endif /* (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F) */
 }
-#endif
+
 
 /**
   * @brief  Static single allocation.
@@ -1936,5 +1575,5 @@ USBD_StatusTypeDef USBD_Get_USB_Status(HAL_StatusTypeDef hal_status)
 }
 
 #endif /* WITHUSBHW && defined (WITHUSBHW_DEVICE) */
-
+#endif
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/

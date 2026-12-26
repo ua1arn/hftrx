@@ -6,9 +6,8 @@
 #ifndef MUSB_NCM_H_
 #define MUSB_NCM_H_
 
-#include "musb_dev.h"
-#include "usbd_def.h"
 #include "hardware.h"
+#include "musb_dev.h"
 #include <stddef.h>
 
 #ifdef __cplusplus

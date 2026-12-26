@@ -4910,7 +4910,7 @@ void hangoffDATAFLASH(void)
 
 #endif /* WIHSPIDFHW || WIHSPIDFSW */
 
-#if WITHUSBHW && WITHUSBDFU
+#if WITHUSBHW && WITHUSBDFU && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
 
 /**
   * @}
@@ -5055,6 +5055,7 @@ static uint8_t *MEM_If_Read_HS(uintptr_t src, uint8_t *dest, uint32_t Len)
 #endif /* WIHSPIDFHW || WIHSPIDFSW */
 }
 
+#if WITHUSBHW && defined (WITHUSBHW_DEVICE) && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
 /**
   * @brief  Get status routine.
   * @param  Add: Address to be read from.
@@ -5130,6 +5131,7 @@ USBD_DFU_MediaTypeDef USBD_DFU_fops_HS =
     MEM_If_GetStatus_HS
 };
 #endif /* WITHUSBHW && WITHUSBDFU */
+#endif
 
 #if CPUSTYLE_XC7Z && WIHSPIDFHW
 

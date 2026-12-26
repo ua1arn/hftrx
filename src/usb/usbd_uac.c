@@ -7,7 +7,7 @@
 
 #include "hardware.h"
 
-#if WITHUSBHW && WITHUSBUAC
+#if WITHUSBHW && WITHUSBUAC && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
 
 #include "formats.h"
 
@@ -116,42 +116,6 @@ static unsigned USBD_fill_range_lay3pb2opt(uint8_t * b, uint_fast32_t v1, uint_f
 
 	return n;
 }
-
-// for descriptors fill
-uint_fast16_t usbd_getuacinmaxpacket(void)
-{
-	uint_fast16_t maxpacket = UACIN_AUDIO48_DATASIZE;
-
-#if ! WITHUSBUACIN2 || WITHUSBUACINOUTRENESAS
-	#if WITHRTS96
-		maxpacket = ulmax16(maxpacket, UACIN_RTS96_DATASIZE);
-	#endif /* WITHRTS96 */
-	#if WITHRTS192
-		maxpacket = ulmax16(maxpacket, UACIN_RTS192_DATASIZE);
-	#endif /* WITHRTS192 */
-#endif /* ! WITHUSBUACIN2 || WITHUSBUACINOUTRENESAS */
-	return maxpacket;
-}
-
-// for descriptors fill
-uint_fast16_t usbd_getuacinrtsmaxpacket(void)
-{
-	uint_fast16_t maxpacket = 64;
-#if WITHRTS96
-	maxpacket = ulmax16(maxpacket, UACIN_RTS96_DATASIZE);
-#endif /* WITHRTS96 */
-#if WITHRTS192
-	maxpacket = ulmax16(maxpacket, UACIN_RTS192_DATASIZE);
-#endif /* WITHRTS192 */
-	return maxpacket;
-}
-
-// for descriptors fill
-uint_fast16_t usbd_getuacoutmaxpacket(void)
-{
-	return UACOUT_AUDIO48_DATASIZE;	// NOT UACOUT_AUDIO48_DATASIZE_DMAC
-}
-
 
 // Состояние - выбранные альтернативные конфигурации по каждому интерфейсу USB configuration descriptor
 static uint8_t altinterfaces [INTERFACE_count];

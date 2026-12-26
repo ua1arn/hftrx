@@ -7,7 +7,7 @@
 
 #include "hardware.h"
 
-#if WITHUSBHW && WITHUSBDFU
+#if WITHUSBHW && WITHUSBDFU && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
 
 #include "buffers.h"
 #include "formats.h"

@@ -7,7 +7,7 @@
 
 #include "hardware.h"
 
-#if WITHUSBHW && WITHUSBCDCACM
+#if WITHUSBHW && WITHUSBCDCACM && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
 
 #include "buffers.h"
 #include "board.h"
@@ -19,18 +19,6 @@
 #include "usbch9.h"
 
 #include <string.h>
-
-#if WITHWAWXXUSB
-	#define usbd_cdc1_getrts	usbd_cdc1_getrts_unused
-	#define usbd_cdc1_getdtr	usbd_cdc1_getdtr_unused
-	#define usbd_cdc2_getrts	usbd_cdc2_getrts_unused
-	#define usbd_cdc2_getdtr	usbd_cdc2_getdtr_unused
-	#define usbd_cdc_send		usbd_cdc_send_unused
-	#define usbd_cdc_ready		usbd_cdc_ready_unused
-	#define usbd_cdc_enablerx	usbd_cdc_enablerx_unused
-	#define usbd_cdc_enabletx	usbd_cdc_enabletx_unused
-	#define usbd_cdc_tx			usbd_cdc_tx_unused
-#endif /* WITHWAWXXUSB */
 
 // CDC class-specific request codes
 // (usbcdc11.pdf, 6.2, Table 46)

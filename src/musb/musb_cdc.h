@@ -7,7 +7,6 @@
 #define MUSB_CDC_H_
 
 #include "musb_dev.h"
-#include "usbd_def.h"
 #include <stddef.h>
 #include "src/usb/usbch9.h"
 #include "buffers.h"

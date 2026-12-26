@@ -11,7 +11,6 @@
 #include "src/usb/usbch9.h"
 #include "clocks.h"
 #include "audio.h"
-#include "usbd_def.h"
 
 #include "musb_dev.h"
 #include "musb_dev.h"
@@ -176,7 +175,7 @@ struct musb_dev {
 };
 
 /* Default static instance and active context pointer */
-static musb_dev_t g_musb_dev0;
+musb_dev_t g_musb_dev0;
 static musb_dev_t *volatile g_active_dev = &g_musb_dev0;
 
 musb_dev_t *musb_get_default_dev(void)
@@ -1439,12 +1438,8 @@ static void musb_device_init_instance(musb_dev_t *dev, USBOTG_TypeDef *regs)
 #endif
 }
 
-void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
+void musb_irq_handler(musb_dev_t * const dev)
 {
-	musb_dev_t * const dev =
-			(hpcd != NULL && hpcd->pData != NULL) ?
-					(musb_dev_t *)hpcd->pData : g_active_dev;
-	g_active_dev = dev;
 	USBOTG_TypeDef * const regs = dev->regs;
 	const uint8_t  saved_epindex = usb_get_ep(dev);
 	const uint32_t int_usb = regs->USB_INTUSB;
@@ -1595,149 +1590,47 @@ void HAL_PCD_IRQHandler(PCD_HandleTypeDef *hpcd)
 	usb_select_ep(dev, saved_epindex);
 }
 
-void usbd_pipes_initialize(USBD_HandleTypeDef *pdev)
-{
-	musb_dev_t * const dev = (musb_dev_t *)pdev;
-}
-
-HAL_StatusTypeDef HAL_PCD_EP_SetStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void)ep_addr;
-	return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_PCD_EP_ClrStall(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void)ep_addr;
-	return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_PCD_EP_Flush(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void)ep_addr;
-	return HAL_OK;
-}
-
-HAL_StatusTypeDef USB_DevConnect(USBOTG_TypeDef *USBx)
+bool USB_DevConnect(USBOTG_TypeDef *USBx)
 {
 	USBx->USB_GCS |= USB_GCS_SOFTC;
-	return HAL_OK;
+	return true;
 }
 
-HAL_StatusTypeDef USB_DevDisconnect(USBOTG_TypeDef *USBx)
+bool USB_DevDisconnect(USBOTG_TypeDef *USBx)
 {
 	USBx->USB_GCS &= ~USB_GCS_SOFTC;
-	return HAL_OK;
+	return true;
 }
 
-HAL_StatusTypeDef HAL_PCD_Init(PCD_HandleTypeDef *hpcd)
+bool musb_pcd_init(USBOTG_TypeDef *USBx)
 {
-	if (hpcd == NULL)
-	{
-		return HAL_ERROR;
-	}
-	USBOTG_TypeDef * const USBx = hpcd->Instance;
-	if (hpcd->State == HAL_PCD_STATE_RESET)
-	{
-		hpcd->Lock = HAL_UNLOCKED;
-#if (USE_HAL_PCD_REGISTER_CALLBACKS == 1U)
-		if (hpcd->MspInitCallback == NULL)
-		{
-			hpcd->MspInitCallback = HAL_PCD_MspInit;
-		}
-		hpcd->MspInitCallback(hpcd);
-#else
-		HAL_PCD_MspInit(hpcd);
-#endif
-	}
-	hpcd->pData = &g_musb_dev0;
+	musb_clk_init();
 	musb_device_init_instance(&g_musb_dev0, (USBx != NULL) ? USBx : WITHUSBHW_DEVICE);
-	hpcd->State = HAL_PCD_STATE_BUSY;
-	__HAL_PCD_DISABLE(hpcd);
-	hpcd->USB_Address = 0U;
-	hpcd->State = HAL_PCD_STATE_READY;
 	(void)USB_DevDisconnect(g_musb_dev0.regs);
-	return HAL_OK;
+	return true;
 }
 
-HAL_StatusTypeDef HAL_PCD_DeInit(PCD_HandleTypeDef *hpcd)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	return HAL_OK;
-}
 
-HAL_StatusTypeDef HAL_PCD_Start(PCD_HandleTypeDef *hpcd)
+bool musb_pcd_start(void)
 {
-	musb_dev_t * const dev =
-			(hpcd != NULL && hpcd->pData != NULL) ?
-					(musb_dev_t *)hpcd->pData : g_active_dev;
-	USBOTG_TypeDef * const USBx = dev->regs;
+	USBOTG_TypeDef * const USBx = g_musb_dev0.regs;
 #if WITHUSBDEV_HSDESC
 	USBx->USB_GCS |= POWER_HSENAB;
 #else
 	USBx->USB_GCS &= ~ POWER_HSENAB;
 #endif
 	USB_DevConnect(USBx);
-	return HAL_OK;
+	return true;
 }
 
-HAL_StatusTypeDef HAL_PCD_Stop(PCD_HandleTypeDef *hpcd)
+
+bool musb_pcd_stop(void)
 {
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	return HAL_OK;
+	USBOTG_TypeDef * const USBx = g_musb_dev0.regs;
+	USB_DevDisconnect(USBx);
+	return true;
 }
 
-HAL_StatusTypeDef HAL_PCD_EP_Open(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
-		uint16_t ep_mps, uint8_t ep_type)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void)ep_addr;
-	(void)ep_mps;
-	(void)ep_type;
-	return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_PCD_EP_Close(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void)ep_addr;
-	return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_PCD_EP_Receive(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
-		uint8_t *pBuf, uint32_t len)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void)ep_addr;
-	(void)pBuf;
-	(void)len;
-	return HAL_OK;
-}
-
-HAL_StatusTypeDef HAL_PCD_EP_Transmit(PCD_HandleTypeDef *hpcd, uint8_t ep_addr,
-		const uint8_t *pBuf, uint32_t len)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void) ep_addr;
-	(void) pBuf;
-	(void) len;
-	return HAL_OK;
-}
-uint32_t HAL_PCD_EP_GetRxCount(PCD_HandleTypeDef *hpcd, uint8_t ep_addr)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void) ep_addr;
-	return 0;
-}
-HAL_StatusTypeDef HAL_PCD_SetAddress(PCD_HandleTypeDef *hpcd, uint8_t address)
-{
-	musb_dev_t * const dev = (musb_dev_t *)hpcd->pData;
-	(void) address;
-	return HAL_OK;
-}
 #endif
 
 

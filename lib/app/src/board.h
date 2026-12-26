@@ -224,14 +224,6 @@ uint_fast16_t tuner_get_swr0(uint_fast16_t fullscale, adcvalholder_t * pr, adcva
 #define TUS_SWRMAX (TUS_SWRMIN * 9)			// 9.0
 #define TUS_SWR1p1 (TUS_SWRMIN * 11 / 10)	// SWR=1.1
 
-uint_fast16_t
-mcp3208_read(
-	spitarget_t target,
-	uint_fast8_t diff,
-	uint_fast8_t adci,
-	uint_fast8_t * valid
-	);
-
 adcvalholder_t filter_hyst(
 	adcvalholder_t * pv0, 
 	adcvalholder_t raw

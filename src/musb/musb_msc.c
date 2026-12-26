@@ -6,7 +6,6 @@
 #include "hardware.h"
 #if (CPUSTYLE_ALLWINNER) && WITHUSBHW && defined (WITHUSBHW_DEVICE)
 #if WITHUSBDMSC
-#include "usbd_def.h"
 #include "musb_msc.h"
 #include "buffers.h"
 #include "src/usb/usbch9.h"

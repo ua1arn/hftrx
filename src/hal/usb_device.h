@@ -33,7 +33,8 @@
 #endif
 
 
-#if WITHUSBHW && ! WITHTINYUSB
+#if WITHUSBHW && (CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F)
+
 
 #if WITHUSEUSBFLASH
 //#include "../../Class/MSC/Inc/usbh_msc.h"
@@ -41,8 +42,6 @@
 
 //#include "../../Class/HID/Inc/usbh_hid.h"
 //#include "../../Class/HUB/Inc/usbh_hub.h"
-
-#endif /* WITHUSBHW && ! WITHTINYUSB */
 
 /* Includes ------------------------------------------------------------------*/
 
@@ -126,10 +125,6 @@ extern const USBD_ClassTypeDef USBD_CLASS_HID;
 extern const USBD_ClassTypeDef USBD_CLASS_MTP;
 extern const USBD_ClassTypeDef USBD_CLASS_MSC;
 
-uint_fast16_t usbd_getuacinrtsmaxpacket(void);
-uint_fast16_t usbd_getuacinmaxpacket(void);
-uint_fast16_t usbd_getuacoutmaxpacket(void);
-
 void usbd_pipes_initialize(struct _USBD_HandleTypeDef * hpcd);
 
 
@@ -185,17 +180,20 @@ extern USBD_DFU_MediaTypeDef USBD_DFU_fops_HS;
 
 #endif /* WITHUSBHW && WITHUSBDFU */
 
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* WITHUSBHW */
+
 #if CPUSTYLE_ALLWINNER
 
 void SetupHostUsbPhyc(USBPHYC_TypeDef * phy);
 void SetupDeviceUsbPhyc(USBPHYC_TypeDef * phy);
 
 #endif
-#ifdef __cplusplus
-}
-#endif
 
-#endif /* WITHUSBHW */
+#endif /* WITHUSBHW && ! WITHTINYUSB */
 
 #endif /* __USB_DEVICE__H__ */
 

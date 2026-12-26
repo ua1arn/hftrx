@@ -62,10 +62,10 @@ OBJDUMP = $(TRGT)objdump
 #CORE = -mcpu=cortex-a55+fp+simd -mstrict-align -momit-leaf-frame-pointer --specs=nosys.specs
 #CORE = -mcpu=cortex-a55 -mfloat-abi=hard -mfpu=neon-vfpv4 --specs=nosys.specs
 
-CORE = -mcpu=cortex-a55 -mfpu=neon-vfpv4 --specs=nosys.specs -mfloat-abi=hard
+#CORE = -mcpu=cortex-a55 -mfpu=neon-vfpv4 --specs=nosys.specs -mfloat-abi=hard
 
 # Uncomment this  for SyterKit compatibility thn bootloader build, comment previous
-#CORE = -mcpu=cortex-a55 -mfpu=vfpv4 --specs=nosys.specs -mfloat-abi=softfp
+CORE = -mcpu=cortex-a55 -mfpu=vfpv4 --specs=nosys.specs -mfloat-abi=softfp
 
 # Define optimisation level here
 #OPT = -Og
@@ -128,7 +128,7 @@ rwildcard = $(foreach d, $(wildcard $(1:=/*)), $(call rwildcard, $(d), $(2)) $(f
 SRCDIRS += $(PRJROOT)/src
 SRCDIRS += $(ARCHDIR)
 
-ifeq (1, 1)
+ifeq (1, 0)
 # ST USB DEVICE
 MDLWUSBDIR = $(PRJROOT)/lib/Middlewares/ST/STM32_USB_Device_Library
 DINCDIR += $(MDLWUSBDIR)/Core/Inc
