@@ -10,6 +10,7 @@
 
 #include "hardware.h"
 #include "formats.h"	// for debug prints
+#include "radio.h"
 #include "board.h"
 
 #if WITHELKEY

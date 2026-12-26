@@ -13,6 +13,7 @@
 #include "board.h"
 #include "buffers.h"
 #include "audio.h"
+#include "radio.h"
 
 #include "usb_device.h"
 #include "usbd_def.h"
@@ -6010,8 +6011,10 @@ void usbd_descriptors_initialize(uint_fast8_t HSdescv, uint_fast8_t ft8cnv)
 		int n = 0;
 #ifdef USER_BUILD_ID
 		n += local_snprintf_P(b + n, ARRAY_SIZE(b) - n, PSTR("SN:19640302_%lu_%u"), (unsigned long) (REFERENCE_FREQ * DDS1_CLK_MUL), (unsigned) USER_BUILD_ID);
-#else
+#elif defined REFERENCE_FREQ && defined DDS1_CLK_MUL
 		n += local_snprintf_P(b + n, ARRAY_SIZE(b) - n, PSTR("SN:19640302_%lu_%u"), (unsigned long) (REFERENCE_FREQ * DDS1_CLK_MUL), (unsigned) BUILD_ID);
+#else
+		n += local_snprintf_P(b + n, ARRAY_SIZE(b) - n, PSTR("SN:19640302_%u"), (unsigned) BUILD_ID);
 #endif
 
 	#if WITHUSBCDCACM

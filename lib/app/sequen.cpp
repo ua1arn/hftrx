@@ -10,10 +10,12 @@
 
 #include "hardware.h"
 #include "formats.h"	// for debug prints
+#include "radio.h"
 #include "board.h"
 #include "clocks.h"
 #include <atomic>
 
+#define SEQNTICKS(v) (((v) + (SEQ_TICKS_PERIOD - 1)) / SEQ_TICKS_PERIOD)
 
 
 // вызывается из SYSTEM обработчика прерываний

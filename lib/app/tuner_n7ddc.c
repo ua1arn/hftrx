@@ -3,6 +3,7 @@
 #if WITHTX && WITHAUTOTUNER && WITHAUTOTUNER_N7DDCALGO
 
 #include "formats.h"
+#include "radio.h"
 #include "board.h"
 
 static unsigned ind = 0, cap = 0, SW = 0, step_cap = 0, step_ind = 0;

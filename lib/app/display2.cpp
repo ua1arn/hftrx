@@ -10230,28 +10230,6 @@ void display2_initialize(void)
 #endif /* WITHRENDERHTML */
 }
 
-#if LCDMODE_COLORED
-static COLORPIP_T bgcolor = COLORPIP_BLACK;
-#endif /* LCDMODE_COLORED */
-
-void
-display2_setbgcolor(COLORPIP_T c)
-{
-#if LCDMODE_COLORED
-	bgcolor = c;
-#endif /* LCDMODE_COLORED */
-}
-
-COLORPIP_T
-display2_getbgcolor(void)
-{
-#if LCDMODE_COLORED
-	return bgcolor;
-#else /* LCDMODE_COLORED */
-	return COLOR_BLACK;
-#endif /* LCDMODE_COLORED */
-}
-
 // очистить дисплей
 void display2_fillbg(const gxdrawb_t * db)
 {

@@ -6,7 +6,7 @@
 //
 
 #include "hardware.h"
-#include "board.h"
+//#include "board.h"
 #include "formats.h"	// for debug
 #include "clocks.h"
 

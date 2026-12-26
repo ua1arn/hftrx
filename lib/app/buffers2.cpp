@@ -11,7 +11,7 @@
 
 #include "mslist.h"
 #include "audio.h"
-#include "display/display.h"
+#include "src/display/display.h"
 #include "fontsys.h"
 #include <atomic>
 
@@ -94,8 +94,8 @@ static const unsigned SKIPSAMPLES_NOSLIPPING = 5;	//
 #define MODEM8_IRQL IRQL_SYSTEM
 
 #if WITHUSBHW
-	#include "usb/usb200.h"
-	#include "usb/usbch9.h"
+	#include "src/usb/usb200.h"
+	#include "src/usb/usbch9.h"
 #endif /* WITHUSBHW */
 static void dsp_loopback(unsigned nsamples);
 

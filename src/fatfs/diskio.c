@@ -12,7 +12,7 @@
 
 #if 1//WITHUSEAUDIOREC
 
-#include "board.h"
+//#include "board.h"
 #include "sdcard.h"
 #include "ff.h"	
 #include "diskio.h"		/* FatFs lower layer API */

@@ -12,12 +12,10 @@
 
 #include "hardware.h"
 
-#include "board.h"
 #include "display.h"
 #include "clocks.h"
 #include "formats.h"
 #include "utils.h"
-#include "display2.h"
 #include <string.h>
 
 #if WITHGPUHW && CPUSTYLE_T507

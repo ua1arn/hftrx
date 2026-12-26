@@ -9,7 +9,7 @@
 
 #include "hardware.h"
 #include "formats.h"
-#include "board.h"
+//#include "board.h"
 
 #if defined (RTC1_TYPE) && RTC1_TYPE == RTC_TYPE_ZYNQ_MP
 

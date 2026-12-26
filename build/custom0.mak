@@ -1,3 +1,9 @@
+ifeq (1, 1)
+# custom application - ham radio transciever
+SRCDIRS += $(PRJROOT)/lib/app
+DINCDIR += $(PRJROOT)/lib/app
+endif
+
 ifeq (1, 0)
 # custom application
 SRCDIRS += $(PRJROOT)/lib/xhelpert507

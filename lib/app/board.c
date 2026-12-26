@@ -13,9 +13,10 @@
 #include "spi.h"
 #include "synthcalcs.h"
 #include "keyboard.h"
+#include "encoder.h"
 #include "clocks.h"
-#include "touch/touch.h"
-#include "display/display.h"
+#include "src/touch/touch.h"
+#include "src/display/display.h"
 
 #include <string.h>
 #include <math.h>
@@ -25,7 +26,7 @@
 	#define CTLREG_SPEEDC	SPIC_SPEED400k
 #endif
 
-//#include "chip/cmx992.c"
+//#include "src/chip/cmx992.c"
 /********************************/
 
 #if defined(PLL1_TYPE)
@@ -174,110 +175,110 @@ board_ctlregs_spi_send_frame(
 
 #if defined(PLL1_TYPE)
 	#if (PLL1_TYPE == PLL_TYPE_ADF4001)
-		#include "chip/adf4001.h"
+		#include "src/chip/adf4001.h"
 	#elif (PLL1_TYPE == PLL_TYPE_LMX2306)
-		#include "chip/lmx2306.h"
+		#include "src/chip/lmx2306.h"
 	#elif (PLL1_TYPE == PLL_TYPE_LMX1601)
-		#include "chip/lmx1601.h"
+		#include "src/chip/lmx1601.h"
 	#elif (PLL1_TYPE == PLL_TYPE_MC145170)
-		#include "chip/mc145170.h"
+		#include "src/chip/mc145170.h"
 	#elif (PLL1_TYPE == PLL_TYPE_ADF4360)
-		#include "chip/adf4360.h"
+		#include "src/chip/adf4360.h"
 	#elif (PLL1_TYPE == PLL_TYPE_TSA6057)
-		#include "chip/tsa6057.h"
+		#include "src/chip/tsa6057.h"
 	#elif (PLL1_TYPE == PLL_TYPE_UMA1501)
-		#include "chip/uma1501.h"
+		#include "src/chip/uma1501.h"
 	#elif (PLL1_TYPE == PLL_TYPE_LM7001)
-		#include "chip/lm7001.h"
+		#include "src/chip/lm7001.h"
 	#elif (PLL1_TYPE == PLL_TYPE_SI570)
-		#include "chip/si570.h"
+		#include "src/chip/si570.h"
 	#elif (PLL1_TYPE == PLL_TYPE_SI5351A)
-		#include "chip/si5351a.h"
+		#include "src/chip/si5351a.h"
 	#elif (PLL1_TYPE == PLL_TYPE_HMC830)
-		#include "chip/hmc830.h"
+		#include "src/chip/hmc830.h"
 	#elif (PLL1_TYPE == PLL_TYPE_RFFC5071)
-		#include "chip/rffc5071.h"
+		#include "src/chip/rffc5071.h"
 	#endif
 #endif /* defined(PLL1_TYPE) */
 
 #if defined(PLL2_TYPE)
 	#if (PLL2_TYPE == PLL_TYPE_ADF4001)
-		#include "chip/adf4001.h"
+		#include "src/chip/adf4001.h"
 	#elif (PLL2_TYPE == PLL_TYPE_LMX2306)
-		#include "chip/lmx2306.h"
+		#include "src/chip/lmx2306.h"
 	#elif (PLL2_TYPE == PLL_TYPE_LMX1601)
-		#include "chip/lmx1601.h"
+		#include "src/chip/lmx1601.h"
 	#elif (PLL2_TYPE == PLL_TYPE_MC145170)
-		#include "chip/mc145170.h"
+		#include "src/chip/mc145170.h"
 	#elif (PLL2_TYPE == PLL_TYPE_ADF4360)
-		#include "chip/adf4360.h"
+		#include "src/chip/adf4360.h"
 	#elif (PLL2_TYPE == PLL_TYPE_CMX992)
-		#include "chip/cmx992.h"
+		#include "src/chip/cmx992.h"
 	#elif (PLL2_TYPE == PLL_TYPE_UMA1501)
-		#include "chip/uma1501.h"
+		#include "src/chip/uma1501.h"
 	#elif (PLL2_TYPE == PLL_TYPE_LM7001)
-		#include "chip/lm7001.h"
+		#include "src/chip/lm7001.h"
 	#elif (PLL2_TYPE == PLL_TYPE_SI5351A)
-		#include "chip/si5351a.h"
+		#include "src/chip/si5351a.h"
 	#elif (PLL2_TYPE == PLL_TYPE_HMC830)
-		#include "chip/hmc830.h"
+		#include "src/chip/hmc830.h"
 	#elif (PLL2_TYPE == PLL_TYPE_RFFC5071)
-		#include "chip/rffc5071.h"
+		#include "src/chip/rffc5071.h"
 	#endif
 #endif /* defined(PLL2_TYPE) */
 
 #if defined(DDS1_TYPE)
 	#if (DDS1_TYPE == DDS_TYPE_AD9852)
-		#include "chip/ad9852.h"
+		#include "src/chip/ad9852.h"
 	#elif (DDS1_TYPE == DDS_TYPE_AD9857)
-		#include "chip/ad9857.h"
+		#include "src/chip/ad9857.h"
 	#elif (DDS1_TYPE == DDS_TYPE_AD9951)
-		#include "chip/ad9951.h"
+		#include "src/chip/ad9951.h"
 	#elif (DDS1_TYPE == DDS_TYPE_AD9834)
-		#include "chip/ad9834.h"
+		#include "src/chip/ad9834.h"
 	#elif (DDS1_TYPE == DDS_TYPE_AD9851)
-		#include "chip/ad9851.h"
+		#include "src/chip/ad9851.h"
 	#elif (DDS1_TYPE == DDS_TYPE_AD9835)
-		#include "chip/ad9835.h"
+		#include "src/chip/ad9835.h"
 	#elif (DDS1_TYPE == DDS_TYPE_FPGAV1)
-		#include "chip/fpga_v1.h"
+		#include "src/chip/fpga_v1.h"
 	#endif
 #endif /* defined(DDS1_TYPE) */
 
 #if defined(DDS2_TYPE)
 	#if (DDS2_TYPE == DDS_TYPE_AD9852)
-		#include "chip/ad9852.h"
+		#include "src/chip/ad9852.h"
 	#elif (DDS2_TYPE == DDS_TYPE_AD9857)
-		#include "chip/ad9857.h"
+		#include "src/chip/ad9857.h"
 	#elif (DDS2_TYPE == DDS_TYPE_AD9951)
-		#include "chip/ad9951.h"
+		#include "src/chip/ad9951.h"
 	#elif (DDS2_TYPE == DDS_TYPE_AD9834)
-		#include "chip/ad9834.h"
+		#include "src/chip/ad9834.h"
 	#elif (DDS2_TYPE == DDS_TYPE_AD9851)
-		#include "chip/ad9851.h"
+		#include "src/chip/ad9851.h"
 	#elif (DDS2_TYPE == DDS_TYPE_AD9835)
-		#include "chip/ad9835.h"
+		#include "src/chip/ad9835.h"
 	#endif
 #endif /* defined(DDS2_TYPE) */
 
 #if defined(DDS3_TYPE)
 	#if (DDS3_TYPE == DDS_TYPE_AD9852)
-		#include "chip/ad9852.h"
+		#include "src/chip/ad9852.h"
 	#elif (DDS3_TYPE == DDS_TYPE_AD9857)
-		#include "chip/ad9857.h"
+		#include "src/chip/ad9857.h"
 	#elif (DDS3_TYPE == DDS_TYPE_AD9951)
-		#include "chip/ad9951.h"
+		#include "src/chip/ad9951.h"
 	#elif (DDS3_TYPE == DDS_TYPE_AD9834)
-		#include "chip/ad9834.h"
+		#include "src/chip/ad9834.h"
 	#elif (DDS3_TYPE == DDS_TYPE_AD9851)
-		#include "chip/ad9851.h"
+		#include "src/chip/ad9851.h"
 	#elif (DDS3_TYPE == DDS_TYPE_AD9835)
-		#include "chip/ad9835.h"
+		#include "src/chip/ad9835.h"
 	#endif
 #endif /* defined(DDS3_TYPE) */
 
 #if XVTR_R820T2
-	#include "chip/r820t.h"
+	#include "src/chip/r820t.h"
 #endif /* XVTR_R820T2 */
 
 #if CTLREGMODE_RAVENDSP_V5
@@ -4911,6 +4912,117 @@ static void prog_rfadc_initialize(void)
 		ad9246_initialize();
 	#endif /* defined(ADC1_TYPE) && ADC1_TYPE == ADC_TYPE_AD9246 */
 
+}
+
+void
+hardware_encoders_initialize(void)
+{
+#if WITHENCODER
+	ENCODER_INITIALIZE();
+#endif /* WITHENCODER */
+}
+
+/* Чтение состояния выходов валкодера #1 - в два младших бита */
+/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
+
+uint_fast8_t
+hardware_get_encoder_bits(void)
+{
+#if WITHENCODER && defined (ENCODER_BITS_GET)
+	return ENCODER_BITS_GET();
+#elif WITHENCODER && defined (ENCODER_BITS) && defined (ENCODER_SHIFT)
+	return (ENCODER_INPUT_PORT & ENCODER_BITS) >> ENCODER_SHIFT;	// Биты валкодера #1
+#elif WITHENCODER && defined (ENCODER_BITS)
+	const portholder_t v = ENCODER_INPUT_PORT;
+	return ((v & ENCODER_BITA) != 0) * GETENCBIT_A + ((v & ENCODER_BITB) != 0) * GETENCBIT_B;	// Биты идут не подряд
+#else /* WITHENCODER */
+	return 0;
+#endif /* WITHENCODER */
+}
+
+/* Чтение состояния выходов валкодера #2 - в два младших бита */
+/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
+
+uint_fast8_t
+hardware_get_encoder2_bits(void)
+{
+#if WITHENCODER2 && defined (ENCODER2_BITS_GET)
+	return ENCODER2_BITS_GET();
+#elif WITHENCODER2 && ENCODER2_BITS && defined (ENCODER2_SHIFT)
+	return (ENCODER2_INPUT_PORT & ENCODER2_BITS) >> ENCODER2_SHIFT;	// Биты валкодера #2
+#elif WITHENCODER2 && ENCODER2_BITS
+	const portholder_t v = ENCODER2_INPUT_PORT;
+	return ((v & ENCODER2_BITA) != 0) * GETENCBIT_A + ((v & ENCODER2_BITB) != 0);	// Биты идут не подряд
+#elif WITHENCODER2 && CPUSTYLE_XC7Z
+	return (gpio_readpin(ENCODER2_BITA) != 0) * GETENCBIT_A + (gpio_readpin(ENCODER2_BITB) != 0) * GETENCBIT_B;
+#else /* WITHENCODER2 */
+	return 0;
+#endif /* WITHENCODER2 */
+}
+
+/* Чтение состояния выходов валкодера #2 - в два младших бита */
+/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
+
+uint_fast8_t
+hardware_get_encoder_sub_bits(void)
+{
+#if WITHENCODER_SUB && defined (ENCODER_SUB_BITS_GET)
+	return ENCODER_SUB_BITS_GET();
+#else /* WITHENCODER_SUB */
+	return 0;
+#endif /* WITHENCODER_SUB */
+}
+
+/* Чтение состояния выходов валкодера #3 - в два младших бита */
+/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
+
+uint_fast8_t
+hardware_get_encoder3_bits(void)
+{
+#if WITHENCODER_1F && defined (ENC1F_BITS_GET)
+	return ENC1F_BITS_GET();
+#else /* WITHENCODER_1F */
+	return 0;
+#endif /* WITHENCODER_1F */
+}
+
+/* Чтение состояния выходов валкодера #4 - в два младших бита */
+/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
+
+uint_fast8_t
+hardware_get_encoder4_bits(void)
+{
+#if WITHENCODER_2F && defined (ENC2F_BITS_GET)
+	return ENC2F_BITS_GET();
+#else /* WITHENCODER_2F */
+	return 0;
+#endif /* WITHENCODER_2F */
+}
+
+/* Чтение состояния выходов валкодера #5 - в два младших бита */
+/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
+
+uint_fast8_t
+hardware_get_encoder5_bits(void)
+{
+#if WITHENCODER_3F && defined (ENC3F_BITS_GET)
+	return ENC3F_BITS_GET();
+#else /* WITHENCODER_3F */
+	return 0;
+#endif /* WITHENCODER_3F */
+}
+
+/* Чтение состояния выходов валкодера #6 - в два младших бита */
+/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
+
+uint_fast8_t
+hardware_get_encoder6_bits(void)
+{
+#if WITHENCODER_4F && defined (ENC4F_BITS_GET)
+	return ENC4F_BITS_GET();
+#else /* WITHENCODER_4F */
+	return 0;
+#endif /* WITHENCODER_4F */
 }
 
 //#endif /* defined(ADC1_TYPE) */

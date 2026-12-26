@@ -92,6 +92,16 @@ void dbg_flush(void); /* дождаться, пока будут передан�
 
 #endif /* WITHDEBUG */
 
+#if WITHDEBUG
+	#define TP() do { \
+			static const char this_file [] = __FILE__; \
+			PRINTF(PSTR("At %d in %s - %s.\n"), __LINE__, this_file, __func__); \
+			dbg_flush(); \
+		} while (0)
+#else /* WITHDEBUG */
+	#define TP() do { } while(0)
+#endif /* WITHDEBUG */
+
 #if WITHDEBUG && WITHUART0HW && WITHDEBUG_UART0
 	// Отладочные функции работают через USART0
 	// Вызывается из user-mode программы при запрещённых прерываниях.

@@ -1,7 +1,7 @@
 #ifndef GUI_USER_EXT_H_INCLUDED
 #define GUI_USER_EXT_H_INCLUDED
 
-#include "gui_port_include.h"
+#include "simple-gui/gui_port_include.h"
 
 #if WITHTOUCHGUI
 

@@ -10,7 +10,6 @@
 
 #include "serial.h"
 #include "clocks.h"
-#include "board.h"
 #include "gpio.h"
 
 #include <string.h>

@@ -15,7 +15,6 @@
 // https://www.nuvoton.com/products/smart-home-audio/audio-converters/audio-codec-series/nau8822lyg/
 
 #include "spi.h"
-#include "board.h"
 #include "formats.h"	// for debug prints
 #include "audio.h"
 #include "nau8822.h"

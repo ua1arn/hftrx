@@ -183,6 +183,7 @@ uint_fast8_t kbd_get_ishold(uint_fast8_t flag);
 char front_getnumpad(uint_fast16_t key);
 
 uint_fast8_t dtmf_scan(uint_fast16_t * v);
+#define KBDNTICKS(v) (((v) + (KBD_TICKS_PERIOD - 1)) / KBD_TICKS_PERIOD)
 
 struct qmkey 
 {

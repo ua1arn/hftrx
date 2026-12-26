@@ -12,13 +12,11 @@
 
 #include "hardware.h"
 
-#include "board.h"
 #include "display.h"
 #include "clocks.h"
 #include "formats.h"
 #include "spi.h"	// hardware_spi_master_send_frame
 #include "utils.h"
-#include "display2.h"
 #include <string.h>
 
 //#define WITHRTMXRCQ (1 && (CPUSTYLE_T113 || CPUSTYLE_F133))	// Render Commands Queue use

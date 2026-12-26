@@ -11,7 +11,6 @@
 
 #include "serial.h"
 #include "formats.h"	// for debug prints
-#include "board.h"
 #include "gpio.h"
 #include <string.h>
 #include <math.h>

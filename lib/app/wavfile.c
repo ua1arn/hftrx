@@ -14,11 +14,11 @@
 
 #include "board.h"
 #include "sdcard.h"
-#include "fatfs/ff.h"
+#include "src/fatfs/ff.h"
 
 #include "audio.h"
 #include "buffers.h"
-#include "display/display.h"	// PACKEDCOLORPIP_T
+#include "src/display/display.h"	// PACKEDCOLORPIP_T
 
 ///////////////////////////////////////////////////
 

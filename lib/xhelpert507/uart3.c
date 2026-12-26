@@ -7,7 +7,6 @@
 #include "hardware.h"
 #include "formats.h"
 #include "bootloader.h"
-#include "board.h"
 #include "gpio.h"
 
 #include "xhelper507.h"

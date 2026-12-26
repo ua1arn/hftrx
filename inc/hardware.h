@@ -856,6 +856,79 @@ void softdelay(void);
 void mpu6500_test(void);
 void usbh_hid_tick(uint32_t elapsed_ms);
 
+
+void board_rtc_getdate(
+	uint_fast16_t * year,
+	uint_fast8_t * month,
+	uint_fast8_t * dayofmonth
+	);
+void board_rtc_gettime(
+	uint_fast8_t * hour,
+	uint_fast8_t * minute,
+	uint_fast8_t * seconds
+	);
+void board_rtc_getdatetime(
+	uint_fast16_t * year,
+	uint_fast8_t * month,	// 01-12
+	uint_fast8_t * dayofmonth,
+	uint_fast8_t * hour,
+	uint_fast8_t * minute,
+	uint_fast8_t * seconds
+	);
+
+// функции без задержек на чтение из аппаратного RTC
+void board_rtc_cached_getdate(
+	uint_fast16_t * year,
+	uint_fast8_t * month,
+	uint_fast8_t * dayofmonth
+	);
+void board_rtc_cached_gettime(
+	uint_fast8_t * hour,
+	uint_fast8_t * minute,
+	uint_fast8_t * seconds
+	);
+void board_rtc_cached_getdatetime(
+	uint_fast16_t * year,
+	uint_fast8_t * month,	// 01-12
+	uint_fast8_t * dayofmonth,
+	uint_fast8_t * hour,
+	uint_fast8_t * minute,
+	uint_fast8_t * seconds
+	);
+
+void board_rtc_setdate(
+	uint_fast16_t year,
+	uint_fast8_t month,
+	uint_fast8_t dayofmonth
+	);
+void board_rtc_settime(
+	uint_fast8_t hour,
+	uint_fast8_t minute,
+	uint_fast8_t seconds
+	);
+void board_rtc_setdatetime(
+	uint_fast16_t year,
+	uint_fast8_t month,
+	uint_fast8_t dayofmonth,
+	uint_fast8_t hour,
+	uint_fast8_t minute,
+	uint_fast8_t seconds
+	);
+uint_fast8_t board_rtc_chip_initialize(void);
+void board_get_compile_datetime(
+	uint_fast16_t * year,
+	uint_fast8_t * month,	// 01-12
+	uint_fast8_t * dayofmonth,
+	uint_fast8_t * hour,
+	uint_fast8_t * minute,
+	uint_fast8_t * seconds
+	);
+void nvram_initialize(void);
+void nvram_sync(void);
+void nvram_close(void);
+void nvram_set_abytes(uint_fast8_t v);
+typedef size_t nvramaddress_t;				/* можно сделать 8 бит. смещение в NVRAM. Если MENUNONVRAM - только меняем в памяти */
+
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
@@ -869,7 +942,6 @@ void usbh_hid_tick(uint32_t elapsed_ms);
 #endif
 
 #include "taildefs.h"
-#include "radio.h"	/* Определения, специфические для устройств, относящихся к радиосвязи. */
 
 #if defined(__aarch64__)
 #include "core64_ca.h"

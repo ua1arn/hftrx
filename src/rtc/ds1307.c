@@ -9,7 +9,6 @@
 #include <string.h>
 #include "hardware.h"
 #include "formats.h"
-#include "board.h"
 
 #if defined(RTC1_TYPE) && (RTC1_TYPE == RTC_TYPE_DS1307)
 

@@ -8,11 +8,11 @@
 #include "hardware.h"	/* зависящие от процессора функции работы с портами */
 #include "formats.h"	// for debug prints
 
-#include "board.h"
-#include "audio.h"
+//#include "board.h"
+//#include "audio.h"
 #include "gpio.h"
 #include "spi.h"
-#include "encoder.h"
+//#include "encoder.h"
 #include "clocks.h"
 
 #include <string.h>
@@ -537,117 +537,6 @@ hardware_getshutdown(void)
 #else
 	return 0;
 #endif
-}
-
-void 
-hardware_encoders_initialize(void)
-{
-#if WITHENCODER
-	ENCODER_INITIALIZE();
-#endif /* WITHENCODER */
-}
-
-/* Чтение состояния выходов валкодера #1 - в два младших бита */
-/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
-
-uint_fast8_t 
-hardware_get_encoder_bits(void)
-{
-#if WITHENCODER && defined (ENCODER_BITS_GET)
-	return ENCODER_BITS_GET();
-#elif WITHENCODER && defined (ENCODER_BITS) && defined (ENCODER_SHIFT)
-	return (ENCODER_INPUT_PORT & ENCODER_BITS) >> ENCODER_SHIFT;	// Биты валкодера #1
-#elif WITHENCODER && defined (ENCODER_BITS)
-	const portholder_t v = ENCODER_INPUT_PORT;
-	return ((v & ENCODER_BITA) != 0) * GETENCBIT_A + ((v & ENCODER_BITB) != 0) * GETENCBIT_B;	// Биты идут не подряд
-#else /* WITHENCODER */
-	return 0;
-#endif /* WITHENCODER */
-}
-
-/* Чтение состояния выходов валкодера #2 - в два младших бита */
-/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
-
-uint_fast8_t
-hardware_get_encoder2_bits(void)
-{
-#if WITHENCODER2 && defined (ENCODER2_BITS_GET)
-	return ENCODER2_BITS_GET();
-#elif WITHENCODER2 && ENCODER2_BITS && defined (ENCODER2_SHIFT)
-	return (ENCODER2_INPUT_PORT & ENCODER2_BITS) >> ENCODER2_SHIFT;	// Биты валкодера #2
-#elif WITHENCODER2 && ENCODER2_BITS
-	const portholder_t v = ENCODER2_INPUT_PORT;
-	return ((v & ENCODER2_BITA) != 0) * GETENCBIT_A + ((v & ENCODER2_BITB) != 0);	// Биты идут не подряд
-#elif WITHENCODER2 && CPUSTYLE_XC7Z
-	return (gpio_readpin(ENCODER2_BITA) != 0) * GETENCBIT_A + (gpio_readpin(ENCODER2_BITB) != 0) * GETENCBIT_B;
-#else /* WITHENCODER2 */
-	return 0;
-#endif /* WITHENCODER2 */
-}
-
-/* Чтение состояния выходов валкодера #2 - в два младших бита */
-/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
-
-uint_fast8_t
-hardware_get_encoder_sub_bits(void)
-{
-#if WITHENCODER_SUB && defined (ENCODER_SUB_BITS_GET)
-	return ENCODER_SUB_BITS_GET();
-#else /* WITHENCODER_SUB */
-	return 0;
-#endif /* WITHENCODER_SUB */
-}
-
-/* Чтение состояния выходов валкодера #3 - в два младших бита */
-/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
-
-uint_fast8_t
-hardware_get_encoder3_bits(void)
-{
-#if WITHENCODER_1F && defined (ENC1F_BITS_GET)
-	return ENC1F_BITS_GET();
-#else /* WITHENCODER_1F */
-	return 0;
-#endif /* WITHENCODER_1F */
-}
-
-/* Чтение состояния выходов валкодера #4 - в два младших бита */
-/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
-
-uint_fast8_t 
-hardware_get_encoder4_bits(void)
-{
-#if WITHENCODER_2F && defined (ENC2F_BITS_GET)
-	return ENC2F_BITS_GET();
-#else /* WITHENCODER_2F */
-	return 0;
-#endif /* WITHENCODER_2F */
-}
-
-/* Чтение состояния выходов валкодера #5 - в два младших бита */
-/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
-
-uint_fast8_t
-hardware_get_encoder5_bits(void)
-{
-#if WITHENCODER_3F && defined (ENC3F_BITS_GET)
-	return ENC3F_BITS_GET();
-#else /* WITHENCODER_3F */
-	return 0;
-#endif /* WITHENCODER_3F */
-}
-
-/* Чтение состояния выходов валкодера #6 - в два младших бита */
-/* Состояние фазы A - в бите с весом 2, фазы B - в бите с весом 1 */
-
-uint_fast8_t
-hardware_get_encoder6_bits(void)
-{
-#if WITHENCODER_4F && defined (ENC4F_BITS_GET)
-	return ENC4F_BITS_GET();
-#else /* WITHENCODER_4F */
-	return 0;
-#endif /* WITHENCODER_4F */
 }
 
 // ADC intgerface functions

@@ -33,9 +33,9 @@
   */
 
 #include "hardware.h"
-#include "buffers.h"
 
 #if WITHUSBHW && WITHUSBDMSC
+#include "buffers.h"
 
 /* BSPDependencies
 - "stm32xxxxx_{eval}{discovery}{nucleo_144}.c"

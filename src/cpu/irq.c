@@ -12,7 +12,7 @@
 #include "formats.h"	// for debug prints
 #include "clocks.h"
 #include <string.h>
-
+#include "gpio.h"
 #include "hftrx_osal.h"
 
 #define IRQL_SCHEDULER IRQL_IPC
@@ -3456,7 +3456,7 @@ void Undef_Handler(void)  {
 	}
 	//threads_not_halted = 0;
 #if defined (BOARD_BLINK_INITIALIZE)
-	BOARD_BLINK_INITIALIZE();;
+	BOARD_BLINK_INITIALIZE();
 	for (;;)
 	{
 		BOARD_BLINK_SETSTATE(1);

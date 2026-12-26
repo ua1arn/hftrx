@@ -36,10 +36,10 @@
  */
 
 #include "hardware.h"
-#include "board.h"
 #include "formats.h"
 
 #if WITHUSEUSBBT
+#include "board.h"
 
 #include "buffers.h"
 #include "clocks.h"

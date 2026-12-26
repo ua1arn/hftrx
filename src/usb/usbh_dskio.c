@@ -7,12 +7,12 @@
 */
 
 #include "hardware.h"
-#include "board.h"
-#include "src/display/display.h"
 #include "formats.h"
 #include <string.h>
 
 #if WITHUSBHW
+#include "board.h"
+#include "src/display/display.h"
 #define USB_DEFAULT_BLOCK_SIZE 512
 
 #include "src/fatfs/ff.h"

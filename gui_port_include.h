@@ -1,4 +1,6 @@
 #include "hardware.h"
+#if 1
+// открывать если в составе радио
 #include "fontsys.h"
 #include "formats.h"
 #include "radio.h"
@@ -14,3 +16,5 @@
 
 #include <string.h>
 #include <math.h>
+#endif
+

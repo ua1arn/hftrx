@@ -8,7 +8,6 @@
 // Capacitive touch screen controller FocalTech FT5336
 
 #include "hardware.h"
-#include "board.h"
 #include "formats.h"
 
 #if defined (TSC1_TYPE) && (TSC1_TYPE == TSC_TYPE_FT5336)

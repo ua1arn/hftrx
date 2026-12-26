@@ -43,11 +43,11 @@
 
 #if WITHUSEUSBBT
 #include "btstack.h"
-#include "bt/btstack_hftrx_audio_spp.h"
+#include "src/bt/btstack_hftrx_audio_spp.h"
 #endif /* WITHUSEUSBBT */
 
 #if WITHUSEFATFS
-	#include "fatfs/ff.h"
+	#include "src/fatfs/ff.h"
 #endif /* WITHUSEFATFS */
 #if WITHUSEFATFS
 	#include "sdcard.h"
@@ -57,8 +57,8 @@
 #include <ctype.h>
 #include <math.h>
 
-#include "src/speex/arch.h"
-#include "src/speex/speex_preprocess.h"
+#include "speex/arch.h"
+#include "speex/speex_preprocess.h"
 
 static uint_fast8_t board_wakeup(void);
 

@@ -12,7 +12,7 @@
 #include "buffers.h"
 #include "audio_reverb.h"
 #include "audio_compressor.h"
-#include "display/display.h"
+#include "src/display/display.h"
 
 #include "codecs.h"
 #include "keyboard.h"	// dtmf

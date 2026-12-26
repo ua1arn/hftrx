@@ -722,6 +722,13 @@ int display_vtty_maxx(void);
 int display_vtty_maxy(void);
 void display_vtty_gotoxy(unsigned x, unsigned y);
 
+void board_lcd_rs(uint_fast8_t v);	// выставить уровень на сигнале lcd register select - не требуется board_update
+void board_lcd_reset(uint_fast8_t v);	// выставить уровень на сигнале lcd reset
+uint_fast8_t hamradio_get_blinkphase50(void);	/* состояние для мерцающих индикаторов на дисплее - 50% активен */
+uint_fast8_t hamradio_get_blinkphase75(void);	/* состояние для мерцающих индикаторов на дисплее - 75% активен */
+COLORPIP_T display2_getbgcolor(void);
+void display2_setbgcolor(COLORPIP_T c);
+
 void lvglhw_initialize(void);
 
 #if 1//WITHRLEDECOMPRESS
@@ -746,6 +753,8 @@ typedef struct pipparams_tag
 
 void display2_getpipparams(pipparams_t * p);	/* получить координаты окна с панорамой и/или водопадом. */
 void board_set_tvoutformat(uint_fast8_t v);	/* установить видеорежим */
+void board_gpu_initialize(void);	// Graphic processor unit
+unsigned display2_gettileradius(void);
 
 #ifdef __cplusplus
 }
@@ -793,5 +802,55 @@ void board_set_tvoutformat(uint_fast8_t v);	/* установить видеор
 #define COLOR_YELLOW         TFTRGB(0xFF, 0xFF, 0x00)
 #define COLOR_BROWN   		 TFTRGB(0xA5, 0x2A, 0x2A)	// коричневый
 #define COLOR_PEAR    		 TFTRGB(0xD1, 0xE2, 0x31)	// грушевый
+
+#if defined (COLORPIP_SHADED)
+	// LCDMODE_MAIN_L8 also defied
+
+	// цвета
+	// 0..COLORPIP_BASE-1 - волопад
+	// COLORPIP_BASE..127 - надписи и элементы дизайна
+	// то же с кодом больше на 128 - затененные цвета для получения полупрозрачности
+	// 0..95 - палитра водопада
+	// 96..111 - норм цвета
+	// 112..127 - первая степень AA
+	// Заполнение палитры производится в display2_xltrgb24()
+
+	#define COLORPIP_YELLOW      (COLORPIP_BASE + 0) // TFTRGB(0xFF, 0xFF, 0x00)
+	#define COLORPIP_ORANGE      (COLORPIP_BASE + 1) // TFTRGB(0xFF, 0xA5, 0x00)
+	#define COLORPIP_BLACK       (COLORPIP_BASE + 2) // TFTRGB(0x00, 0x00, 0x00)
+	#define COLORPIP_WHITE       (COLORPIP_BASE + 3) // TFTRGB(0xFF, 0xFF, 0xFF)
+	#define COLORPIP_GRAY        (COLORPIP_BASE + 4) // TFTRGB(0x80, 0x80, 0x80)
+	#define COLORPIP_DARKGREEN   (COLORPIP_BASE + 5) // TFTRGB(0x70, 0x70, 0x70) FIXME: use right value
+	#define COLORPIP_BLUE        (COLORPIP_BASE + 6) // TFTRGB(0x00, 0x00, 0xFF)
+	#define COLORPIP_GREEN       (COLORPIP_BASE + 7) // TFTRGB(0x00, 0xFF, 0x00)
+	#define COLORPIP_RED         (COLORPIP_BASE + 8) // TFTRGB(0xFF, 0x00, 0x00)
+#else
+
+	// определение основных цветов
+	///
+
+
+	// Заполнение палитры производится в display2_xltrgb24()
+
+	#define COLOR_bgXXO         TFTRGB(0x01, 0x24, 0x37)	// flex radio BG color
+
+	#define COLORPIP_YELLOW      COLOR_YELLOW
+	#define COLORPIP_ORANGE      COLOR_ORANGE
+	#define COLORPIP_BLACK       COLOR_BLACK
+	#define COLORPIP_WHITE       COLOR_WHITEALL
+	#define COLORPIP_GRAY        COLOR_GRAY
+	#define COLORPIP_CYAN        COLOR_CYAN
+	#define COLORPIP_OLIVE		 COLOR_OLIVE
+	#define COLORPIP_DARKGRAY    COLOR_DARKGRAY
+	#define COLORPIP_DARKGREEN   COLOR_DARKGREEN
+	#define COLORPIP_DARKGRED    COLOR_DARKRED
+	#define COLORPIP_DARKCYAN    COLOR_DARKCYAN
+	#define COLORPIP_DARKBLUE    COLOR_DARKBLUE
+	#define COLORPIP_BLUE        COLOR_BLUE
+	#define COLORPIP_GREEN       COLOR_GREEN
+	#define COLORPIP_RED         COLOR_RED
+	#define COLORPIP_DARKRED   	 COLOR_DARKRED
+#endif
+
 
 #endif /* DISPLAY_H_INCLUDED */

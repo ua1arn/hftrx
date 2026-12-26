@@ -698,6 +698,91 @@ uint_fast32_t usbd_dfu_get_area_size(uint_fast8_t alt);
 #if WITHUSESDCARD && WITHUSEEMMC
 #error Now eMMC and SDCARD not supported together
 #endif
+void board_update(void);		/* вызвать эту функцию для вывода теневых значений в регистры */
+uint_fast8_t hamradio_get_ft8cn(void);
+void hamradio_tick_sof(void);
+
+#define WITHLINEINGAINMIN	0		/* код управления усилением входа с линии */
+#define WITHLINEINGAINMAX	255		/* код управления усилением входа с линии */
+
+#define WITHMIKEINGAINMIN	0		/* код управления усилением входа с микрофона, %  */
+#define WITHMIKEINGAINMAX	100		/* код управления усилением входа с микрофона, %  */
+
+#if WITHPOTIFGAIN
+	// потенциометром
+	#define	BOARD_IFGAIN_MIN	0		/* код управления усилением ВЧ тракта */
+	#define	BOARD_IFGAIN_MAX	255		/* код управления усилением ВЧ тракта */
+#else /* WITHPOTIFGAIN */
+	// валкодером
+	#define	BOARD_IFGAIN_MIN	0		/* код управления усилением ВЧ тракта */
+	#define	BOARD_IFGAIN_MAX	25		/* код управления усилением ВЧ тракта */
+#endif /* WITHPOTIFGAIN */
+
+#if WITHPOTAFGAIN
+	// потенциометром
+	#define	BOARD_AFGAIN_MIN	0		/* код управления усилением НЧ тракта */
+	#define	BOARD_AFGAIN_MAX	255		/* код управления усилением НЧ тракта */
+#else /* WITHPOTAFGAIN */
+	// валкодером
+	#define	BOARD_AFGAIN_MIN	0		/* код управления усилением НЧ тракта */
+	#define	BOARD_AFGAIN_MAX	25		/* код управления усилением НЧ тракта */
+#endif /* WITHPOTAFGAIN */
+
+#if defined (WITHUSBUACIN) && defined (WITHUSBUACOUT)
+	#define WITHUSBUAC 1
+#elif defined (WITHUSBUACIN)
+	#define WITHUSBUAC 1
+#elif defined (WITHUSBUACOUT)
+	#define WITHUSBUAC 1
+#elif WITHUSBUAC
+	#define WITHUSBUACIN	1
+	#define WITHUSBUACOUT	1
+#endif /* WITHUSBUAC */
+
+typedef uint_least64_t ftw_t;	/* тип, подходящий по размерам для хранения промежуточных результатов вычислений */
+typedef uint_least64_t phase_t;
+
+enum
+{
+	BOARD_CATMUX_USBCDC,
+	BOARD_CATMUX_BTSPP,
+	BOARD_CATMUX_DIN8,
+	BOARD_CATMUX_count
+};
+
+void board_set_catmux(uint_fast8_t n);	// выбор одного из каналов CAT
+uint_fast8_t board_get_catmux(void);
+enum
+{
+	ELKEY_PADDLE_NONE = 0x00,
+	ELKEY_PADDLE_DIT = 0x01,
+	ELKEY_PADDLE_DASH = 0x02,
+};
+
+void hardware_elkey_timer_initialize(void);
+void hardware_elkey_set_speed(uint_fast32_t ticksfreq);
+void hardware_elkey_ports_initialize(void); // Инициализация входов электронного ключа, входа CAT_DTR
+void hardware_ptt_port_initialize(void);	// Инициализация входа PTT, входа CAT_RTS и TXDISABLE
+
+uint_fast8_t hardware_elkey_getpaddle(uint_fast8_t reverse);
+uint_fast8_t hardware_get_ptt(void);
+uint_fast8_t hardware_get_tune(void);	/* запрос от внешней аппаратуры на переход в режим TUNE */
+uint_fast8_t hardware_get_txdisable(void);
+void board_keybeep_enable(uint_fast8_t state);
+
+#define MENUNONVRAM ((nvramaddress_t) ~ 0)		// такой адрес, что не соответствует ни одному настраиваемому параметру.
+
+void save_i32(nvramaddress_t addr, uint_fast32_t v);	/* сохранение по указанному индексу в FRAM одного 32-битного слова */
+uint_fast32_t restore_i32(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 32-битного слова */
+void save_i24(nvramaddress_t addr, uint_fast32_t v);	/* сохранение по указанному индексу в FRAM одного 24-битного слова */
+uint_fast32_t restore_i24(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 24-битного слова */
+void save_i16(nvramaddress_t addr, uint_fast16_t v); /* сохранение по указанному индексу в FRAM одного 16-битного слова */
+uint_fast16_t restore_i16(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 16-битного слова */
+void save_i8(nvramaddress_t addr, uint_fast8_t v); /* сохранение по указанному индексу в FRAM одного байта */
+uint_fast8_t restore_i8(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного байта */
+
+void nvram_write(nvramaddress_t addr, const uint8_t * data, unsigned len);
+void nvram_read(nvramaddress_t addr, uint8_t * data, unsigned len);
 
 #ifdef __cplusplus
 }

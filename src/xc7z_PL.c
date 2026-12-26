@@ -1,11 +1,11 @@
 #include "hardware.h"
-#include "board.h"
-#include "buffers.h"
-#include "audio.h"
+#include "gpio.h"
 #include "formats.h"
 #include <math.h>
 
 #if CPUSTYLE_XC7Z && ! WITHISBOOTLOADER && WITHINTEGRATEDDSP && defined (XPAR_IQ_MODEM_MODEM_CONTROL_BASEADDR)
+#include "buffers.h"
+#include "audio.h"
 
 enum {
 	rx_fir_shift_pos 	= 0,

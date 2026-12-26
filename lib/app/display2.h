@@ -168,15 +168,11 @@ void display2_set_smetertype(uint_fast8_t v);
 void display2_set_filter_spe(uint_fast8_t v);	/* парамеры видеофильтра спектра */
 void display2_set_filter_wfl(uint_fast8_t v);	/* парамеры видеофильтра водопада */
 
-COLORPIP_T display2_getbgcolor(void);
-void display2_setbgcolor(COLORPIP_T c);
 
 COLORPIP_T display2_get_spectrum(int x);
 
 int_fast32_t display2_zoomedbw(void);
 const char * display2_gethtml(uint_fast8_t page);
-
-unsigned display2_gettileradius(void);
 
 void display2_set_page_temp(uint_fast8_t page);
 uint_fast8_t display_getpage0(void);
@@ -319,26 +315,6 @@ typedef struct
 
 
 #if defined (COLORPIP_SHADED)
-	// LCDMODE_MAIN_L8 also defied
-
-	// цвета
-	// 0..COLORPIP_BASE-1 - волопад
-	// COLORPIP_BASE..127 - надписи и элементы дизайна
-	// то же с кодом больше на 128 - затененные цвета для получения полупрозрачности
-	// 0..95 - палитра водопада
-	// 96..111 - норм цвета
-	// 112..127 - первая степень AA
-	// Заполнение палитры производится в display2_xltrgb24()
-
-	#define COLORPIP_YELLOW      (COLORPIP_BASE + 0) // TFTRGB(0xFF, 0xFF, 0x00)
-	#define COLORPIP_ORANGE      (COLORPIP_BASE + 1) // TFTRGB(0xFF, 0xA5, 0x00)
-	#define COLORPIP_BLACK       (COLORPIP_BASE + 2) // TFTRGB(0x00, 0x00, 0x00)
-	#define COLORPIP_WHITE       (COLORPIP_BASE + 3) // TFTRGB(0xFF, 0xFF, 0xFF)
-	#define COLORPIP_GRAY        (COLORPIP_BASE + 4) // TFTRGB(0x80, 0x80, 0x80)
-	#define COLORPIP_DARKGREEN   (COLORPIP_BASE + 5) // TFTRGB(0x70, 0x70, 0x70) FIXME: use right value
-	#define COLORPIP_BLUE        (COLORPIP_BASE + 6) // TFTRGB(0x00, 0x00, 0xFF)
-	#define COLORPIP_GREEN       (COLORPIP_BASE + 7) // TFTRGB(0x00, 0xFF, 0x00)
-	#define COLORPIP_RED         (COLORPIP_BASE + 8) // TFTRGB(0xFF, 0x00, 0x00)
 
 	#define DSGN_LOCKED  	 	(COLORPIP_BASE + 9) // TFTRGB(0x3C, 0x3C, 0x00)
 	#define DSGN_GRIDCOLOR0		(COLORPIP_BASE + 10) // TFTRGB(128, 0, 0)		//COLOR_GRAY - center marker
@@ -414,31 +390,6 @@ typedef struct
 	#define DSGN_BGCOLOR (display2_getbgcolor())
 
 #else /* */
-
-	// определение основных цветов
-	///
-
-
-	// Заполнение палитры производится в display2_xltrgb24()
-
-	#define COLOR_bgXXO         TFTRGB(0x01, 0x24, 0x37)	// flex radio BG color
-
-	#define COLORPIP_YELLOW      COLOR_YELLOW
-	#define COLORPIP_ORANGE      COLOR_ORANGE
-	#define COLORPIP_BLACK       COLOR_BLACK
-	#define COLORPIP_WHITE       COLOR_WHITEALL
-	#define COLORPIP_GRAY        COLOR_GRAY
-	#define COLORPIP_CYAN        COLOR_CYAN
-	#define COLORPIP_OLIVE		 COLOR_OLIVE
-	#define COLORPIP_DARKGRAY    COLOR_DARKGRAY
-	#define COLORPIP_DARKGREEN   COLOR_DARKGREEN
-	#define COLORPIP_DARKGRED    COLOR_DARKRED
-	#define COLORPIP_DARKCYAN    COLOR_DARKCYAN
-	#define COLORPIP_DARKBLUE    COLOR_DARKBLUE
-	#define COLORPIP_BLUE        COLOR_BLUE
-	#define COLORPIP_GREEN       COLOR_GREEN
-	#define COLORPIP_RED         COLOR_RED
-	#define COLORPIP_DARKRED   	 COLOR_DARKRED
 
 	#if COLORSTYLE_RED
 		// Spectrum/waterfall colors

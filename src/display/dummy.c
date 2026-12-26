@@ -7,7 +7,6 @@
 // Без вывода изображения
 
 #include "hardware.h"
-#include "board.h"
 #include "display.h"
 
 #if LCDMODE_DUMMY

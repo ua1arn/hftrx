@@ -6,10 +6,49 @@
 //
 
 #include "hardware.h"
-#include "board.h"
+#include "formats.h"
+//#include "board.h"
 #include "bootloader.h"
 #include "formats.h"
 #include "clocks.h"
+
+__WEAK void hamradio_tick_sof(void)
+{
+
+}
+
+__WEAK void applowinitialize(void)
+{
+	TP();
+}
+__WEAK void application_initialize(void)
+{
+	TP();
+}
+__WEAK void hamradio_main_start(void)
+{
+	TP();
+}
+__WEAK void board_beep_initialize(void)
+{
+	TP();
+}
+__WEAK void board_initialize(void)
+{
+	TP();
+}
+__WEAK void lowtests(void)
+{
+	TP();
+}
+__WEAK void midtests(void)
+{
+	TP();
+}
+__WEAK void hightests(void)
+{
+	TP();
+}
 
 /* вызывается при запрещённых прерываниях. */
 void
@@ -48,18 +87,6 @@ lowinitialize(void)
 	cpu_initdone();			/* секция init (в которой лежит образ для загрузки в FPGA) больше не нужна */
 }
 
-__WEAK void applowinitialize(void)
-{
-	TP();
-}
-__WEAK void application_initialize(void)
-{
-	TP();
-}
-__WEAK void hamradio_main_start(void)
-{
-	TP();
-}
 
 /* Главная функция программы */
 int 

@@ -6,7 +6,6 @@
 // UA1ARN
 //
 #include "hardware.h"
-#include "board.h"
 
 #include "formats.h"
 #include "spi.h"

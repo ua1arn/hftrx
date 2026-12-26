@@ -8,6 +8,5 @@
 #include "hardware.h"	/* зависящие от процессора функции работы с портами */
 #include "formats.h"	// for debug prints
 
-#include "board.h"
 #include "gpio.h"
 #include "clocks.h"

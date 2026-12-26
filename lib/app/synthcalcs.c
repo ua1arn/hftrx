@@ -7,6 +7,7 @@
 
 #include "hardware.h"
 #include "formats.h"	// for debug prints
+#include "radio.h"
 #include "synthcalcs.h"
 #include "board.h"
 

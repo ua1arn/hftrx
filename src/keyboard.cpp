@@ -6,9 +6,9 @@
 //
 #include "hardware.h"	/* зависящие от процессора функции работы с портами */
 #include "keyboard.h"
-#include "buffers.h"
-#include "encoder.h"
-#include "board.h"
+//#include "buffers.h"
+//#include "encoder.h"
+//#include "board.h"
 #include "clocks.h"
 
 #include <atomic>

@@ -18,7 +18,7 @@
 #include "audio.h"
 #include "radio.h"
 #include "analog_meter.h"
-#include "gx_gradient.h"
+#include "src/display/gx_gradient.h"
 #include "fontsys.h"
 
 #include <stdio.h>

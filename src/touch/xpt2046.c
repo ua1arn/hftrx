@@ -11,11 +11,11 @@
 // SPI interface used
 
 #include "hardware.h"
-#include "board.h"
 #include "formats.h"
 
 #if defined (TSC1_TYPE) && (TSC1_TYPE == TSC_TYPE_XPT2046)
 
+#include "gpio.h"
 #include "spi.h"
 #include "touch.h"
 #include "clocks.h"

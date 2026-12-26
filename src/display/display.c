@@ -8,14 +8,50 @@
 //
 
 #include "hardware.h"
-#include "board.h"
 #include "clocks.h"
 #include "display.h"
 #include "fontsys.h"
 #include "formats.h"
 #include "spi.h"	// hardware_spi_master_send_frame
-#include "display2.h"
 #include <string.h>
+
+
+__WEAK unsigned display2_gettileradius(void)
+{
+	return 0;
+}
+/* состояние для мерцающих индикаторов на дисплее - 50% активен */
+__WEAK uint_fast8_t hamradio_get_blinkphase50(void)
+{
+	return 1;
+}
+
+__WEAK uint_fast8_t hamradio_get_blinkphase75(void)
+{
+	return 1;
+}
+
+#if LCDMODE_COLORED
+static COLORPIP_T bgcolor = COLORPIP_BLACK;
+#endif /* LCDMODE_COLORED */
+
+void
+display2_setbgcolor(COLORPIP_T c)
+{
+#if LCDMODE_COLORED
+	bgcolor = c;
+#endif /* LCDMODE_COLORED */
+}
+
+COLORPIP_T
+display2_getbgcolor(void)
+{
+#if LCDMODE_COLORED
+	return bgcolor;
+#else /* LCDMODE_COLORED */
+	return COLOR_BLACK;
+#endif /* LCDMODE_COLORED */
+}
 
 #if LCDMODE_LTDC
 

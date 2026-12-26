@@ -1,7 +1,7 @@
 #ifndef ANALOG_METER_H_INCLUDED
 #define ANALOG_METER_H_INCLUDED
 
-#include "display.h"
+#include "src/display/display.h"
 #include "fontsys.h"
 
 #ifdef __cplusplus

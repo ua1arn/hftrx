@@ -4,7 +4,7 @@
 #include "audio.h"
 #include "radio.h"
 #include "analog_meter.h"
-#include "gx_gradient.h"
+#include "src/display/gx_gradient.h"
 #include "fontsys.h"
 
 /* Dial geometry for 240 x 100 px window */
@@ -357,7 +357,7 @@ display2_sm_ft857_draw(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t 
 			power_angle, (swrV + 10) / 10.f);
 }
 
-#include "gx_gradient.h"
+#include "src/display/gx_gradient.h"
 
 void draw_analog_meter(
 	const gxdrawb_t * db,
@@ -467,7 +467,7 @@ void draw_analog_meter(
 		);
 }
 
-#include "gx_gradient.h"
+#include "src/display/gx_gradient.h"
 
 void draw_mechanical_clock(
 	const gxdrawb_t * db,
@@ -667,7 +667,7 @@ display2_clock_draw(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0p
 
 	draw_mechanical_clock(db, x0pix + cx_off, y0pix + cy_off, size, hour, minute, seconds, 0);
 }
-#include "gx_gradient.h"
+#include "src/display/gx_gradient.h"
 #include "fontsys.h"
 #include <stdio.h>
 
@@ -840,7 +840,7 @@ void draw_panel_voltmeter(
 	}
 }
 
-#include "gx_gradient.h"
+#include "src/display/gx_gradient.h"
 #include "fontsys.h"
 #include <math.h>
 #include <stdio.h>

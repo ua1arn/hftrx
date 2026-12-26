@@ -1,6 +1,7 @@
 #include "hardware.h"
 #include "formats.h"
 #include "clocks.h"
+#include "gpio.h"
 
 
 static int multisectorWriteProblems(unsigned count)

@@ -22,7 +22,7 @@
 #include "clocks.h"
 
 #if WITHUSEFATFS
-	#include "fatfs/ff.h"
+	#include "src/fatfs/ff.h"
 #endif /* WITHUSEFATFS */
 #if WITHUSEFATFS
 	#include "sdcard.h"

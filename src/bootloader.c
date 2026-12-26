@@ -8,9 +8,9 @@
 
 #include "hardware.h"
 #include "bootloader.h"
-#include "board.h"
+
 #include "keyboard.h"
-#include "encoder.h"
+
 #include "clocks.h"
 
 #include "spi.h"	// bootloader_readimage definition

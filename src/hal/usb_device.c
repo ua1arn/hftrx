@@ -21,7 +21,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "hardware.h"
-#include "board.h"
+//#include "board.h"
 #include "formats.h"
 #include "gpio.h"
 #include "clocks.h"
@@ -528,6 +528,11 @@ void board_usb_deinitialize(void)
 #endif /* (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_DEVICE)) && defined (USBPHYC) */
 	//PRINTF("board_usb_deinitialize done\n");
 #endif /* WITHUSBHW */
+}
+
+__WEAK uint_fast8_t hamradio_get_ft8cn(void)
+{
+	return 0;
 }
 
 /* вызывается при разрешённых прерываниях. */

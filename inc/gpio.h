@@ -681,16 +681,6 @@ portholder_t power8(uint_fast8_t v);	// Перенос каждого бита �
 		} while (0)
 #endif
 
-#if WITHDEBUG
-	#define TP() do { \
-			static const char this_file [] = __FILE__; \
-			PRINTF(PSTR("At %d in %s - %s.\n"), __LINE__, this_file, __func__); \
-			dbg_flush(); \
-		} while (0)
-#else /* WITHDEBUG */
-	#define TP() do { } while(0)
-#endif /* WITHDEBUG */
-
 #ifdef __cplusplus
 }
 #endif /* __cplusplus */
