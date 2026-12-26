@@ -232,21 +232,6 @@ mcp3208_read(
 	uint_fast8_t * valid
 	);
 
-void board_adc_initialize(void);
-void board_usb_initialize(void);
-void board_usb_activate(void);
-void board_usb_deactivate(void);
-void board_usb_deinitialize(void);
-
-
-uint_fast8_t hardware_usbd_get_vbusnow(void);
-uint_fast8_t hardware_usbd_get_vbusbefore(void);
-
-uint_fast8_t board_get_adcinputs(void);	/* получить количество каналов АЦП, задействованных в устройстве - без MRR (mirror, cache) */
-uint_fast8_t board_get_adcch(uint_fast8_t index);	/* получить канал АЦП но индексу в таблице */
-
-void board_adc_store_data(uint_fast8_t i, adcvalholder_t v);
-
 adcvalholder_t filter_hyst(
 	adcvalholder_t * pv0, 
 	adcvalholder_t raw

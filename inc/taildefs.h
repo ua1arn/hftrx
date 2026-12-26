@@ -320,6 +320,78 @@ void InitializeIrql(IRQL_t newIRQL);
 
 	void board_dpc_initialize(void);	/* инициализация списка user-mode опросных функций */
 
+uint_fast16_t usbd_dfu_get_xfer_size(uint_fast8_t alt);
+uint_fast32_t usbd_dfu_get_area_base(uint_fast8_t alt);
+uint_fast32_t usbd_dfu_get_area_size(uint_fast8_t alt);
+
+void board_update(void);		/* вызвать эту функцию для вывода теневых значений в регистры */
+uint_fast8_t hamradio_get_ft8cn(void);
+void hamradio_tick_sof(void);
+
+typedef uint_least64_t ftw_t;	/* тип, подходящий по размерам для хранения промежуточных результатов вычислений */
+typedef uint_least64_t phase_t;
+
+enum
+{
+	BOARD_CATMUX_USBCDC,
+	BOARD_CATMUX_BTSPP,
+	BOARD_CATMUX_DIN8,
+	BOARD_CATMUX_count
+};
+
+void board_set_catmux(uint_fast8_t n);	// выбор одного из каналов CAT
+uint_fast8_t board_get_catmux(void);
+enum
+{
+	ELKEY_PADDLE_NONE = 0x00,
+	ELKEY_PADDLE_DIT = 0x01,
+	ELKEY_PADDLE_DASH = 0x02,
+};
+
+void hardware_elkey_timer_initialize(void);
+void hardware_elkey_set_speed(uint_fast32_t ticksfreq);
+void hardware_elkey_ports_initialize(void); // Инициализация входов электронного ключа, входа CAT_DTR
+void hardware_ptt_port_initialize(void);	// Инициализация входа PTT, входа CAT_RTS и TXDISABLE
+
+uint_fast8_t hardware_elkey_getpaddle(uint_fast8_t reverse);
+uint_fast8_t hardware_get_ptt(void);
+uint_fast8_t hardware_get_tune(void);	/* запрос от внешней аппаратуры на переход в режим TUNE */
+uint_fast8_t hardware_get_txdisable(void);
+void board_keybeep_enable(uint_fast8_t state);
+
+#define MENUNONVRAM ((nvramaddress_t) ~ 0)		// такой адрес, что не соответствует ни одному настраиваемому параметру.
+
+void save_i32(nvramaddress_t addr, uint_fast32_t v);	/* сохранение по указанному индексу в FRAM одного 32-битного слова */
+uint_fast32_t restore_i32(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 32-битного слова */
+void save_i24(nvramaddress_t addr, uint_fast32_t v);	/* сохранение по указанному индексу в FRAM одного 24-битного слова */
+uint_fast32_t restore_i24(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 24-битного слова */
+void save_i16(nvramaddress_t addr, uint_fast16_t v); /* сохранение по указанному индексу в FRAM одного 16-битного слова */
+uint_fast16_t restore_i16(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 16-битного слова */
+void save_i8(nvramaddress_t addr, uint_fast8_t v); /* сохранение по указанному индексу в FRAM одного байта */
+uint_fast8_t restore_i8(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного байта */
+
+void nvram_write(nvramaddress_t addr, const uint8_t * data, unsigned len);
+void nvram_read(nvramaddress_t addr, uint8_t * data, unsigned len);
+
+uint_fast8_t hardware_usbd_get_vbusnow(void);
+uint_fast8_t hardware_usbd_get_vbusbefore(void);
+
+uint_fast8_t board_get_adcinputs(void);	/* получить количество каналов АЦП, задействованных в устройстве - без MRR (mirror, cache) */
+uint_fast8_t board_get_adcch(uint_fast8_t index);	/* получить канал АЦП но индексу в таблице */
+
+void board_adc_initialize(void);
+void board_usb_initialize(void);
+void board_usb_activate(void);
+void board_usb_deactivate(void);
+void board_usb_deinitialize(void);
+
+
+void board_adc_store_data(uint_fast8_t i, adcvalholder_t v);
+
+#ifdef __cplusplus
+}
+#endif /* __cplusplus */
+
 #if CPUSTYLE_R7S721
 	#define RAMFUNC_NONILINE // __attribute__((__section__(".ramfunc"), noinline))
 	#define RAMFUNC			 // __attribute__((__section__(".ramfunc")))
@@ -667,40 +739,9 @@ void InitializeIrql(IRQL_t newIRQL);
 #include "gui_user_ext.h"
 #endif /* WITHTOUCHGUI */
 
-#if 0
-#elif WIHSPIDFHW || WIHSPIDFSW
-	// T113-s versions
-	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "W25Q128JV"
-#else
-	#define USBD_DFU_FLASH_XFER_SIZE 4096 //512	// match to (Q)SPI FLASH MEMORY page size
-	#define USBD_DFU_FLASHNAME "SDCARD"
-#endif
-
-// Зависит от порядка устройств в const struct drvfunc * const drvfuncs []
-#if (WITHUSESDCARD || WITHUSEEMMC) && WITHUSEUSBFLASH
-	#define WITHISUF2RAWDISK_DEV 1	// device для FatFS diskio, используемый загрузчиком UF2 или DFU для записи прошивки
-	#define FATFSAUDIORECDISK_NAME "0:"	// префикс имени файла для f_open - диск используемый для хранения аудиоданных или оригиналов файлов для записи на диск загрузчика
-#elif (WITHUSESDCARD || WITHUSEEMMC) && ! WITHUSEUSBFLASH
-	#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком
-	#define WITHISUF2RAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком UF2 или DFU для записи прошивки
-	#define FATFSAUDIORECDISK_NAME "0:"	// префикс имени файла для f_open - диск используемый для хранения аудиоданных или оригиналов файлов для записи на диск загрузчика
-
-#else
-	#define FATFSBOOTDISK_NAME "0:"	// префикс имени файла для f_open - диск используемый для хранения файлов, используемый загрузчиком
-	#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком
-#endif
-
-uint_fast16_t usbd_dfu_get_xfer_size(uint_fast8_t alt);
-uint_fast32_t usbd_dfu_get_area_base(uint_fast8_t alt);
-uint_fast32_t usbd_dfu_get_area_size(uint_fast8_t alt);
-
 #if WITHUSESDCARD && WITHUSEEMMC
 #error Now eMMC and SDCARD not supported together
 #endif
-void board_update(void);		/* вызвать эту функцию для вывода теневых значений в регистры */
-uint_fast8_t hamradio_get_ft8cn(void);
-void hamradio_tick_sof(void);
 
 #define WITHLINEINGAINMIN	0		/* код управления усилением входа с линии */
 #define WITHLINEINGAINMAX	255		/* код управления усилением входа с линии */
@@ -739,53 +780,28 @@ void hamradio_tick_sof(void);
 	#define WITHUSBUACOUT	1
 #endif /* WITHUSBUAC */
 
-typedef uint_least64_t ftw_t;	/* тип, подходящий по размерам для хранения промежуточных результатов вычислений */
-typedef uint_least64_t phase_t;
+#if 0
+#elif WIHSPIDFHW || WIHSPIDFSW
+	// T113-s versions
+	#define USBD_DFU_FLASH_XFER_SIZE 256	// match to (Q)SPI FLASH MEMORY page size
+	#define USBD_DFU_FLASHNAME "W25Q128JV"
+#else
+	#define USBD_DFU_FLASH_XFER_SIZE 4096 //512	// match to (Q)SPI FLASH MEMORY page size
+	#define USBD_DFU_FLASHNAME "SDCARD"
+#endif
 
-enum
-{
-	BOARD_CATMUX_USBCDC,
-	BOARD_CATMUX_BTSPP,
-	BOARD_CATMUX_DIN8,
-	BOARD_CATMUX_count
-};
+// Зависит от порядка устройств в const struct drvfunc * const drvfuncs []
+#if (WITHUSESDCARD || WITHUSEEMMC) && WITHUSEUSBFLASH
+	#define WITHISUF2RAWDISK_DEV 1	// device для FatFS diskio, используемый загрузчиком UF2 или DFU для записи прошивки
+	#define FATFSAUDIORECDISK_NAME "0:"	// префикс имени файла для f_open - диск используемый для хранения аудиоданных или оригиналов файлов для записи на диск загрузчика
+#elif (WITHUSESDCARD || WITHUSEEMMC) && ! WITHUSEUSBFLASH
+	#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком
+	#define WITHISUF2RAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком UF2 или DFU для записи прошивки
+	#define FATFSAUDIORECDISK_NAME "0:"	// префикс имени файла для f_open - диск используемый для хранения аудиоданных или оригиналов файлов для записи на диск загрузчика
 
-void board_set_catmux(uint_fast8_t n);	// выбор одного из каналов CAT
-uint_fast8_t board_get_catmux(void);
-enum
-{
-	ELKEY_PADDLE_NONE = 0x00,
-	ELKEY_PADDLE_DIT = 0x01,
-	ELKEY_PADDLE_DASH = 0x02,
-};
-
-void hardware_elkey_timer_initialize(void);
-void hardware_elkey_set_speed(uint_fast32_t ticksfreq);
-void hardware_elkey_ports_initialize(void); // Инициализация входов электронного ключа, входа CAT_DTR
-void hardware_ptt_port_initialize(void);	// Инициализация входа PTT, входа CAT_RTS и TXDISABLE
-
-uint_fast8_t hardware_elkey_getpaddle(uint_fast8_t reverse);
-uint_fast8_t hardware_get_ptt(void);
-uint_fast8_t hardware_get_tune(void);	/* запрос от внешней аппаратуры на переход в режим TUNE */
-uint_fast8_t hardware_get_txdisable(void);
-void board_keybeep_enable(uint_fast8_t state);
-
-#define MENUNONVRAM ((nvramaddress_t) ~ 0)		// такой адрес, что не соответствует ни одному настраиваемому параметру.
-
-void save_i32(nvramaddress_t addr, uint_fast32_t v);	/* сохранение по указанному индексу в FRAM одного 32-битного слова */
-uint_fast32_t restore_i32(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 32-битного слова */
-void save_i24(nvramaddress_t addr, uint_fast32_t v);	/* сохранение по указанному индексу в FRAM одного 24-битного слова */
-uint_fast32_t restore_i24(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 24-битного слова */
-void save_i16(nvramaddress_t addr, uint_fast16_t v); /* сохранение по указанному индексу в FRAM одного 16-битного слова */
-uint_fast16_t restore_i16(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного 16-битного слова */
-void save_i8(nvramaddress_t addr, uint_fast8_t v); /* сохранение по указанному индексу в FRAM одного байта */
-uint_fast8_t restore_i8(nvramaddress_t addr); /* выборка по указанному индексу из FRAM одного байта */
-
-void nvram_write(nvramaddress_t addr, const uint8_t * data, unsigned len);
-void nvram_read(nvramaddress_t addr, uint8_t * data, unsigned len);
-
-#ifdef __cplusplus
-}
-#endif /* __cplusplus */
+#else
+	#define FATFSBOOTDISK_NAME "0:"	// префикс имени файла для f_open - диск используемый для хранения файлов, используемый загрузчиком
+	#define WITHISBOOTLOADERRAWDISK_DEV 0	// device для FatFS diskio, используемый загрузчиком
+#endif
 
 #endif /* TAILDEFS_H_INCLUDED */

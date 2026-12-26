@@ -1,6 +1,7 @@
 ifeq (1, 1)
 # custom application - ham radio transciever
-SRCDIRS += $(PRJROOT)/lib/app
+SRCDIRS += $(PRJROOT)/lib/app/src
+DINCDIR += $(PRJROOT)/lib/app/src
 DINCDIR += $(PRJROOT)/lib/app
 endif
 

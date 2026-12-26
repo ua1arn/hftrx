@@ -9,6 +9,7 @@
 #if CPUSTYLE_STM32MP1
 
 #include "clocks.h"
+#include "gpio.h"
 #include "formats.h"
 
 #ifndef HSI_VALUE
