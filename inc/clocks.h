@@ -107,6 +107,19 @@ uint_fast32_t stm32h7xx_get_spi1_2_3_freq(void);
 uint_fast32_t stm32h7xx_get_spi4_5_freq(void);
 uint_fast32_t stm32h7xx_get_adc_freq(void);
 uint_fast32_t stm32f7xx_pllq_initialize(void); // Настроить выход PLLQ на 48 МГц
+
+/* частоты, подающиеся на периферию */
+//#define	PCLK1_FREQ (CPU_FREQ / 4)	// 42 MHz PCLK1 frequency
+//#define	PCLK1_TIMERS_FREQ (CPU_FREQ / 2)	// 42 MHz PCLK1 frequency
+//#define	PCLK2_FREQ (CPU_FREQ / 4)	// 84 MHz PCLK2 frequency
+//#define	PCLK2_TIMERS_FREQ (CPU_FREQ / 2)	// 84 MHz PCLK2 frequency
+
+#define BOARD_ADC_FREQ (stm32h7xx_get_adc_freq())
+
+// See Table 8. Register boundary addresses
+#define BOARD_TIM3_FREQ 	(stm32h7xx_get_timx_freq())	// TIM2..TIM7, TIM12..TIM14, LPTIM1, : APB1 D2 bus
+#define BOARD_SYSTICK_FREQ 	(stm32h7xx_get_sys_freq() / 1)	// SysTick_Config устанавливает SysTick_CTRL_CLKSOURCE_Msk - используется частота процессора
+//#define BOARD_SYSTICK_FREQ (stm32h7xx_get_sysclk_freq() / 1)	// SysTick_Config устанавливает SysTick_CTRL_CLKSOURCE_Msk - используется частота процессора
 #endif /* CPUSTYLE_STM32H7XX */
 
 #if CPUSTYLE_STM32MP1
@@ -761,6 +774,7 @@ void sysinit_pll_initialize(int forced);	// PLL initialize
 void sysinit_perfmeter_initialize(void);	// на каждом CORE
 void sysinit_hwtimer_initialize(void);	// на каждом CORE
 void sysinit_timestamp_initialize(void);	// Один счётчик на весь чип
+portholder_t build_adc_mask(void);
 
 #ifdef __cplusplus
 }

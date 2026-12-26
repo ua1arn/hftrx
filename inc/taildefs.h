@@ -607,7 +607,7 @@ void board_adc_store_data(uint_fast8_t i, adcvalholder_t v);
 	#define RAMBIGDTCM_MDMA		__attribute__((section(".ram_d1"))) /* размещение в памяти DTCM на процессорах где её много */
 	#define RAMBIG			__attribute__((section(".ram_d1"))) /* размещение в памяти SRAM_D1 */
 	#define RAMNC //__attribute__((section(".ramnc")))
-	#define IDMA_RAM __attribute__((section(".vram")))
+	//#define IDMA_RAM __attribute__((section(".vram")))
 	#define IDMA_RAM __attribute__((section(".ram_d1")))
 
 #elif (CPUSTYLE_STM32F7XX) && WITHSDRAMHW

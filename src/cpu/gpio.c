@@ -9580,39 +9580,8 @@ arm_hardware_piok_onchangeinterrupt(portholder_t ipins, portholder_t raise, port
 
 #if CPUSTYLE_STM32MP1 || CPUSTYLE_STM32F
 /* прерывания от валколера при наличии в системе вложенных прерываний вызываются на уровне приоритета REALTINE */
-void stm32fxxx_pinirq(portholder_t pr)
+static void stm32fxxx_pinirq(portholder_t pr)
 {
-#if WITHENCODER && defined (ENCODER_BITS)
-	if ((pr & ENCODER_BITS) != 0)
-	{
-		spool_encinterrupts(& encoder1);	/* прерывание по изменению сигнала на входах от валкодера #1*/
-	}
-#endif /* WITHENCODER && defined (ENCODER_BITS) */
-#if WITHENCODER2 && defined (ENCODER2_BITS)
-	if ((pr & ENCODER2_BITS) != 0)
-	{
-		//spool_encinterrupts(& encoder2);	/* прерывание по изменению сигнала на входах от валкодера #2*/
-	}
-#endif /* WITHENCODER && ENCODER2_BITS */
-#if BOARD_GT911_INT_PIN
-	if ((pr & BOARD_GT911_INT_PIN) != 0)
-	{
-		gt911_interrupt_handler(NULL);	/* прерывание по изменению сигнала на входе от тач */
-	}
-#endif /* BOARD_GT911_INT_PIN */
-#if BOARD_STMPE811_INT_PIN
-	if ((pr & BOARD_STMPE811_INT_PIN) != 0)
-	{
-		stmpe811_interrupt_handler(NULL);	/* прерывание по изменению сигнала на входе от тач */
-	}
-#endif /* BOARD_STMPE811_INT_PIN */
-#if WITHLFM && BOARD_PPSIN_BIT
-	if ((pr & BOARD_PPSIN_BIT) != 0)
-	{
-		spool_nmeapps(NULL);	/* прерывание по изменению сигнала на входе от PPS */
-	}
-#endif /* WITHLFM && BOARD_PPSIN_BIT */
-
 	gpioX_invokeinterrupt(& einthead [EIHEAD_STM32], pr);
 }
 
