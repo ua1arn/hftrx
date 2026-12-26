@@ -1,3 +1,7 @@
+#include "hardware.h"	/* зависящие от процессора функции работы с портами */
+#include "formats.h"	/* зависящие от процессора функции работы с портами */
+
+#if WITHLWIP
 #include "tci_lwip_server-v5.h"
 
 #include <math.h>
@@ -191,3 +195,5 @@ __WEAK void trx_hw_stubs_poll_iq(void)
         (void)tci_iq_push(rx, iq, sizeof(iq));
     }
 }
+
+#endif /* WITHLWIP */
