@@ -31,20 +31,20 @@
 #if LCDMODE_LTDC
 	#if LCDMODE_LTDC_L24
 		/** Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888) */
-		#define LV_COLOR_DEPTH 24
+       #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB888
 	#elif LCDMODE_PALETTE256
 		/** Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888) */
-		#define LV_COLOR_DEPTH 8
+        #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_L8
 	#elif (LCDMODE_ARGB8888 || LCDMODE_BGRA8888)
 		/** Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888) */
-		#define LV_COLOR_DEPTH 32
+        #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_XRGB8888
 	#elif LCDMODE_RGB565
 		/** Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888) */
-		#define LV_COLOR_DEPTH 16
+        #define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565
 	#endif
 #else
 	/** Color depth: 1 (I1), 8 (L8), 16 (RGB565), 24 (RGB888), 32 (XRGB8888) */
-	#define LV_COLOR_DEPTH 16
+	#define LV_COLOR_FORMAT_DEFAULT LV_COLOR_FORMAT_RGB565
 #endif
 
 /*=========================
