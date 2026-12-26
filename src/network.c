@@ -598,6 +598,7 @@ static void audio_60ms(void * ctx)
 
 static void tci_audio(void * ctx)
 {
+	trx_hw_stubs_poll_iq();
 	trx_hw_stubs_poll_audio();	// test tone generation
 	tci_server_poll();
 }
