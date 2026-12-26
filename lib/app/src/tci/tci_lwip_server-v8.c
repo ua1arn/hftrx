@@ -122,16 +122,17 @@ static void base64_encode(const uint8_t *in, size_t in_len, char *out, size_t ou
     size_t i = 0U;
 
     while (i < in_len && o + 4U < out_size) {
-        uint32_t oct_a = in[i++];
-        uint32_t oct_b = (i < in_len) ? in[i++] : 0U;
-        uint32_t oct_c = (i < in_len) ? in[i++] : 0U;
+        size_t rem = in_len - i;
+        uint32_t oct_a = in[i];
+        uint32_t oct_b = (rem > 1U) ? in[i + 1U] : 0U;
+        uint32_t oct_c = (rem > 2U) ? in[i + 2U] : 0U;
         uint32_t triple = (oct_a << 16) | (oct_b << 8) | oct_c;
 
-        size_t pad = (i > in_len) ? (i - in_len) : 0U;
         out[o++] = tbl[(triple >> 18) & 0x3FU];
         out[o++] = tbl[(triple >> 12) & 0x3FU];
-        out[o++] = (pad >= 2U) ? '=' : tbl[(triple >> 6) & 0x3FU];
-        out[o++] = (pad >= 1U) ? '=' : tbl[triple & 0x3FU];
+        out[o++] = (rem > 1U) ? tbl[(triple >> 6) & 0x3FU] : '=';
+        out[o++] = (rem > 2U) ? tbl[triple & 0x3FU] : '=';
+        i += (rem >= 3U) ? 3U : rem;
     }
     if (out_size > 0U) {
         out[o] = '\0';
@@ -638,175 +639,357 @@ static bool parse_bool_token(const char *s, bool *out)
     return false;
 }
 
+static bool parse_signed_i32_arg(const char *args, unsigned *out_rx, int32_t *out_val, int *out_count)
+{
+    char *end = NULL;
+    unsigned long rx = strtoul(args, &end, 10);
+    if (end == args) {
+        *out_count = 0;
+        return false;
+    }
+    *out_rx = (unsigned)rx;
+
+    while (*end == ' ' || *end == '\t') {
+        ++end;
+    }
+    if (*end == '\0') {
+        *out_count = 1;
+        return true;
+    }
+    if (*end != ',') {
+        *out_count = 0;
+        return false;
+    }
+
+    const char *val_str = end + 1;
+    char *val_end = NULL;
+    long val = strtol(val_str, &val_end, 10);
+    if (val_end == val_str) {
+        *out_count = 0;
+        return false;
+    }
+    *out_val = (int32_t)val;
+    *out_count = 2;
+    return true;
+}
+
 static void tci_handle_command(tci_client_t *c, char *cmd)
 {
-    g_stats.commands_received++;
+	g_stats.commands_received++;
 
-    char *colon = strchr(cmd, ':');
-    char *args = NULL;
-    if (colon != NULL) {
-        *colon = '\0';
-        args = colon + 1;
-    }
+	char *colon = strchr(cmd, ':');
+	char *args = NULL;
+	if (colon != NULL)
+	{
+		*colon = '\0';
+		args = colon + 1;
+	}
 
-    char out[128];
-    bool handled = false;
+	char out[128];
+	bool handled = false;
 
-    if (strcasecmp(cmd, "AUDIO_START") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        if (sscanf(args, "%u", &rx) == 1 && rx < TCI_MAX_RX) {
-            c->audio_enabled[rx] = true;
-            trx_hw_set_audio_stream(rx, true);
-            snprintf(out, sizeof(out), "AUDIO_START:%u;", rx);
-            tci_send_text(c, out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "AUDIO_STOP") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        if (sscanf(args, "%u", &rx) == 1 && rx < TCI_MAX_RX) {
-            c->audio_enabled[rx] = false;
-            if (!tci_any_client_wants_audio(rx)) {
-                trx_hw_set_audio_stream(rx, false);
-            }
-            snprintf(out, sizeof(out), "AUDIO_STOP:%u;", rx);
-            tci_send_text(c, out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "VFO") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        unsigned vfo = 0U;
-        unsigned long long hz = 0ULL;
-        if (sscanf(args, "%u,%u,%llu", &rx, &vfo, &hz) == 3 &&
-            rx < TCI_MAX_RX && vfo < 2U) {
-            g_radio.rx[rx].vfo_hz[vfo] = (uint64_t)hz;
-            trx_hw_set_vfo(rx, vfo, (uint64_t)hz);
-            snprintf(out, sizeof(out), "VFO:%u,%u,%llu;", rx, vfo, hz);
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "MODULATION") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        char mod[16] = {0};
-        if (sscanf(args, "%u,%15s", &rx, mod) == 2 && rx < TCI_MAX_RX) {
-            memcpy(g_radio.rx[rx].mod, mod, sizeof(g_radio.rx[rx].mod));
-            g_radio.rx[rx].mod[sizeof(g_radio.rx[rx].mod) - 1U] = '\0';
-            trx_hw_set_mod(rx, g_radio.rx[rx].mod);
-            snprintf(out, sizeof(out), "MODULATION:%u,%s;", rx, g_radio.rx[rx].mod);
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "RX_FILTER_BAND") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        long low_hz = 0L;
-        long high_hz = 0L;
-        if (sscanf(args, "%u,%ld,%ld", &rx, &low_hz, &high_hz) == 3 && rx < TCI_MAX_RX) {
-            g_radio.rx[rx].filter_low_hz = (int32_t)low_hz;
-            g_radio.rx[rx].filter_high_hz = (int32_t)high_hz;
-            trx_hw_set_rx_filter(rx, (int32_t)low_hz, (int32_t)high_hz);
-            snprintf(out, sizeof(out), "RX_FILTER_BAND:%u,%ld,%ld;", rx, low_hz, high_hz);
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "RIT_ENABLE") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        char flag[8] = {0};
-        bool enable = false;
-        if (sscanf(args, "%u,%7s", &rx, flag) == 2 &&
-            rx < TCI_MAX_RX && parse_bool_token(flag, &enable)) {
-            g_radio.rx[rx].rit_enable = enable;
-            trx_hw_set_rit_enable(rx, enable);
-            snprintf(out, sizeof(out), "RIT_ENABLE:%u,%s;", rx, enable ? "true" : "false");
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "RIT_OFFSET") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        long offset_hz = 0L;
-        if (sscanf(args, "%u,%ld", &rx, &offset_hz) == 2 && rx < TCI_MAX_RX) {
-            g_radio.rx[rx].rit_offset_hz = (int32_t)offset_hz;
-            trx_hw_set_rit_offset(rx, (int32_t)offset_hz);
-            snprintf(out, sizeof(out), "RIT_OFFSET:%u,%ld;", rx, offset_hz);
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "XIT_ENABLE") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        char flag[8] = {0};
-        bool enable = false;
-        if (sscanf(args, "%u,%7s", &rx, flag) == 2 &&
-            rx < TCI_MAX_RX && parse_bool_token(flag, &enable)) {
-            g_radio.rx[rx].xit_enable = enable;
-            trx_hw_set_xit_enable(rx, enable);
-            snprintf(out, sizeof(out), "XIT_ENABLE:%u,%s;", rx, enable ? "true" : "false");
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "XIT_OFFSET") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        long offset_hz = 0L;
-        if (sscanf(args, "%u,%ld", &rx, &offset_hz) == 2 && rx < TCI_MAX_RX) {
-            g_radio.rx[rx].xit_offset_hz = (int32_t)offset_hz;
-            trx_hw_set_xit_offset(rx, (int32_t)offset_hz);
-            snprintf(out, sizeof(out), "XIT_OFFSET:%u,%ld;", rx, offset_hz);
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "SPLIT_ENABLE") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        char flag[8] = {0};
-        bool enable = false;
-        if (sscanf(args, "%u,%7s", &rx, flag) == 2 &&
-            rx < TCI_MAX_RX && parse_bool_token(flag, &enable)) {
-            g_radio.rx[rx].split_enable = enable;
-            trx_hw_set_split_enable(rx, enable);
-            snprintf(out, sizeof(out), "SPLIT_ENABLE:%u,%s;", rx, enable ? "true" : "false");
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "DRIVE") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        unsigned pct = 0U;
-        if (sscanf(args, "%u,%u", &rx, &pct) == 2 && rx < TCI_MAX_RX) {
-            if (pct > 100U) {
-                pct = 100U;
-            }
-            g_radio.rx[rx].drive_pct = pct;
-            trx_hw_set_drive(rx, pct);
-            snprintf(out, sizeof(out), "DRIVE:%u,%u;", rx, pct);
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "TUNE") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        char flag[8] = {0};
-        bool on = false;
-        if (sscanf(args, "%u,%7s", &rx, flag) == 2 &&
-            rx < TCI_MAX_RX && parse_bool_token(flag, &on)) {
-            g_radio.rx[rx].tune_on = on;
-            trx_hw_set_tune(rx, on);
-            snprintf(out, sizeof(out), "TUNE:%u,%s;", rx, on ? "true" : "false");
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    } else if (strcasecmp(cmd, "TRX") == 0 && args != NULL) {
-        unsigned rx = 0U;
-        char flag[8] = {0};
-        bool on = false;
-        if (sscanf(args, "%u,%7s", &rx, flag) == 2 &&
-            rx < TCI_MAX_RX && parse_bool_token(flag, &on)) {
-            g_radio.rx[rx].tx_on = on;
-            trx_hw_set_ptt(rx, on);
-            snprintf(out, sizeof(out), "TRX:%u,%s;", rx, on ? "true" : "false");
-            tci_broadcast_text(out);
-            handled = true;
-        }
-    }
-
-    if (handled) {
-        g_stats.commands_handled++;
-    } else {
-        g_stats.commands_unknown++;
-    }
+	if (strcasecmp(cmd, "AUDIO_START") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		if (sscanf(args, "%u", &rx) == 1 && rx < TCI_MAX_RX)
+		{
+			c->audio_enabled[rx] = true;
+			trx_hw_set_audio_stream(rx, true);
+			snprintf(out, sizeof(out), "AUDIO_START:%u;", rx);
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "AUDIO_STOP") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		if (sscanf(args, "%u", &rx) == 1 && rx < TCI_MAX_RX)
+		{
+			c->audio_enabled[rx] = false;
+			if (!tci_any_client_wants_audio(rx))
+			{
+				trx_hw_set_audio_stream(rx, false);
+			}
+			snprintf(out, sizeof(out), "AUDIO_STOP:%u;", rx);
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "VFO") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		unsigned vfo = 0U;
+		unsigned long long hz = 0ULL;
+		int n = sscanf(args, "%u,%u,%llu", &rx, &vfo, &hz);
+		if (n == 3 && rx < TCI_MAX_RX && vfo < 2U)
+		{
+			g_radio.rx[rx].vfo_hz[vfo] = (uint64_t) hz;
+			trx_hw_set_vfo(rx, vfo, (uint64_t) hz);
+			snprintf(out, sizeof(out), "VFO:%u,%u,%llu;", rx, vfo, hz);
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 2 && rx < TCI_MAX_RX && vfo < 2U)
+		{
+			snprintf(out, sizeof(out), "VFO:%u,%u,%llu;", rx, vfo,
+					(unsigned long long) g_radio.rx[rx].vfo_hz[vfo]);
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "MODULATION") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		char mod[16] =
+		{ 0 };
+		int n = sscanf(args, "%u,%15s", &rx, mod);
+		if (n == 2 && rx < TCI_MAX_RX)
+		{
+			memcpy(g_radio.rx[rx].mod, mod, sizeof(g_radio.rx[rx].mod));
+			g_radio.rx[rx].mod[sizeof(g_radio.rx[rx].mod) - 1U] = '\0';
+			trx_hw_set_mod(rx, g_radio.rx[rx].mod);
+			snprintf(out, sizeof(out), "MODULATION:%u,%s;", rx,
+					g_radio.rx[rx].mod);
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 1 && rx < TCI_MAX_RX)
+		{
+			snprintf(out, sizeof(out), "MODULATION:%u,%s;", rx,
+					g_radio.rx[rx].mod);
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "RX_FILTER_BAND") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		long low_hz = 0L;
+		long high_hz = 0L;
+		int n = sscanf(args, "%u,%ld,%ld", &rx, &low_hz, &high_hz);
+		if (n == 3 && rx < TCI_MAX_RX)
+		{
+			g_radio.rx[rx].filter_low_hz = (int32_t) low_hz;
+			g_radio.rx[rx].filter_high_hz = (int32_t) high_hz;
+			trx_hw_set_rx_filter(rx, (int32_t) low_hz, (int32_t) high_hz);
+			snprintf(out, sizeof(out), "RX_FILTER_BAND:%u,%ld,%ld;", rx, low_hz,
+					high_hz);
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 1 && rx < TCI_MAX_RX)
+		{
+			snprintf(out, sizeof(out), "RX_FILTER_BAND:%u,%ld,%ld;", rx,
+					(long) g_radio.rx[rx].filter_low_hz,
+					(long) g_radio.rx[rx].filter_high_hz);
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "RIT_ENABLE") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		char flag[8] =
+		{ 0 };
+		bool enable = false;
+		int n = sscanf(args, "%u,%7s", &rx, flag);
+		if (n == 2 && rx < TCI_MAX_RX && parse_bool_token(flag, &enable))
+		{
+			g_radio.rx[rx].rit_enable = enable;
+			trx_hw_set_rit_enable(rx, enable);
+			snprintf(out, sizeof(out), "RIT_ENABLE:%u,%s;", rx,
+					enable ? "true" : "false");
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 1 && rx < TCI_MAX_RX)
+		{
+			snprintf(out, sizeof(out), "RIT_ENABLE:%u,%s;", rx,
+					g_radio.rx[rx].rit_enable ? "true" : "false");
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "RIT_OFFSET") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		int32_t offset_hz = 0;
+		int n = 0;
+		if (parse_signed_i32_arg(args, &rx, &offset_hz, &n) && rx < TCI_MAX_RX)
+		{
+			if (n == 2)
+			{
+				g_radio.rx[rx].rit_offset_hz = offset_hz;
+				trx_hw_set_rit_offset(rx, offset_hz);
+				snprintf(out, sizeof(out), "RIT_OFFSET:%u,%ld;", rx,
+						(long) offset_hz);
+				tci_broadcast_text(out);
+				handled = true;
+			}
+			else if (n == 1)
+			{
+				snprintf(out, sizeof(out), "RIT_OFFSET:%u,%ld;", rx,
+						(long) g_radio.rx[rx].rit_offset_hz);
+				tci_send_text(c, out);
+				handled = true;
+			}
+		}
+	}
+	else if (strcasecmp(cmd, "XIT_ENABLE") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		char flag[8] =
+		{ 0 };
+		bool enable = false;
+		int n = sscanf(args, "%u,%7s", &rx, flag);
+		if (n == 2 && rx < TCI_MAX_RX && parse_bool_token(flag, &enable))
+		{
+			g_radio.rx[rx].xit_enable = enable;
+			trx_hw_set_xit_enable(rx, enable);
+			snprintf(out, sizeof(out), "XIT_ENABLE:%u,%s;", rx,
+					enable ? "true" : "false");
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 1 && rx < TCI_MAX_RX)
+		{
+			snprintf(out, sizeof(out), "XIT_ENABLE:%u,%s;", rx,
+					g_radio.rx[rx].xit_enable ? "true" : "false");
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "XIT_OFFSET") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		int32_t offset_hz = 0;
+		int n = 0;
+		if (parse_signed_i32_arg(args, &rx, &offset_hz, &n) && rx < TCI_MAX_RX)
+		{
+			if (n == 2)
+			{
+				g_radio.rx[rx].xit_offset_hz = offset_hz;
+				trx_hw_set_xit_offset(rx, offset_hz);
+				snprintf(out, sizeof(out), "XIT_OFFSET:%u,%ld;", rx,
+						(long) offset_hz);
+				tci_broadcast_text(out);
+				handled = true;
+			}
+			else if (n == 1)
+			{
+				snprintf(out, sizeof(out), "XIT_OFFSET:%u,%ld;", rx,
+						(long) g_radio.rx[rx].xit_offset_hz);
+				tci_send_text(c, out);
+				handled = true;
+			}
+		}
+	}
+	else if (strcasecmp(cmd, "SPLIT_ENABLE") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		char flag[8] =
+		{ 0 };
+		bool enable = false;
+		int n = sscanf(args, "%u,%7s", &rx, flag);
+		if (n == 2 && rx < TCI_MAX_RX && parse_bool_token(flag, &enable))
+		{
+			g_radio.rx[rx].split_enable = enable;
+			trx_hw_set_split_enable(rx, enable);
+			snprintf(out, sizeof(out), "SPLIT_ENABLE:%u,%s;", rx,
+					enable ? "true" : "false");
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 1 && rx < TCI_MAX_RX)
+		{
+			snprintf(out, sizeof(out), "SPLIT_ENABLE:%u,%s;", rx,
+					g_radio.rx[rx].split_enable ? "true" : "false");
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "DRIVE") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		unsigned pct = 0U;
+		int n = sscanf(args, "%u,%u", &rx, &pct);
+		if (n == 2 && rx < TCI_MAX_RX)
+		{
+			if (pct > 100U)
+			{
+				pct = 100U;
+			}
+			g_radio.rx[rx].drive_pct = pct;
+			trx_hw_set_drive(rx, pct);
+			snprintf(out, sizeof(out), "DRIVE:%u,%u;", rx, pct);
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 1 && rx < TCI_MAX_RX)
+		{
+			snprintf(out, sizeof(out), "DRIVE:%u,%u;", rx,
+					g_radio.rx[rx].drive_pct);
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "TUNE") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		char flag[8] =
+		{ 0 };
+		bool on = false;
+		int n = sscanf(args, "%u,%7s", &rx, flag);
+		if (n == 2 && rx < TCI_MAX_RX && parse_bool_token(flag, &on))
+		{
+			g_radio.rx[rx].tune_on = on;
+			trx_hw_set_tune(rx, on);
+			snprintf(out, sizeof(out), "TUNE:%u,%s;", rx,
+					on ? "true" : "false");
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 1 && rx < TCI_MAX_RX)
+		{
+			snprintf(out, sizeof(out), "TUNE:%u,%s;", rx,
+					g_radio.rx[rx].tune_on ? "true" : "false");
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "TRX") == 0 && args != NULL)
+	{
+		unsigned rx = 0U;
+		char flag[8] =
+		{ 0 };
+		bool on = false;
+		int n = sscanf(args, "%u,%7s", &rx, flag);
+		if (n == 2 && rx < TCI_MAX_RX && parse_bool_token(flag, &on))
+		{
+			g_radio.rx[rx].tx_on = on;
+			trx_hw_set_ptt(rx, on);
+			snprintf(out, sizeof(out), "TRX:%u,%s;", rx, on ? "true" : "false");
+			tci_broadcast_text(out);
+			handled = true;
+		}
+		else if (n == 1 && rx < TCI_MAX_RX)
+		{
+			snprintf(out, sizeof(out), "TRX:%u,%s;", rx,
+					g_radio.rx[rx].tx_on ? "true" : "false");
+			tci_send_text(c, out);
+			handled = true;
+		}
+	}
+	if (handled)
+	{
+		g_stats.commands_handled++;
+	}
+	else
+	{
+		g_stats.commands_unknown++;
+		PRINTF("tci_handle_command: unknown '%s' args='%s'\n", cmd,
+				(args != NULL) ? args : "");
+	}
 }
 
 static void tci_feed_text_byte(tci_client_t *c, uint8_t byte)
