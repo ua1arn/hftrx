@@ -4,9 +4,6 @@
 [submodule "CMSIS-DSP"]
 	path = CMSIS-DSP
 	url = https://github.com/ARM-software/CMSIS-DSP.git
-[submodule "lvgl"]
-	path = lvgl
-	url = https://github.com/lvgl/lvgl.git
 [submodule "lib/litehtml"]
 	path = lib/litehtml
 	url = https://github.com/litehtml/litehtml.git
@@ -20,3 +17,6 @@
 	path = lib/simple-gui
 	url = https://github.com/RA4ASN/Simple-GUI.git
 	branch = version-1-old
+[submodule "lib/lvgl"]
+	path = lib/lvgl
+	url = https://github.com/lvgl/lvgl.git
