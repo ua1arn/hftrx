@@ -105,8 +105,9 @@ void trx_hw_set_tune(uint32_t rx, bool tune_on);
 void trx_hw_set_ptt(uint32_t rx, bool tx_on);
 void trx_hw_set_audio_stream(uint32_t rx, bool enable);
 
-/* Optional stub test tone poll helper (call before tci_server_poll()) */
+/* Optional stub test tone poll helpers (call before tci_server_poll()) */
 void trx_hw_stubs_poll_audio(void);
+void trx_hw_stubs_poll_iq(void);
 
 /* Radio-initiated state notifications (call from the LwIP main loop context) */
 void tci_notify_vfo(uint32_t rx, uint32_t vfo_idx, uint64_t freq_hz);
@@ -121,10 +122,12 @@ void tci_notify_xit_offset(uint32_t rx, int32_t offset_hz);
 void tci_notify_drive(uint32_t rx, uint32_t drive_pct);
 void tci_notify_tune(uint32_t rx, bool tune_on);
 void tci_notify_rx_filter(uint32_t rx, int32_t low_hz, int32_t high_hz);
-/* IQ stream hardware hooks and producer API */
+
+/* IQ stream hardware hooks and producer API (radio DMA/DSP -> server, single-producer safe) */
 void   trx_hw_set_iq_stream(uint32_t rx, bool enable);
 void   trx_hw_set_iq_samplerate(uint32_t sample_rate_hz);
 size_t tci_iq_push(uint32_t rx, const void *iq_bytes, size_t len);
+size_t tci_iq_available(uint32_t rx);
 
 #ifdef __cplusplus
 }

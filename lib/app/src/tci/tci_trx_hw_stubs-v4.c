@@ -6,12 +6,19 @@
 #define M_PI 3.14159265358979323846
 #endif
 
-#define TCI_STUB_TONE_FREQ_HZ   1000.0f
-#define TCI_STUB_TONE_AMPLITUDE 0.25f
+#define TCI_STUB_TONE_FREQ_HZ    1000.0f
+#define TCI_STUB_TONE_AMPLITUDE  0.25f
+#define TCI_STUB_IQ_TONE_FREQ_HZ 12000.0f
+#define TCI_STUB_IQ_AMPLITUDE    0.25f
 
 /* Per-receiver state for the optional 1 kHz RX audio test tone generator */
 static bool     g_stub_audio_en[TCI_MAX_RX];
 static uint32_t g_stub_sample_idx[TCI_MAX_RX];
+
+/* Per-receiver state for the optional complex IQ test tone generator */
+static bool     g_stub_iq_en[TCI_MAX_RX];
+static uint32_t g_stub_iq_rate = 96000U;
+static uint32_t g_stub_iq_idx[TCI_MAX_RX];
 
 /* Weak default stubs for transceiver hardware hooks.
  * Override any symbol with a strong definition in application code.
@@ -129,11 +136,58 @@ __WEAK void trx_hw_stubs_poll_audio(void)
     }
 }
 
-__WEAK void   trx_hw_set_iq_stream(uint32_t rx, bool enable)
+__WEAK void trx_hw_set_iq_stream(uint32_t rx, bool enable)
 {
-
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    g_stub_iq_en[rx] = enable;
+    if (!enable) {
+        g_stub_iq_idx[rx] = 0U;
+    }
 }
-__WEAK void   trx_hw_set_iq_samplerate(uint32_t sample_rate_hz)
-{
 
+__WEAK void trx_hw_set_iq_samplerate(uint32_t sample_rate_hz)
+{
+    if (sample_rate_hz == 0U) {
+        return;
+    }
+    g_stub_iq_rate = sample_rate_hz;
+    for (uint32_t rx = 0U; rx < TCI_MAX_RX; ++rx) {
+        g_stub_iq_idx[rx] = 0U;
+    }
+}
+
+/* Call from the main loop right before tci_server_poll() when testing IQ without DMA/DSP.
+ * Feeds interleaved float32 complex tone blocks (I = cos, Q = sin) into tci_iq_push().
+ */
+__WEAK void trx_hw_stubs_poll_iq(void)
+{
+    static float iq[TCI_IQ_BLOCK_PAIRS * 2U];
+    const uint32_t rate = (g_stub_iq_rate != 0U) ? g_stub_iq_rate : 96000U;
+    const float phase_step =
+        (float)(2.0 * M_PI * (double)TCI_STUB_IQ_TONE_FREQ_HZ / (double)rate);
+
+    for (uint32_t rx = 0U; rx < TCI_MAX_RX; ++rx) {
+        if (!g_stub_iq_en[rx]) {
+            continue;
+        }
+        if (tci_iq_available(rx) >= TCI_IQ_BLOCK_BYTES) {
+            continue;
+        }
+
+        uint32_t idx = g_stub_iq_idx[rx];
+        for (uint32_t i = 0U; i < TCI_IQ_BLOCK_PAIRS; ++i) {
+            float phase = phase_step * (float)idx;
+            iq[i * 2U]      = TCI_STUB_IQ_AMPLITUDE * cosf(phase);
+            iq[i * 2U + 1U] = TCI_STUB_IQ_AMPLITUDE * sinf(phase);
+            idx++;
+            if (idx >= rate) {
+                idx -= rate;
+            }
+        }
+        g_stub_iq_idx[rx] = idx;
+
+        (void)tci_iq_push(rx, iq, sizeof(iq));
+    }
 }
