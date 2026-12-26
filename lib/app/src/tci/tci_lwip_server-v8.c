@@ -1322,3 +1322,218 @@ err_t tci_server_init(void)
     tcp_accept(listen_pcb, tci_on_accept);
     return ERR_OK;
 }
+void tci_notify_vfo(uint32_t rx, uint32_t vfo_idx, uint64_t freq_hz)
+{
+    if (rx >= TCI_MAX_RX || vfo_idx >= 2U) {
+        return;
+    }
+    if (g_radio.rx[rx].vfo_hz[vfo_idx] == freq_hz) {
+        return;
+    }
+
+    g_radio.rx[rx].vfo_hz[vfo_idx] = freq_hz;
+
+    char out[128];
+    snprintf(out, sizeof(out), "VFO:%u,%u,%llu;",
+             (unsigned)rx,
+             (unsigned)vfo_idx,
+             (unsigned long long)freq_hz);
+    tci_broadcast_text(out);
+}
+
+void tci_notify_mod(uint32_t rx, const char *mod)
+{
+    if (rx >= TCI_MAX_RX || mod == NULL || mod[0] == '\0') {
+        return;
+    }
+
+    char clean_mod[sizeof(g_radio.rx[rx].mod)];
+    memset(clean_mod, 0, sizeof(clean_mod));
+    size_t len = strnlen(mod, sizeof(clean_mod) - 1U);
+    memcpy(clean_mod, mod, len);
+
+    if (strcasecmp(g_radio.rx[rx].mod, clean_mod) == 0) {
+        return;
+    }
+
+    memcpy(g_radio.rx[rx].mod, clean_mod, sizeof(g_radio.rx[rx].mod));
+    g_radio.rx[rx].mod[sizeof(g_radio.rx[rx].mod) - 1U] = '\0';
+
+    char out[128];
+    snprintf(out, sizeof(out), "MODULATION:%u,%s;",
+             (unsigned)rx,
+             g_radio.rx[rx].mod);
+    tci_broadcast_text(out);
+}
+
+void tci_notify_ptt(uint32_t rx, bool tx_on)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (g_radio.rx[rx].tx_on == tx_on) {
+        return;
+    }
+
+    g_radio.rx[rx].tx_on = tx_on;
+
+    char out[64];
+    snprintf(out, sizeof(out), "TRX:%u,%s;",
+             (unsigned)rx,
+             tx_on ? "true" : "false");
+    tci_broadcast_text(out);
+}
+
+void tci_notify_split(uint32_t rx, bool enable)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (g_radio.rx[rx].split_enable == enable) {
+        return;
+    }
+
+    g_radio.rx[rx].split_enable = enable;
+
+    char out[64];
+    snprintf(out, sizeof(out), "SPLIT_ENABLE:%u,%s;",
+             (unsigned)rx,
+             enable ? "true" : "false");
+    tci_broadcast_text(out);
+}
+void tci_notify_rit_enable(uint32_t rx, bool enable)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (g_radio.rx[rx].rit_enable == enable) {
+        return;
+    }
+
+    g_radio.rx[rx].rit_enable = enable;
+
+    char out[64];
+    snprintf(out, sizeof(out), "RIT_ENABLE:%u,%s;",
+             (unsigned)rx,
+             enable ? "true" : "false");
+    tci_broadcast_text(out);
+}
+
+void tci_notify_rit_offset(uint32_t rx, int32_t offset_hz)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (g_radio.rx[rx].rit_offset_hz == offset_hz) {
+        return;
+    }
+
+    g_radio.rx[rx].rit_offset_hz = offset_hz;
+
+    char out[64];
+    snprintf(out, sizeof(out), "RIT_OFFSET:%u,%ld;",
+             (unsigned)rx,
+             (long)offset_hz);
+    tci_broadcast_text(out);
+}
+
+void tci_notify_xit_enable(uint32_t rx, bool enable)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (g_radio.rx[rx].xit_enable == enable) {
+        return;
+    }
+
+    g_radio.rx[rx].xit_enable = enable;
+
+    char out[64];
+    snprintf(out, sizeof(out), "XIT_ENABLE:%u,%s;",
+             (unsigned)rx,
+             enable ? "true" : "false");
+    tci_broadcast_text(out);
+}
+
+void tci_notify_xit_offset(uint32_t rx, int32_t offset_hz)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (g_radio.rx[rx].xit_offset_hz == offset_hz) {
+        return;
+    }
+
+    g_radio.rx[rx].xit_offset_hz = offset_hz;
+
+    char out[64];
+    snprintf(out, sizeof(out), "XIT_OFFSET:%u,%ld;",
+             (unsigned)rx,
+             (long)offset_hz);
+    tci_broadcast_text(out);
+}
+
+void tci_notify_drive(uint32_t rx, uint32_t drive_pct)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (drive_pct > 100U) {
+        drive_pct = 100U;
+    }
+    if (g_radio.rx[rx].drive_pct == drive_pct) {
+        return;
+    }
+
+    g_radio.rx[rx].drive_pct = drive_pct;
+
+    char out[64];
+    snprintf(out, sizeof(out), "DRIVE:%u,%u;",
+             (unsigned)rx,
+             (unsigned)drive_pct);
+    tci_broadcast_text(out);
+}
+
+void tci_notify_tune(uint32_t rx, bool tune_on)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (g_radio.rx[rx].tune_on == tune_on) {
+        return;
+    }
+
+    g_radio.rx[rx].tune_on = tune_on;
+
+    char out[64];
+    snprintf(out, sizeof(out), "TUNE:%u,%s;",
+             (unsigned)rx,
+             tune_on ? "true" : "false");
+    tci_broadcast_text(out);
+}
+
+void tci_notify_rx_filter(uint32_t rx, int32_t low_hz, int32_t high_hz)
+{
+    if (rx >= TCI_MAX_RX) {
+        return;
+    }
+    if (low_hz > high_hz) {
+        int32_t tmp = low_hz;
+        low_hz = high_hz;
+        high_hz = tmp;
+    }
+    if (g_radio.rx[rx].filter_low_hz == low_hz &&
+        g_radio.rx[rx].filter_high_hz == high_hz) {
+        return;
+    }
+
+    g_radio.rx[rx].filter_low_hz = low_hz;
+    g_radio.rx[rx].filter_high_hz = high_hz;
+
+    char out[96];
+    snprintf(out, sizeof(out), "RX_FILTER_BAND:%u,%ld,%ld;",
+             (unsigned)rx,
+             (long)low_hz,
+             (long)high_hz);
+    tci_broadcast_text(out);
+}

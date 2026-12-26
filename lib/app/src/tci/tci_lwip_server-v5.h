@@ -103,6 +103,20 @@ void trx_hw_set_audio_stream(uint32_t rx, bool enable);
 /* Optional stub test tone poll helper (call before tci_server_poll()) */
 void trx_hw_stubs_poll_audio(void);
 
+/* Radio-initiated state notifications (call from the LwIP main loop context) */
+void tci_notify_vfo(uint32_t rx, uint32_t vfo_idx, uint64_t freq_hz);
+void tci_notify_mod(uint32_t rx, const char *mod);
+void tci_notify_ptt(uint32_t rx, bool tx_on);
+void tci_notify_split(uint32_t rx, bool enable);
+/* Additional radio-initiated state notifications (call from the LwIP main loop context) */
+void tci_notify_rit_enable(uint32_t rx, bool enable);
+void tci_notify_rit_offset(uint32_t rx, int32_t offset_hz);
+void tci_notify_xit_enable(uint32_t rx, bool enable);
+void tci_notify_xit_offset(uint32_t rx, int32_t offset_hz);
+void tci_notify_drive(uint32_t rx, uint32_t drive_pct);
+void tci_notify_tune(uint32_t rx, bool tune_on);
+void tci_notify_rx_filter(uint32_t rx, int32_t low_hz, int32_t high_hz);
+
 #ifdef __cplusplus
 }
 #endif
