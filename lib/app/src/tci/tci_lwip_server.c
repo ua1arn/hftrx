@@ -1,8 +1,9 @@
 /*
- * tci_lwip_server-v5.c - TCI (Transceiver Control Interface) v2.1 server
+ * tci_lwip_server-v6.c - TCI (Transceiver Control Interface) v2.1 server
  * over WebSocket (RFC 6455) using LwIP Raw API, with built-in SHA-1 + Base64,
- * streaming pbuf-to-ring-buffer unmasking for binary TX audio frames, and
- * runtime diagnostic counters.
+ * single-frame init burst with tcp_sent retry on ERR_MEM, streaming
+ * pbuf-to-ring-buffer unmasking for binary TX audio frames, and runtime
+ * diagnostic counters.
  */
 
 #include "tci_lwip_server.h"
@@ -14,9 +15,10 @@
 
 #include "lwip/tcp.h"
 
-#define WS_GUID           "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
-#define TCI_STREAM_HDR_SZ 64U
-#define TCI_TX_RING_MASK  (TCI_TX_RING_SIZE - 1U)
+#define WS_GUID            "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+#define TCI_STREAM_HDR_SZ  64U
+#define TCI_INIT_BUF_SIZE  1536U
+#define TCI_TX_RING_MASK   (TCI_TX_RING_SIZE - 1U)
 
 #if (TCI_TX_RING_SIZE & TCI_TX_RING_MASK) != 0U
 #error "TCI_TX_RING_SIZE must be a power of two"
@@ -68,6 +70,10 @@ typedef struct {
     struct tcp_pcb    *pcb;
     uint8_t            http_buf[TCI_RX_BUF_SIZE];
     size_t             http_len;
+    /* Staged single-frame init burst retried from tcp_sent if ERR_MEM occurs */
+    bool               init_pending;
+    char               init_buf[TCI_INIT_BUF_SIZE];
+    size_t             init_len;
     ws_stream_parser_t ws;
     char               cmd_buf[TCI_CMD_BUF_SIZE];
     size_t             cmd_len;
@@ -374,6 +380,7 @@ static void tci_client_close(tci_client_t *c)
     if (c->pcb != NULL) {
         tcp_arg(c->pcb, NULL);
         tcp_recv(c->pcb, NULL);
+        tcp_sent(c->pcb, NULL);
         tcp_err(c->pcb, NULL);
         tcp_poll(c->pcb, NULL, 0);
         if (tcp_close(c->pcb) != ERR_OK) {
@@ -383,6 +390,8 @@ static void tci_client_close(tci_client_t *c)
     }
     c->in_use = false;
     c->http_len = 0U;
+    c->init_pending = false;
+    c->init_len = 0U;
     c->cmd_len = 0U;
     memset(&c->ws, 0, sizeof(c->ws));
     g_stats.active_clients = count_open_clients();
@@ -422,7 +431,23 @@ static err_t ws_send_frame(tci_client_t *c, uint8_t opcode,
         return ERR_MEM;
     }
 
-    err_t err = tcp_write(c->pcb, ws_hdr, (u16_t)ws_hdr_len, TCP_WRITE_FLAG_COPY);
+    /* Coalesce WebSocket header and small payload into one tcp_write call */
+    if (body_len == 0U && (ws_hdr_len + hdr_len) <= 1600U) {
+        uint8_t combined[1600];
+        memcpy(combined, ws_hdr, ws_hdr_len);
+        if (hdr_len > 0U) {
+            memcpy(combined + ws_hdr_len, hdr, hdr_len);
+        }
+        err_t err = tcp_write(c->pcb, combined, (u16_t)(ws_hdr_len + hdr_len),
+                              TCP_WRITE_FLAG_COPY);
+        if (err == ERR_OK) {
+            tcp_output(c->pcb);
+        }
+        return err;
+    }
+
+    err_t err = tcp_write(c->pcb, ws_hdr, (u16_t)ws_hdr_len,
+                          (u16_t)(TCP_WRITE_FLAG_COPY | ((hdr_len || body_len) ? TCP_WRITE_FLAG_MORE : 0)));
     if (err == ERR_OK && hdr_len > 0U) {
         err = tcp_write(c->pcb, hdr, (u16_t)hdr_len,
                         (u16_t)(TCP_WRITE_FLAG_COPY | (body_len ? TCP_WRITE_FLAG_MORE : 0)));
@@ -480,58 +505,102 @@ err_t tci_broadcast_stream(uint32_t rx, uint32_t sample_rate, uint32_t format,
     return last;
 }
 
+/* Attempt to transmit the staged single-frame init burst; keep pending on ERR_MEM */
+static void tci_flush_init_burst(tci_client_t *c)
+{
+    if (!c || !c->in_use || !c->init_pending || c->init_len == 0U) {
+        return;
+    }
+    err_t err = ws_send_frame(c, 0x01U, c->init_buf, c->init_len, NULL, 0U);
+    if (err == ERR_OK) {
+        c->init_pending = false;
+        c->init_len = 0U;
+    }
+}
+
+/* Pack all init commands through READY; into one WebSocket text frame */
 static void tci_send_init_burst(tci_client_t *c)
 {
-    char line[128];
+    size_t off = 0U;
+    const size_t cap = sizeof(c->init_buf);
 
-    /* Send capabilities and limits before current receiver state and READY */
-    tci_send_text(c, "PROTOCOL:ExpertSDR3,2.1;");
-    tci_send_text(c, "DEVICE:HFTRX;");
-    tci_send_text(c, "RECEIVE_ONLY:false;");
-    tci_send_text(c, "TRX_COUNT:1;");
-    tci_send_text(c, "CHANNELS_COUNT:2;");
-    tci_send_text(c, "VFO_LIMITS:100000,60000000;");
-    tci_send_text(c, "IF_LIMITS:-96000,96000;");
-    tci_send_text(c, "MODULATIONS_LIST:AM,SAM,DSB,LSB,USB,CWL,CWU,NFM,DIGL,DIGU;");
-    tci_send_text(c, "IQ_SAMPLERATE:96000;");
-    tci_send_text(c, "AUDIO_SAMPLERATE:48000;");
+    int n = snprintf(
+        c->init_buf + off, cap - off,
+        "PROTOCOL:ExpertSDR3,2.1;"
+        "DEVICE:HFTRX;"
+        "RECEIVE_ONLY:false;"
+        "TRX_COUNT:1;"
+        "CHANNELS_COUNT:2;"
+        "VFO_LIMITS:100000,60000000;"
+        "IF_LIMITS:-96000,96000;"
+        "MODULATIONS_LIST:AM,SAM,DSB,LSB,USB,CWL,CWU,NFM,DIGL,DIGU;"
+        "IQ_SAMPLERATE:96000;"
+        "AUDIO_SAMPLERATE:48000;"
+    );
+    if (n > 0 && (size_t)n < (cap - off)) {
+        off += (size_t)n;
+    }
 
     for (unsigned rx = 0U; rx < TCI_MAX_RX; ++rx) {
         const tci_rx_state_t *rs = &g_radio.rx[rx];
-
-        snprintf(line, sizeof(line), "VFO:%u,0,%llu;", rx, (unsigned long long)rs->vfo_hz[0]);
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "VFO:%u,1,%llu;", rx, (unsigned long long)rs->vfo_hz[1]);
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "MODULATION:%u,%s;", rx, rs->mod);
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "RX_FILTER_BAND:%u,%ld,%ld;",
-                 rx, (long)rs->filter_low_hz, (long)rs->filter_high_hz);
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "RIT_ENABLE:%u,%s;", rx, rs->rit_enable ? "true" : "false");
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "RIT_OFFSET:%u,%ld;", rx, (long)rs->rit_offset_hz);
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "XIT_ENABLE:%u,%s;", rx, rs->xit_enable ? "true" : "false");
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "XIT_OFFSET:%u,%ld;", rx, (long)rs->xit_offset_hz);
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "SPLIT_ENABLE:%u,%s;", rx, rs->split_enable ? "true" : "false");
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "DRIVE:%u,%lu;", rx, (unsigned long)rs->drive_pct);
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "TUNE:%u,%s;", rx, rs->tune_on ? "true" : "false");
-        tci_send_text(c, line);
-        snprintf(line, sizeof(line), "TRX:%u,%s;", rx, rs->tx_on ? "true" : "false");
-        tci_send_text(c, line);
+        n = snprintf(
+            c->init_buf + off, cap - off,
+            "VFO:%u,0,%llu;"
+            "VFO:%u,1,%llu;"
+            "MODULATION:%u,%s;"
+            "RX_FILTER_BAND:%u,%ld,%ld;"
+            "RIT_ENABLE:%u,%s;"
+            "RIT_OFFSET:%u,%ld;"
+            "XIT_ENABLE:%u,%s;"
+            "XIT_OFFSET:%u,%ld;"
+            "SPLIT_ENABLE:%u,%s;"
+            "DRIVE:%u,%lu;"
+            "TUNE:%u,%s;"
+            "TRX:%u,%s;",
+            rx, (unsigned long long)rs->vfo_hz[0],
+            rx, (unsigned long long)rs->vfo_hz[1],
+            rx, rs->mod,
+            rx, (long)rs->filter_low_hz, (long)rs->filter_high_hz,
+            rx, rs->rit_enable ? "true" : "false",
+            rx, (long)rs->rit_offset_hz,
+            rx, rs->xit_enable ? "true" : "false",
+            rx, (long)rs->xit_offset_hz,
+            rx, rs->split_enable ? "true" : "false",
+            rx, (unsigned long)rs->drive_pct,
+            rx, rs->tune_on ? "true" : "false",
+            rx, rs->tx_on ? "true" : "false"
+        );
+        if (n > 0 && (size_t)n < (cap - off)) {
+            off += (size_t)n;
+        }
     }
 
-    tci_send_text(c, "READY;");
+    n = snprintf(c->init_buf + off, cap - off, "READY;");
+    if (n > 0 && (size_t)n < (cap - off)) {
+        off += (size_t)n;
+    }
+
+    c->init_len = off;
+    c->init_pending = (off > 0U);
+    tci_flush_init_burst(c);
+}
+
+static err_t tci_on_sent(void *arg, struct tcp_pcb *tpcb, u16_t len)
+{
+    (void)tpcb;
+    (void)len;
+    tci_client_t *c = (tci_client_t *)arg;
+    if (c != NULL && c->in_use && c->init_pending) {
+        tci_flush_init_burst(c);
+    }
+    return ERR_OK;
 }
 
 static void tci_handle_command(char *cmd)
 {
     g_stats.commands_received++;
+
+    PRINTF("tci_handle_command: '%s'\n", cmd);
 
     char *colon = strchr(cmd, ':');
     char *args = NULL;
@@ -966,12 +1035,14 @@ static void tci_on_err(void *arg, err_t err)
         /* LwIP has already freed the pcb before invoking the error callback */
         c->pcb = NULL;
         c->in_use = false;
+        c->init_pending = false;
         g_stats.active_clients = count_open_clients();
     }
 }
 
 static err_t tci_on_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
 {
+	TP();
     (void)arg;
     if (err != ERR_OK || newpcb == NULL) {
         return ERR_VAL;
@@ -988,6 +1059,7 @@ static err_t tci_on_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
         tcp_abort(newpcb);
         return ERR_ABRT;
     }
+	TP();
 
     memset(slot, 0, sizeof(*slot));
     slot->in_use = true;
@@ -999,6 +1071,7 @@ static err_t tci_on_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
     tcp_nagle_disable(newpcb);
     tcp_arg(newpcb, slot);
     tcp_recv(newpcb, tci_on_recv);
+    tcp_sent(newpcb, tci_on_sent);
     tcp_err(newpcb, tci_on_err);
     return ERR_OK;
 }

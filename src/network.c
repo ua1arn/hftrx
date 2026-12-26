@@ -36,6 +36,8 @@
 #include "../lib/dns-server/dnserver.h"
 #include "lwip/apps/httpd.h"
 
+#include "src/tci/tci_lwip_server.h"
+
 #include "audio.h"
 
 //#define DHCP_SERVER 1
@@ -628,6 +630,10 @@ void network_initialize(void)
 		ticker_add(& ticker);
 	}
 	if (1)
+	{
+		tci_server_init();
+	}
+	if (0)
 	{
 		//audio_server_init(8000, 2, 16);
 		ws_audio_server_init(8000, 2);
