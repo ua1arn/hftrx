@@ -1,3 +1,7 @@
+#include "hardware.h"	/* зависящие от процессора функции работы с портами */
+#include "formats.h"	/* зависящие от процессора функции работы с портами */
+
+#if WITHLWIP
 #include "tci_lwip_server-v5.h"
 
 #include <stdarg.h>
@@ -173,6 +177,15 @@ typedef struct {
 static tci_tx_ring_t       g_tx_rings[TCI_MAX_RX];
 static tci_rx_audio_ring_t g_rx_audio_rings[TCI_MAX_RX];
 static tci_server_stats_t  g_stats;
+
+typedef struct {
+    uint8_t           buf[TCI_IQ_RING_SIZE];
+    volatile uint32_t head; /* Written by DMA/DSP producer */
+    volatile uint32_t tail; /* Read by LwIP main-loop consumer */
+} tci_iq_ring_t;
+
+static tci_iq_ring_t g_iq_rings[TCI_MAX_RX];
+static uint32_t      g_iq_samplerate = 96000U;
 
 static void tci_tx_ring_write_byte(uint32_t rx, uint8_t value)
 {
@@ -603,7 +616,7 @@ static void tci_send_init_burst(tci_client_t *c)
     init_buf_append(c, "VFO_LIMITS:100000,60000000;");
     init_buf_append(c, "IF_LIMITS:-96000,96000;");
     init_buf_append(c, "MODULATIONS_LIST:AM,SAM,DSB,LSB,USB,CWL,CWU,NFM,DIGL,DIGU;");
-    init_buf_append(c, "IQ_SAMPLERATE:96000;");
+    init_buf_append(c, "IQ_SAMPLERATE:%u;", (unsigned)g_iq_samplerate);
     init_buf_append(c, "AUDIO_SAMPLERATE:%u;", TCI_AUDIO_SAMPLE_RATE);
 
     for (unsigned rx = 0U; rx < TCI_MAX_RX; ++rx) {
@@ -673,20 +686,6 @@ static bool parse_signed_i32_arg(const char *args, unsigned *out_rx, int32_t *ou
     *out_count = 2;
     return true;
 }
-#define TCI_STREAM_IQ           0U
-#define TCI_SAMPLE_FMT_FLOAT32  3U
-#define TCI_IQ_BLOCK_PAIRS      1024U
-#define TCI_IQ_BLOCK_BYTES      (TCI_IQ_BLOCK_PAIRS * 2U * sizeof(float)) /* 8192 bytes */
-#define TCI_IQ_RING_SIZE        32768U /* Must be a power of two */
-
-typedef struct {
-    uint8_t           buf[TCI_IQ_RING_SIZE];
-    volatile uint32_t head; /* Written by DMA/DSP producer */
-    volatile uint32_t tail; /* Read by LwIP main-loop consumer */
-} tci_iq_ring_t;
-
-static tci_iq_ring_t g_iq_rings[TCI_MAX_RX];
-static uint32_t      g_iq_samplerate = 96000U;
 
 static uint32_t iq_ring_available(const tci_iq_ring_t *r)
 {
@@ -1668,11 +1667,4 @@ void tci_notify_rx_filter(uint32_t rx, int32_t low_hz, int32_t high_hz)
     tci_broadcast_text(out);
 }
 
-void   trx_hw_set_iq_stream(uint32_t rx, bool enable)
-{
-
-}
-void   trx_hw_set_iq_samplerate(uint32_t sample_rate_hz)
-{
-
-}
+#endif /* WITHLWIP */

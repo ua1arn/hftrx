@@ -17,75 +17,75 @@ static uint32_t g_stub_sample_idx[TCI_MAX_RX];
  * Override any symbol with a strong definition in application code.
  */
 
-__attribute__((weak)) void trx_hw_set_vfo(uint32_t rx, uint32_t vfo_idx, uint64_t freq_hz)
+__WEAK void trx_hw_set_vfo(uint32_t rx, uint32_t vfo_idx, uint64_t freq_hz)
 {
     (void)rx;
     (void)vfo_idx;
     (void)freq_hz;
 }
 
-__attribute__((weak)) void trx_hw_set_mod(uint32_t rx, const char *mod)
+__WEAK void trx_hw_set_mod(uint32_t rx, const char *mod)
 {
     (void)rx;
     (void)mod;
 }
 
-__attribute__((weak)) void trx_hw_set_rx_filter(uint32_t rx, int32_t low_hz, int32_t high_hz)
+__WEAK void trx_hw_set_rx_filter(uint32_t rx, int32_t low_hz, int32_t high_hz)
 {
     (void)rx;
     (void)low_hz;
     (void)high_hz;
 }
 
-__attribute__((weak)) void trx_hw_set_rit_enable(uint32_t rx, bool enable)
+__WEAK void trx_hw_set_rit_enable(uint32_t rx, bool enable)
 {
     (void)rx;
     (void)enable;
 }
 
-__attribute__((weak)) void trx_hw_set_rit_offset(uint32_t rx, int32_t offset_hz)
+__WEAK void trx_hw_set_rit_offset(uint32_t rx, int32_t offset_hz)
 {
     (void)rx;
     (void)offset_hz;
 }
 
-__attribute__((weak)) void trx_hw_set_xit_enable(uint32_t rx, bool enable)
+__WEAK void trx_hw_set_xit_enable(uint32_t rx, bool enable)
 {
     (void)rx;
     (void)enable;
 }
 
-__attribute__((weak)) void trx_hw_set_xit_offset(uint32_t rx, int32_t offset_hz)
+__WEAK void trx_hw_set_xit_offset(uint32_t rx, int32_t offset_hz)
 {
     (void)rx;
     (void)offset_hz;
 }
 
-__attribute__((weak)) void trx_hw_set_split_enable(uint32_t rx, bool enable)
+__WEAK void trx_hw_set_split_enable(uint32_t rx, bool enable)
 {
     (void)rx;
     (void)enable;
 }
 
-__attribute__((weak)) void trx_hw_set_drive(uint32_t rx, uint32_t power_pct)
+__WEAK void trx_hw_set_drive(uint32_t rx, uint32_t power_pct)
 {
     (void)rx;
     (void)power_pct;
 }
 
-__attribute__((weak)) void trx_hw_set_tune(uint32_t rx, bool tune_on)
+__WEAK void trx_hw_set_tune(uint32_t rx, bool tune_on)
 {
     (void)rx;
     (void)tune_on;
 }
 
-__attribute__((weak)) void trx_hw_set_ptt(uint32_t rx, bool tx_on)
+__WEAK void trx_hw_set_ptt(uint32_t rx, bool tx_on)
 {
     (void)rx;
     (void)tx_on;
 }
 
-__attribute__((weak)) void trx_hw_set_audio_stream(uint32_t rx, bool enable)
+__WEAK void trx_hw_set_audio_stream(uint32_t rx, bool enable)
 {
     if (rx >= TCI_MAX_RX) {
         return;
@@ -99,7 +99,7 @@ __attribute__((weak)) void trx_hw_set_audio_stream(uint32_t rx, bool enable)
 /* Call from the main loop right before tci_server_poll() when testing without DMA/DSP.
  * Feeds stereo float32 1 kHz sine blocks into tci_rx_audio_push() for enabled receivers.
  */
-__attribute__((weak)) void trx_hw_stubs_poll_audio(void)
+__WEAK void trx_hw_stubs_poll_audio(void)
 {
     float pcm[TCI_AUDIO_BLOCK_FLOATS];
     const float phase_step =
@@ -127,4 +127,13 @@ __attribute__((weak)) void trx_hw_stubs_poll_audio(void)
 
         (void)tci_rx_audio_push(rx, pcm, sizeof(pcm));
     }
+}
+
+__WEAK void   trx_hw_set_iq_stream(uint32_t rx, bool enable)
+{
+
+}
+__WEAK void   trx_hw_set_iq_samplerate(uint32_t sample_rate_hz)
+{
+
 }

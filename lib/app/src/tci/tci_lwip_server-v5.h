@@ -36,6 +36,11 @@ extern "C" {
 #define TCI_STREAM_TX_AUDIO      2U
 #define TCI_STREAM_TX_CHRONO     3U
 
+#define TCI_SAMPLE_FMT_FLOAT32  3U
+#define TCI_IQ_BLOCK_PAIRS      1024U
+#define TCI_IQ_BLOCK_BYTES      (TCI_IQ_BLOCK_PAIRS * 2U * sizeof(float)) /* 8192 bytes */
+#define TCI_IQ_RING_SIZE        32768U /* Must be a power of two */
+
 /* TCI binary stream header (64 bytes, little-endian) + sample payload */
 typedef struct __attribute__((packed)) {
     uint32_t receiver;    /* receiver index (0, 1, ...) */
