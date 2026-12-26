@@ -6,6 +6,8 @@
  * diagnostic counters.
  */
 
+#include "hardware.h"
+#if WITHLWIP
 #include "tci_lwip_server.h"
 
 #include <stdio.h>
@@ -600,8 +602,6 @@ static void tci_handle_command(char *cmd)
 {
     g_stats.commands_received++;
 
-    PRINTF("tci_handle_command: '%s'\n", cmd);
-
     char *colon = strchr(cmd, ':');
     char *args = NULL;
     if (colon != NULL) {
@@ -1042,7 +1042,6 @@ static void tci_on_err(void *arg, err_t err)
 
 static err_t tci_on_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
 {
-	TP();
     (void)arg;
     if (err != ERR_OK || newpcb == NULL) {
         return ERR_VAL;
@@ -1059,7 +1058,6 @@ static err_t tci_on_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
         tcp_abort(newpcb);
         return ERR_ABRT;
     }
-	TP();
 
     memset(slot, 0, sizeof(*slot));
     slot->in_use = true;
@@ -1098,3 +1096,5 @@ err_t tci_server_init(void)
     tcp_accept(listen_pcb, tci_on_accept);
     return ERR_OK;
 }
+#endif /* WITHLWIP */
+
