@@ -1,6 +1,7 @@
 /*
- * tci_lwip_server-v2.h - Public API, stream structures, TX ring buffer config,
- * and hardware hooks for the TCI v2.1 WebSocket server over LwIP Raw API.
+ * tci_lwip_server.h - Public API, stream structures, TX ring buffer config,
+ * runtime diagnostics counters, and hardware hooks for the TCI v2.1 WebSocket
+ * server over LwIP Raw API.
  */
 
 #ifndef TCI_LWIP_SERVER_H
@@ -41,6 +42,17 @@ typedef struct __attribute__((packed)) {
     uint8_t  data[16384]; /* interleaved sample payload */
 } tci_stream_block_t;
 
+/* Runtime diagnostic statistics snapshot */
+typedef struct {
+    uint32_t active_clients;               /* currently connected WebSocket clients */
+    uint32_t commands_received;            /* total complete commands parsed (delimited by ';') */
+    uint32_t commands_handled;             /* commands matched and applied */
+    uint32_t commands_unknown;             /* unrecognized or invalid commands ignored */
+    uint32_t tx_bytes_received[TCI_MAX_RX];/* unmasked TX audio bytes written to ring */
+    uint32_t tx_ring_overflows[TCI_MAX_RX];/* overflow events (dropped bytes) per receiver */
+    uint32_t tx_bytes_dropped[TCI_MAX_RX]; /* total TX audio bytes dropped on overflow */
+} tci_server_stats_t;
+
 /* Initialize TCP listener on TCI_PORT using LwIP Raw API */
 err_t tci_server_init(void);
 
@@ -55,6 +67,12 @@ size_t tci_tx_audio_read(uint32_t rx, uint8_t *dst, size_t max_len);
 
 /* Return number of unread TX audio bytes currently queued in the ring buffer */
 size_t tci_tx_audio_available(uint32_t rx);
+
+/* Copy current runtime diagnostic counters into *out */
+void tci_server_get_stats(tci_server_stats_t *out);
+
+/* Reset cumulative counters while preserving current active_clients count */
+void tci_server_reset_stats(void);
 
 /* Compute Base64(SHA1("<client_key>258EAFA5-E914-47DA-95CA-C5AB0DC85B11")) */
 void ws_compute_accept(const char *client_key, char out_b64[32]);

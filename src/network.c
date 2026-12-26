@@ -36,6 +36,7 @@
 #include "../lib/dns-server/dnserver.h"
 #include "lwip/apps/httpd.h"
 
+#include "audio.h"
 
 //#define DHCP_SERVER 1
 //#define DNS_SERVER 1
@@ -63,6 +64,7 @@ static void init_lwip(void);
 static void init_htserv(void);
 static void init_dhserv(void);
 static void init_dnserv(void);
+
 
 #if DHCP_SERVER
 static void init_dhserv(void)
@@ -565,7 +567,6 @@ static err_t udpapperv_app_init(void)
 	return ERR_OK;
 }
 
-#include "audio.h"
 #include "lwip_flac_audio_stream/audio_server.h"
 #include "lwip_flac_audio_stream/ws_audio_server.h"
 #include "lwip_flac_audio_stream/webm_pcm_stream.h"

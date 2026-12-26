@@ -1,10 +1,11 @@
 /*
- * tci_lwip_server-v4.c - TCI (Transceiver Control Interface) v2.1 server
- * over WebSocket (RFC 6455) using LwIP Raw API, with built-in SHA-1 + Base64
- * and streaming pbuf-to-ring-buffer unmasking for binary TX audio frames.
+ * tci_lwip_server-v5.c - TCI (Transceiver Control Interface) v2.1 server
+ * over WebSocket (RFC 6455) using LwIP Raw API, with built-in SHA-1 + Base64,
+ * streaming pbuf-to-ring-buffer unmasking for binary TX audio frames, and
+ * runtime diagnostic counters.
  */
 
-#include "tci_lwip_server-v2.h"
+#include "tci_lwip_server.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -92,9 +93,10 @@ typedef struct {
     uint32_t       stream_cnt;
 } tci_radio_state_t;
 
-static tci_client_t      g_clients[TCI_MAX_CLIENTS];
-static tci_tx_ring_t     g_tx_rings[TCI_MAX_RX];
-static tci_radio_state_t g_radio = {
+static tci_client_t       g_clients[TCI_MAX_CLIENTS];
+static tci_tx_ring_t      g_tx_rings[TCI_MAX_RX];
+static tci_server_stats_t g_stats;
+static tci_radio_state_t  g_radio = {
     .rx = {
         {
             .vfo_hz         = { 14074000ULL, 14074000ULL },
@@ -128,6 +130,32 @@ static tci_radio_state_t g_radio = {
     .stream_cnt = 0U
 };
 
+static uint32_t count_open_clients(void)
+{
+    uint32_t count = 0U;
+    for (size_t i = 0U; i < TCI_MAX_CLIENTS; ++i) {
+        if (g_clients[i].in_use && g_clients[i].state == WS_STATE_OPEN) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+void tci_server_get_stats(tci_server_stats_t *out)
+{
+    if (out == NULL) {
+        return;
+    }
+    g_stats.active_clients = count_open_clients();
+    *out = g_stats;
+}
+
+void tci_server_reset_stats(void)
+{
+    memset(&g_stats, 0, sizeof(g_stats));
+    g_stats.active_clients = count_open_clients();
+}
+
 static uint32_t read_le32(const uint8_t *p)
 {
     return ((uint32_t)p[0]) |
@@ -147,10 +175,13 @@ static inline bool tx_ring_push_byte(uint32_t rx, uint8_t byte)
     uint32_t next = (head + 1U) & TCI_TX_RING_MASK;
     if (next == r->tail) {
         /* Drop newest byte on ring overflow to preserve producer lock-freedom */
+        g_stats.tx_ring_overflows[rx]++;
+        g_stats.tx_bytes_dropped[rx]++;
         return false;
     }
     r->buf[head] = byte;
     r->head = next;
+    g_stats.tx_bytes_received[rx]++;
     return true;
 }
 
@@ -354,6 +385,7 @@ static void tci_client_close(tci_client_t *c)
     c->http_len = 0U;
     c->cmd_len = 0U;
     memset(&c->ws, 0, sizeof(c->ws));
+    g_stats.active_clients = count_open_clients();
 }
 
 static err_t ws_send_frame(tci_client_t *c, uint8_t opcode,
@@ -499,6 +531,8 @@ static void tci_send_init_burst(tci_client_t *c)
 
 static void tci_handle_command(char *cmd)
 {
+    g_stats.commands_received++;
+
     char *colon = strchr(cmd, ':');
     char *args = NULL;
     if (colon != NULL) {
@@ -506,12 +540,13 @@ static void tci_handle_command(char *cmd)
         args = colon + 1;
     }
     if (args == NULL) {
-        /* Ignore query-less or unknown commands */
+        g_stats.commands_unknown++;
         return;
     }
 
     char out[128];
     unsigned rx = 0U;
+    bool handled = false;
 
     if (strcasecmp(cmd, "VFO") == 0) {
         unsigned vfo = 0U;
@@ -521,6 +556,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_vfo(rx, vfo, (uint64_t)hz);
             snprintf(out, sizeof(out), "VFO:%u,%u,%llu;", rx, vfo, hz);
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "MODULATION") == 0) {
         char mod[16] = {0};
@@ -531,6 +567,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_mod(rx, g_radio.rx[rx].mod);
             snprintf(out, sizeof(out), "MODULATION:%u,%s;", rx, g_radio.rx[rx].mod);
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "TRX") == 0) {
         char flag[8] = {0};
@@ -540,6 +577,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_ptt(rx, on);
             snprintf(out, sizeof(out), "TRX:%u,%s;", rx, on ? "true" : "false");
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "RIT_ENABLE") == 0) {
         char flag[8] = {0};
@@ -549,6 +587,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_rit_enable(rx, en);
             snprintf(out, sizeof(out), "RIT_ENABLE:%u,%s;", rx, en ? "true" : "false");
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "RIT_OFFSET") == 0) {
         long offset = 0L;
@@ -557,6 +596,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_rit_offset(rx, (int32_t)offset);
             snprintf(out, sizeof(out), "RIT_OFFSET:%u,%ld;", rx, offset);
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "XIT_ENABLE") == 0) {
         char flag[8] = {0};
@@ -566,6 +606,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_xit_enable(rx, en);
             snprintf(out, sizeof(out), "XIT_ENABLE:%u,%s;", rx, en ? "true" : "false");
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "XIT_OFFSET") == 0) {
         long offset = 0L;
@@ -574,6 +615,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_xit_offset(rx, (int32_t)offset);
             snprintf(out, sizeof(out), "XIT_OFFSET:%u,%ld;", rx, offset);
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "SPLIT_ENABLE") == 0) {
         char flag[8] = {0};
@@ -583,6 +625,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_split_enable(rx, en);
             snprintf(out, sizeof(out), "SPLIT_ENABLE:%u,%s;", rx, en ? "true" : "false");
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "DRIVE") == 0) {
         unsigned long drive = 0UL;
@@ -594,6 +637,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_drive(rx, (uint32_t)drive);
             snprintf(out, sizeof(out), "DRIVE:%u,%lu;", rx, drive);
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "TUNE") == 0) {
         char flag[8] = {0};
@@ -603,6 +647,7 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_tune(rx, en);
             snprintf(out, sizeof(out), "TUNE:%u,%s;", rx, en ? "true" : "false");
             tci_broadcast_text(out);
+            handled = true;
         }
     } else if (strcasecmp(cmd, "RX_FILTER_BAND") == 0) {
         long low_hz = 0L;
@@ -614,9 +659,16 @@ static void tci_handle_command(char *cmd)
             trx_hw_set_rx_filter_band(rx, (int32_t)low_hz, (int32_t)high_hz);
             snprintf(out, sizeof(out), "RX_FILTER_BAND:%u,%ld,%ld;", rx, low_hz, high_hz);
             tci_broadcast_text(out);
+            handled = true;
         }
     }
-    /* Ignore unknown commands per TCI specification */
+
+    if (handled) {
+        g_stats.commands_handled++;
+    } else {
+        /* Ignore unknown commands per TCI specification */
+        g_stats.commands_unknown++;
+    }
 }
 
 static void tci_feed_text_byte(tci_client_t *c, uint8_t b)
@@ -867,6 +919,7 @@ static size_t ws_try_http_upgrade(tci_client_t *c, const uint8_t *data, size_t l
     c->state = WS_STATE_OPEN;
     c->http_len = 0U;
     ws_reset_frame_parser(&c->ws);
+    g_stats.active_clients = count_open_clients();
 
     tcp_write(c->pcb, resp, (u16_t)resp_len, TCP_WRITE_FLAG_COPY);
     tcp_output(c->pcb);
@@ -913,6 +966,7 @@ static void tci_on_err(void *arg, err_t err)
         /* LwIP has already freed the pcb before invoking the error callback */
         c->pcb = NULL;
         c->in_use = false;
+        g_stats.active_clients = count_open_clients();
     }
 }
 
@@ -952,6 +1006,7 @@ static err_t tci_on_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
 err_t tci_server_init(void)
 {
     memset(g_tx_rings, 0, sizeof(g_tx_rings));
+    memset(&g_stats, 0, sizeof(g_stats));
 
     struct tcp_pcb *pcb = tcp_new_ip_type(IPADDR_TYPE_ANY);
     if (pcb == NULL) {

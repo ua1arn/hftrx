@@ -3,7 +3,7 @@
  * quick test builds before wiring up real transceiver hardware drivers.
  */
 
-#include "tci_lwip_server-v2.h"
+#include "tci_lwip_server.h"
 
 __attribute__((weak)) void trx_hw_set_vfo(uint32_t rx, uint32_t vfo_idx, uint64_t freq_hz)
 {

@@ -12,7 +12,8 @@
 #include "gpio.h"
 #include "clocks.h"
 #include "formats.h"
-
+#include "board.h"
+#include "radio.h"
 #include "lwip/opt.h"
 #include "lwip/mem.h"
 #include "lwip/memp.h"

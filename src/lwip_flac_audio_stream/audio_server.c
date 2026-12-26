@@ -1,5 +1,6 @@
 #include "hardware.h"
 #if WITHLWIP
+#include "radio.h"
 #include "clocks.h"
 
 #include "audio_server.h"
