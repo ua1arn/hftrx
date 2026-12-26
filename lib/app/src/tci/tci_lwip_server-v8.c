@@ -397,8 +397,11 @@ typedef struct
 	uint8_t ctrl_buf[128];
 	size_t ctrl_len;
 	/* Per-client stream subscriptions */
-	bool audio_enabled[TCI_MAX_RX];
-	bool iq_enabled[TCI_MAX_RX];
+    /* Per-client stream subscriptions and delivered packet counters */
+    bool            audio_enabled[TCI_MAX_RX];
+    bool            iq_enabled[TCI_MAX_RX];
+    uint32_t        audio_cnt[TCI_MAX_RX];
+    uint32_t        iq_cnt[TCI_MAX_RX];
 } tci_client_t;
 typedef struct
 {
@@ -481,28 +484,7 @@ static bool tci_any_client_wants_iq(uint32_t rx)
 	}
 	return false;
 }
-static void tci_client_close(tci_client_t *c)
-{
-	if (!c || !c->in_use)
-	{
-		return;
-	}
-	if (c->pcb != NULL)
-	{
-		tcp_arg(c->pcb, NULL);
-		tcp_recv(c->pcb, NULL);
-		tcp_sent(c->pcb, NULL);
-		tcp_err(c->pcb, NULL);
-		tcp_poll(c->pcb, NULL, 0);
-		if (tcp_close(c->pcb) != ERR_OK)
-		{
-			tcp_abort(c->pcb);
-		}
-		c->pcb = NULL;
-	}
-	memset(c, 0, sizeof(*c));
-	g_stats.active_clients = tci_count_active_clients();
-}
+
 static err_t ws_send_frame(tci_client_t *c, uint8_t opcode, const void *hdr,
 		size_t hdr_len, const void *body, size_t body_len)
 {
@@ -592,47 +574,55 @@ static void tci_broadcast_text(const char *msg)
 	}
 }
 err_t tci_broadcast_stream(uint32_t rx, uint32_t sample_rate, uint32_t format,
-		uint32_t stream_type, uint32_t channels, uint32_t sample_count,
-		const void * samples, size_t sample_bytes)
+        uint32_t stream_type, uint32_t channels, uint32_t sample_count,
+        const void *samples, size_t sample_bytes)
 {
-	uint32_t hdr[16];
-	memset(hdr, 0, sizeof(hdr));
-	hdr[0] = rx;
-	hdr[1] = sample_rate;
-	hdr[2] = format;
-	hdr[3] = 0U;
-	/* codec* /
-	hdr[4] = 0U; / crc */
-	hdr[5] = sample_count;
-	hdr[6] = stream_type;
-	hdr[7] = channels;
-	hdr[8] = g_radio.stream_cnt++;
-	err_t last = ERR_OK;
-	for (size_t i = 0U; i < TCI_MAX_CLIENTS; ++i)
-	{
-		tci_client_t *c = &g_clients[i];
-		if (!c->in_use || c->state != WS_STATE_OPEN)
-		{
-			continue;
-		}
-		if (stream_type == TCI_STREAM_RX_AUDIO
-				&& (rx >= TCI_MAX_RX || !c->audio_enabled[rx]))
-		{
-			continue;
-		}
-		if (stream_type == TCI_STREAM_IQ
-				&& (rx >= TCI_MAX_RX || !c->iq_enabled[rx]))
-		{
-			continue;
-		}
-		err_t e = ws_send_frame(c, 0x02U, hdr, sizeof(hdr), samples,
-				sample_bytes);
-		if (e != ERR_OK)
-		{
-			last = e;
-		}
-	}
-	return last;
+    uint32_t hdr[16];
+    memset(hdr, 0, sizeof(hdr));
+    hdr[0] = rx;
+    hdr[1] = sample_rate;
+    hdr[2] = format;
+    hdr[3] = 0U; /* codec */
+    hdr[4] = 0U; /* crc */
+    hdr[5] = sample_count;
+    hdr[6] = stream_type;
+    hdr[7] = channels;
+
+    err_t last = ERR_OK;
+    for (size_t i = 0U; i < TCI_MAX_CLIENTS; ++i) {
+        tci_client_t *c = &g_clients[i];
+        if (!c->in_use || c->state != WS_STATE_OPEN) {
+            continue;
+        }
+        if (stream_type == TCI_STREAM_RX_AUDIO &&
+            (rx >= TCI_MAX_RX || !c->audio_enabled[rx])) {
+            continue;
+        }
+        if (stream_type == TCI_STREAM_IQ &&
+            (rx >= TCI_MAX_RX || !c->iq_enabled[rx])) {
+            continue;
+        }
+
+        uint32_t *seq_ptr = NULL;
+        if (rx < TCI_MAX_RX) {
+            if (stream_type == TCI_STREAM_RX_AUDIO) {
+                seq_ptr = &c->audio_cnt[rx];
+            } else if (stream_type == TCI_STREAM_IQ) {
+                seq_ptr = &c->iq_cnt[rx];
+            }
+        }
+        hdr[8] = (seq_ptr != NULL) ? *seq_ptr : 0U;
+
+        err_t e = ws_send_frame(c, 0x02U, hdr, sizeof(hdr), samples, sample_bytes);
+        if (e == ERR_OK) {
+            if (seq_ptr != NULL) {
+                (*seq_ptr)++;
+            }
+        } else {
+            last = e;
+        }
+    }
+    return last;
 }
 /* Call from tci_server_poll() in the LwIP main loop context */
 static void tci_poll_iq_streams(void)
@@ -1218,6 +1208,50 @@ static void tci_handle_command(tci_client_t *c, char *cmd)
 				(args != NULL) ? args : "");
 	}
 }
+static void tci_client_release(tci_client_t *c)
+{
+    if (c == NULL || !c->in_use) {
+        return;
+    }
+
+    bool had_audio[TCI_MAX_RX];
+    bool had_iq[TCI_MAX_RX];
+    for (uint32_t rx = 0U; rx < TCI_MAX_RX; ++rx) {
+        had_audio[rx] = c->audio_enabled[rx];
+        had_iq[rx]    = c->iq_enabled[rx];
+    }
+
+    memset(c, 0, sizeof(*c));
+    g_stats.active_clients = tci_count_active_clients();
+
+    for (uint32_t rx = 0U; rx < TCI_MAX_RX; ++rx) {
+        if (had_audio[rx] && !tci_any_client_wants_audio(rx)) {
+            trx_hw_set_audio_stream(rx, false);
+        }
+        if (had_iq[rx] && !tci_any_client_wants_iq(rx)) {
+            trx_hw_set_iq_stream(rx, false);
+        }
+    }
+}
+
+static void tci_client_close(tci_client_t *c)
+{
+    if (!c || !c->in_use) {
+        return;
+    }
+    if (c->pcb != NULL) {
+        tcp_arg(c->pcb, NULL);
+        tcp_recv(c->pcb, NULL);
+        tcp_sent(c->pcb, NULL);
+        tcp_err(c->pcb, NULL);
+        tcp_poll(c->pcb, NULL, 0);
+        if (tcp_close(c->pcb) != ERR_OK) {
+            tcp_abort(c->pcb);
+        }
+        c->pcb = NULL;
+    }
+    tci_client_release(c);
+}
 static void tci_feed_text_byte(tci_client_t *c, uint8_t byte)
 {
 	char ch = (char) byte;
@@ -1555,16 +1589,18 @@ static err_t tci_on_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p,
 	pbuf_free(p);
 	return ERR_OK;
 }
+
 static void tci_on_err(void *arg, err_t err)
 {
-	(void) err;
-	tci_client_t *c = (tci_client_t*) arg;
-	if (c != NULL)
-	{
-		memset(c, 0, sizeof(*c));
-		g_stats.active_clients = tci_count_active_clients();
-	}
+    (void)err;
+    tci_client_t *c = (tci_client_t *)arg;
+    if (c != NULL) {
+        c->pcb = NULL; /* LwIP уже освободил pcb перед вызовом err-колбэка */
+        tci_client_release(c);
+    }
 }
+
+
 static err_t tci_on_accept(void *arg, struct tcp_pcb *newpcb, err_t err)
 {
 	(void) arg;
