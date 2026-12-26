@@ -36,8 +36,6 @@
 #include "../lib/dns-server/dnserver.h"
 #include "lwip/apps/httpd.h"
 
-#include "src/tci/tci_lwip_server.h"
-
 #include "audio.h"
 
 //#define DHCP_SERVER 1
@@ -594,6 +592,16 @@ static void audio_60ms(void * ctx)
 	}
 	ws_audio_server_push_pcm(buff);
 }
+
+
+#include "src/tci/tci_lwip_server-v5.h"
+
+static void tci_audio(void * ctx)
+{
+	trx_hw_stubs_poll_audio();	// test tone generation
+	tci_server_poll();
+}
+
 void network_initialize(void)
 {
 	struct netif  *netif = & nic_netif_data;
@@ -632,6 +640,12 @@ void network_initialize(void)
 	if (1)
 	{
 		tci_server_init();
+		static ticker_t ticker;
+		static dpcobj_t dpcobj;
+
+		dpcobj_initialize(& dpcobj, tci_audio, NULL, "tci_pool");
+		ticker_initialize_user(& ticker, 100, & dpcobj, "tci_pool");
+		ticker_add(& ticker);
 	}
 	if (0)
 	{
