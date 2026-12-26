@@ -322,6 +322,7 @@ typedef struct {
 
     /* Per-client RX audio stream subscriptions controlled by AUDIO_START / AUDIO_STOP */
     bool            audio_enabled[TCI_MAX_RX];
+    bool			iq_enabled[TCI_MAX_RX];
 } tci_client_t;
 
 typedef struct {
@@ -672,6 +673,99 @@ static bool parse_signed_i32_arg(const char *args, unsigned *out_rx, int32_t *ou
     *out_count = 2;
     return true;
 }
+#define TCI_STREAM_IQ           0U
+#define TCI_SAMPLE_FMT_FLOAT32  3U
+#define TCI_IQ_BLOCK_PAIRS      1024U
+#define TCI_IQ_BLOCK_BYTES      (TCI_IQ_BLOCK_PAIRS * 2U * sizeof(float)) /* 8192 bytes */
+#define TCI_IQ_RING_SIZE        32768U /* Must be a power of two */
+
+typedef struct {
+    uint8_t           buf[TCI_IQ_RING_SIZE];
+    volatile uint32_t head; /* Written by DMA/DSP producer */
+    volatile uint32_t tail; /* Read by LwIP main-loop consumer */
+} tci_iq_ring_t;
+
+static tci_iq_ring_t g_iq_rings[TCI_MAX_RX];
+static uint32_t      g_iq_samplerate = 96000U;
+
+static uint32_t iq_ring_available(const tci_iq_ring_t *r)
+{
+    return (uint32_t)(r->head - r->tail);
+}
+
+static bool tci_any_client_wants_iq(uint32_t rx)
+{
+    for (size_t i = 0U; i < TCI_MAX_CLIENTS; ++i) {
+        if (g_clients[i].in_use &&
+            g_clients[i].state == WS_STATE_OPEN &&
+            g_clients[i].iq_enabled[rx]) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Producer API called from DSP task or DMA half/full transfer handler */
+size_t tci_iq_push(uint32_t rx, const void *iq_bytes, size_t len)
+{
+    if (rx >= TCI_MAX_RX || iq_bytes == NULL || len == 0U) {
+        return 0U;
+    }
+
+    tci_iq_ring_t *r = &g_iq_rings[rx];
+    uint32_t free_space = TCI_IQ_RING_SIZE - iq_ring_available(r);
+    size_t to_write = (len < free_space) ? len : (size_t)free_space;
+    const uint8_t *src = (const uint8_t *)iq_bytes;
+
+    for (size_t i = 0U; i < to_write; ++i) {
+        r->buf[(r->head + (uint32_t)i) & (TCI_IQ_RING_SIZE - 1U)] = src[i];
+    }
+    r->head += (uint32_t)to_write;
+    return to_write;
+}
+
+/* Call from tci_server_poll() in the LwIP main loop context */
+static void tci_poll_iq_streams(void)
+{
+    static uint8_t block[TCI_IQ_BLOCK_BYTES];
+
+    for (uint32_t rx = 0U; rx < TCI_MAX_RX; ++rx) {
+        tci_iq_ring_t *r = &g_iq_rings[rx];
+
+        if (!tci_any_client_wants_iq(rx)) {
+            /* Drop buffered IQ when nobody subscribes so latency stays zero */
+            r->tail = r->head;
+            continue;
+        }
+
+        while (iq_ring_available(r) >= TCI_IQ_BLOCK_BYTES) {
+            for (uint32_t i = 0U; i < TCI_IQ_BLOCK_BYTES; ++i) {
+                block[i] = r->buf[(r->tail + i) & (TCI_IQ_RING_SIZE - 1U)];
+            }
+            r->tail += TCI_IQ_BLOCK_BYTES;
+
+            uint32_t hdr[16];
+            memset(hdr, 0, sizeof(hdr));
+            hdr[0] = rx;
+            hdr[1] = g_iq_samplerate;
+            hdr[2] = TCI_SAMPLE_FMT_FLOAT32;
+            hdr[3] = 0U; /* codec */
+            hdr[4] = 0U; /* crc */
+            hdr[5] = TCI_IQ_BLOCK_PAIRS * 2U; /* total float values */
+            hdr[6] = TCI_STREAM_IQ;
+            hdr[7] = 2U; /* I and Q channels */
+            hdr[8] = g_radio.stream_cnt++;
+
+            for (size_t c_idx = 0U; c_idx < TCI_MAX_CLIENTS; ++c_idx) {
+                tci_client_t *c = &g_clients[c_idx];
+                if (c->in_use && c->state == WS_STATE_OPEN && c->iq_enabled[rx]) {
+                    /* Skip frame on ERR_MEM rather than stalling real-time spectrum */
+                    (void)ws_send_frame(c, 0x02U, hdr, sizeof(hdr), block, sizeof(block));
+                }
+            }
+        }
+    }
+}
 
 static void tci_handle_command(tci_client_t *c, char *cmd)
 {
@@ -859,8 +953,7 @@ static void tci_handle_command(tci_client_t *c, char *cmd)
 			handled = true;
 		}
 	}
-	else if (strcasecmp(cmd, "XIT_OFFSET") == 0 && args != NULL)
-	{
+	else if (strcasecmp(cmd, "XIT_OFFSET") == 0 && args != NULL) {
 		unsigned rx = 0U;
 		int32_t offset_hz = 0;
 		int n = 0;
@@ -978,6 +1071,43 @@ static void tci_handle_command(tci_client_t *c, char *cmd)
 					g_radio.rx[rx].tx_on ? "true" : "false");
 			tci_send_text(c, out);
 			handled = true;
+		}
+	}
+	else if (strcasecmp(cmd, "IQ_START") == 0 && args != NULL) {
+		unsigned rx = 0U;
+		if (sscanf(args, "%u", &rx) == 1 && rx < TCI_MAX_RX) {
+			c->iq_enabled[rx] = true;
+			trx_hw_set_iq_stream(rx, true);
+			snprintf(out, sizeof(out), "IQ_START:%u;", rx);
+			tci_send_text(c, out);
+			handled = true;
+		} else if (strcasecmp(cmd, "IQ_STOP") == 0 && args != NULL) {
+		unsigned rx = 0U;
+		if (sscanf(args, "%u", &rx) == 1 && rx < TCI_MAX_RX) {
+			c->iq_enabled[rx] = false;
+			if (!tci_any_client_wants_iq(rx)) {
+				trx_hw_set_iq_stream(rx, false);
+			}
+			snprintf(out, sizeof(out), "IQ_STOP:%u;", rx);
+			tci_send_text(c, out);
+			handled = true;
+		}
+	} else if (strcasecmp(cmd, "IQ_SAMPLERATE") == 0) {
+		if (args != NULL) {
+			unsigned rate = 0U;
+			if (sscanf(args, "%u", &rate) == 1 &&
+				(rate == 48000U || rate == 96000U || rate == 192000U || rate == 384000U)) {
+				g_iq_samplerate = rate;
+				trx_hw_set_iq_samplerate(rate);
+				snprintf(out, sizeof(out), "IQ_SAMPLERATE:%u;", rate);
+				tci_broadcast_text(out);
+				handled = true;
+			}
+		} else {
+			snprintf(out, sizeof(out), "IQ_SAMPLERATE:%u;", (unsigned)g_iq_samplerate);
+			tci_send_text(c, out);
+			handled = true;
+		}
 		}
 	}
 	if (handled)
@@ -1536,4 +1666,13 @@ void tci_notify_rx_filter(uint32_t rx, int32_t low_hz, int32_t high_hz)
              (long)low_hz,
              (long)high_hz);
     tci_broadcast_text(out);
+}
+
+void   trx_hw_set_iq_stream(uint32_t rx, bool enable)
+{
+
+}
+void   trx_hw_set_iq_samplerate(uint32_t sample_rate_hz)
+{
+
 }

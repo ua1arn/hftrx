@@ -116,6 +116,10 @@ void tci_notify_xit_offset(uint32_t rx, int32_t offset_hz);
 void tci_notify_drive(uint32_t rx, uint32_t drive_pct);
 void tci_notify_tune(uint32_t rx, bool tune_on);
 void tci_notify_rx_filter(uint32_t rx, int32_t low_hz, int32_t high_hz);
+/* IQ stream hardware hooks and producer API */
+void   trx_hw_set_iq_stream(uint32_t rx, bool enable);
+void   trx_hw_set_iq_samplerate(uint32_t sample_rate_hz);
+size_t tci_iq_push(uint32_t rx, const void *iq_bytes, size_t len);
 
 #ifdef __cplusplus
 }
