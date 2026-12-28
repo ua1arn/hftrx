@@ -1,5 +1,5 @@
 GUILIBDIR = $(PRJROOT)/lib/simple-gui
-GUIUSERDIR = $(PRJROOT)/src/simple-gui
+GUIUSERDIR = $(PRJROOT)/lib/app/src/simple-gui
 DINCDIR += \
  	$(GUILIBDIR)  \
  	$(GUIUSERDIR)
