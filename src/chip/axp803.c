@@ -442,11 +442,11 @@ int board_banana_pi_axp803_initialize(void)
 		{
 			uint8_t v;
 			pmic_bus_read(reg, & v);
-			PRINTF("axp803 reg%02X=0x%02X\n", reg, v);
+			//PRINTF("axp803 reg%02X=0x%02X\n", reg, v);
 		}
 	}
 
-	PRINTF("axp803_chip_id=0x%02X (expected 0x51)\n", axp803_chip_id);
+	//PRINTF("axp803_chip_id=0x%02X (expected 0x51)\n", axp803_chip_id);
 	dbg_flush();
 	if (!(axp803_chip_id == 0x51))
 		return -1;
@@ -629,11 +629,11 @@ int board_orangepi_zero2_axp305_initialize(void)
 		{
 			uint8_t v;
 			pmic_bus_read(reg, & v);
-			PRINTF("axp305 reg%02X=0x%02X\n", reg, v);
+			//PRINTF("axp305 reg%02X=0x%02X\n", reg, v);
 		}
 	}
 
-	PRINTF("axp305_chip_id=0x%02X (expected 0x60)\n", axp305_chip_id);
+	//PRINTF("axp305_chip_id=0x%02X (expected 0x60)\n", axp305_chip_id);
 	dbg_flush();
 	if (!(axp305_chip_id == 0x60))
 		return -1;
@@ -1219,19 +1219,19 @@ int board_helperboard_t507_lpddr4_axp853_initialize(void)
 {
 	uint8_t axp_chip_id = 0xFF;
 	int ret;
-    PRINTF("PMIC: LPDDR4, AXP853T/AXP858\n");
+    //PRINTF("PMIC: LPDDR4, AXP853T/AXP858\n");
 	dbg_flush();
 	ret = pmic_bus_init();
 	if (ret)
 	{
-		PRINTF("PMIC: AXP853T/AXP858 bys error\n");
+		//PRINTF("PMIC: AXP853T/AXP858 bys error\n");
 		dbg_flush();
 		return ret;
 	}
 
 	ret = pmic_bus_read(AXP858_CHIP_ID, &axp_chip_id);
 
-	PRINTF("axp_chip_id=0x%02X (expected 0x54)\n", axp_chip_id);
+	//PRINTF("axp_chip_id=0x%02X (expected 0x54)\n", axp_chip_id);
 	dbg_flush();
 	if (!(axp_chip_id == 0x54))
 		return -1;
@@ -1243,7 +1243,7 @@ int board_helperboard_t507_lpddr4_axp853_initialize(void)
 		{
 			uint8_t v;
 			pmic_bus_read(reg, & v);
-			PRINTF("axp853 reg%02X=0x%02X\n", reg, v);
+			//PRINTF("axp853 reg%02X=0x%02X\n", reg, v);
 		}
 	}
 
@@ -1280,12 +1280,12 @@ int board_helperboard_t507_lpddr4_axp853_initialize(void)
 //	pmic_bus_setbits(0x1A,	// DCDC mode control 1
 //					1U << 6);	// DCDC 2&3 polyphase control
 
-	PRINTF("PMIC: AXP853T/AXP858 ON\n");
+	//PRINTF("PMIC: AXP853T/AXP858 ON\n");
 	
 	local_delay_ms(100);
 	axp858_set_sw(1);
 	local_delay_ms(100);
-	PRINTF("PMIC: AXP853T/AXP858 done\n");
+	//PRINTF("PMIC: AXP853T/AXP858 done\n");
 	dbg_flush();
 
 	return 0;
@@ -1295,19 +1295,19 @@ int board_helperboard_t507_lpddr3_axp853_initialize(void)
 {
 	uint8_t axp_chip_id = 0xFF;
 	int ret;
-    PRINTF("PMIC: LPDDR3, AXP853T/AXP858\n");
+    //PRINTF("PMIC: LPDDR3, AXP853T/AXP858\n");
 	dbg_flush();
 	ret = pmic_bus_init();
 	if (ret)
 	{
-		PRINTF("PMIC: AXP853T/AXP858 bys error\n");
+		//PRINTF("PMIC: AXP853T/AXP858 bys error\n");
 		dbg_flush();
 		return ret;
 	}
 
 	ret = pmic_bus_read(AXP858_CHIP_ID, &axp_chip_id);
 
-	PRINTF("axp_chip_id=0x%02X (expected 0x54)\n", axp_chip_id);
+	//PRINTF("axp_chip_id=0x%02X (expected 0x54)\n", axp_chip_id);
 	dbg_flush();
 	if (!(axp_chip_id == 0x54))
 		return -1;
@@ -1319,7 +1319,7 @@ int board_helperboard_t507_lpddr3_axp853_initialize(void)
 		{
 			uint8_t v;
 			pmic_bus_read(reg, & v);
-			PRINTF("axp853 reg%02X=0x%02X\n", reg, v);
+			//PRINTF("axp853 reg%02X=0x%02X\n", reg, v);
 		}
 	}
 
@@ -1356,12 +1356,12 @@ int board_helperboard_t507_lpddr3_axp853_initialize(void)
 //	pmic_bus_setbits(0x1A,	// DCDC mode control 1
 //					1U << 6);	// DCDC 2&3 polyphase control
 
-	PRINTF("PMIC: AXP853T/AXP858 ON\n");
+	//PRINTF("PMIC: AXP853T/AXP858 ON\n");
 	
 	local_delay_ms(100);
 	axp858_set_sw(1);
 	local_delay_ms(100);
-	PRINTF("PMIC: AXP853T/AXP858 done\n");
+	//PRINTF("PMIC: AXP853T/AXP858 done\n");
 	dbg_flush();
 
 	return 0;
@@ -1456,7 +1456,7 @@ int board_helperboard_a133_axp707_initialize(void)
 {
 	uint8_t axp_chip_id = 0xFF;
 	int ret;
-    PRINTF("PMIC: AXP707\n");
+    //PRINTF("PMIC: AXP707\n");
 	dbg_flush();
 	ret = pmic_bus_init();
 	if (ret)
@@ -1465,7 +1465,7 @@ int board_helperboard_a133_axp707_initialize(void)
 	if (ret)
 		return ret;
 	unsigned id = axp707_chipidunpak(axp_chip_id);
-	PRINTF("axp_chip_id=0x%02X (expected 0x11)\n", id);
+	//PRINTF("axp_chip_id=0x%02X (expected 0x11)\n", id);
 	dbg_flush();
 	if (!(id == 0x11))
 		return -1;
@@ -1497,7 +1497,7 @@ int board_helperboard_a133_axp707_initialize(void)
 			uint8_t v;
 			if (pmic_bus_read(reg, b + reg))
 			{
-				PRINTF("axp707: read register 0x%02X failed.\n", reg);
+				//PRINTF("axp707: read register 0x%02X failed.\n", reg);
 				break;
 			}
 		}
@@ -1535,12 +1535,12 @@ int board_helperboard_a133_axp707_initialize(void)
 //	pmic_bus_setbits(0x1A,	// DCDC mode control 1
 //					1U << 6);	// DCDC 2&3 polyphase control
 
-	PRINTF("PMIC: axp707 ON\n");
+	//PRINTF("PMIC: axp707 ON\n");
 	
 	local_delay_ms(100);
 	axp707_set_sw(1);
 	local_delay_ms(100);
-	PRINTF("PMIC: axp707 done\n");
+	//PRINTF("PMIC: axp707 done\n");
 	dbg_flush();
 #endif
 	return 0;

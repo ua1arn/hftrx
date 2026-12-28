@@ -1758,7 +1758,7 @@ static int gpadc_test(void)
 {
 	if (local_wait32mask(& GPADC->GP_DATA_INTS, (UINT32_C(1) << 0), 1 * (UINT32_C(1) << 0), 100))
 	{
-		PRINTF("GPADC read ch0 data timeout\n");
+		//PRINTF("GPADC read ch0 data timeout\n");
 		return -1;
 	}
 	else
@@ -1769,7 +1769,7 @@ static int gpadc_test(void)
 		int RA = 10000;	// lower part
 		int FS = 4095;
 		int RB = RA / (((float) FS / (float) Vout) - 1);
-		PRINTF("GPADC= %d (%d mV), RB=%d\n", (int) Vout, 1800 * Vout / 4095, RB);
+		//PRINTF("GPADC= %d (%d mV), RB=%d\n", (int) Vout, 1800 * Vout / 4095, RB);
 		if (0)
 			return -1;
 		else if (resequal(RB, 1000))
@@ -1798,8 +1798,8 @@ int sysinit_getconfigtype(void)
 #if CPUSTYLE_ALLWINNER && CPUSTYLE_T507
 	gpadc_init();
 	int v = gpadc_test();
-	PRINTF("sysinit_getconfigtype: configtype=%d\n", v);
-	dbg_flush();
+//	PRINTF("sysinit_getconfigtype: configtype=%d\n", v);
+//	dbg_flush();
 	return v;
 #else
 	return 0;
