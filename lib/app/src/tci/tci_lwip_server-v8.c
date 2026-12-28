@@ -718,10 +718,10 @@ static void tci_send_init_burst(tci_client_t *c)
 	init_buf_append(c, "PROTOCOL:ExpertSDR3,2.1;");
 	init_buf_append(c, "DEVICE:HFTRX;");
 	init_buf_append(c, "RECEIVE_ONLY:false;");
-	init_buf_append(c, "TRX_COUNT:1;");
+	init_buf_append(c, "TRX_COUNT:2;");
 	init_buf_append(c, "CHANNELS_COUNT:2;");
 	init_buf_append(c, "VFO_LIMITS:%u,%u;", (unsigned) TUNE_BOTTOM, (unsigned) (TUNE_TOP - 1));
-	init_buf_append(c, "IF_LIMITS:-96000,96000;");
+	init_buf_append(c, "IF_LIMITS:-48000,48000;");
 	init_buf_append(c,
 			"MODULATIONS_LIST:AM,SAM,DSB,LSB,USB,CWL,CWU,NFM,DIGL,DIGU;");
 	init_buf_append(c, "IQ_SAMPLERATE:%u;", (unsigned) g_iq_samplerate);
