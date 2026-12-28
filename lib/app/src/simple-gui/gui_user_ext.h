@@ -1,6 +1,11 @@
 #ifndef GUI_USER_EXT_H_INCLUDED
 #define GUI_USER_EXT_H_INCLUDED
 
+#ifdef __cplusplus
+extern "C" {
+#endif /* __cplusplus */
+
+
 #include "gui_port_include.h"
 
 #if WITHTOUCHGUI
@@ -49,4 +54,11 @@ void gui_add_debug(char d);
 void gui_open_debug_window(void);
 
 #endif /* WITHTOUCHGUI */
+
+
+#ifdef __cplusplus
+}
+#endif /* __cplusplus */
+
+
 #endif /* GUI_USER_EXT_H_INCLUDED */
