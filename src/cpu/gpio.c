@@ -1140,7 +1140,7 @@ portholder_t gpioX_getinputs(
 	return gpio->DATA;
 }
 
-static void gpioX_progUnsafe(
+void gpioX_progUnsafe(
 	GPIO_TypeDef * gpio,
 	portholder_t iopins,
 	unsigned cfg,

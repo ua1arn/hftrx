@@ -265,7 +265,7 @@ void board_tsc_initialize(void)
 #endif
 
 	static ticker_t xpt204_ticker;
-	ticker_initialize(& xpt204_ticker, XPT2046_SPOOLMS, xpt204_spool, NULL);
+	ticker_initialize(& xpt204_ticker, XPT2046_SPOOLMS, xpt204_spool, NULL, "xpt204_spool");
 	ticker_add(& xpt204_ticker);
 
 	//BOARD_XPT2046_INT_CONNECT();

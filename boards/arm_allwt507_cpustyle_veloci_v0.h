@@ -1512,6 +1512,20 @@
 	gpioX_setstate(GPIOE, 0*BOARD_FRONT_GREEN_BIT, !! (state) * BOARD_FRONT_GREEN_BIT); \
 } while (0)
 
+/* для тестов загрузчика */
+#define BOARD_BLINK_INITIALIZE_UNSAFE() do { \
+	gpioX_progUnsafe(GPIOE, BOARD_BLINK_BIT, GPIO_CFG_OUT, GPIO_DRV_3, GPIO_PULL_NONE); \
+	gpioX_progUnsafe(GPIOE, BOARD_FRONT_RED_BIT, GPIO_CFG_OUT, GPIO_DRV_3, GPIO_PULL_NONE); \
+	gpioX_progUnsafe(GPIOE, BOARD_FRONT_GREEN_BIT, GPIO_CFG_OUT, GPIO_DRV_3, GPIO_PULL_NONE); \
+} while (0)
+
+	/* для тестов загрузчика */
+#define BOARD_BLINK_SETSTATE_UNSAFE(state) do { \
+	gpioX_setstateUnsafe(GPIOE, BOARD_BLINK_BIT, !! (state) * BOARD_BLINK_BIT); \
+	gpioX_setstateUnsafe(GPIOE, BOARD_FRONT_RED_BIT, !! (state) * BOARD_FRONT_RED_BIT); \
+	gpioX_setstateUnsafe(GPIOE, BOARD_FRONT_GREEN_BIT, !! (state) * BOARD_FRONT_GREEN_BIT); \
+} while (0)
+
 #define BOARD_FRONT_RED_SETSTATE(state) do { \
 	gpioX_setstate(GPIOE, BOARD_FRONT_RED_BIT, !! (state) * BOARD_FRONT_RED_BIT); \
 } while (0)
