@@ -1259,7 +1259,7 @@ static const dzitem_t dzi_voxtune =
 
 
 #if WITHRLEDECOMPRESS
-	#include "display/pictures_RLE.h"
+	#include "src/display/pictures_RLE.h"
 #endif /* WITHRLEDECOMPRESS */
 
 #if LCDMODE_LTDC
@@ -5358,13 +5358,9 @@ afsp_save_sample(void * ctx, FLOAT_t ch0, FLOAT_t ch1)
 #include "dsp/window_functions.h"
 
 static void
-display2_af_spectre15_init(
-		const gxdrawb_t * db_unused,	// NULL
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
+display2_af_spectre15_init(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix,
+		uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg
 		)		// вызывать после display2_smeter15_init
 {
 	afsp_t * const afsp = & gvars.afsp;
@@ -5390,13 +5386,10 @@ static FLOAT_t af_spectre_filter(FLOAT_t old, FLOAT_t v)
 }
 
 static void
-display2_af_spectre15_latch(
-		const gxdrawb_t * db_unused,	// NULL
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
+display2_af_spectre15_latch(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix,
+		uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg
 		)
 {
 	afsp_t * const afsp = & gvars.afsp;
@@ -5432,11 +5425,9 @@ display2_af_spectre15_latch(
 
 static void
 display2_af_spectre15(const gxdrawb_t * db,
-		uint_fast8_t xgrid,
-		uint_fast8_t ygrid,
-		uint_fast8_t xspan,
-		uint_fast8_t yspan,
-		dctx_t * pctx
+		uint_fast16_t x0pix, uint_fast16_t y0pix,
+		uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg
 		)
 {
 	switch (glob_smetertype)
@@ -5448,8 +5439,8 @@ display2_af_spectre15(const gxdrawb_t * db,
 				afsp_t * const afsp = & gvars.afsp;
 				smeter_params_t * const smpr = & smprms [SMETER_TYPE_BARS] [SM_STATE_RX];		// отображение НЧ спектра только для режима s-метра BARS
 				const uint_fast16_t w = smpr->ge - smpr->gs;
-				const uint_fast16_t xpix = GRID2X(xgrid) + smpr->gs;
-				const uint_fast16_t ypix = GRID2Y(ygrid);	// верх всего прямоугольника s-meter
+				const uint_fast16_t xpix = x0pix + smpr->gs;
+				const uint_fast16_t ypix = y0pix;	// верх всего прямоугольника s-meter
 				const uint_fast16_t ypix0 = ypix + SM_AFSP_VOFFS0;	// y координата для 0-го уровня
 				ASSERT(w <= ARRAY_SIZE(afsp->val_array));
 				const uint_fast16_t maxval = afsp->max_val * UINT16_MAX;
@@ -5462,7 +5453,7 @@ display2_af_spectre15(const gxdrawb_t * db,
 							DSGN_AFSPECTRE_COLOR);
 				}
 #if WITHAA
-				display_do_AA(db, GRID2X(xgrid), GRID2Y(ygrid), SM_BG_W_PIX, SM_BG_H_PIX);
+				display_do_AA(db, x0pix, y0pix, SM_BG_W_PIX, SM_BG_H_PIX);
 #endif /* WITHAA */
 			}
 		}

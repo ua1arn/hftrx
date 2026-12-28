@@ -1,6 +1,5 @@
 #include "hardware.h"
 #include "formats.h"
-#include "board.h"
 #include "gpio.h"
 #include "spi.h"
 

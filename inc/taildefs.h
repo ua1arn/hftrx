@@ -813,7 +813,7 @@ uint_fast16_t usbd_getuacoutmaxpacket(void);
 
 #if WITHTOUCHGUI
 #include "gui.h"
-#include "gui_user_ext.h"
+#include "src/simple-gui/gui_user_ext.h"
 #endif /* WITHTOUCHGUI */
 
 #if WITHUSESDCARD && WITHUSEEMMC
