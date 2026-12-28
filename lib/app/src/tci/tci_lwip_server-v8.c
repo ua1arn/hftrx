@@ -1,5 +1,6 @@
 #include "hardware.h"	/* зависящие от процессора функции работы с портами */
-#include "formats.h"	/* зависящие от процессора функции работы с портами */
+#include "formats.h"
+#include "radio.h"
 
 #if WITHLWIP
 #include "tci_lwip_server-v5.h"
@@ -719,7 +720,7 @@ static void tci_send_init_burst(tci_client_t *c)
 	init_buf_append(c, "RECEIVE_ONLY:false;");
 	init_buf_append(c, "TRX_COUNT:1;");
 	init_buf_append(c, "CHANNELS_COUNT:2;");
-	init_buf_append(c, "VFO_LIMITS:100000,60000000;");
+	init_buf_append(c, "VFO_LIMITS:%u,%u;", (unsigned) TUNE_BOTTOM, (unsigned) (TUNE_TOP - 1));
 	init_buf_append(c, "IF_LIMITS:-96000,96000;");
 	init_buf_append(c,
 			"MODULATIONS_LIST:AM,SAM,DSB,LSB,USB,CWL,CWU,NFM,DIGL,DIGU;");
@@ -804,6 +805,7 @@ static bool parse_signed_i32_arg(const char *args, unsigned *out_rx,
 }
 static void tci_handle_command(tci_client_t *c, char *cmd)
 {
+	PRINTF("tci_handle_command: '%s'\n", cmd);
 	g_stats.commands_received++;
 	char *colon = strchr(cmd, ':');
 	char *args = NULL;
@@ -1060,6 +1062,7 @@ static void tci_handle_command(tci_client_t *c, char *cmd)
 	}
 	else if (strcasecmp(cmd, "SPLIT_ENABLE") == 0 && args != NULL)
 	{
+		TP();
 		unsigned rx = 0U;
 		char flag[8] =
 		{ 0 };
@@ -1067,6 +1070,7 @@ static void tci_handle_command(tci_client_t *c, char *cmd)
 		int n = sscanf(args, "%u,%7s", &rx, flag);
 		if (n == 2 && rx < TCI_MAX_RX && parse_bool_token(flag, &enable))
 		{
+			TP();
 			g_radio.rx[rx].split_enable = enable;
 			trx_hw_set_split_enable(rx, enable);
 			snprintf(out, sizeof(out), "SPLIT_ENABLE:%u,%s;", rx,
@@ -1076,8 +1080,16 @@ static void tci_handle_command(tci_client_t *c, char *cmd)
 		}
 		else if (n == 1 && rx < TCI_MAX_RX)
 		{
+			TP();
 			snprintf(out, sizeof(out), "SPLIT_ENABLE:%u,%s;", rx,
 					g_radio.rx[rx].split_enable ? "true" : "false");
+			tci_send_text(c, out);
+			handled = true;
+		}
+		else
+		{
+			TP();
+			snprintf(out, sizeof(out), "SPLIT_ENABLE:0,%s;", "false");
 			tci_send_text(c, out);
 			handled = true;
 		}
