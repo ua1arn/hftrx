@@ -9903,30 +9903,7 @@ static void stm32fxxx_pinirq(portholder_t pr)
 		// When the software reads PIO_ISR, all the interrupts are automatically cleared. This signifies that
 		// all the interrupts that are pending when PIO_ISR is read must be handled.
 		const portholder_t state = PIOA->PIO_ISR;
-	#if WITHENCODER && defined (ENCODER_BITS)
-		if ((state & (ENCODER_BITS)) != 0) // re-enable interrupt from PIO
-		{
-			spool_encinterrupts(& encoder1);	/* прерывание по изменению сигнала на входах от валкодера */
-		}
-	#endif /* WITHENCODER && defined (ENCODER_BITS) */
-	#if WITHNMEA
-		if ((state & FROMCAT_BIT_DTR) != 0 && (FROMCAT_TARGET_PIN_DTR & FROMCAT_BIT_DTR) != 0)
-		{
-			spool_nmeapps();
-		}
-	#endif /* WITHNMEA */
-	#if BOARD_GT911_INT_PIN
-		if ((state & BOARD_GT911_INT_PIN) != 0)
-		{
-			gt911_interrupt_handler(NULL);	/* прерывание по изменению сигнала на входе от тач */
-		}
-	#endif /* BOARD_GT911_INT_PIN */
-	#if BOARD_STMPE811_INT_PIN
-		if ((pr & BOARD_STMPE811_INT_PIN) != 0)
-		{
-			stmpe811_interrupt_handler(NULL);	/* прерывание по изменению сигнала на входе от тач */
-		}
-	#endif /* BOARD_STMPE811_INT_PIN */
+		stm32fxxx_pinirq(state);
 	}
 
 #elif CPUSTYLE_AT91SAM7S
@@ -9936,30 +9913,7 @@ static void stm32fxxx_pinirq(portholder_t pr)
 		// When the software reads PIO_ISR, all the interrupts are automatically cleared. This signifies that
 		// all the interrupts that are pending when PIO_ISR is read must be handled.
 		const portholder_t state = AT91C_BASE_PIOA->PIO_ISR;
-	#if WITHENCODER && defined (ENCODER_BITS)
-		if ((state & (ENCODER_BITS)) != 0) // re-enable interrupt from PIO
-		{
-			spool_encinterrupts(& encoder1);	/* прерывание по изменению сигнала на входах от валкодера */
-		}
-	#endif /* WITHENCODER && defined (ENCODER_BITS) */
-	#if WITHNMEA
-		if ((state & FROMCAT_BIT_DTR) != 0 && (FROMCAT_TARGET_PIN_DTR & FROMCAT_BIT_DTR) != 0)
-		{
-			spool_nmeapps();
-		}
-	#endif /* WITHNMEA */
-	#if BOARD_GT911_INT_PIN
-		if ((state & BOARD_GT911_INT_PIN) != 0)
-		{
-			gt911_interrupt_handler(NULL);	/* прерывание по изменению сигнала на входе от тач */
-		}
-	#endif /* BOARD_GT911_INT_PIN */
-	#if BOARD_STMPE811_INT_PIN
-		if ((pr & BOARD_STMPE811_INT_PIN) != 0)
-		{
-			stmpe811_interrupt_handler(NULL);	/* прерывание по изменению сигнала на входе от тач */
-		}
-	#endif /* BOARD_STMPE811_INT_PIN */
+		stm32fxxx_pinirq(state);
 	}
 
 #elif (CPUSTYLE_T113 || CPUSTYLE_F133)
