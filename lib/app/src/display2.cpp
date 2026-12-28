@@ -2688,14 +2688,10 @@ static uint_fast8_t smprmsinited;
 static smeter_params_t smprms [SMETER_TYPE_COUNT] [SM_STATE_COUNT];
 
 static void
-display2_smeter15_init(
-		const gxdrawb_t * db_unused,	// NULL
-		uint_fast8_t xgrid_unused,
-		uint_fast8_t ygrid_unused,
-		uint_fast8_t xspan_unused,	// 0
-		uint_fast8_t yspan_unused,	// 0
-		dctx_t * pctx
-		)
+display2_smeter15_init(const gxdrawb_t * db,
+		uint_fast16_t x0pix, uint_fast16_t y0pix,
+		uint_fast16_t xspanpix, uint_fast16_t yspanpix,
+		dctx_t * pctx, dcbg_t * pbg)
 {
 	if (smprmsinited)
 			return;
