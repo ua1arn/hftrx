@@ -1,8 +1,9 @@
 #include "hardware.h"	/* зависящие от процессора функции работы с портами */
 #include "formats.h"
-#include "radio.h"
 
 #if WITHLWIP
+#include "radio.h"
+#include "audio.h"
 #include "tci_lwip_server-v5.h"
 
 #include <stdarg.h>
@@ -718,14 +719,13 @@ static void tci_send_init_burst(tci_client_t *c)
 	init_buf_append(c, "PROTOCOL:ExpertSDR3,2.1;");
 	init_buf_append(c, "DEVICE:HFTRX;");
 	init_buf_append(c, "RECEIVE_ONLY:false;");
-	init_buf_append(c, "TRX_COUNT:2;");
-	init_buf_append(c, "CHANNELS_COUNT:2;");
+	init_buf_append(c, "TRX_COUNT:%u;", TCI_MAX_RX);
+	init_buf_append(c, "CHANNELS_COUNT:1;");
 	init_buf_append(c, "VFO_LIMITS:%u,%u;", (unsigned) TUNE_BOTTOM, (unsigned) (TUNE_TOP - 1));
-	init_buf_append(c, "IF_LIMITS:-48000,48000;");
-	init_buf_append(c,
-			"MODULATIONS_LIST:AM,SAM,DSB,LSB,USB,CWL,CWU,NFM,DIGL,DIGU;");
-	init_buf_append(c, "IQ_SAMPLERATE:%u;", (unsigned) g_iq_samplerate);
-	init_buf_append(c, "AUDIO_SAMPLERATE:%u;", TCI_AUDIO_SAMPLE_RATE);
+	init_buf_append(c, "IF_LIMITS:0,0;");
+	init_buf_append(c, "MODULATIONS_LIST:AM,SAM,DSB,LSB,USB,CWL,CWU,NFM,DIGL,DIGU;");
+	init_buf_append(c, "IQ_SAMPLERATE:%u;", (unsigned) dsp_get_samplerateuacin_rts());
+	init_buf_append(c, "AUDIO_SAMPLERATE:%u;", dsp_get_samplerateuacin_audio48());
 	for (unsigned rx = 0U; rx < TCI_MAX_RX; ++rx)
 	{
 		const tci_rx_state_t *r = &g_radio.rx[rx];
