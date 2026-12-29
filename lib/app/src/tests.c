@@ -8045,7 +8045,7 @@ void hightests(void)
 
 	}
 #endif
-#if 1 && defined UFSHCI
+#if 0 && defined UFSHCI
 	{
 		if (board_ufs_start())
 			TP();

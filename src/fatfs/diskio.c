@@ -307,7 +307,7 @@ static const struct drvfunc * const drvfuncs [] =
 	& EMMC_drvfunc,	// eMMC
 #endif /* WITHUSESDCARD */
 #if WITHUSESDCARD && ! WITHSDHCHW
-	& MMC_drvfunc,
+	//& MMC_drvfunc,
 #endif /* WITHUSESDCARD && ! WITHSDHCHW */
 #if WITHUSERAMDISK
 	& RAMDISK_drvfunc,
