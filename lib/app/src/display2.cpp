@@ -3175,7 +3175,7 @@ void display2_rxctcss5(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t 
 // отображение состояния USB BT
 static void display2_btsts2(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-#if WITHUSEUSBBT && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI))
+#if WITHUSEUSBBT && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI))
 	const uint_fast8_t active = hamradio_get_usbbth_active();
 	#if LCDMODE_COLORED
 		static const char text_bt [] = "BT";
@@ -3189,7 +3189,7 @@ static void display2_btsts2(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast
 // отображение состояния USB HOST
 static void display2_usbsts3(const gxdrawb_t * db, uint_fast16_t x0pix, uint_fast16_t y0pix, uint_fast16_t xspanpix, uint_fast16_t yspanpix, dctx_t * pctx, dcbg_t * pbg)
 {
-#if defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
 	const uint_fast8_t active = hamradio_get_usbmsc_active();
 	#if LCDMODE_COLORED
 		static const char text_usb [] = "USB";

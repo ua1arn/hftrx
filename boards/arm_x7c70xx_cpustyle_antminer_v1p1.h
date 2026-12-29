@@ -84,7 +84,6 @@
 	//#define WITHUSBHOST_DMAENABLE 1	// not need for EHCI
 #endif
 
-	//#define WITHUSBHW_HOST		USB_OTG_HS
 	#define WITHUSBHOST_HIGHSPEEDULPI	1
 	//#define WITHUSBHOST_DMAENABLE 1
 

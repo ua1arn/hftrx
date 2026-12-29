@@ -164,10 +164,6 @@
 //	#define WITHUSBDEV_HIGHSPEEDPHYC	1	// UTMI -> USB0_DP & USB0_DM
 //	//#define WITHUSBDEV_DMAENABLE 1
 //
-////	#define WITHUSBHW_HOST		USBOTG0
-////	#define WITHUSBDEV_HIGHSPEEDPHYC	1	// UTMI -> USB0_DP & USB0_DM
-////	#define WITHUSBHOST_DMAENABLE 1
-//
 //	#define WITHUSBHW	1	/* Используется встроенная в процессор поддержка USB */
 //
 //

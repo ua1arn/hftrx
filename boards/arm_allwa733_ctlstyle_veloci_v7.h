@@ -324,7 +324,7 @@
 	//#define WITHLOOPBACKTEST	1	/* прослушивание микрофонного входа, генераторов */
 	//#define WITHMODEMIQLOOPBACK	1	/* модем получает собственные передаваемые квадратуры */
 
-	#define WITHUSEUSBBT		1	// Включение поддержки USB BT stick
+	//#define WITHUSEUSBBT		1	// Включение поддержки USB BT stick
 	#define WITHUSESDCARD		1	// Включение поддержки SD CARD - загрузчик работает через SD CARD
 	//#define WITHUSEEMMC			1	// Включение поддержки SD CARD - загрузчик работает через eMMC
 	#define WITHUSEUSBFLASH		1	// Включение поддержки USB memory stick

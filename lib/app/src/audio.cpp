@@ -5328,7 +5328,7 @@ void dsp_fillphones(unsigned nsamples)
 
 		// Выдаяа аудиопотока на все устройства одновременно
 		elfill_dmabuffer16tx(b.IV, b.QV);
-#if WITHUSBHW && defined (WITHUSBHW_HOST)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
 		elfill_dmabufferusbhostout48(b.IV, b.QV);	// recordsampleHOSTUAC
 //		FLOAT_t vl = get_lout() / 3;
 //		FLOAT_t vr = get_rout() / 3;
