@@ -759,7 +759,10 @@
 #endif /* WITHCPUDACHW */
 
 #if WITHUSBHW
-	#define	USBD_EHCI_INITIALIZE() do { \
+	#define	USBH_EHCI_INITIALIZE() do { \
+		const portholder_t MASK = UINT32_C(1) << 2;	/* PL2 USB0-DRVVBUS */ \
+		s_gpioX_setstate(S_GPIOL, MASK, 1 * MASK); \
+		s_gpioX_prog(S_GPIOL, MASK, GPIO_CFG_OUT, GPIO_DRV_1, GPIO_PULL_NONE); /* PL2 USB0-DRVVBUS */ \
 	} while (0)
 
 	#define TARGET_USBFS_VBUSON_SET(on)	do { \
@@ -778,7 +781,7 @@
 	#define	USBD_HS_ULPI_INITIALIZE() do { \
 		} while (0)
 #else /* WITHUSBHW */
-	#define	USBD_EHCI_INITIALIZE() do { \
+	#define	USBH_EHCI_INITIALIZE() do { \
 	} while (0)
 
 #endif /* WITHUSBHW */
@@ -1056,7 +1059,7 @@
 		TXDISABLE_INITIALIZE(); \
 		TUNE_INITIALIZE(); \
 		BOARD_USERBOOT_INITIALIZE(); \
-		USBD_EHCI_INITIALIZE(); \
+		USBH_EHCI_INITIALIZE(); \
 		BOARD_SETFANSTATE(0); \
 	} while (0)
 
