@@ -200,7 +200,7 @@ static const uint_fast8_t uacoutalt = 0;
 
 #endif /* WITHUSBHW && WITHUSBUAC */
 
-#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI))
 
 static volatile uint_fast8_t usbhostinalt  = 0;
 static volatile uint_fast8_t usbhostoutalt = 0;
@@ -1967,7 +1967,7 @@ int_fast32_t datasize_dmabuffereth0io(void) /* parameter for DMA Ethernet0 buffe
 
 #endif
 
-#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI))
 
 // USB HOST AUDIO OUT (Host DSP -> Device)
 
@@ -3874,7 +3874,7 @@ void recordsampleHOSTUAC(FLOAT_t left, FLOAT_t right)
 	left = get_lout();
 	right = get_rout();
 #endif
-#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI))
 	if (usbhostoutalt != 0)
 	{
 		elfill_dmabufferusbhostout48(left, right);
@@ -3906,7 +3906,7 @@ uint_fast8_t getsampmlemike(FLOAT32P_t * v)
 
 uint_fast8_t getsampmleusbmike(FLOAT32P_t * v)
 {
-#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI))
 	if (elfetch_dmabufferusbhostin48(v->ivqv))
 	{
 		return 1;
@@ -5072,7 +5072,7 @@ void buffers_diagnostics(void)
 	btout16k.debug();
 	btout8k.debug();
 #endif
-#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI))
 	usbhostin48.debug();
 	usbhostout48.debug();
 #endif

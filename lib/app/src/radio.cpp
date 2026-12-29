@@ -1694,7 +1694,7 @@ static const struct {
 }  txaudiosrcs [] =
 {
 	{ BOARD_TXAUDIO_MIKE, 	"MIKE", },
-#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI))
 	{ BOARD_TXAUDIO_USBMIKE, "U_MIKE", },
 #endif /* WITHUSBHW && defined (WITHUSBHW_HOST) */
 #if WITHAFCODEC1HAVELINEINLEVEL	/* кодек имеет управление усилением с линейного входа */
@@ -25799,7 +25799,7 @@ int infocb_bkin(char * b, size_t len, int * pstate)
 
 int infocb_usbact(char * b, size_t len, int * pstate)
 {
-#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI)
+#if WITHUSBHW && (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_OHCI))
 	const uint_fast8_t state = hamradio_get_usbmsc_active();	// не-0: USB active
 	* pstate = state;
 	return local_snprintf_P(b, len, "%s", state ? "USB" : "USB");
