@@ -1118,10 +1118,10 @@ void s_gpioX_prog(
 	unsigned pull	// PULL: 0x00 = disable, 0x01 = pull-up, 0x02 - pull-down
 	)
 {
-//	IRQL_t oldIrql;
-//	s_gpioX_lock(gpio, & oldIrql);
+	IRQL_t oldIrql;
+	s_gpioX_lock(gpio, & oldIrql);
 	s_gpioX_progUnsafe(gpio, iopins, cfg, drv, pull);
-//	s_gpioX_unlock(gpio, oldIrql);
+	s_gpioX_unlock(gpio, oldIrql);
 }
 
 portholder_t s_gpioX_getinputs(
