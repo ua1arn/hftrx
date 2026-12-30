@@ -699,8 +699,8 @@
 	// Инициализация битов портов ввода-вывода для аппаратной реализации I2C
 	// присоединение выводов к периферийному устройству
 	#define	HARDWARE_TWI2_INITIALIZE() do { \
-		arm_hardware_piod_altfn2m(TARGET_TWI_TWCK, GPIO_CFG_AF6);	/* PD16 TWI2-SCK */ \
-		arm_hardware_piod_altfn2m(TARGET_TWI_TWD, GPIO_CFG_AF6);		/* PD17 TWI2-SDA */ \
+		gpioX_prog(GPIOD, TARGET_TWI_TWCK, GPIO_CFG_AF6, GPIO_DRV_1, GPIO_PULL_UP); /* PD16 TWI2-SCK */ \
+		gpioX_prog(GPIOD, TARGET_TWI_TWD, GPIO_CFG_AF6, GPIO_DRV_1, GPIO_PULL_UP); /* PD17 TWI2-SDA */ \
 	} while (0)
 	#define	TWIHARD_PTR TWI2	/* 0 - TWI0, 1: TWI1... */
 	#define	TWIHARD_FREQ (allwnr_a733_get_twi_freq()) // APBS2_CLK allwnr_a733_get_apb2_freq() or allwnr_a733_get_apbs2_freq()
