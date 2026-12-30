@@ -591,23 +591,17 @@
 // Используется периферийный контроллер последовательного порта UART0
 // CPUX-TX: PB9, CPUX-RX: PB10
 #define HARDWARE_UART0_INITIALIZE() do { \
-		const portholder_t TXMASK = UINT32_C(1) << 9; /* PB9 UART0_TX */ \
-		const portholder_t RXMASK = UINT32_C(1) << 10; /* PB10 UART0_RX - pull-up RX data */  \
-		arm_hardware_piob_altfn2m(TXMASK, GPIO_CFG_AF2); \
-		arm_hardware_piob_altfn2m(RXMASK, GPIO_CFG_AF2); \
-		arm_hardware_piob_updown(RXMASK, RXMASK, 0); \
+		gpioX_prog(GPIOB, UINT32_C(1) << 9, GPIO_CFG_AF2, GPIO_DRV_1, GPIO_PULL_NONE); 	/* PB9 UART0_TX */ \
+		gpioX_prog(GPIOB, UINT32_C(1) << 10, GPIO_CFG_AF2, GPIO_DRV_0, GPIO_PULL_UP); 	/* PB10 UART0_RX - pull-up RX data */ \
 	} while (0)
 #else
 // Orange pi 4 pro
 // WITHUART0HW
 // Используется периферийный контроллер последовательного порта UART0
-// CPUX-TX: PB9, CPUX-RX: PB10
+// CPUX-TX: PB0, CPUX-RX: PB1
 #define HARDWARE_UART0_INITIALIZE() do { \
-		const portholder_t TXMASK = UINT32_C(1) << 0; /* PB0 UART0_TX */ \
-		const portholder_t RXMASK = UINT32_C(1) << 1; /* PB1 UART0_RX - pull-up RX data */  \
-		arm_hardware_piob_altfn2m(TXMASK, GPIO_CFG_AF3); \
-		arm_hardware_piob_altfn2m(RXMASK, GPIO_CFG_AF3); \
-		arm_hardware_piob_updown(RXMASK, RXMASK, 0); \
+		gpioX_prog(GPIOB, UINT32_C(1) << 0, GPIO_CFG_AF3, GPIO_DRV_1, GPIO_PULL_NONE); 	/* PB0 UART0_TX */ \
+		gpioX_prog(GPIOB, UINT32_C(1) << 1, GPIO_CFG_AF3, GPIO_DRV_0, GPIO_PULL_UP); 	/* PB1 UART0_RX - pull-up RX data */ \
 	} while (0)
 
 #endif
