@@ -334,7 +334,7 @@ void msc_init_instance(msc_inst_t *msc, uint8_t iface_num, uint8_t ep_in,
 	msc->ep_in = ep_in & 0x0F;
 	msc->ep_out = ep_out & 0x0F;
 	msc->state = BOT_STATE_IDLE;
-	dpcobj_initialize(&msc->dpcobj, msc_poll_task, msc, "msc_uf2_poll_task");
+	dpcobj_initialize(&msc->dpcobj, msc_poll_task, msc, "msc_msc_poll_task");
 	board_dpc_addentry(&msc->dpcobj, board_dpc_coreid());
 }
 void msc_configure_endpoints(uint16_t *addr, void *ctx)

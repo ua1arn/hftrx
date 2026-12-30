@@ -458,6 +458,7 @@ static void board_usb_dpc(void * ctx)
 }
 
 static dpcobj_t usb_dpc_entry;
+static ticker_t usb_dpc_ticker;
 
 void board_usb_initialize(void)
 {
@@ -467,12 +468,15 @@ void board_usb_initialize(void)
 #if defined (WITHUSBHW_DEVICE)
 	MX_USB_DEVICE_Init();
 #endif /* defined (WITHUSBHW_DEVICE) */
-#if defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI)
+
+#if (defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) || defined (WITHUSBHW_DEVICE))
 	MX_USB_HOST_Init();
 #endif /* defined (WITHUSBHW_HOST) || defined (WITHUSBHW_EHCI) */
+
 	// 50 ms need
 	dpcobj_initialize(& usb_dpc_entry, board_usb_dpc, NULL, "board_usb_dpc");
-	board_dpc_addentry(& usb_dpc_entry, board_dpc_coreid());
+	ticker_initialize_user(& usb_dpc_ticker, 50, & usb_dpc_entry, "board_usb_dpc");
+	ticker_add(& usb_dpc_ticker);
 	//PRINTF("board_usb_initialize done\n");
 #endif /* WITHUSBHW */
 }

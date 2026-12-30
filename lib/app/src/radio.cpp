@@ -26087,7 +26087,6 @@ void hamradio_main_start(void)
 		static dpcobj_t dpcobj;	// display refresh
 
 		dpcobj_initialize(& dpcobj, dpc_displatch_refresh_fn, NULL, "dpc_displatch_refresh_fn");
-		board_dpc_addentry(& dpcobj, board_dpc_coreid());
 		ticker_initialize_user_display(& refreshticker, calcdivround2(1000, param_val(& xgdisplayfreqsfps)), & dpcobj, "refreesh");	// 50 ms - обновление с частотой 20 герц
 		ticker_add(& refreshticker);
 	}
